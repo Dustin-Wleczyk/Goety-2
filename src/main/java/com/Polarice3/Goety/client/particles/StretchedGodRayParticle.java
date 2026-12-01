@@ -1,21 +1,18 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.Polarice3.Goety.client.render.ModRenderType;
 import com.Polarice3.Goety.utils.Easing;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Camera;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.particles.SimpleParticleType;
-import net.minecraft.util.FastColor;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-public class StretchedGodRayParticle extends TextureSheetParticle {
+public class StretchedGodRayParticle extends GoetyGeometryParticle {
     private final float halfLife;
 
     public StretchedGodRayParticle(ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
@@ -27,7 +24,6 @@ public class StretchedGodRayParticle extends TextureSheetParticle {
         this.xd = 0.0D;
         this.yd = 0.0D;
         this.zd = 0.0D;
-        this.quadSize = 1.0F;
         this.alpha = 0.0F;
         this.rCol = (float) xSpeed;
         this.gCol = (float) ySpeed;
@@ -49,14 +45,8 @@ public class StretchedGodRayParticle extends TextureSheetParticle {
     }
 
     @Override
-    protected int getLightColor(float light) {
-        return LightTexture.FULL_BLOCK;
-    }
-
-    @Override
     public void render(VertexConsumer buffer, Camera camera, float partialTicks) {
-        MultiBufferSource.BufferSource bufferSource = Minecraft.getInstance().renderBuffers().bufferSource();
-        Vec3 camPos = camera.getPosition();
+        Vec3 camPos = camera.position();
         PoseStack stack = new PoseStack();
         stack.pushPose();
         stack.translate(x - camPos.x, y - camPos.y, z - camPos.z);
@@ -67,33 +57,30 @@ public class StretchedGodRayParticle extends TextureSheetParticle {
             float flashDistFromCenter = Mth.lerp(flashProgress, (smoothAge < halfLife ? 0.75F : 0.9F) * 0.5F, 0.65F * 0.5F);
             float flashHeight = 5.0F * flashProgress;
 
-            int baseColor = FastColor.ARGB32.color(Math.round(Mth.lerp(flashProgress, 0.5F, 1.0F) * 255), Math.round(rCol * 255), Math.round(gCol * 255), Math.round(bCol * 255));
-            int topColor = FastColor.ARGB32.color(0, Math.round(rCol * 255), Math.round(gCol * 255), Math.round(bCol * 255));
+            int baseColor = ARGB.color(Math.round(Mth.lerp(flashProgress, 0.5F, 1.0F) * 255), Math.round(rCol * 255), Math.round(gCol * 255), Math.round(bCol * 255));
+            int topColor = ARGB.color(0, Math.round(rCol * 255), Math.round(gCol * 255), Math.round(bCol * 255));
 
-            VertexConsumer consumer = bufferSource.getBuffer(ModRenderType.DRAGON_RAYS_QUADS);
+            buffer.addVertex(pose.pose(), -flashDistFromCenter, 0, -flashDistFromCenter).setColor(baseColor);
+            buffer.addVertex(pose.pose(), -flashDistFromCenter, 0, flashDistFromCenter).setColor(baseColor);
+            buffer.addVertex(pose.pose(), -flashDistFromCenter, flashHeight, flashDistFromCenter).setColor(topColor);
+            buffer.addVertex(pose.pose(), -flashDistFromCenter, flashHeight, -flashDistFromCenter).setColor(topColor);
 
-            consumer.vertex(pose.pose(), -flashDistFromCenter, 0, -flashDistFromCenter).color(baseColor).endVertex();
-            consumer.vertex(pose.pose(), -flashDistFromCenter, 0, flashDistFromCenter).color(baseColor).endVertex();
-            consumer.vertex(pose.pose(), -flashDistFromCenter, flashHeight, flashDistFromCenter).color(topColor).endVertex();
-            consumer.vertex(pose.pose(), -flashDistFromCenter, flashHeight, -flashDistFromCenter).color(topColor).endVertex();
+            buffer.addVertex(pose.pose(), -flashDistFromCenter, 0, -flashDistFromCenter).setColor(baseColor);
+            buffer.addVertex(pose.pose(), flashDistFromCenter, 0, -flashDistFromCenter).setColor(baseColor);
+            buffer.addVertex(pose.pose(), flashDistFromCenter, flashHeight, -flashDistFromCenter).setColor(topColor);
+            buffer.addVertex(pose.pose(), -flashDistFromCenter, flashHeight, -flashDistFromCenter).setColor(topColor);
 
-            consumer.vertex(pose.pose(), -flashDistFromCenter, 0, -flashDistFromCenter).color(baseColor).endVertex();
-            consumer.vertex(pose.pose(), flashDistFromCenter, 0, -flashDistFromCenter).color(baseColor).endVertex();
-            consumer.vertex(pose.pose(), flashDistFromCenter, flashHeight, -flashDistFromCenter).color(topColor).endVertex();
-            consumer.vertex(pose.pose(), -flashDistFromCenter, flashHeight, -flashDistFromCenter).color(topColor).endVertex();
+            buffer.addVertex(pose.pose(), flashDistFromCenter, 0, -flashDistFromCenter).setColor(baseColor);
+            buffer.addVertex(pose.pose(), flashDistFromCenter, 0, flashDistFromCenter).setColor(baseColor);
+            buffer.addVertex(pose.pose(), flashDistFromCenter, flashHeight, flashDistFromCenter).setColor(topColor);
+            buffer.addVertex(pose.pose(), flashDistFromCenter, flashHeight, -flashDistFromCenter).setColor(topColor);
 
-            consumer.vertex(pose.pose(), flashDistFromCenter, 0, -flashDistFromCenter).color(baseColor).endVertex();
-            consumer.vertex(pose.pose(), flashDistFromCenter, 0, flashDistFromCenter).color(baseColor).endVertex();
-            consumer.vertex(pose.pose(), flashDistFromCenter, flashHeight, flashDistFromCenter).color(topColor).endVertex();
-            consumer.vertex(pose.pose(), flashDistFromCenter, flashHeight, -flashDistFromCenter).color(topColor).endVertex();
-
-            consumer.vertex(pose.pose(), -flashDistFromCenter, 0, flashDistFromCenter).color(baseColor).endVertex();
-            consumer.vertex(pose.pose(), flashDistFromCenter, 0, flashDistFromCenter).color(baseColor).endVertex();
-            consumer.vertex(pose.pose(), flashDistFromCenter, flashHeight, flashDistFromCenter).color(topColor).endVertex();
-            consumer.vertex(pose.pose(), -flashDistFromCenter, flashHeight, flashDistFromCenter).color(topColor).endVertex();
+            buffer.addVertex(pose.pose(), -flashDistFromCenter, 0, flashDistFromCenter).setColor(baseColor);
+            buffer.addVertex(pose.pose(), flashDistFromCenter, 0, flashDistFromCenter).setColor(baseColor);
+            buffer.addVertex(pose.pose(), flashDistFromCenter, flashHeight, flashDistFromCenter).setColor(topColor);
+            buffer.addVertex(pose.pose(), -flashDistFromCenter, flashHeight, flashDistFromCenter).setColor(topColor);
         }
         stack.popPose();
-        bufferSource.endBatch();
     }
 
     @Override
@@ -102,21 +89,14 @@ public class StretchedGodRayParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ModRenderType.PARTICLE_ADDITIVE;
+    public ParticleRenderType getGroup() {
+        return GoetyGeometryParticleGroup.DRAGON_RAY;
     }
 
     public static class Provider implements ParticleProvider<SimpleParticleType> {
-        private final SpriteSet sprites;
-
-        public Provider(SpriteSet sprites) {
-            this.sprites = sprites;
-        }
-
         @Override
-        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
+        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, RandomSource providerRandom) {
             StretchedGodRayParticle particle = new StretchedGodRayParticle(level, x, y, z, xSpeed, ySpeed, zSpeed);
-            particle.pickSprite(this.sprites);
             return particle;
         }
     }

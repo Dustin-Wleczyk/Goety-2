@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -55,10 +56,10 @@ public class TunnelSpell extends BlockSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.RANGE.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.RANGE);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -72,12 +73,12 @@ public class TunnelSpell extends BlockSpell {
     @Override
     public void blockResult(ServerLevel worldIn, LivingEntity caster, ItemStack staff, BlockPos target, Direction direction, SpellStat spellStat) {
         BlockHitResult blockHitResult = MobUtil.rayTrace(caster, 8, false);
-        BlockPos blockPos = new BlockPos(blockHitResult.getBlockPos());
+        BlockPos blockPos = blockHitResult.getBlockPos().immutable();
         int totalDistance = spellStat.getRange();
         int extraLife = spellStat.getDuration();
         if (WandUtil.enchantedFocus(caster)) {
             totalDistance += WandUtil.getRangeLevel(caster);
-            extraLife += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            extraLife += WandUtil.getLevels(ModEnchantments.DURATION, caster);
         }
         for (int distance = 0; distance < totalDistance; ++distance) {
             BlockState blockState = worldIn.getBlockState(blockPos);
@@ -95,7 +96,7 @@ public class TunnelSpell extends BlockSpell {
 
     public static boolean createHole(Level world, BlockPos blockPos, Direction direction, int count, boolean staff, int lifespan) {
         BlockState blockState = world.getBlockState(blockPos);
-        if (!world.isClientSide && world.getBlockEntity(blockPos) == null
+        if (!world.isClientSide() && world.getBlockEntity(blockPos) == null
                 && !blockState.is(ModTags.Blocks.TUNNEL_BLACKLIST)
                 && blockState.getFluidState().isEmpty()
                 && blockState.getBlock() != ModBlocks.HOLE.get()

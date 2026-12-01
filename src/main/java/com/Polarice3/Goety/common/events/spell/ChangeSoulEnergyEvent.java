@@ -1,27 +1,27 @@
 package com.Polarice3.Goety.common.events.spell;
 
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.eventbus.api.Cancelable;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.bus.api.ICancellableEvent;
 
 /**
  * ChangeSoulEnergyEvent is fired when player gains or loss Soul Energy. <br>
  * <br>
  * This event is fired via both {@link GoetyEventFactory#onSoulEnergyGain(Player, int)} & {@link GoetyEventFactory#onSoulEnergyLoss(Player, int)}.<br>
  * <br>
- * This event is {@link Cancelable}.<br>
+ * This event is {@link ICancellableEvent}.<br>
  * If this event is canceled, the amount is set to 0.<br>
  * <br>
  * This event does not have a result. {@link HasResult}<br>
  * <br>
- * This event is fired on the {@link MinecraftForge#EVENT_BUS}.
+ * This event is fired on the {@link NeoForge#EVENT_BUS}.
  **/
-@Cancelable
-public class ChangeSoulEnergyEvent extends PlayerEvent {
+
+public abstract class ChangeSoulEnergyEvent extends PlayerEvent implements ICancellableEvent {
     private int soulChange;
 
-    public ChangeSoulEnergyEvent(Player entity, int soulChange) {
+    protected ChangeSoulEnergyEvent(Player entity, int soulChange) {
         super(entity);
         this.soulChange = soulChange;
     }
@@ -34,14 +34,12 @@ public class ChangeSoulEnergyEvent extends PlayerEvent {
         this.soulChange = soulChange;
     }
 
-    @Cancelable
     public static class Gain extends ChangeSoulEnergyEvent {
         public Gain(Player e, int soulChange){
             super(e, soulChange);
         }
     }
 
-    @Cancelable
     public static class Loss extends ChangeSoulEnergyEvent {
         public Loss(Player e, int soulChange){
             super(e, soulChange);

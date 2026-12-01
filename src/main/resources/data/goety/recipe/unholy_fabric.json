@@ -1,0 +1,28 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": {
+    "neoforge:ingredient_type": "neoforge:components",
+    "items": "goety:unholy_blood",
+    "components": {
+      "minecraft:custom_data": "{Pure:1b}"
+    }
+  },
+  "craftType": "expert_nether",
+  "soulCost": 5,
+  "duration": 10,
+  "ingredients": [
+    "goety:dark_fabric",
+    "goety:forbidden_piece",
+    "goety:dark_fabric",
+    "goety:forbidden_piece",
+    "goety:dark_fabric",
+    "goety:forbidden_piece",
+    "goety:dark_fabric",
+    "goety:forbidden_piece"
+  ],
+  "result": {
+    "id": "goety:unholy_fabric",
+    "count": 4
+  }
+}

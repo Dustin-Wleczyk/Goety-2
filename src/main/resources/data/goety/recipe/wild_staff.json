@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:dark_wand",
+  "craftType": "overgrown",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:corpse_blossom",
+    "#c:slime_balls",
+    "minecraft:fermented_spider_eye",
+    "#c:bones",
+    "goety:cursed_ingot",
+    "#minecraft:logs",
+    "#c:storage_blocks/lapis",
+    "goety:magic_fabric"
+  ],
+  "result": {
+    "id": "goety:wild_staff"
+  }
+}

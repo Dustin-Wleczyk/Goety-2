@@ -1,20 +1,20 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.neutral.CarrionFly;
-import net.minecraft.client.model.HierarchicalModel;
+import com.Polarice3.Goety.client.render.model.CarrionFlyModel.State;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
 
-public class CarrionFlyModel<T extends CarrionFly> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class CarrionFlyModel extends EntityModel<State> {
 	private final ModelPart fly;
     private final ModelPart rightWing;
 	private final ModelPart leftWing;
 
     public CarrionFlyModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.fly = root.getChild("fly");
         ModelPart body = this.fly.getChild("body");
 		this.rightWing = body.getChild("rightWing");
@@ -50,32 +50,31 @@ public class CarrionFlyModel<T extends CarrionFly> extends HierarchicalModel<T> 
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+	public void setupAnim(State state) {
+		super.setupAnim(state);
 		this.rightWing.xRot = 0.0F;
-		boolean flag = entity.onGround() && entity.getDeltaMovement().lengthSqr() < 1.0E-7D;
-		if (flag) {
+		if (state.resting) {
 			this.rightWing.yRot = -0.2618F;
 			this.rightWing.zRot = 0.0F;
 			this.leftWing.xRot = 0.0F;
 			this.leftWing.yRot = 0.2618F;
 			this.leftWing.zRot = 0.0F;
 		} else {
-			float f = ageInTicks * 120.32113F * ((float)Math.PI / 180F);
+			float f = state.ageInTicks * 120.32113F * ((float)Math.PI / 180F);
 			this.rightWing.yRot = 0.0F;
 			this.rightWing.zRot = Mth.cos(f) * (float)Math.PI * 0.15F;
 			this.leftWing.xRot = this.rightWing.xRot;
 			this.leftWing.yRot = this.rightWing.yRot;
 			this.leftWing.zRot = -this.rightWing.zRot;
 		}
-		float f = ageInTicks * 0.0025F;
+		float f = state.ageInTicks * 0.0025F;
 		this.fly.y = Mth.sin(f * 40.0F) + 22.0F;
 
-		this.fly.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.fly.xRot = headPitch * ((float)Math.PI / 180F);
+		this.fly.yRot = state.yRot * ((float)Math.PI / 180F);
+		this.fly.xRot = state.xRot * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public static class State extends LivingEntityRenderState {
+		public boolean resting;
 	}
 }

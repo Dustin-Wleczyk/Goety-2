@@ -1,8 +1,0 @@
-{
-  "type": "minecraft:stonecutting",
-  "ingredient": {
-    "tag": "forge:storage_blocks/gold"
-  },
-  "result": "goety:indented_gold",
-  "count": 4
-}

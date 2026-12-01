@@ -1,20 +1,22 @@
 package com.Polarice3.Goety.client.particles;
 
 import com.Polarice3.Goety.utils.MathHelper;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.particle.*;
 import net.minecraft.core.particles.SimpleParticleType;
 
-public class ConnectionParticle extends TextureSheetParticle {
+public class ConnectionParticle extends SingleQuadParticle {
     private final double xStart;
     private final double yStart;
     private final double zStart;
     private final DynamicAlpha dynamicAlpha = new DynamicAlpha(0.0F, 0.6F, 0.25F, 1.0F);
 
-    public ConnectionParticle(ClientLevel p_106464_, double p_106465_, double p_106466_, double p_106467_, double p_106468_, double p_106469_, double p_106470_) {
-        super(p_106464_, p_106465_, p_106466_, p_106467_);
+    public ConnectionParticle(ClientLevel p_106464_, double p_106465_, double p_106466_, double p_106467_, double p_106468_, double p_106469_, double p_106470_, TextureAtlasSprite texture) {
+        super(p_106464_, p_106465_, p_106466_, p_106467_, texture);
         this.xd = p_106468_;
         this.yd = p_106469_;
         this.zd = p_106470_;
@@ -36,8 +38,8 @@ public class ConnectionParticle extends TextureSheetParticle {
         this.lifetime = (int)(Math.random() * 10.0D) + 30;
     }
 
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+    protected Layer getLayer() {
+        return Layer.OPAQUE;
     }
 
     public void move(double p_106482_, double p_106483_, double p_106484_) {
@@ -45,7 +47,7 @@ public class ConnectionParticle extends TextureSheetParticle {
         this.setLocationFromBoundingbox();
     }
 
-    public int getLightColor(float p_106486_) {
+    public int getLightCoords(float p_106486_) {
         return 240;
     }
 
@@ -69,9 +71,9 @@ public class ConnectionParticle extends TextureSheetParticle {
     }
 
     @Override
-    public void render(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
+    public void extract(QuadParticleRenderState vertexConsumer, Camera camera, float tickDelta) {
         this.setAlpha(this.dynamicAlpha.getAlpha(this.age, this.lifetime, tickDelta));
-        super.render(vertexConsumer, camera, tickDelta);
+        super.extract(vertexConsumer, camera, tickDelta);
     }
 
     public static class Provider implements ParticleProvider<SimpleParticleType> {
@@ -81,10 +83,9 @@ public class ConnectionParticle extends TextureSheetParticle {
             this.spriteSet = spriteSet;
         }
 
-        public Particle createParticle(SimpleParticleType type, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i) {
-            ConnectionParticle connectionParticle = new ConnectionParticle(clientWorld, d, e, f, g, h, i);
+        public Particle createParticle(SimpleParticleType type, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i, RandomSource providerRandom) {
+            ConnectionParticle connectionParticle = new ConnectionParticle(clientWorld, d, e, f, g, h, i, this.spriteSet.get(providerRandom));
             connectionParticle.scale(1.5F);
-            connectionParticle.pickSprite(this.spriteSet);
             return connectionParticle;
         }
     }

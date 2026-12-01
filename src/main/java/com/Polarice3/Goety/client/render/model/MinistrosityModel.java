@@ -1,14 +1,16 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.MinistrosityAnimations;
-import com.Polarice3.Goety.common.entities.ally.golem.StoneMinistrosity;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class MinistrosityModel<T extends StoneMinistrosity> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class MinistrosityModel extends EntityModel<MinistrosityModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
+
 	private final ModelPart body;
 	private final ModelPart head;
 	private final ModelPart eyes;
@@ -18,7 +20,7 @@ public class MinistrosityModel<T extends StoneMinistrosity> extends Hierarchical
 	private final ModelPart left_leg;
 
 	public MinistrosityModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.body = root.getChild("body");
 		this.head = this.body.getChild("head");
 		this.eyes = this.head.getChild("eyes");
@@ -56,16 +58,17 @@ public class MinistrosityModel<T extends StoneMinistrosity> extends Hierarchical
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		this.animate(entity.idleAnimationState, MinistrosityAnimations.IDLE, ageInTicks);
-		this.animate(entity.sitAnimationState, MinistrosityAnimations.SIT, ageInTicks);
-		this.animate(entity.attackAnimationState, MinistrosityAnimations.ATTACK, ageInTicks);
-		this.animateWalk(MinistrosityAnimations.WALK, limbSwing, limbSwingAmount, 1.0F, 2.5F);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		this.keyframes.get(MinistrosityAnimations.IDLE).apply(state.idleAnimationState, state.ageInTicks);
+		this.keyframes.get(MinistrosityAnimations.SIT).apply(state.sitAnimationState, state.ageInTicks);
+		this.keyframes.get(MinistrosityAnimations.ATTACK).apply(state.attackAnimationState, state.ageInTicks);
+		this.keyframes.get(MinistrosityAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 1.0F, 2.5F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public static class State extends LivingEntityRenderState {
+		public final AnimationState idleAnimationState = new AnimationState();
+		public final AnimationState sitAnimationState = new AnimationState();
+		public final AnimationState attackAnimationState = new AnimationState();
 	}
 }

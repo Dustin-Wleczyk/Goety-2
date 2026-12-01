@@ -1,5 +1,10 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.network.ModNetwork;
@@ -9,20 +14,26 @@ import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.MobUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
 
 public abstract class TangleEntity extends Entity {
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (!this.isInvulnerableToBase(source)) {
+            this.markHurt();
+        }
+        return false;
+    }
+
     protected int warmupDelayTicks;
     protected int activeTick;
     public int lifeSpan = 80;
@@ -48,39 +59,42 @@ public abstract class TangleEntity extends Entity {
     public TangleEntity(EntityType<?> p_19870_, Level p_19871_, @Nullable LivingEntity owner, BlockPos blockPos) {
         this(p_19870_, p_19871_);
         this.setOwner(owner);
-        this.setPos(blockPos.getCenter());
+        this.setPos(Vec3.atCenterOf(blockPos));
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag pCompound) {
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("Warmup")) {
-            this.warmupDelayTicks = pCompound.getInt("Warmup");
+            this.warmupDelayTicks = pCompound.getIntOr("Warmup", 0);
         }
         if (pCompound.contains("ActiveTick")) {
-            this.activeTick = pCompound.getInt("ActiveTick");
+            this.activeTick = pCompound.getIntOr("ActiveTick", 0);
         }
         if (pCompound.contains("LifeSpan")) {
-            this.lifeSpan = pCompound.getInt("LifeSpan");
+            this.lifeSpan = pCompound.getIntOr("LifeSpan", 0);
         }
-        if (pCompound.hasUUID("Target")) {
-            this.targetUUID = pCompound.getUUID("Target");
+        if (pCompound.read("Target", UUIDUtil.CODEC).isPresent()) {
+            this.targetUUID = pCompound.read("Target", UUIDUtil.CODEC).orElseThrow();
         }
-        if (pCompound.hasUUID("Owner")) {
-            this.ownerUUID = pCompound.getUUID("Owner");
+        if (pCompound.read("Owner", UUIDUtil.CODEC).isPresent()) {
+            this.ownerUUID = pCompound.read("Owner", UUIDUtil.CODEC).orElseThrow();
         }
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag pCompound) {
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("Warmup", this.warmupDelayTicks);
         pCompound.putInt("ActiveTick", this.activeTick);
         pCompound.putInt("LifeSpan", this.lifeSpan);
         if (this.targetUUID != null) {
-            pCompound.putUUID("Target", this.targetUUID);
+            pCompound.store("Target", UUIDUtil.CODEC, this.targetUUID);
         }
         if (this.ownerUUID != null) {
-            pCompound.putUUID("Owner", this.ownerUUID);
+            pCompound.store("Owner", UUIDUtil.CODEC, this.ownerUUID);
         }
+        saveOutput.store(pCompound);
     }
 
     public void setLifeSpan(int lifeSpan){
@@ -98,8 +112,8 @@ public abstract class TangleEntity extends Entity {
 
     @Nullable
     public LivingEntity getTarget() {
-        if (this.target == null && this.targetUUID != null && this.level instanceof ServerLevel) {
-            Entity entity = ((ServerLevel)this.level).getEntity(this.targetUUID);
+        if (this.target == null && this.targetUUID != null && this.level() instanceof ServerLevel) {
+            Entity entity = ((ServerLevel)this.level()).getEntity(this.targetUUID);
             if (entity instanceof LivingEntity) {
                 this.target = (LivingEntity)entity;
             }
@@ -115,8 +129,8 @@ public abstract class TangleEntity extends Entity {
 
     @Nullable
     public LivingEntity getOwner() {
-        if (this.owner == null && this.ownerUUID != null && this.level instanceof ServerLevel) {
-            Entity entity = ((ServerLevel)this.level).getEntity(this.ownerUUID);
+        if (this.owner == null && this.ownerUUID != null && this.level() instanceof ServerLevel) {
+            Entity entity = ((ServerLevel)this.level()).getEntity(this.ownerUUID);
             if (entity instanceof LivingEntity) {
                 this.owner = (LivingEntity)entity;
             }
@@ -132,13 +146,13 @@ public abstract class TangleEntity extends Entity {
 
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             MobUtil.moveDownToGround(this);
             if (this.warmupDelayTicks > 0){
                 --this.warmupDelayTicks;
             } else {
                 ++this.activeTick;
-                this.level.broadcastEntityEvent(this, (byte) 6);
+                this.level().broadcastEntityEvent(this, (byte) 6);
                 this.entangleTick();
             }
         }
@@ -166,7 +180,7 @@ public abstract class TangleEntity extends Entity {
 
     public void findTarget(){
         if (this.getTarget() == null) {
-            for (LivingEntity livingEntity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox())) {
+            for (LivingEntity livingEntity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox())) {
                 if (EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(livingEntity)) {
                     LivingEntity target = livingEntity;
                     if (target.isPassenger() && target.getVehicle() instanceof LivingEntity vehicle){
@@ -183,20 +197,20 @@ public abstract class TangleEntity extends Entity {
     public void tangleTarget(){
         if (this.getTarget() != null
                 && this.getTarget().isAlive()
-                && !this.getTarget().getType().is(ModTags.EntityTypes.UNTANGLEABLE)
-                && this.getTarget().canBeAffected(new MobEffectInstance(GoetyEffects.TANGLED.get()))){
+                && !this.getTarget().getType().builtInRegistryHolder().is(ModTags.EntityTypes.UNTANGLEABLE)
+                && this.getTarget().canBeAffected(new MobEffectInstance(GoetyEffects.TANGLED))){
             this.getTarget().setPos(this.position());
             this.getTarget().setDeltaMovement(Vec3.ZERO);
             this.getTarget().move(MoverType.SELF, Vec3.ZERO);
             this.getTarget().moveRelative(0.0F, Vec3.ZERO);
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 ModNetwork.sendToServer(new CSetDeltaMovement(this.getTarget().getId(), 0.0D, 0.0D, 0.0D));
             } else {
                 if (this.activeTick < 10){
                     ModNetwork.sentToTrackingEntityAndPlayer(this.getTarget(), new SRepositionPacket(this.getTarget().getId(), this.position().x, this.position().y, this.position().z));
                 }
             }
-            this.getTarget().addEffect(new MobEffectInstance(GoetyEffects.TANGLED.get(), 2, 0, false, false, false));
+            this.getTarget().addEffect(new MobEffectInstance(GoetyEffects.TANGLED, 2, 0, false, false, false));
         }
     }
 
@@ -229,10 +243,5 @@ public abstract class TangleEntity extends Entity {
             }
         }
         return true;
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

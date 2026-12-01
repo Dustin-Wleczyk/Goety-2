@@ -1,5 +1,10 @@
 package com.Polarice3.Goety.common.entities.ally.illager;
 
+import net.minecraft.core.Holder;
+import java.util.Optional;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.api.entities.GoetyMobLoot;
 import com.Polarice3.Goety.api.entities.ally.IServant;
 import com.Polarice3.Goety.client.particles.ModShriekParticleOption;
 import com.Polarice3.Goety.common.entities.ally.illager.raider.RaiderServant;
@@ -9,7 +14,7 @@ import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ModLootTables;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -34,7 +39,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.Predicate;
 
-public class SignalerServant extends AbstractIllagerServant{
+public class SignalerServant extends AbstractIllagerServant implements GoetyMobLoot {
     public int hornUse;
     public int changeTick;
     public List<LivingEntity> hordeSaved = new ArrayList<>();
@@ -67,7 +72,7 @@ public class SignalerServant extends AbstractIllagerServant{
     }
 
     @Override
-    public double getAttributeValue(Attribute attribute) {
+    public double getAttributeValue(Holder<Attribute> attribute) {
         double original = super.getAttributeValue(attribute);
         if (attribute == Attributes.FOLLOW_RANGE) {
             if (this.getAttribute(Attributes.FOLLOW_RANGE) == null) {
@@ -76,7 +81,7 @@ public class SignalerServant extends AbstractIllagerServant{
             if (this.isUsingItem() && this.getUseItem().is(Items.SPYGLASS)) {
                 original *= 2.0D;
             }
-            double heightMap = this.level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, this.blockPosition()).getY();
+            double heightMap = this.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, this.blockPosition()).getY();
             if (original > heightMap) {
                 double diff = original - heightMap;
                 original += diff;
@@ -96,18 +101,18 @@ public class SignalerServant extends AbstractIllagerServant{
     }
 
     @Override
-    protected ResourceLocation getDefaultLootTable() {
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
         if (this.isNatural()){
-            return ModLootTables.NATURAL_SIGNALER;
+            return Optional.of(ModLootTables.key(ModLootTables.NATURAL_SIGNALER));
         } else {
-            return super.getDefaultLootTable();
+            return this.getType().getDefaultLootTable();
         }
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.isCelebrating()) {
                 this.stopUsingItem();
             } else {
@@ -148,8 +153,8 @@ public class SignalerServant extends AbstractIllagerServant{
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        SpawnGroupData data = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        SpawnGroupData data = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         this.populateDefaultWeapons(pLevel.getRandom(), pDifficulty);
         return data;
     }
@@ -172,7 +177,7 @@ public class SignalerServant extends AbstractIllagerServant{
                     Predicate<Mob> predicate = mob -> mob instanceof IServant servant && servant.isGuardingArea() && servant.getMasterOwner() == this.getMasterOwner() && mob != this;
                     Predicate<Mob> predicate2 = mob -> mob instanceof RaiderServant servant && servant.getLeader() != null && servant.getLeader().isGuardingArea() && servant.getMasterOwner() == this.getMasterOwner() && mob != this;
                     Predicate<Mob> mainPredicate = predicate.or(predicate2);
-                    List<Mob> alliedList = this.level.getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(this.getAttributeValue(Attributes.FOLLOW_RANGE)), mainPredicate);
+                    List<Mob> alliedList = this.level().getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(this.getAttributeValue(Attributes.FOLLOW_RANGE)), mainPredicate);
                     if (hordeList.stream().filter(livingEntity -> livingEntity instanceof Mob mob && mob.getTarget() instanceof Mob ally && mainPredicate.test(ally)).toList().size() >= hordeList.size()) {
                         return;
                     }
@@ -195,7 +200,7 @@ public class SignalerServant extends AbstractIllagerServant{
                     }
                     this.setPriorityTarget(target);
                     MobUtil.instaLook(this, target);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for(int j1 = 0; j1 < 5; ++j1) {
                             serverLevel.sendParticles(new ModShriekParticleOption(j1 * 5), this.getX(), this.getY() + this.getBbHeight(), this.getZ(), 0, 1.0D, 1.0D, 1.0D, 1.0F);
                         }
@@ -227,7 +232,7 @@ public class SignalerServant extends AbstractIllagerServant{
     }
 
     public List<LivingEntity> hordeOfTargets(LivingEntity mainTarget) {
-        return this.level.getEntitiesOfClass(LivingEntity.class, mainTarget.getBoundingBox().inflate(16.0F), MobUtil.ownedPredicate(this));
+        return this.level().getEntitiesOfClass(LivingEntity.class, mainTarget.getBoundingBox().inflate(16.0F), MobUtil.ownedPredicate(this));
     }
 
     public void swapItemHand() {

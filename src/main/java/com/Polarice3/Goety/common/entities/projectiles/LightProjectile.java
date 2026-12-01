@@ -1,5 +1,10 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.world.item.ItemStack;
+
+import net.minecraft.world.item.Items;
+
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.sounds.SoundEvent;
@@ -12,7 +17,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -31,11 +36,11 @@ public abstract class LightProjectile extends Arrow {
     }
 
     public LightProjectile(final Level world, final double x, final double y, final double z) {
-        super(world, x, y, z);
+        super(world, x, y, z, new ItemStack(Items.ARROW), null);
     }
 
     public LightProjectile(final Level world, final LivingEntity shooter) {
-        super(world, shooter);
+        super(world, shooter, new ItemStack(Items.ARROW), null);
     }
 
     @Override
@@ -50,15 +55,15 @@ public abstract class LightProjectile extends Arrow {
             this.discard();
         }
 
-        if (this.inGround) {
-            this.inGround = false;
+        if (this.isInGround()) {
+            this.setInGround(false);
             this.setDeltaMovement(this.getDeltaMovement());
         }
 
         Vec3 Vec32 = this.position();
         Vec3 Vec33 = Vec32.add(Vec3);
 
-        HitResult raytraceresult = this.level.clip(new ClipContext(Vec32, Vec33, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, this));
+        HitResult raytraceresult = this.level().clip(new ClipContext(Vec32, Vec33, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, this));
         if (raytraceresult.getType() != HitResult.Type.MISS) {
             Vec33 = raytraceresult.getLocation();
         }
@@ -76,9 +81,9 @@ public abstract class LightProjectile extends Arrow {
             }
         }
 
-        if (raytraceresult != null && raytraceresult.getType() != HitResult.Type.MISS  && !net.minecraftforge.event.ForgeEventFactory.onProjectileImpact(this, raytraceresult)) {
+        if (raytraceresult != null && raytraceresult.getType() != HitResult.Type.MISS  && !net.neoforged.neoforge.event.EventHooks.onProjectileImpact(this, raytraceresult)) {
             this.onHit(raytraceresult);
-            this.hasImpulse = true;
+            this.needsSync = true;
         }
 
         double x = this.getX() + Vec3.x;
@@ -87,17 +92,17 @@ public abstract class LightProjectile extends Arrow {
 
         this.setPos(x,y,z);
 
-        if(level.isClientSide) {
+        if(level().isClientSide()) {
             double d0 = this.getX() + Vec3.x;
             double d1 = this.getY() + Vec3.y;
             double d2 = this.getZ() + Vec3.z;
-            this.level.addParticle(sourceParticle(), this.getX(), this.getY(), this.getZ(), 0.0F, 0.0F, 0.0F);
-            this.level.addParticle(trailParticle(), d0 + level.random.nextDouble()/2, d1 + 0.5D, d2 + level.random.nextDouble()/2, 0.0D, 0.0D, 0.0D);
+            this.level().addParticle(sourceParticle(), this.getX(), this.getY(), this.getZ(), 0.0F, 0.0F, 0.0F);
+            this.level().addParticle(trailParticle(), d0 + this.random.nextDouble()/2, d1 + 0.5D, d2 + this.random.nextDouble()/2, 0.0D, 0.0D, 0.0D);
         }
     }
 
     protected void onHitEntity(EntityHitResult pResult) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             Entity target = pResult.getEntity();
             Entity owner = this.getOwner();
             if (owner instanceof LivingEntity) {
@@ -123,8 +128,8 @@ public abstract class LightProjectile extends Arrow {
         super.onHitBlock(pResult);
         BlockPos pos = pResult.getBlockPos().relative(pResult.getDirection());
         if (this.getOwner() != null) {
-            if (this.level.getBlockState(pos).canBeReplaced() && this.level.isUnobstructed(LightBlock().defaultBlockState(), pos, CollisionContext.of(this.getOwner()))) {
-                this.level.setBlockAndUpdate(pos, LightBlock().defaultBlockState());
+            if (this.level().getBlockState(pos).canBeReplaced() && this.level().isUnobstructed(LightBlock().defaultBlockState(), pos, CollisionContext.of(this.getOwner()))) {
+                this.level().setBlockAndUpdate(pos, LightBlock().defaultBlockState());
             }
         }
         this.discard();
@@ -180,7 +185,7 @@ public abstract class LightProjectile extends Arrow {
         return false;
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         return false;
     }
 }

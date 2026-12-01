@@ -6,16 +6,18 @@ import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,7 +27,7 @@ import java.util.UUID;
 public class PlinthBlockEntity extends BlockEntity implements IEnchantedBlock {
     public static final int BASE_RADIUS = 4;
     public static final int RADIUS_PER_LEVEL = 6;
-    private final Object2IntMap<Enchantment> enchantments = new Object2IntOpenHashMap<>();
+    private final Object2IntMap<ResourceKey<Enchantment>> enchantments = new Object2IntOpenHashMap<>();
     @Nullable
     private UUID occupant;
     private int tickCount;
@@ -35,7 +37,7 @@ public class PlinthBlockEntity extends BlockEntity implements IEnchantedBlock {
     }
 
     @Override
-    public Object2IntMap<Enchantment> getEnchantments() {
+    public Object2IntMap<ResourceKey<Enchantment>> getEnchantments() {
         return this.enchantments;
     }
 
@@ -44,16 +46,7 @@ public class PlinthBlockEntity extends BlockEntity implements IEnchantedBlock {
     }
 
     public int getRadiusLevel() {
-        if (this.level == null || this.enchantments.isEmpty()) {
-            return 0;
-        }
-        Registry<Enchantment> registry = this.level.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
-        for (Object2IntMap.Entry<Enchantment> entry : this.enchantments.object2IntEntrySet()) {
-            if (registry.getResourceKey(entry.getKey()).filter(key -> key == ModEnchantments.RADIUS.getKey()).isPresent()) {
-                return entry.getIntValue();
-            }
-        }
-        return 0;
+        return this.enchantments.getInt(ModEnchantments.RADIUS);
     }
 
     @Nullable
@@ -118,18 +111,26 @@ public class PlinthBlockEntity extends BlockEntity implements IEnchantedBlock {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
-        this.saveEnchants(tag, this.getBlockState().getBlock().asItem());
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        CompoundTag tag = new CompoundTag();
+        this.saveEnchants(tag);
+        output.store(tag);
         if (this.occupant != null) {
-            tag.put("Occupant", NbtUtils.createUUID(this.occupant));
+            output.store("Occupant", UUIDUtil.CODEC, this.occupant);
         }
     }
 
     @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
-        this.loadEnchants(tag);
-        this.occupant = tag.hasUUID("Occupant") ? tag.getUUID("Occupant") : null;
+    public void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        this.loadEnchants(EntitySaveData.read(input));
+        this.occupant = input.read("Occupant", UUIDUtil.CODEC).orElse(null);
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        this.release();
+        super.preRemoveSideEffects(pos, state);
     }
 }

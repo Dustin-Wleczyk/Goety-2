@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "minecraft:sculk_shrieker",
+  "craftType": "forge",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:alarming_charm",
+    "goety:tall_skull",
+    "goety:cursed_ingot",
+    "minecraft:sculk_sensor"
+  ],
+  "result": {
+    "id": "goety:shriek_obelisk"
+  }
+}

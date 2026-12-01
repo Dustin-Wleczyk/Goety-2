@@ -38,7 +38,7 @@ public class ServantPatrolGoal<T extends PathfinderMob & IServant> extends Goal 
         if (waypoint == null) {
             return;
         }
-        if (!waypoint.dimension().equals(this.mob.level.dimension())) {
+        if (!waypoint.dimension().equals(this.mob.level().dimension())) {
             return;
         }
 

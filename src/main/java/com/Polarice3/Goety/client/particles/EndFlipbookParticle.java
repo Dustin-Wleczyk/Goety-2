@@ -1,18 +1,19 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
 
-public class EndFlipbookParticle extends TextureSheetParticle {
+public class EndFlipbookParticle extends SingleQuadParticle {
     private final SpriteSet sprites;
     private final int frames;
     private final boolean masked;
 
     protected EndFlipbookParticle(ClientLevel level, double x, double y, double z, SpriteSet sprites, int frames, boolean upsideDown, boolean masked) {
-        super(level, x, y, z);
+        super(level, x, y, z, sprites.first());
         this.sprites = sprites;
         this.frames = frames;
         this.masked = masked;
@@ -43,13 +44,13 @@ public class EndFlipbookParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return this.masked ? ParticleRenderType.PARTICLE_SHEET_OPAQUE : ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    protected Layer getLayer() {
+        return this.masked ? Layer.OPAQUE : Layer.TRANSLUCENT;
     }
 
     @Override
-    protected int getLightColor(float partialTick) {
-        return LightTexture.FULL_BRIGHT;
+    protected int getLightCoords(float partialTick) {
+        return LightCoordsUtil.FULL_BRIGHT;
     }
 
     public static class Provider implements ParticleProvider<SimpleParticleType> {
@@ -78,7 +79,7 @@ public class EndFlipbookParticle extends TextureSheetParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xd, double yd, double zd) {
+        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xd, double yd, double zd, RandomSource providerRandom) {
             return new EndFlipbookParticle(level, x, y, z, this.sprites, this.frames, this.upsideDown, this.masked);
         }
     }

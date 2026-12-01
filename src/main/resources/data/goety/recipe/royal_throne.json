@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " # ",
+    "#$#",
+    "WWW"
+  ],
+  "key": {
+    "$": "minecraft:red_wool",
+    "#": "#c:ingots/gold",
+    "W": "#minecraft:planks"
+  },
+  "result": {
+    "id": "goety:royal_throne"
+  }
+}

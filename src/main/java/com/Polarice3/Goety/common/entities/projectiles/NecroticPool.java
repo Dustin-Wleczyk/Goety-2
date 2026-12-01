@@ -1,12 +1,12 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.BrewPotionData;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ModDamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobType;
 import net.minecraft.world.level.Level;
 
 public class NecroticPool extends AcidPool {
@@ -17,8 +17,8 @@ public class NecroticPool extends AcidPool {
 
     @Override
     public void poolTick() {
-        for (LivingEntity livingEntity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox(), EntitySelector.NO_CREATIVE_OR_SPECTATOR)){
-            boolean undead = livingEntity.getMobType() == MobType.UNDEAD;
+        for (LivingEntity livingEntity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox(), EntitySelector.NO_CREATIVE_OR_SPECTATOR)){
+            boolean undead = MobUtil.isUndead(livingEntity);
             float damage = this.getDamage();
             if (this.getPercentDamage() > 0.0F) {
                 damage = livingEntity.getMaxHealth() * this.getPercentDamage();
@@ -35,18 +35,18 @@ public class NecroticPool extends AcidPool {
             } else if (!undead) {
                 boolean flag;
                 if (this.getOwner() != null) {
-                    flag = livingEntity.hurt(ModDamageSource.rot(this, this.getOwner()), damage);
+                    flag = livingEntity.hurtOrSimulate(ModDamageSource.rot(this, this.getOwner()), damage);
                 } else {
-                    flag = livingEntity.hurt(ModDamageSource.getDamageSource(this.level, ModDamageSource.ROT), damage);
+                    flag = livingEntity.hurtOrSimulate(ModDamageSource.getDamageSource(this.level(), ModDamageSource.ROT), damage);
                 }
                 if (flag) {
                     if (this.getInvTime() > -1) {
-                        livingEntity.invulnerableTime = this.getInvTime();
+                        livingEntity.setInvulnerableTime(this.getInvTime());
                     }
                     if (!this.getEffects().isEmpty()) {
                         for (MobEffectInstance instance : this.getEffects()) {
-                            if (instance.getEffect().isInstantenous()) {
-                                instance.getEffect().applyInstantenousEffect(this, this.getOwner(), livingEntity, instance.getAmplifier(), 0.5D);
+                            if (instance.getEffect().value().isInstantaneous()) {
+                                BrewPotionData.applyInstant(instance, this, this.getOwner(), livingEntity, 0.5D);
                             } else {
                                 livingEntity.addEffect(new MobEffectInstance(instance), this);
                             }

@@ -3,7 +3,6 @@ package com.Polarice3.Goety.compat.jei;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.blocks.ModBlocks;
 import com.Polarice3.Goety.common.crafting.BrazierRecipe;
-import com.mojang.blaze3d.systems.RenderSystem;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
@@ -14,11 +13,13 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.core.component.DataComponents;
 
 public class ModBrazierCategory implements IRecipeCategory<BrazierRecipe> {
     private final IDrawable background;
@@ -32,15 +33,15 @@ public class ModBrazierCategory implements IRecipeCategory<BrazierRecipe> {
     public ModBrazierCategory(IGuiHelper guiHelper) {
         this.background = guiHelper.createBlankDrawable(134, 80);
         this.localizedName = Component.translatable(Goety.MOD_ID + ".jei.brazier");
-        this.brazier.getOrCreateTag().putBoolean("RenderFull", true);
+        CustomData.update(DataComponents.CUSTOM_DATA, this.brazier, tag -> tag.putBoolean("RenderFull", true));
         this.flame = guiHelper.createDrawable(
-                new ResourceLocation(Goety.MOD_ID, "textures/gui/jei/brazier.png"), 0, 0, 31, 31);
+                Identifier.fromNamespaceAndPath(Goety.MOD_ID, "textures/gui/jei/brazier.png"), 0, 0, 31, 31);
         this.circle = guiHelper.createDrawable(
-                new ResourceLocation(Goety.MOD_ID, "textures/gui/jei/circle.png"), 0, 0, 31, 31);
+                Identifier.fromNamespaceAndPath(Goety.MOD_ID, "textures/gui/jei/circle.png"), 0, 0, 31, 31);
         this.arrow = guiHelper.createDrawable(
-                new ResourceLocation(Goety.MOD_ID, "textures/gui/jei/arrow.png"), 0, 0, 64, 46);
+                Identifier.fromNamespaceAndPath(Goety.MOD_ID, "textures/gui/jei/arrow.png"), 0, 0, 64, 46);
         this.arrow2 = guiHelper.createDrawable(
-                new ResourceLocation(Goety.MOD_ID, "textures/gui/jei/down_arrow.png"), 0, 0, 46, 64);
+                Identifier.fromNamespaceAndPath(Goety.MOD_ID, "textures/gui/jei/down_arrow.png"), 0, 0, 46, 64);
     }
 
     @Override
@@ -54,8 +55,13 @@ public class ModBrazierCategory implements IRecipeCategory<BrazierRecipe> {
     }
 
     @Override
-    public IDrawable getBackground() {
-        return this.background;
+    public int getWidth() {
+        return this.background.getWidth();
+    }
+
+    @Override
+    public int getHeight() {
+        return this.background.getHeight();
     }
 
     @Override
@@ -66,7 +72,7 @@ public class ModBrazierCategory implements IRecipeCategory<BrazierRecipe> {
     @Override
     public void setRecipe(IRecipeLayoutBuilder recipeLayout, BrazierRecipe recipe, IFocusGroup ingredients) {
 
-        recipeLayout.addSlot(RecipeIngredientRole.CATALYST, 48, 35)
+        recipeLayout.addSlot(RecipeIngredientRole.CRAFTING_STATION, 48, 35)
                 .addItemStack(this.brazier);
 
         for (int i = 0; i < recipe.getIngredients().size(); i++) {
@@ -79,18 +85,19 @@ public class ModBrazierCategory implements IRecipeCategory<BrazierRecipe> {
     }
 
     @Override
-    public void draw(BrazierRecipe recipe, IRecipeSlotsView recipeSlotsView, GuiGraphics stack, double mouseX, double mouseY) {
-        RenderSystem.enableBlend();
+    public void draw(BrazierRecipe recipe, IRecipeSlotsView recipeSlotsView, GuiGraphicsExtractor stack, double mouseX, double mouseY) {
+        this.background.draw(stack);
+
         this.flame.draw(stack, 40, 20);
         this.circle.draw(stack, 91, 27);
         this.arrow.draw(stack, 79, 35);
         this.arrow2.draw(stack, 48, 22);
-        RenderSystem.disableBlend();
+
         this.drawStringCentered(stack, Minecraft.getInstance().font,
                 I18n.get("jei.goety.single.soulcost", recipe.getSoulCost()), 46, 70);
     }
 
-    protected void drawStringCentered(GuiGraphics matrixStack, Font fontRenderer, String text, int x, int y) {
-        matrixStack.drawString(fontRenderer, text, (int) (x - fontRenderer.width(text) / 2.0f), y, 0, false);
+    protected void drawStringCentered(GuiGraphicsExtractor matrixStack, Font fontRenderer, String text, int x, int y) {
+        matrixStack.text(fontRenderer, text, (int) (x - fontRenderer.width(text) / 2.0f), y, 0xFF000000, false);
     }
 }

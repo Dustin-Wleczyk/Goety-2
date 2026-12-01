@@ -20,6 +20,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -63,9 +64,9 @@ public class KillingSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.RANGE.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.RANGE);
         return list;
     }
 
@@ -94,8 +95,8 @@ public class KillingSpell extends Spell {
                 damage = caster.getHealth() - 1;
                 casterDamage = caster.getHealth() - 1;
             }
-            if (caster.hurt(damageSource, casterDamage) || !EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(caster)) {
-                if (target.hurt(damageSource, damage)) {
+            if (caster.hurtOrSimulate(damageSource, casterDamage) || !EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(caster)) {
+                if (target.hurtOrSimulate(damageSource, damage)) {
                     for (int i = 0; i < 8; ++i) {
                         Vec3 vector3d = new Vec3(target.getX(), target.getEyeY(), target.getZ());
                         Vec3 vector3d1 = vector3d.offsetRandom(target.getRandom(), 8.0F);

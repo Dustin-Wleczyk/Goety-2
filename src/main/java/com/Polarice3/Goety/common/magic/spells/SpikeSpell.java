@@ -13,6 +13,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -50,13 +51,13 @@ public class SpikeSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
-        list.add(ModEnchantments.BURNING.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
+        list.add(ModEnchantments.BURNING);
         if (SpellConfig.SpikeGainSouls.get() > 0){
-            list.add(ModEnchantments.SOUL_EATER.get());
+            list.add(ModEnchantments.SOUL_EATER);
         }
         return list;
     }

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "c",
+    "b",
+    "i"
+  ],
+  "key": {
+    "c": "#minecraft:candles",
+    "b": "goety:cursed_bars",
+    "i": "goety:cursed_ingot"
+  },
+  "result": {
+    "id": "goety:soul_candlestick"
+  }
+}

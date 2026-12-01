@@ -8,32 +8,42 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
-import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
-import net.minecraft.resources.ResourceLocation;
+import com.Polarice3.Goety.client.render.model.VillagerServantModel.State;
+import net.minecraft.resources.Identifier;
 
-public class ZombieVindicatorRenderer extends HumanoidMobRenderer<AbstractZombieVindicator, VillagerServantModel<AbstractZombieVindicator>> {
-    protected static final ResourceLocation TEXTURE = Goety.location("textures/entity/servants/zombie/zombie_vindicator.png");
-    protected static final ResourceLocation HOSTILE = Goety.location("textures/entity/servants/zombie/zombie_vindicator_hostile.png");
+public class ZombieVindicatorRenderer extends HumanoidMobRenderer<AbstractZombieVindicator, State, VillagerServantModel> {
+    protected static final Identifier TEXTURE = Goety.location("textures/entity/servants/zombie/zombie_vindicator.png");
+    protected static final Identifier HOSTILE = Goety.location("textures/entity/servants/zombie/zombie_vindicator_hostile.png");
 
     public ZombieVindicatorRenderer(EntityRendererProvider.Context entityRendererManager) {
-        super(entityRendererManager, new VillagerServantModel<>(entityRendererManager.bakeLayer(ModModelLayer.ZOMBIE_VILLAGER_SERVANT)),0.5F);
-        this.addLayer(new HumanoidArmorLayer<>(this, new VillagerArmorModel<>(entityRendererManager.bakeLayer(ModModelLayer.VILLAGER_ARMOR_INNER)), new VillagerArmorModel<>(entityRendererManager.bakeLayer(ModModelLayer.VILLAGER_ARMOR_OUTER)), entityRendererManager.getModelManager()));
-        this.addLayer(new ItemInHandLayer<>(this, entityRendererManager.getItemInHandRenderer()));
+        super(entityRendererManager, new VillagerServantModel(entityRendererManager.bakeLayer(ModModelLayer.ZOMBIE_VILLAGER_SERVANT)),0.5F);
+        this.addLayer(new HumanoidArmorLayer<>(this, VillagerArmorModel.<State>bake(entityRendererManager),
+                entityRendererManager.getEquipmentRenderer()));
     }
 
-    protected void scale(AbstractZombieVindicator entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
-        float f = 0.9375F;
-        matrixStackIn.scale(0.9375F, 0.9375F, 0.9375F);
+    @Override
+    public State createRenderState() {
+        return new State();
     }
 
-    protected boolean isShaking(AbstractZombieVindicator p_116561_) {
-        return super.isShaking(p_116561_) || p_116561_.isConverting();
+    @Override
+    public void extractRenderState(AbstractZombieVindicator entity, State state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        state.extractServant(entity);
     }
 
-    public ResourceLocation getTextureLocation(AbstractZombieVindicator entity) {
-        if (entity.isHostile()) {
-            return HOSTILE;
-        }
-        return TEXTURE;
+    @Override
+    protected void scale(State state, PoseStack pose) {
+        pose.scale(0.9375F, 0.9375F, 0.9375F);
+    }
+
+    @Override
+    protected boolean isShaking(State state) {
+        return super.isShaking(state) || state.converting;
+    }
+
+    @Override
+    public Identifier getTextureLocation(State state) {
+        return state.hostile ? HOSTILE : TEXTURE;
     }
 }

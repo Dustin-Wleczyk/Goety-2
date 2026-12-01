@@ -142,8 +142,8 @@ public class BrewEffectInstance implements Comparable<BrewEffectInstance> {
    }
 
    private static BrewEffectInstance loadSpecifiedEffect(BrewEffect p_19546_, CompoundTag p_19547_) {
-      int i = p_19547_.getByte("Amplifier");
-      int j = p_19547_.getInt("Duration");
+      int i = p_19547_.getByteOr("Amplifier", (byte)0);
+      int j = p_19547_.getIntOr("Duration", 0);
 
       return new BrewEffectInstance(p_19546_, j, Math.max(0, i));
    }

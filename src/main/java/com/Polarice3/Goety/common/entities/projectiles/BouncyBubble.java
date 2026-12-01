@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.config.SpellConfig;
@@ -9,8 +12,6 @@ import com.Polarice3.Goety.utils.WandUtil;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -19,7 +20,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -27,7 +28,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
 public class BouncyBubble extends SpellHurtingProjectile{
     private static final EntityDataAccessor<Integer> BOUNCE_TIMES = SynchedEntityData.defineId(BouncyBubble.class, EntityDataSerializers.INT);
@@ -48,24 +48,27 @@ public class BouncyBubble extends SpellHurtingProjectile{
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(BOUNCE_TIMES, 0);
-        this.entityData.define(SIZE, 0.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(BOUNCE_TIMES, 0);
+        builder.define(SIZE, 0.0F);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putInt("BounceTimes", this.getBounceTimes());
         compound.putFloat("Size", this.getSize());
+        saveOutput.store(compound);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
-        this.setBounceTimes(compound.getInt("BounceTimes"));
-        this.setSize(compound.getFloat("Size"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
+        this.setBounceTimes(compound.getIntOr("BounceTimes", 0));
+        this.setSize(compound.getFloatOr("Size", 0.0F));
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_33134_) {
@@ -101,7 +104,7 @@ public class BouncyBubble extends SpellHurtingProjectile{
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isLoaded(this.blockPosition())){
+        if (!this.level().isLoaded(this.blockPosition())){
             this.discard();
         }
         if (this.tickCount >= 100) {
@@ -112,7 +115,7 @@ public class BouncyBubble extends SpellHurtingProjectile{
     @Override
     public void trailParticle() {
         for (int j = 0; j < 3 + random.nextInt(2); ++j) {
-            this.level.addParticle(this.isInWaterOrBubble() ? ParticleTypes.BUBBLE_COLUMN_UP : ParticleTypes.FALLING_WATER, this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0, -0.1F, 0);
+            this.level().addParticle(this.isInWater() ? ParticleTypes.BUBBLE_COLUMN_UP : ParticleTypes.FALLING_WATER, this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0, -0.1F, 0);
         }
     }
 
@@ -134,10 +137,10 @@ public class BouncyBubble extends SpellHurtingProjectile{
         double motionZ = vec3.z();
         if (raytraceresult$type == HitResult.Type.BLOCK) {
             BlockHitResult hitResult = (BlockHitResult) result;
-            BlockState blockstate = this.level.getBlockState(hitResult.getBlockPos());
-            if (!blockstate.getCollisionShape(this.level, hitResult.getBlockPos()).isEmpty()) {
+            BlockState blockstate = this.level().getBlockState(hitResult.getBlockPos());
+            if (!blockstate.getCollisionShape(this.level(), hitResult.getBlockPos()).isEmpty()) {
                 Direction face = hitResult.getDirection();
-                blockstate.onProjectileHit(this.level, blockstate, hitResult, this);
+                blockstate.onProjectileHit(this.level(), blockstate, hitResult, this);
                 if (face.getAxis() == Direction.Axis.X) {
                     motionX = -motionX;
                 } else if (face.getAxis() == Direction.Axis.Z) {
@@ -156,12 +159,12 @@ public class BouncyBubble extends SpellHurtingProjectile{
             }
         } else if (raytraceresult$type == HitResult.Type.ENTITY) {
             Entity entity = ((EntityHitResult) result).getEntity();
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 if (this.canHitEntity(entity)) {
                     if (this.getBounceTimes() >= 6) {
                         this.explode();
                     } else {
-                        if (entity.hurt(ModDamageSource.indirectDrench(this, this.getOwner() == null ? this : this.getOwner()), this.damage + this.getExtraDamage())){
+                        if (entity.hurtOrSimulate(ModDamageSource.indirectDrench(this, this.getOwner() == null ? this : this.getOwner()), this.damage + this.getExtraDamage())){
                             this.setBounceTimes(this.getBounceTimes() + 1);
                         }
                     }
@@ -175,12 +178,12 @@ public class BouncyBubble extends SpellHurtingProjectile{
             return;
         }
         this.exploding = true;
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             Entity owner = this.getOwner();
             float radius = 1.0F + this.getSize();
             int radius2 = Mth.floor(radius);
-            new SpellExplosion(this.level, this, ModDamageSource.indirectDrench(this, owner == null ? this : owner), this.getX(), this.getY(), this.getZ(), radius, this.damage + this.getExtraDamage());
-            if (this.level instanceof ServerLevel serverLevel) {
+            new SpellExplosion(this.level(), this, ModDamageSource.indirectDrench(this, owner == null ? this : owner), this.getX(), this.getY(), this.getZ(), radius, this.damage + this.getExtraDamage());
+            if (this.level() instanceof ServerLevel serverLevel) {
                 for (int i = -radius2; i < radius2; ++i) {
                     for (int j = -radius2; j < radius2; ++j) {
                         for (int k = -radius2; k < radius2; ++k) {
@@ -208,8 +211,8 @@ public class BouncyBubble extends SpellHurtingProjectile{
         return false;
     }
 
-    public boolean hurt(DamageSource source, float amount) {
-        if (this.isInvulnerableTo(source)){
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
+        if (this.isInvulnerableToBase(source)){
             return false;
         } else {
             if (this.exploding || this.isRemoved()) {
@@ -224,10 +227,5 @@ public class BouncyBubble extends SpellHurtingProjectile{
 
     protected boolean shouldBurn() {
         return false;
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

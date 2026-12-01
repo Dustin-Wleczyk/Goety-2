@@ -1,0 +1,20 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:osseous_focus",
+  "craftType": "necroturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:cursed_cage",
+    "goety:ectoplasm",
+    "#goety:shade_stone",
+    "#goety:shade_stone",
+    "#minecraft:soul_fire_base_blocks",
+    "minecraft:bone_block",
+    "goety:grave_dust"
+  ],
+  "result": {
+    "id": "goety:shade_ossuary"
+  }
+}

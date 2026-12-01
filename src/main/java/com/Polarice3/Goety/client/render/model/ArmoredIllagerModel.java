@@ -7,12 +7,12 @@ import net.minecraft.client.model.*;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.entity.state.UndeadRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.monster.AbstractIllager;
+import net.minecraft.world.entity.monster.illager.AbstractIllager;
 
-public class ArmoredIllagerModel<T extends AbstractIllager> extends HierarchicalModel<T> implements ArmedModel, HeadedModel, HierarchicalArmor {
-    private final ModelPart root;
+public class ArmoredIllagerModel extends EntityModel<ArmoredIllagerModel.State> implements ArmedModel<ArmoredIllagerModel.State>, HeadedModel, HierarchicalArmor {
     private final ModelPart illager;
     private final ModelPart body;
     private final ModelPart head;
@@ -27,7 +27,7 @@ public class ArmoredIllagerModel<T extends AbstractIllager> extends Hierarchical
     public HumanoidModel.ArmPose rightArmPose = HumanoidModel.ArmPose.EMPTY;
 
     public ArmoredIllagerModel(ModelPart root) {
-        this.root = root;
+        super(root);
         this.illager = root.getChild("illager");
         this.body = this.illager.getChild("body");
         this.head = this.body.getChild("head");
@@ -70,11 +70,15 @@ public class ArmoredIllagerModel<T extends AbstractIllager> extends Hierarchical
     }
 
     @Override
-    public void setupAnim(T entityIn, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
+        float ageInTicks = state.ageInTicks;
         this.root().getAllParts().forEach(ModelPart::resetPose);
-        this.head.yRot = netHeadYaw * ((float) Math.PI / 180F);
-        this.head.xRot = headPitch * ((float) Math.PI / 180F);
-        if (this.riding) {
+        this.head.yRot = state.yRot * ((float) Math.PI / 180F);
+        this.head.xRot = state.xRot * ((float) Math.PI / 180F);
+        if (state.isPassenger) {
             this.RightArm.xRot = (-(float) Math.PI / 5F);
             this.RightArm.yRot = 0.0F;
             this.RightArm.zRot = 0.0F;
@@ -102,12 +106,12 @@ public class ArmoredIllagerModel<T extends AbstractIllager> extends Hierarchical
             this.LeftLeg.zRot = 0.0F;
         }
 
-        AbstractIllager.IllagerArmPose abstractillager$illagerarmpose = entityIn.getArmPose();
+        AbstractIllager.IllagerArmPose abstractillager$illagerarmpose = state.armPose;
         if (abstractillager$illagerarmpose == AbstractIllager.IllagerArmPose.ATTACKING) {
-            if (entityIn.getMainHandItem().isEmpty()) {
-                AnimationUtils.animateZombieArms(this.LeftArm, this.RightArm, true, this.attackTime, ageInTicks);
+            if (state.getMainHandItemStack().isEmpty()) {
+                AnimationUtils.animateZombieArms(this.LeftArm, this.RightArm, true, state);
             } else {
-                AnimationUtils.swingWeaponDown(this.RightArm, this.LeftArm, entityIn, this.attackTime, ageInTicks);
+                AnimationUtils.swingWeaponDown(this.RightArm, this.LeftArm, state.mainArm, state.swingAnimation, ageInTicks);
             }
         } else if (abstractillager$illagerarmpose == AbstractIllager.IllagerArmPose.SPELLCASTING) {
             this.RightArm.z = 0.0F;
@@ -129,7 +133,7 @@ public class ArmoredIllagerModel<T extends AbstractIllager> extends Hierarchical
         } else if (abstractillager$illagerarmpose == AbstractIllager.IllagerArmPose.CROSSBOW_HOLD) {
             AnimationUtils.animateCrossbowHold(this.RightArm, this.LeftArm, this.head, true);
         } else if (abstractillager$illagerarmpose == AbstractIllager.IllagerArmPose.CROSSBOW_CHARGE) {
-            AnimationUtils.animateCrossbowCharge(this.RightArm, this.LeftArm, entityIn, true);
+            AnimationUtils.animateCrossbowCharge(this.RightArm, this.LeftArm, state.maxCrossbowChargeDuration, state.ticksUsingItem, true);
         } else if (abstractillager$illagerarmpose == AbstractIllager.IllagerArmPose.CELEBRATING) {
             this.RightArm.z = 0.0F;
             this.RightArm.x = -5.0F;
@@ -144,17 +148,6 @@ public class ArmoredIllagerModel<T extends AbstractIllager> extends Hierarchical
         }
     }
 
-    public void copyPropertiesTo(ArmoredIllagerModel<T> p_102873_) {
-        super.copyPropertiesTo(p_102873_);
-        p_102873_.leftArmPose = this.leftArmPose;
-        p_102873_.rightArmPose = this.rightArmPose;
-    }
-
-    @Override
-    public ModelPart root() {
-        return this.root;
-    }
-
     private ModelPart getArm(HumanoidArm p_102923_) {
         return p_102923_ == HumanoidArm.LEFT ? this.LeftArm : this.RightArm;
     }
@@ -164,7 +157,7 @@ public class ArmoredIllagerModel<T extends AbstractIllager> extends Hierarchical
     }
 
     @Override
-    public void translateToHand(HumanoidArm p_102925_, PoseStack p_102926_) {
+    public void translateToHand(State state, HumanoidArm p_102925_, PoseStack p_102926_) {
         this.illager.translateAndRotate(p_102926_);
         this.body.translateAndRotate(p_102926_);
         this.getArm(p_102925_).translateAndRotate(p_102926_);
@@ -222,5 +215,9 @@ public class ArmoredIllagerModel<T extends AbstractIllager> extends Hierarchical
 
     public Iterable<ModelPart> headPartArmors() {
         return ImmutableList.of(this.head);
+    }
+
+    public static class State extends UndeadRenderState {
+        public AbstractIllager.IllagerArmPose armPose;
     }
 }

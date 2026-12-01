@@ -1,9 +1,9 @@
 package com.Polarice3.Goety.client.gui.radial;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-public record DrawingContext(GuiGraphics guiGraphics, int width, int height, float x, float y, float z, Font fontRenderer, IDrawingHelper drawingHelper) {
+public record DrawingContext(GuiGraphicsExtractor guiGraphics, int width, int height, float x, float y, float z, Font fontRenderer, IDrawingHelper drawingHelper) {
 }
 /*
  * Copyright (c) 2015, David Quintana <gigaherz@gmail.com>

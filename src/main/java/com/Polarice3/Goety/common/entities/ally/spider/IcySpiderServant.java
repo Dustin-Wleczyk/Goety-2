@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.entities.ally.spider;
 
+import net.minecraft.core.Holder;
+import net.minecraft.server.level.ServerLevel;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.init.ModSounds;
@@ -48,22 +50,22 @@ public class IcySpiderServant extends SpiderServant{
         return ModSounds.ICY_SPIDER_DEATH.get();
     }
 
-    public boolean doHurtTarget(Entity target) {
-        if (super.doHurtTarget(target)) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity target) {
+        if (super.doHurtTarget(attackLevel, target)) {
             if (target instanceof LivingEntity livingEntity) {
                 int amp = 0;
                 int i = this.getMasterOwner() instanceof Player ? 7 : 0;
-                if (this.level.getDifficulty() == Difficulty.NORMAL) {
+                if (this.level().getDifficulty() == Difficulty.NORMAL) {
                     i = 7;
-                } else if (this.level.getDifficulty() == Difficulty.HARD) {
+                } else if (this.level().getDifficulty() == Difficulty.HARD) {
                     i = 15;
                 }
 
                 if (i > 0) {
-                    MobEffect effect = MobEffects.MOVEMENT_SLOWDOWN;
+                    Holder<MobEffect> effect = MobEffects.SLOWNESS;
                     if (CuriosFinder.hasFrostRobes(this.getMasterOwner())){
-                        if (!target.getType().is(EntityTypeTags.FREEZE_IMMUNE_ENTITY_TYPES)) {
-                            effect = GoetyEffects.FREEZING.get();
+                        if (!target.getType().builtInRegistryHolder().is(EntityTypeTags.FREEZE_IMMUNE_ENTITY_TYPES)) {
+                            effect = GoetyEffects.FREEZING;
                         } else {
                             amp += 1;
                         }

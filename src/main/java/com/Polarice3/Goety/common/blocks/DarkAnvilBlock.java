@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.item.ItemStack;
 import com.Polarice3.Goety.client.inventory.container.DarkAnvilMenu;
 import com.Polarice3.Goety.common.blocks.entities.CursedCageBlockEntity;
 import com.Polarice3.Goety.common.network.ModNetwork;
@@ -26,9 +27,9 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.pathfinder.PathComputationType;
@@ -40,7 +41,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import javax.annotation.Nullable;
 
 public class DarkAnvilBlock extends FallingBlock {
-   public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+   public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
    private static final VoxelShape BASE = Block.box(2.0D, 0.0D, 2.0D, 14.0D, 4.0D, 14.0D);
    private static final VoxelShape X_LEG1 = Block.box(3.0D, 4.0D, 4.0D, 13.0D, 5.0D, 12.0D);
    private static final VoxelShape X_LEG2 = Block.box(4.0D, 5.0D, 6.0D, 12.0D, 10.0D, 10.0D);
@@ -53,13 +54,13 @@ public class DarkAnvilBlock extends FallingBlock {
    private static final Component CONTAINER_TITLE = Component.translatable("container.repair");
 
    public DarkAnvilBlock() {
-      super(Properties.of()
+      super(ModBlocks.properties()
               .mapColor(MapColor.COLOR_BLACK)
               .requiresCorrectToolForDrops()
               .randomTicks()
               .strength(5.0F, 1200.0F)
               .sound(SoundType.ANVIL)
-              .pushReaction(PushReaction.BLOCK));
+              .pushReaction(PushReaction.IMMOVEABLE));
       this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
    }
 
@@ -72,7 +73,7 @@ public class DarkAnvilBlock extends FallingBlock {
          if (p_221001_.getBlockEntity(p_221002_.below()) instanceof CursedCageBlockEntity cageBlockEntity) {
             if (cageBlockEntity.getSouls() >= MainConfig.DarkAnvilSoulCost.get()) {
                cageBlockEntity.decreaseSouls(MainConfig.DarkAnvilSoulCost.get());
-               ModNetwork.sendToALL(new SPlayWorldSoundPacket(p_221002_, SoundEvents.FIRE_AMBIENT, 1.0F + p_221001_.random.nextFloat(), p_221001_.random.nextFloat() * 0.7F + 0.3F));
+               ModNetwork.sendToALL(new SPlayWorldSoundPacket(p_221002_, SoundEvents.FIRE_AMBIENT, 1.0F + p_221001_.getRandom().nextFloat(), p_221001_.getRandom().nextFloat() * 0.7F + 0.3F));
                DarkAnvilBlock.generateManyParticles(p_221001_, p_221002_);
                BlockState repaired = DarkAnvilBlock.repair(p_221000_);
                p_221001_.setBlock(p_221002_, repaired, 2);
@@ -85,8 +86,8 @@ public class DarkAnvilBlock extends FallingBlock {
       return this.defaultBlockState().setValue(FACING, p_48781_.getHorizontalDirection().getClockWise());
    }
 
-   public InteractionResult use(BlockState p_48804_, Level p_48805_, BlockPos p_48806_, Player p_48807_, InteractionHand p_48808_, BlockHitResult p_48809_) {
-      if (p_48805_.isClientSide) {
+   protected InteractionResult useItemOn(ItemStack heldStack, BlockState p_48804_, Level p_48805_, BlockPos p_48806_, Player p_48807_, InteractionHand p_48808_, BlockHitResult p_48809_) {
+      if (p_48805_.isClientSide()) {
          return InteractionResult.SUCCESS;
       } else {
          p_48807_.openMenu(p_48804_.getMenuProvider(p_48805_, p_48806_));
@@ -154,7 +155,7 @@ public class DarkAnvilBlock extends FallingBlock {
       p_48814_.add(FACING);
    }
 
-   public boolean isPathfindable(BlockState p_48799_, BlockGetter p_48800_, BlockPos p_48801_, PathComputationType p_48802_) {
+   public boolean isPathfindable(BlockState p_48799_, PathComputationType p_48802_) {
       return false;
    }
 
@@ -164,9 +165,9 @@ public class DarkAnvilBlock extends FallingBlock {
 
    public static void generateManyParticles(ServerLevel serverLevel, BlockPos blockPos){
       for(int k = 0; k < 20; ++k) {
-         double d9 = (double)blockPos.getX() + 0.5D + (serverLevel.random.nextDouble() - 0.5D) * 2.0D;
-         double d13 = (double)blockPos.getY() + 0.5D + (serverLevel.random.nextDouble() - 0.5D) * 2.0D;
-         double d19 = (double)blockPos.getZ() + 0.5D + (serverLevel.random.nextDouble() - 0.5D) * 2.0D;
+         double d9 = (double)blockPos.getX() + 0.5D + (serverLevel.getRandom().nextDouble() - 0.5D) * 2.0D;
+         double d13 = (double)blockPos.getY() + 0.5D + (serverLevel.getRandom().nextDouble() - 0.5D) * 2.0D;
+         double d19 = (double)blockPos.getZ() + 0.5D + (serverLevel.getRandom().nextDouble() - 0.5D) * 2.0D;
          serverLevel.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, d9, d13, d19, 1, 0.0D, 0.0D, 0.0D, 0);
       }
    }

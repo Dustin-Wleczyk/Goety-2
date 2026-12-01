@@ -19,9 +19,7 @@ public class LichCommand {
     private static final SimpleCommandExceptionType ERROR_ALREADY_NOT_LICH = new SimpleCommandExceptionType(Component.translatable("commands.lich.delich.failed"));
 
     public static void register(CommandDispatcher<CommandSourceStack> pDispatcher) {
-        pDispatcher.register(Commands.literal("lichdom").requires((p_198442_0_) -> {
-            return p_198442_0_.hasPermission(2);
-        }).then(Commands.literal("grant").then(Commands.argument("targets", EntityArgument.players()).executes((p_198445_0_) -> {
+        pDispatcher.register(Commands.literal("lichdom").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).then(Commands.literal("grant").then(Commands.argument("targets", EntityArgument.players()).executes((p_198445_0_) -> {
             return grantLichdom(p_198445_0_.getSource(), EntityArgument.getPlayers(p_198445_0_, "targets"));
         }))).then(Commands.literal("revoke").then(Commands.argument("targets", EntityArgument.players()).executes((p_198445_0_) -> {
             return revokeLichdom(p_198445_0_.getSource(), EntityArgument.getPlayers(p_198445_0_, "targets"));

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "asa",
+    "ses",
+    "asa"
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "a": "#c:gems/amethyst",
+    "s": "#c:dusts/redstone"
+  },
+  "result": {
+    "id": "goety:sensing_focus"
+  }
+}

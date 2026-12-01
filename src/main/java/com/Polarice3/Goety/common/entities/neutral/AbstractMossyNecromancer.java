@@ -98,50 +98,50 @@ public class AbstractMossyNecromancer extends AbstractNecromancer{
         } else {
             for (int i = -this.getNecroLevel(); i <= this.getNecroLevel(); i++) {
                 Vec3 vector3d = this.getViewVector(1.0F);
-                PoisonBolt soulBolt = new PoisonBolt(this, vector3d.x + (i / 10.0F), vector3d.y, vector3d.z + (i / 10.0F), this.level);
+                PoisonBolt soulBolt = new PoisonBolt(this, vector3d.x + (i / 10.0F), vector3d.y, vector3d.z + (i / 10.0F), this.level());
                 soulBolt.setPos(this.getX() + vector3d.x / 2, this.getEyeY() - 0.2, this.getZ() + vector3d.z / 2);
-                if (this.level.addFreshEntity(soulBolt)) {
+                if (this.level().addFreshEntity(soulBolt)) {
                     SoundUtil.playSoulBolt(this);
-                    this.swing(InteractionHand.MAIN_HAND);
+                    this.swing(InteractionHand.MAIN_HAND, this.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation());
                 }
             }
         }
     }
 
     public Summoned getDefaultSummon(){
-        return new JungleZombieServant(ModEntityType.JUNGLE_ZOMBIE_SERVANT.get(), this.level);
+        return new JungleZombieServant(ModEntityType.JUNGLE_ZOMBIE_SERVANT.get(), this.level());
     }
 
     public Summoned getSummon(){
         Summoned summoned = getDefaultSummon();
-        if (this.getSummonList().stream().anyMatch(entityType -> entityType.is(ModTags.EntityTypes.ZOMBIE_SERVANTS))) {
-            if (this.level.random.nextBoolean()) {
-                summoned = new JungleZombieServant(ModEntityType.JUNGLE_ZOMBIE_SERVANT.get(), this.level);
+        if (this.getSummonList().stream().anyMatch(entityType -> entityType.builtInRegistryHolder().is(ModTags.EntityTypes.ZOMBIE_SERVANTS))) {
+            if (this.level().getRandom().nextBoolean()) {
+                summoned = new JungleZombieServant(ModEntityType.JUNGLE_ZOMBIE_SERVANT.get(), this.level());
             }
         }
-        if (this.getSummonList().stream().anyMatch(entityType -> entityType.is(ModTags.EntityTypes.SKELETON_SERVANTS))) {
-            if (this.level.random.nextBoolean()) {
-                summoned = new MossySkeletonServant(ModEntityType.MOSSY_SKELETON_SERVANT.get(), this.level);
+        if (this.getSummonList().stream().anyMatch(entityType -> entityType.builtInRegistryHolder().is(ModTags.EntityTypes.SKELETON_SERVANTS))) {
+            if (this.level().getRandom().nextBoolean()) {
+                summoned = new MossySkeletonServant(ModEntityType.MOSSY_SKELETON_SERVANT.get(), this.level());
             }
         }
         if (this.getSummonList().contains(ModEntityType.WRAITH_SERVANT.get())) {
-            if (this.level.random.nextFloat() <= 0.05F) {
-                summoned = new MuckWraithServant(ModEntityType.MUCK_WRAITH_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextFloat() <= 0.05F) {
+                summoned = new MuckWraithServant(ModEntityType.MUCK_WRAITH_SERVANT.get(), this.level());
             }
         }
         if (this.getSummonList().contains(ModEntityType.REAPER_SERVANT.get())) {
-            if (this.level.random.nextFloat() <= 0.05F) {
-                summoned = new ReaperServant(ModEntityType.REAPER_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextFloat() <= 0.05F) {
+                summoned = new ReaperServant(ModEntityType.REAPER_SERVANT.get(), this.level());
             }
         }
         if (this.getSummonList().contains(ModEntityType.VANGUARD_SERVANT.get())){
-            if (this.level.random.nextFloat() <= 0.15F) {
-                summoned = new VanguardServant(ModEntityType.VANGUARD_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextFloat() <= 0.15F) {
+                summoned = new VanguardServant(ModEntityType.VANGUARD_SERVANT.get(), this.level());
             }
         }
         if (this.getSummonList().contains(ModEntityType.BLACKGUARD_SERVANT.get())) {
-            if (this.level.random.nextFloat() <= 0.05F) {
-                summoned = new BlackguardServant(ModEntityType.BLACKGUARD_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextFloat() <= 0.05F) {
+                summoned = new BlackguardServant(ModEntityType.BLACKGUARD_SERVANT.get(), this.level());
             }
         }
         return summoned;
@@ -149,7 +149,7 @@ public class AbstractMossyNecromancer extends AbstractNecromancer{
 
     @Override
     public boolean summonVariants() {
-        return this.level.isWaterAt(this.blockPosition());
+        return this.level().isWaterAt(this.blockPosition());
     }
 
     public void spellCastParticles(){
@@ -168,24 +168,24 @@ public class AbstractMossyNecromancer extends AbstractNecromancer{
 
         public boolean canUse() {
             Predicate<Entity> predicate = entity -> entity.isAlive() && entity instanceof IOwned owned && owned.getTrueOwner() == AbstractMossyNecromancer.this;
-            int i = AbstractMossyNecromancer.this.level.getEntitiesOfClass(LivingEntity.class, AbstractMossyNecromancer.this.getBoundingBox().inflate(64.0D, 16.0D, 64.0D)
+            int i = AbstractMossyNecromancer.this.level().getEntitiesOfClass(LivingEntity.class, AbstractMossyNecromancer.this.getBoundingBox().inflate(64.0D, 16.0D, 64.0D)
                     , predicate).size();
             return super.canUse() && i < 6;
         }
 
         protected void castSpell(){
-            if (AbstractMossyNecromancer.this.level instanceof ServerLevel serverLevel) {
+            if (AbstractMossyNecromancer.this.level() instanceof ServerLevel serverLevel) {
                 for (int i1 = 0; i1 < 2; ++i1) {
                     Summoned summonedentity = AbstractMossyNecromancer.this.getSummon();
                     BlockPos blockPos = BlockFinder.SummonRadius(AbstractMossyNecromancer.this.blockPosition(), summonedentity, serverLevel);
                     summonedentity.setTrueOwner(AbstractMossyNecromancer.this);
-                    summonedentity.moveTo(blockPos, 0.0F, 0.0F);
+                    summonedentity.snapTo(blockPos, 0.0F, 0.0F);
                     MobUtil.moveDownToGround(summonedentity);
                     if (MobsConfig.NecromancerSummonsLife.get()) {
                         summonedentity.setLimitedLife(MobUtil.getSummonLifespan(serverLevel));
                     }
                     summonedentity.setPersistenceRequired();
-                    summonedentity.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(AbstractMossyNecromancer.this.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+                    summonedentity.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(AbstractMossyNecromancer.this.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
                     if (serverLevel.addFreshEntity(summonedentity)){
                         SoundUtil.playNecromancerSummon(summonedentity);
                         ServerParticleUtil.summonUndeadParticles(serverLevel, summonedentity, new ColorUtil(0x403b14), 0x403b14, 0x5b4e1d);

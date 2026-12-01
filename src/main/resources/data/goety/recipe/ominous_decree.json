@@ -1,0 +1,22 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:order_focus",
+  "craftType": "magic",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:wall_shrine",
+    "goety:magic_emerald",
+    "goety:wall_shrine",
+    "goety:magic_emerald",
+    "goety:wall_shrine",
+    "goety:magic_emerald",
+    "goety:wall_shrine",
+    "goety:magic_emerald"
+  ],
+  "result": {
+    "id": "goety:ominous_decree",
+    "count": 4
+  }
+}

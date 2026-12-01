@@ -1,15 +1,16 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 
-public class VerticalCircleExplodeParticle extends TextureSheetParticle {
+public class VerticalCircleExplodeParticle extends SingleQuadParticle {
    private int speed;
    private final SpriteSet sprites;
 
    protected VerticalCircleExplodeParticle(ClientLevel level, double x, double y, double z, float red, float green, float blue, SpriteSet spriteSet) {
-      super(level, x, y, z, 0.0D, 0.0D, 0.0D);
+      super(level, x, y, z, 0.0D, 0.0D, 0.0D, spriteSet.first());
       this.quadSize = 10.0F;
       this.lifetime = 30;
       this.gravity = 0.0F;
@@ -27,8 +28,8 @@ public class VerticalCircleExplodeParticle extends TextureSheetParticle {
       return this.quadSize;
    }
 
-   public int getLightColor(float p_106921_) {
-      return LightTexture.FULL_BRIGHT;
+   public int getLightCoords(float p_106921_) {
+      return LightCoordsUtil.FULL_BRIGHT;
    }
 
    public void tick() {
@@ -43,13 +44,13 @@ public class VerticalCircleExplodeParticle extends TextureSheetParticle {
       }
    }
 
-   public ParticleRenderType getRenderType() {
-      return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+   protected Layer getLayer() {
+      return Layer.TRANSLUCENT;
    }
 
    @Override
-   public boolean shouldCull() {
-      return false;
+   public ParticleRenderType getGroup() {
+      return GoetyParticleGroups.UNCULLED_QUADS;
    }
 
    public static class Provider implements ParticleProvider<VerticalCircleExplodeParticleOption> {
@@ -59,7 +60,7 @@ public class VerticalCircleExplodeParticle extends TextureSheetParticle {
          this.sprite = p_234008_;
       }
 
-      public Particle createParticle(VerticalCircleExplodeParticleOption p_234019_, ClientLevel p_234020_, double p_234021_, double p_234022_, double p_234023_, double p_234024_, double p_234025_, double p_234026_) {
+      public Particle createParticle(VerticalCircleExplodeParticleOption p_234019_, ClientLevel p_234020_, double p_234021_, double p_234022_, double p_234023_, double p_234024_, double p_234025_, double p_234026_, RandomSource providerRandom) {
          VerticalCircleExplodeParticle shockwaveParticle = new VerticalCircleExplodeParticle(p_234020_, p_234021_, p_234022_, p_234023_, p_234019_.getRed(), p_234019_.getGreen(), p_234019_.getBlue(), sprite);
          shockwaveParticle.speed = p_234019_.getSpeed();
          shockwaveParticle.quadSize = p_234019_.getSize();

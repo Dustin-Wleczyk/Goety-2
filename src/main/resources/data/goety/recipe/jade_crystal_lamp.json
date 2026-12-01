@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "JGJ",
+    "FSF"
+  ],
+  "key": {
+    "G": "minecraft:glowstone",
+    "S": "goety:snowy_pine_pillar",
+    "F": "goety:pine_fence",
+    "J": "goety:jade"
+  },
+  "result": {
+    "id": "goety:jade_crystal_lamp",
+    "count": 1
+  }
+}

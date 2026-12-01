@@ -1,0 +1,39 @@
+{
+  "parent": "goety:goety/root",
+  "display": {
+    "icon": {
+      "id": "goety:highrock_bricks"
+    },
+    "title": {
+      "translate": "advancements.goety.find_ominous_blacksmith.title"
+    },
+    "description": {
+      "translate": "advancements.goety.find_ominous_blacksmith.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "structure": {
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "structures": "goety:ominous_blacksmith"
+            }
+          }
+        }
+      },
+      "trigger": "minecraft:location"
+    }
+  },
+  "requirements": [
+    [
+      "structure"
+    ]
+  ]
+}

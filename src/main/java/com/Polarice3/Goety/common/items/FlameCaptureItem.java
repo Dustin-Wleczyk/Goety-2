@@ -4,12 +4,14 @@ import com.Polarice3.Goety.common.blocks.ModBlocks;
 import com.Polarice3.Goety.common.blocks.entities.CursedCageBlockEntity;
 import com.Polarice3.Goety.config.ItemConfig;
 import com.Polarice3.Goety.init.ModSounds;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -22,20 +24,17 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
-import java.util.List;
-import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * Code based off @stal111
  */
 public class FlameCaptureItem extends Item {
 
-    public FlameCaptureItem() {
-        super(new Properties().stacksTo(1));
+    public FlameCaptureItem(Properties properties) {
+        super(properties.stacksTo(1));
     }
 
     @Nonnull
@@ -46,27 +45,28 @@ public class FlameCaptureItem extends Item {
         Level level = context.getLevel();
         Player player = context.getPlayer();
 
-        if (this.getEntity(stack, level) != null) {
+        EntityType<?> captured = getEntityType(stack);
+        if (captured != null) {
             if (level.getBlockState(pos).getBlock() == ModBlocks.CURSED_CAGE_BLOCK.get()){
                 BlockEntity blockEntity = level.getBlockEntity(pos);
                 if (blockEntity instanceof CursedCageBlockEntity cursedCageBlock){
                     if (!cursedCageBlock.getItem().isEmpty()){
                         return InteractionResult.PASS;
                     } else {
-                        if (!level.isClientSide) {
+                        if (!level.isClientSide()) {
                             level.setBlockAndUpdate(pos, Blocks.SPAWNER.defaultBlockState());
                             BlockEntity blockentity = level.getBlockEntity(pos);
                             if (blockentity instanceof SpawnerBlockEntity) {
-                                ((SpawnerBlockEntity) blockentity).getSpawner().setEntityId(this.getEntity(stack, level).getType(), level, level.random, pos);
+                                ((SpawnerBlockEntity) blockentity).getSpawner().setEntityId(captured, level, level.getRandom(), pos);
                             }
                         }
-                        this.clearEntity(stack);
+                        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.remove("mob"));
                         if (player != null) {
                             player.playSound(ModSounds.FLAME_CAPTURE_RELEASE.get());
                         }
                         stack.shrink(1);
 
-                        return InteractionResult.sidedSuccess(level.isClientSide());
+                        return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
                     }
                 }
             }
@@ -76,7 +76,7 @@ public class FlameCaptureItem extends Item {
                     if (!level.isClientSide()) {
                         BlockEntity blockentity = level.getBlockEntity(pos);
                         if (blockentity instanceof SpawnerBlockEntity spawnerBlockEntity) {
-                            Entity entity = spawnerBlockEntity.getSpawner().getOrCreateDisplayEntity(level, level.getRandom(), blockentity.getBlockPos());
+                            Entity entity = spawnerBlockEntity.getSpawner().getOrCreateDisplayEntity(level, blockentity.getBlockPos());
                             if (entity != null) {
                                 this.setEntity(entity, stack);
                                 level.destroyBlock(pos, false);
@@ -86,7 +86,7 @@ public class FlameCaptureItem extends Item {
                     if (player != null) {
                         player.playSound(ModSounds.FLAME_CAPTURE_CATCH.get());
                     }
-                    return InteractionResult.sidedSuccess(level.isClientSide());
+                    return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
                 }
             }
         }
@@ -95,63 +95,34 @@ public class FlameCaptureItem extends Item {
     }
 
     @Override
-    public void appendHoverText(@Nonnull ItemStack stack, @Nullable Level level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
-        if (ItemConfig.FireSpawnCage.get()) {
-            if (level != null && this.getEntity(stack, level) != null) {
-                Entity entity = this.getEntity(stack, level);
-
-                if (entity == null) {
-                    return;
-                }
-
-                MutableComponent textComponent = Component.translatable("tooltip.goety.entity")
-                        .append(": ")
-                        .append(Component.literal(Objects.requireNonNull(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType())).toString()))
-                        .withStyle(ChatFormatting.GREEN);
-
-                tooltip.add(textComponent);
-            }
-        } else {
-            MutableComponent textComponent = Component.translatable("tooltip.goety.disabled")
-                    .withStyle(ChatFormatting.DARK_RED);
-
-            tooltip.add(textComponent);
+    public void appendHoverText(@Nonnull ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, @Nonnull TooltipFlag flag) {
+        if (!ItemConfig.FireSpawnCage.get()) {
+            tooltip.accept(Component.translatable("tooltip.goety.disabled").withStyle(ChatFormatting.DARK_RED));
+            return;
+        }
+        EntityType<?> captured = getEntityType(stack);
+        if (captured != null) {
+            Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(captured);
+            tooltip.accept(Component.translatable("tooltip.goety.entity")
+                    .append(": ")
+                    .append(Component.literal(id.toString()))
+                    .withStyle(ChatFormatting.GREEN));
         }
     }
 
-    public static boolean hasEntity(ItemStack itemStack){
-        return itemStack.getTag() != null;
+    public static boolean hasEntity(ItemStack stack) {
+        return getEntityType(stack) != null;
     }
 
     private void setEntity(Entity entity, ItemStack stack) {
-        CompoundTag entityTag = stack.getOrCreateTag();
-        ResourceLocation name = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
-
-        if (name == null) {
-            return;
-        }
-
-        entityTag.putString("mob", name.toString());
+        Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.store("mob", Identifier.CODEC, id));
     }
 
-    private Entity getEntity(ItemStack stack, Level level) {
-        CompoundTag itemTag = stack.getTag();
-
-        if (itemTag == null) {
-            return null;
-        }
-
-        EntityType<?> entityType = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation(itemTag.getString("mob")));
-
-        if (entityType == null) {
-            return null;
-        }
-
-        return entityType.create(level);
+    private static EntityType<?> getEntityType(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag()
+                .read("mob", Identifier.CODEC)
+                .flatMap(BuiltInRegistries.ENTITY_TYPE::getOptional)
+                .orElse(null);
     }
-
-    private void clearEntity(ItemStack stack) {
-        stack.setTag(null);
-    }
-
 }

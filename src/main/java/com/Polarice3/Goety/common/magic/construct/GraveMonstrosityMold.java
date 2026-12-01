@@ -13,7 +13,7 @@ import com.Polarice3.Goety.config.SpellConfig;
 import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.SEHelper;
 import com.google.common.collect.ImmutableList;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -21,7 +21,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -553,17 +553,17 @@ public class GraveMonstrosityMold implements IMold {
 
     @Override
     public boolean spawnServant(Player player, ItemStack stack, Level level, BlockPos blockPos){
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             if (level.getBlockState(blockPos).is(ModBlocks.MONSTROUS_CORE.get())) {
                 if (SEHelper.getSoulsAmount(player, MobsConfig.MonstrositySoulCost.get())) {
                     if (checkBlocks(level, blockPos)) {
                         if (SEHelper.hasResearch(player, ResearchList.WARRED) && SEHelper.hasResearch(player, ResearchList.TERMINUS)) {
                             if (conditionsMet(level, player)) {
-                                GraveMonstrosity monstrosity = ModEntityType.GRAVE_MONSTROSITY.get().create(level);
+                                GraveMonstrosity monstrosity = ModEntityType.GRAVE_MONSTROSITY.get().create(level, EntitySpawnReason.MOB_SUMMONED);
                                 if (monstrosity != null) {
                                     monstrosity.setTrueOwner(player);
-                                    monstrosity.finalizeSpawn((ServerLevelAccessor) level, level.getCurrentDifficultyAt(monstrosity.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
-                                    monstrosity.moveTo((double) blockPos.getX() + 0.5D, (double) blockPos.getY() + 0.05D, (double) blockPos.getZ() + 0.5D, 0.0F, 0.0F);
+                                    monstrosity.finalizeSpawn((ServerLevelAccessor) level, ((ServerLevelAccessor) level).getCurrentDifficultyAt(monstrosity.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
+                                    monstrosity.snapTo((double) blockPos.getX() + 0.5D, (double) blockPos.getY() + 0.05D, (double) blockPos.getZ() + 0.5D, 0.0F, 0.0F);
                                     if (level.addFreshEntity(monstrosity)) {
                                         if (level instanceof ServerLevel serverLevel) {
                                             serverLevel.sendParticles(ModParticleTypes.MAGIC_RUNES.get(), monstrosity.getX(), monstrosity.getY() + 1.0F, monstrosity.getZ(), 0, 0.24F, 0.0F, 1.0F, 1.0);
@@ -578,16 +578,16 @@ public class GraveMonstrosityMold implements IMold {
                                     }
                                 }
                             } else {
-                                player.displayClientMessage(Component.translatable("info.goety.summon.limit"), true);
+                                player.sendOverlayMessage(Component.translatable("info.goety.summon.limit"));
                             }
                         } else {
-                            player.displayClientMessage(Component.translatable("info.goety.research.fail"), true);
+                            player.sendOverlayMessage(Component.translatable("info.goety.research.fail"));
                         }
                     } else {
-                        player.displayClientMessage(Component.translatable("info.goety.block.fail"), true);
+                        player.sendOverlayMessage(Component.translatable("info.goety.block.fail"));
                     }
                 } else {
-                    player.displayClientMessage(Component.translatable("info.goety.soul.cost.fail", MobsConfig.MonstrositySoulCost.get()), true);
+                    player.sendOverlayMessage(Component.translatable("info.goety.soul.cost.fail", MobsConfig.MonstrositySoulCost.get()));
                 }
             }
         }
@@ -595,7 +595,7 @@ public class GraveMonstrosityMold implements IMold {
     }
 
     public static void removeBlocks(Level level, BlockPos blockPos){
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             for (BlockPos blockPos1 : SKULL_PILE_LOCATIONS) {
                 BlockPos blockPos2 = blockPos.offset(blockPos1);
                 if (level.getBlockState(blockPos2).is(ModBlocks.SKULL_PILE.get())) {

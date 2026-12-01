@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sfs",
+    "fef",
+    "sfs"
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "f": "minecraft:paper",
+    "s": "minecraft:snowball"
+  },
+  "result": {
+    "id": "goety:frost_breath_focus",
+    "count": 1
+  }
+}

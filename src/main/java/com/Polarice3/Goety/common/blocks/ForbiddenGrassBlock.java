@@ -1,6 +1,9 @@
 package com.Polarice3.Goety.common.blocks;
 
 import com.Polarice3.Goety.common.blocks.entities.ForbiddenGrassBlockEntity;
+import com.Polarice3.Goety.Goety;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -14,15 +17,15 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.lighting.BlockLightEngine;
+import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.level.material.MapColor;
-import net.minecraftforge.common.ForgeMod;
+import net.neoforged.neoforge.common.NeoForgeMod;
 
 import javax.annotation.Nullable;
 
-public class ForbiddenGrassBlock extends SnowyDirtBlock implements EntityBlock {
+public class ForbiddenGrassBlock extends GrassBlock implements EntityBlock {
     public ForbiddenGrassBlock() {
-        super(Properties.of()
+        super(Properties.of().setId(ResourceKey.create(Registries.BLOCK, Goety.location("forbidden_grass")))
                 .mapColor(MapColor.COLOR_PURPLE)
                 .randomTicks()
                 .strength(0.6F)
@@ -34,11 +37,11 @@ public class ForbiddenGrassBlock extends SnowyDirtBlock implements EntityBlock {
         BlockState blockstate = pLevelReader.getBlockState(blockpos);
         if (blockstate.is(Blocks.SNOW) && blockstate.getValue(SnowLayerBlock.LAYERS) == 1) {
             return true;
-        } else if (blockstate.getFluidState().getAmount() == 8 && blockstate.getFluidState().getType().getFluidType() != ForgeMod.WATER_TYPE.get()) {
+        } else if (blockstate.getFluidState().getAmount() == 8 && blockstate.getFluidState().getType().getFluidType() != NeoForgeMod.WATER_TYPE.value()) {
             return false;
         } else {
-            int i = BlockLightEngine.getLightBlockInto(pLevelReader, pState, pPos, blockstate, blockpos, Direction.UP, blockstate.getLightBlock(pLevelReader, blockpos));
-            return i < pLevelReader.getMaxLightLevel();
+            int i = LightEngine.getLightDampeningInto(pState, blockstate, Direction.UP, blockstate.getLightDampening());
+            return i < LightEngine.MAX_LEVEL;
         }
     }
 

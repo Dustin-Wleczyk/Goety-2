@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:fire_breath_focus",
+  "craftType": "expert_nether",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:lava_bucket",
+    "minecraft:magma_block",
+    "#c:rods/blaze",
+    "goety:updraft_focus"
+  ],
+  "result": {
+    "id": "goety:flame_strike_focus"
+  }
+}

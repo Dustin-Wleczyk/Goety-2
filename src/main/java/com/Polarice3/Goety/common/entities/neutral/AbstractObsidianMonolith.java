@@ -1,5 +1,14 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import net.minecraft.world.entity.SpawnPlacementType;
+
+import com.Polarice3.Goety.utils.WorldRules;
+import net.neoforged.neoforge.event.EventHooks;
+import com.Polarice3.Goety.common.enchantments.ModEnchantments;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IHeretic;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.client.particles.*;
@@ -29,7 +38,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.util.random.WeightedRandomList;
+import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -38,11 +47,11 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
-import net.minecraft.world.entity.monster.ZombifiedPiglin;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
 import net.minecraft.world.entity.monster.warden.AngerLevel;
 import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.biome.MobSpawnSettings;
@@ -50,7 +59,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.ForgeEventFactory;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
@@ -91,16 +99,17 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_PROGRESS, 0.0F);
-        this.entityData.define(DATA_LEVEL, 0);
-        this.entityData.define(DATA_LEVELING, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_PROGRESS, 0.0F);
+        builder.define(DATA_LEVEL, 0);
+        builder.define(DATA_LEVELING, 0);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag p_31485_) {
-        super.addAdditionalSaveData(p_31485_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_31485_ = new CompoundTag();
         p_31485_.putBoolean("ShouldSpawnHeretics", this.shouldSpawnHeretics);
         p_31485_.putFloat("SpreaderProgress", this.getSpreaderProgress());
         p_31485_.putInt("StartUp", this.getStartUp());
@@ -109,36 +118,38 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
         p_31485_.putInt("SpawnMiniBossCool", this.spawnMiniBossCool);
         p_31485_.putDouble("CloudHeight", this.cloudHeight);
         if (this.heresiarchUUID != null) {
-            p_31485_.putUUID("HeresiarchUUID", this.heresiarchUUID);
+            p_31485_.store("HeresiarchUUID", UUIDUtil.CODEC, this.heresiarchUUID);
         }
+        saveOutput.store(p_31485_);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag p_31474_) {
-        super.readAdditionalSaveData(p_31474_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_31474_ = EntitySaveData.read(saveInput);
         if (p_31474_.contains("ShouldSpawnHeretics")) {
-            this.shouldSpawnHeretics = p_31474_.getBoolean("ShouldSpawnHeretics");
+            this.shouldSpawnHeretics = p_31474_.getBooleanOr("ShouldSpawnHeretics", false);
         }
         if (p_31474_.contains("SpreaderProgress")) {
-            this.setSpreaderProgress(p_31474_.getFloat("SpreaderProgress"));
+            this.setSpreaderProgress(p_31474_.getFloatOr("SpreaderProgress", 0.0F));
         }
         if (p_31474_.contains("StartUp")) {
-            this.setStartUp(p_31474_.getInt("StartUp"));
+            this.setStartUp(p_31474_.getIntOr("StartUp", 0));
         }
         if (p_31474_.contains("SpreaderLevel")) {
-            this.setSpreaderLevel(p_31474_.getInt("SpreaderLevel"));
+            this.setSpreaderLevel(p_31474_.getIntOr("SpreaderLevel", 0));
         }
         if (p_31474_.contains("SpreaderLeveling")) {
-            this.setSpreaderLeveling(p_31474_.getInt("SpreaderLeveling"));
+            this.setSpreaderLeveling(p_31474_.getIntOr("SpreaderLeveling", 0));
         }
         if (p_31474_.contains("SpawnMiniBossCool")) {
-            this.spawnMiniBossCool = p_31474_.getInt("SpawnMiniBossCool");
+            this.spawnMiniBossCool = p_31474_.getIntOr("SpawnMiniBossCool", 0);
         }
         if (p_31474_.contains("CloudHeight")) {
-            this.cloudHeight = p_31474_.getDouble("CloudHeight");
+            this.cloudHeight = p_31474_.getDoubleOr("CloudHeight", 0.0D);
         }
-        if (p_31474_.hasUUID("HeresiarchUUID")) {
-            this.heresiarchUUID = p_31474_.getUUID("HeresiarchUUID");
+        if (p_31474_.read("HeresiarchUUID", UUIDUtil.CODEC).isPresent()) {
+            this.heresiarchUUID = p_31474_.read("HeresiarchUUID", UUIDUtil.CODEC).orElseThrow();
         }
     }
 
@@ -204,16 +215,16 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
         }
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         int particles = 5;
         int efficiency = 0;
         boolean damage = false;
-        if (!this.level.isClientSide && !this.isEmerging()) {
+        if (!this.level().isClientSide() && !this.isEmerging()) {
             if (pSource.is(DamageTypeTags.IS_EXPLOSION) || pSource.is(DamageTypeTags.IS_FIRE)){
                 return false;
             }
             if (this.empowered > 0 && !pSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)){
-                this.level.broadcastEntityEvent(this, (byte) 6);
+                this.level().broadcastEntityEvent(this, (byte) 6);
                 this.playSound(SoundEvents.LAVA_EXTINGUISH, 1.0F, 0.5F);
                 if (pSource.is(DamageTypes.IN_WALL)){
                     if (this.destroyBlocksTick <= 0) {
@@ -231,7 +242,7 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
                 if (pSource.getDirectEntity() instanceof LivingEntity living) {
                     if (living.getMainHandItem().isCorrectToolForDrops(this.getState())){
                         damage = true;
-                        efficiency += EnchantmentHelper.getBlockEfficiency(living);
+                        efficiency += ModEnchantments.level(living.getMainHandItem(), Enchantments.EFFICIENCY);
                     }
                 }
             }
@@ -239,29 +250,29 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
                 pAmount *= 2.0F + (efficiency / 2.0F);
                 particles = 20;
             }
-            if (this.level instanceof ServerLevel serverLevel){
+            if (this.level() instanceof ServerLevel serverLevel){
                 for(int i = 0; i < particles; ++i) {
                     ServerParticleUtil.addParticlesAroundSelf(serverLevel, this.getParticles(), this);
                 }
             }
         }
-        return super.hurt(pSource, pAmount);
+        return super.hurtServer(damageLevel, pSource, pAmount);
     }
 
     public void silentDie(DamageSource cause){
         super.die(cause);
-        if (this.level instanceof ServerLevel serverLevel){
+        if (this.level() instanceof ServerLevel serverLevel){
             serverLevel.sendParticles(new PortalShockwaveParticleOption(), this.getX(), this.getY(), this.getZ(), 0, 0, 0, 0, 0);
             ServerParticleUtil.blockBreakParticles(this.getParticles(), BlockPos.containing(this.position()), this.getState(), serverLevel);
             ServerParticleUtil.blockBreakParticles(this.getParticles(), BlockPos.containing(this.position()).above(), this.getState(), serverLevel);
             ServerParticleUtil.blockBreakParticles(this.getParticles(), BlockPos.containing(this.position()).above().above(), Blocks.CRYING_OBSIDIAN.defaultBlockState(), serverLevel);
-            new SpellExplosion(this.level, null, this.damageSources().magic(), this.blockPosition(), 16, 5.0F){
+            new SpellExplosion(this.level(), null, this.damageSources().magic(), this.blockPosition(), 16, 5.0F){
                 @Override
                 public void explodeHurt(Entity target, DamageSource damageSource, double x, double y, double z, double seen, float actualDamage) {
                     if (target instanceof IOwned owned && target instanceof LivingEntity living){
                         if (owned.getTrueOwner() == AbstractObsidianMonolith.this.getTrueOwner() || owned.getTrueOwner() == AbstractObsidianMonolith.this){
                             if (!(owned instanceof AbstractObsidianMonolith)) {
-                                if (living.hurt(living.damageSources().magic(), AbstractObsidianMonolith.this.level.random.nextInt(10) + 5.0F)){
+                                if (living.hurtOrSimulate(living.damageSources().magic(), AbstractObsidianMonolith.this.level().getRandom().nextInt(10) + 5.0F)){
                                     AbstractObsidianMonolith.this.launch(living, AbstractObsidianMonolith.this);
                                 }
                             }
@@ -295,16 +306,16 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
     }
 
     public void die(DamageSource cause) {
-        this.playSound(SoundEvents.RESPAWN_ANCHOR_DEPLETE.get(), 5.0F, 0.5F);
+        this.playSound(SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), 5.0F, 0.5F);
         this.playSound(SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, 5.0F, (this.random.nextFloat() - this.random.nextFloat()) * 0.2F + 1.0F);
         this.silentDie(cause);
     }
 
-    protected void dropAllDeathLoot(DamageSource p_21192_) {
+    protected void dropAllDeathLoot(ServerLevel lootLevel, DamageSource p_21192_) {
         if (ModDamageSource.physicalAttacks(p_21192_)) {
             if (p_21192_.getDirectEntity() instanceof LivingEntity living) {
                 if (living.getMainHandItem().isCorrectToolForDrops(this.getState())){
-                    super.dropAllDeathLoot(p_21192_);
+                    super.dropAllDeathLoot(lootLevel, p_21192_);
                 }
             }
         }
@@ -349,7 +360,7 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
     }
 
     public boolean isCurrentlyGlowing() {
-        return (!this.level.isClientSide() && !this.isEmerging() && this.getTrueOwner() != null) || super.isCurrentlyGlowing();
+        return (!this.level().isClientSide() && !this.isEmerging() && this.getTrueOwner() != null) || super.isCurrentlyGlowing();
     }
 
     @Override
@@ -369,15 +380,15 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
     public void aiStep() {
         super.aiStep();
         if (!this.isEmerging()){
-            if (this.level.isClientSide) {
+            if (this.level().isClientSide()) {
                 for(int i = 0; i < 2; ++i) {
-                    this.level.addParticle(ParticleTypes.PORTAL, this.getRandomX(0.5D), this.getRandomY() - 0.25D, this.getRandomZ(0.5D), (this.random.nextDouble() - 0.5D) * 2.0D, -this.random.nextDouble(), (this.random.nextDouble() - 0.5D) * 2.0D);
+                    this.level().addParticle(ParticleTypes.PORTAL, this.getRandomX(0.5D), this.getRandomY() - 0.25D, this.getRandomZ(0.5D), (this.random.nextDouble() - 0.5D) * 2.0D, -this.random.nextDouble(), (this.random.nextDouble() - 0.5D) * 2.0D);
                 }
                 if (this.getCrackiness() != Crackiness.NONE) {
-                    if (this.level.random.nextInt(5) == 0) {
+                    if (this.level().getRandom().nextInt(5) == 0) {
                         int j = this.getCrackiness() == Crackiness.LOW ? 1 : this.getCrackiness() == Crackiness.MEDIUM ? 3 : 5;
                         for(int i = 0; i < j; ++i) {
-                            this.level.addParticle(ParticleTypes.DRIPPING_OBSIDIAN_TEAR, this.getRandomX(0.5D), this.getRandomY() - 0.25D, this.getRandomZ(0.5D), (this.random.nextDouble() - 0.5D) * 2.0D, -this.random.nextDouble(), (this.random.nextDouble() - 0.5D) * 2.0D);
+                            this.level().addParticle(ParticleTypes.DRIPPING_OBSIDIAN_TEAR, this.getRandomX(0.5D), this.getRandomY() - 0.25D, this.getRandomZ(0.5D), (this.random.nextDouble() - 0.5D) * 2.0D, -this.random.nextDouble(), (this.random.nextDouble() - 0.5D) * 2.0D);
                         }
                     }
                 }
@@ -405,7 +416,7 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
             }
 
             int time = 160;
-            switch (this.level.getDifficulty()){
+            switch (this.level().getDifficulty()){
                 case NORMAL -> time = 80;
                 case HARD -> time = 40;
             }
@@ -427,31 +438,31 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
                     }
                 }
                 if (apostle.getTarget() != null){
-                    int i = this.level.getEntitiesOfClass(Owned.class, this.getBoundingBox().inflate(16.0D), apostle.ZOMBIE_MINIONS).size();
-                    Integer[] difficulty = this.difficultyIntegerMap().get(this.level.getDifficulty());
+                    int i = this.level().getEntitiesOfClass(Owned.class, this.getBoundingBox().inflate(16.0D), apostle.ZOMBIE_MINIONS).size();
+                    Integer[] difficulty = this.difficultyIntegerMap().get(this.level().getDifficulty());
                     int j = this.getCrackiness() == Crackiness.NONE ? difficulty[0] : this.getCrackiness() == Crackiness.LOW ? difficulty[1] : this.getCrackiness() == Crackiness.MEDIUM ? difficulty[2] : 1;
-                    if (this.tickCount % time == 0 && i < j && this.level.random.nextFloat() <= 0.25F && !apostle.isSettingUpSecond()) {
-                        if (!this.level.isClientSide) {
-                            RandomSource r = this.level.random;
+                    if (this.tickCount % time == 0 && i < j && this.level().getRandom().nextFloat() <= 0.25F && !apostle.isSettingUpSecond()) {
+                        if (!this.level().isClientSide()) {
+                            RandomSource r = this.level().getRandom();
                             int numbers = apostle.isSecondPhase() ? 4 : 2;
-                            for (ZombifiedPiglin zombifiedPiglin : this.level.getEntitiesOfClass(ZombifiedPiglin.class, this.getBoundingBox().inflate(16))) {
+                            for (ZombifiedPiglin zombifiedPiglin : this.level().getEntitiesOfClass(ZombifiedPiglin.class, this.getBoundingBox().inflate(16))) {
                                 if (zombifiedPiglin.getTarget() != apostle.getTarget()) {
                                     zombifiedPiglin.setTarget(apostle.getTarget());
                                 }
                             }
                             for (int p = 0; p < r.nextInt(numbers) + 1; ++p) {
                                 Owned summon;
-                                if (this.level.random.nextFloat() > 0.25F || !apostle.isSecondPhase()) {
-                                    summon = new ZPiglinServant(ModEntityType.ZPIGLIN_SERVANT.get(), this.level);
+                                if (this.level().getRandom().nextFloat() > 0.25F || !apostle.isSecondPhase()) {
+                                    summon = new ZPiglinServant(ModEntityType.ZPIGLIN_SERVANT.get(), this.level());
                                 } else {
-                                    summon = new ZPiglinBruteServant(ModEntityType.ZPIGLIN_BRUTE_SERVANT.get(), this.level);
+                                    summon = new ZPiglinBruteServant(ModEntityType.ZPIGLIN_BRUTE_SERVANT.get(), this.level());
                                 }
-                                BlockPos blockPos = BlockFinder.SummonRadius(this.blockPosition(), summon, this.level);
-                                summon.moveTo(blockPos, 0.0F, 0.0F);
+                                BlockPos blockPos = BlockFinder.SummonRadius(this.blockPosition(), summon, this.level());
+                                summon.snapTo(blockPos, 0.0F, 0.0F);
                                 summon.setTrueOwner(apostle);
-                                summon.setLimitedLife(MobUtil.getSummonLifespan(this.level));
-                                SummonCircle summonCircle = new SummonCircle(this.level, blockPos, summon, true, true, apostle);
-                                this.level.addFreshEntity(summonCircle);
+                                summon.setLimitedLife(MobUtil.getSummonLifespan(this.level()));
+                                SummonCircle summonCircle = new SummonCircle(this.level(), blockPos, summon, true, true, apostle);
+                                this.level().addFreshEntity(summonCircle);
                             }
                         }
                     }
@@ -463,14 +474,14 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
     }
 
     public void teleportTowards(Entity entity, double range) {
-        if (!this.level.isClientSide() && this.isAlive()) {
+        if (!this.level().isClientSide() && this.isAlive()) {
             for (int i = 0; i < 128; ++i) {
                 Vec3 vector3d = new Vec3(this.getX() - entity.getX(), this.getY(0.5D) - entity.getEyeY(), this.getZ() - entity.getZ());
                 vector3d = vector3d.normalize();
                 double d1 = this.getX() + (this.getRandom().nextDouble() - 0.5D) * (range / 2.0D) - vector3d.x * range;
                 double d2 = this.getY() + (this.getRandom().nextInt(Mth.floor(range)) - (range / 2.0D)) - vector3d.y * range;
                 double d3 = this.getZ() + (this.getRandom().nextDouble() - 0.5D) * (range / 2.0D) - vector3d.z * range;
-                net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(this, d1, d2, d3);
+                net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(this, d1, d2, d3);
                 if (event.isCanceled()) {
                     break;
                 }
@@ -489,11 +500,11 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
 
     public void healCultists() {
         if (this.tickCount % 50 == 0) {
-            if (this.level instanceof ServerLevel serverLevel){
+            if (this.level() instanceof ServerLevel serverLevel){
                 ColorUtil colorUtil = new ColorUtil(ChatFormatting.DARK_RED);
                 serverLevel.sendParticles(new ShockwaveParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, 5, 0, true), this.getX(), this.getEyeY(), this.getZ(), 0, 0, 0, 0, 0);
             }
-            for (Cultist cultist : this.level.getEntitiesOfClass(Cultist.class, this.getBoundingBox().inflate(16.0D))){
+            for (Cultist cultist : this.level().getEntitiesOfClass(Cultist.class, this.getBoundingBox().inflate(16.0D))){
                 if (!(cultist instanceof Apostle)){
                     if (cultist.getHealth() < cultist.getMaxHealth()) {
                         cultist.heal(1.0F);
@@ -505,13 +516,13 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
 
     public void ownerlessBehavior() {
         int time = 160;
-        switch (this.level.getDifficulty()){
+        switch (this.level().getDifficulty()){
             case NORMAL -> time = 80;
             case HARD -> time = 40;
         }
-        if (!this.level.isClientSide) {
-            ServerLevel serverLevel = (ServerLevel) this.level;
-            RandomSource random1 = this.level.getRandom();
+        if (!this.level().isClientSide()) {
+            ServerLevel serverLevel = (ServerLevel) this.level();
+            RandomSource random1 = this.level().getRandom();
             int spawnChance = 256;
             if (this.empowered > 0) {
                 this.spreadNether();
@@ -523,7 +534,7 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
                     serverLevel.sendParticles(new WindGatherParticleOption(new ColorUtil(ChatFormatting.DARK_RED), width, height, 90, getId()), this.getX() + dx, this.getY() + this.getBbHeight(), this.getZ() + dz, 1, 0.0D, 0.0D, 0.0D, 0.0D);
                 }
                 if (MobsConfig.ObsidianMonolithSpawner.get()) {
-                    int i = this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(24.0D, 16.0D, 24.0D), livingEntity -> livingEntity.isAlive() && livingEntity instanceof Maverick).size();
+                    int i = this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(24.0D, 16.0D, 24.0D), livingEntity -> livingEntity.isAlive() && livingEntity instanceof Maverick).size();
                     if (this.tickCount % time == 0) {
                         if (random1.nextFloat() <= 0.25F && i < 8) {
                             this.summonMavericks();
@@ -538,20 +549,20 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
                 int j = serverLevel.getNearbyEntities(Mob.class, TargetingConditions.DEFAULT, this, this.getBoundingBox().inflate(32.0D, 16.0D, 32.0D)).size();
                 if (serverLevel.getRandom().nextInt(spawnChance) == 0) {
                     if (j < 16){
-                        WeightedRandomList<MobSpawnSettings.SpawnerData> spawners = MobUtil.mobsAt(serverLevel, serverLevel.structureManager(), serverLevel.getChunkSource().getGenerator(), MobCategory.MONSTER, this.blockPosition(), serverLevel.getBiome(this.blockPosition()));
+                        WeightedList<MobSpawnSettings.SpawnerData> spawners = MobUtil.mobsAt(serverLevel, MobCategory.MONSTER, this.blockPosition());
                         if (!spawners.isEmpty()) {
                             MobSpawnSettings.SpawnerData spawner = spawners.getRandom(serverLevel.getRandom()).orElse(null);
                             if (spawner != null) {
-                                EntityType<?> entityType = spawner.type;
+                                EntityType<?> entityType = spawner.type();
                                 if (!MobUtil.hasEntityTypesConfig(MobsConfig.ObsidianMonolithBlackList.get(), entityType)) {
-                                    Entity entity = entityType.create(serverLevel);
+                                    Entity entity = entityType.create(serverLevel, EntitySpawnReason.MOB_SUMMONED);
                                     BlockPos blockPos = BlockFinder.SummonRadius(this.blockPosition(), entity, serverLevel, 24);
-                                    SpawnPlacements.Type spawnplacements$type = SpawnPlacements.getPlacementType(entityType);
-                                    if (NaturalSpawner.isSpawnPositionOk(spawnplacements$type, this.level, blockPos, entityType)
-                                            && SpawnPlacements.checkSpawnRules(entityType, serverLevel, MobSpawnType.SPAWNER, blockPos, serverLevel.getRandom())) {
+                                    SpawnPlacementType spawnplacements$type = SpawnPlacements.getPlacementType(entityType);
+                                    if (spawnplacements$type.isSpawnPositionOk(this.level(), blockPos, entityType)
+                                            && SpawnPlacements.checkSpawnRules(entityType, serverLevel, EntitySpawnReason.SPAWNER, blockPos, serverLevel.getRandom())) {
                                         if (entity instanceof Mob mob) {
                                             mob.setPos(blockPos.getX() + 0.5F, blockPos.getY(), blockPos.getZ() + 0.5F);
-                                            ForgeEventFactory.onFinalizeSpawn(mob, serverLevel, serverLevel.getCurrentDifficultyAt(blockPos), MobSpawnType.SPAWNER, null, null);
+                                            EventHooks.finalizeMobSpawn(mob, serverLevel, serverLevel.getCurrentDifficultyAt(blockPos), EntitySpawnReason.SPAWNER, null);
                                             if (serverLevel.addFreshEntity(mob)) {
                                                 ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, ParticleTypes.FLAME, mob);
                                             }
@@ -572,20 +583,20 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
                 }
                 if (this.tickCount % 20 == 0) {
                     if (this.spawnMiniBossCool <= 0 && j == 0 && !this.hasHeresiarch(serverLevel) && random1.nextFloat() <= 0.05F) {
-                        Heresiarch heresiarch = new Heresiarch(ModEntityType.HERESIARCH.get(), this.level);
+                        Heresiarch heresiarch = new Heresiarch(ModEntityType.HERESIARCH.get(), this.level());
                         int i1 = this.blockPosition().getX() + (Mth.randomBetweenInclusive(random1, 4, 8) * Mth.randomBetweenInclusive(random1, -1, 1));
                         int j1 = this.blockPosition().getY() + (Mth.randomBetweenInclusive(random1, 0, 3) * Mth.randomBetweenInclusive(random1, -1, 1));
                         int k1 = this.blockPosition().getZ() + (Mth.randomBetweenInclusive(random1, 4, 8) * Mth.randomBetweenInclusive(random1, -1, 1));
                         BlockPos blockPos = BlockFinder.SummonPosition(heresiarch, new BlockPos(i1, j1, k1));
                         Vec3 vec3 = new Vec3(blockPos.getX() + 0.5D, blockPos.getY(), blockPos.getZ() + 0.5D);
                         heresiarch.setPos(vec3);
-                        if (this.level.noCollision(heresiarch.getBoundingBox()) && this.level.getEntityCollisions(heresiarch, heresiarch.getBoundingBox()).isEmpty() && !this.level.containsAnyLiquid(heresiarch.getBoundingBox())) {
-                            heresiarch.finalizeSpawn(serverLevel, this.level.getCurrentDifficultyAt(blockPos), MobSpawnType.SPAWNER, null, null);
+                        if (this.level().noCollision(heresiarch.getBoundingBox()) && this.level().getEntityCollisions(heresiarch, heresiarch.getBoundingBox()).isEmpty() && !this.level().containsAnyLiquid(heresiarch.getBoundingBox())) {
+                            heresiarch.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockPos), EntitySpawnReason.SPAWNER, null);
                             heresiarch.setPersistenceRequired();
                             heresiarch.setLeader(this);
                             heresiarch.setMonolith(this);
-                            SummonCircleBoss summonCircleBoss = new SummonCircleBoss(this.level, vec3, heresiarch);
-                            if (this.level.addFreshEntity(summonCircleBoss)) {
+                            SummonCircleBoss summonCircleBoss = new SummonCircleBoss(this.level(), vec3, heresiarch);
+                            if (this.level().addFreshEntity(summonCircleBoss)) {
                                 this.heresiarchUUID = heresiarch.getUUID();
                                 this.spawnMiniBossCool = MathHelper.minutesToTicks(5);
                             }
@@ -598,40 +609,40 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
     }
 
     public void summonMavericks() {
-        if (this.level instanceof ServerLevel serverLevel) {
-            Maverick maverick = new Maverick(ModEntityType.MAVERICK.get(), this.level);
+        if (this.level() instanceof ServerLevel serverLevel) {
+            Maverick maverick = new Maverick(ModEntityType.MAVERICK.get(), this.level());
             int i1 = this.blockPosition().getX() + (Mth.randomBetweenInclusive(serverLevel.getRandom(), 4, 12) * Mth.randomBetweenInclusive(serverLevel.getRandom(), -1, 1));
             int j1 = this.blockPosition().getY() + (Mth.randomBetweenInclusive(serverLevel.getRandom(), 0, 3) * Mth.randomBetweenInclusive(serverLevel.getRandom(), -1, 1));
             int k1 = this.blockPosition().getZ() + (Mth.randomBetweenInclusive(serverLevel.getRandom(), 4, 12) * Mth.randomBetweenInclusive(serverLevel.getRandom(), -1, 1));
             BlockPos blockPos = BlockFinder.SummonPosition(maverick, new BlockPos(i1, j1, k1));
             maverick.setPos(blockPos.getX() + 0.5D, blockPos.getY(), blockPos.getZ() + 0.5D);
-            if (this.level.noCollision(maverick.getBoundingBox()) && this.level.getEntityCollisions(maverick, maverick.getBoundingBox()).isEmpty() && !this.level.containsAnyLiquid(maverick.getBoundingBox())) {
-                maverick.finalizeSpawn(serverLevel, this.level.getCurrentDifficultyAt(blockPos), MobSpawnType.MOB_SUMMONED, null, null);
+            if (this.level().noCollision(maverick.getBoundingBox()) && this.level().getEntityCollisions(maverick, maverick.getBoundingBox()).isEmpty() && !this.level().containsAnyLiquid(maverick.getBoundingBox())) {
+                maverick.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockPos), EntitySpawnReason.MOB_SUMMONED, null);
                 maverick.setLeader(this);
                 if (this.getTarget() != null) {
                     maverick.setTarget(this.getTarget());
                 }
                 maverick.spawnAnim();
-                this.level.addFreshEntity(maverick);
+                this.level().addFreshEntity(maverick);
             }
         }
     }
 
     public void summonHeretics() {
-        if (this.level instanceof ServerLevel serverLevel) {
-            Heretic heretic = new Heretic(ModEntityType.HERETIC.get(), this.level);
+        if (this.level() instanceof ServerLevel serverLevel) {
+            Heretic heretic = new Heretic(ModEntityType.HERETIC.get(), this.level());
             int i1 = this.blockPosition().getX() + (Mth.randomBetweenInclusive(serverLevel.getRandom(), 4, 12) * Mth.randomBetweenInclusive(serverLevel.getRandom(), -1, 1));
             int j1 = this.blockPosition().getY() + (Mth.randomBetweenInclusive(serverLevel.getRandom(), 0, 3) * Mth.randomBetweenInclusive(serverLevel.getRandom(), -1, 1));
             int k1 = this.blockPosition().getZ() + (Mth.randomBetweenInclusive(serverLevel.getRandom(), 4, 12) * Mth.randomBetweenInclusive(serverLevel.getRandom(), -1, 1));
             BlockPos blockPos = BlockFinder.SummonPosition(heretic, new BlockPos(i1, j1, k1));
             heretic.setPos(blockPos.getX() + 0.5D, blockPos.getY(), blockPos.getZ() + 0.5D);
-            if (this.level.noCollision(heretic.getBoundingBox()) && this.level.getEntityCollisions(heretic, heretic.getBoundingBox()).isEmpty() && !this.level.containsAnyLiquid(heretic.getBoundingBox())) {
-                heretic.finalizeSpawn(serverLevel, this.level.getCurrentDifficultyAt(blockPos), MobSpawnType.MOB_SUMMONED, null, null);
+            if (this.level().noCollision(heretic.getBoundingBox()) && this.level().getEntityCollisions(heretic, heretic.getBoundingBox()).isEmpty() && !this.level().containsAnyLiquid(heretic.getBoundingBox())) {
+                heretic.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockPos), EntitySpawnReason.MOB_SUMMONED, null);
                 heretic.setPersistenceRequired();
                 heretic.setLeader(this);
                 heretic.setMonolith(this);
                 heretic.spawnAnim();
-                this.level.addFreshEntity(heretic);
+                this.level().addFreshEntity(heretic);
             }
         }
     }
@@ -639,7 +650,7 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
     public void destroyBlocksAround() {
         if (this.destroyBlocksTick > 0) {
             --this.destroyBlocksTick;
-            if (this.destroyBlocksTick == 0 && net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(this.level, this)) {
+            if (this.destroyBlocksTick == 0 && MobUtil.canEntityGrief(this.level(), this)) {
                 int x = Mth.floor(this.getX());
                 int y = Mth.floor(this.getY());
                 int z = Mth.floor(this.getZ());
@@ -652,16 +663,16 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
                             int l = y + y1;
                             int i1 = z + z1;
                             BlockPos blockpos = new BlockPos(l2, l, i1);
-                            BlockState blockstate = this.level.getBlockState(blockpos);
-                            if (!blockstate.is(BlockTags.WITHER_IMMUNE) && net.minecraftforge.event.ForgeEventFactory.onEntityDestroyBlock(this, blockpos, blockstate)) {
-                                flag = this.level.destroyBlock(blockpos, true, this) || flag;
+                            BlockState blockstate = this.level().getBlockState(blockpos);
+                            if (!blockstate.is(BlockTags.WITHER_IMMUNE) && net.neoforged.neoforge.event.EventHooks.onEntityDestroyBlock(this, blockpos, blockstate)) {
+                                flag = this.level().destroyBlock(blockpos, true, this) || flag;
                             }
                         }
                     }
                 }
 
                 if (flag) {
-                    this.level.levelEvent(null, 1022, this.blockPosition(), 0);
+                    this.level().levelEvent(null, 1022, this.blockPosition(), 0);
                 }
             }
         }
@@ -672,20 +683,20 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
     }
 
     public void spreadNether(){
-        if (this.level instanceof ServerLevel serverLevel) {
-            int activeHeretics = this.level.getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(10.0D), living -> living.isAlive() && living instanceof IHeretic heretic && heretic.isCasting() && heretic.getMonolith() == this).size();
+        if (this.level() instanceof ServerLevel serverLevel) {
+            int activeHeretics = this.level().getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(10.0D), living -> living.isAlive() && living instanceof IHeretic heretic && heretic.isCasting() && heretic.getMonolith() == this).size();
             Vec3 skyVec = new Vec3(this.getX(), this.getY() + this.cloudHeight, this.getZ());
-            if (!this.level.canSeeSky(this.blockPosition().above())) {
-                skyVec = this.level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, this.blockPosition()).getCenter().add(0, this.cloudHeight, 0);
+            if (!this.level().canSeeSky(this.blockPosition().above())) {
+                skyVec = Vec3.atCenterOf(this.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, this.blockPosition())).add(0, this.cloudHeight, 0);
             }
-            if (this.level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) && MobsConfig.ObsidianMonolithSpread.get() && this.level.dimension() != Level.NETHER) {
+            if (WorldRules.get(this.level(), GameRules.MOB_GRIEFING) && MobsConfig.ObsidianMonolithSpread.get() && this.level().dimension() != Level.NETHER) {
                 if (this.startSpreading()) {
-                    if (this.level.isEmptyBlock(BlockPos.containing(skyVec))) {
+                    if (this.level().isEmptyBlock(BlockPos.containing(skyVec))) {
                         ServerParticleUtil.sendAlwaysVisibleParticles(serverLevel, new SwirlCloudParticleOption(this.getId(), false, 2.0F * (this.getRandom().nextFloat() + 1.0F), 2.0F, MathHelper.degreesToRadian(this.getRandom().nextFloat() * 360.0F), 0.001F + this.getRandom().nextFloat() * 0.05F, 0.0F, skyVec), skyVec.x, skyVec.y, skyVec.z, 1, 0, 0, 0, 0);
                         ServerParticleUtil.sendAlwaysVisibleParticles(serverLevel, new SwirlCloudParticleOption(this.getId(), true, 2.0F * (this.getRandom().nextFloat() + 1.0F), 6.0F, MathHelper.degreesToRadian(this.getRandom().nextFloat() * 360.0F), 0.001F + this.getRandom().nextFloat() * 0.05F, 0.0F, skyVec), skyVec.x, skyVec.y, skyVec.z, 1, 0, 0, 0, 0);
                         ServerParticleUtil.sendAlwaysVisibleParticles(serverLevel, new SwirlCloudParticleOption(this.getId(), false, 2.0F * (this.getRandom().nextFloat() + 1.0F), 10.0F, MathHelper.degreesToRadian(this.getRandom().nextFloat() * 360.0F), 0.001F + this.getRandom().nextFloat() * 0.05F, 0.0F, skyVec), skyVec.x, skyVec.y, skyVec.z, 1, 0, 0, 0, 0);
                     }
-                    this.netherSpreaderUtil.updateCursors(this.level, this.blockPosition().below(), this.random, true);
+                    this.netherSpreaderUtil.updateCursors(this.level(), this.blockPosition().below(), this.random, true);
 
                     if (this.getSpreaderLeveling() >= 100) {
                         this.setSpreaderLeveling(0);
@@ -715,7 +726,7 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
                 } else {
                     ++this.startUp;
                     if (this.startUp > 0) {
-                        if (this.level.isEmptyBlock(BlockPos.containing(skyVec))) {
+                        if (this.level().isEmptyBlock(BlockPos.containing(skyVec))) {
                             float radius = 4.0F;
                             float totalTime = MathHelper.minecraftDayToTicks(MobsConfig.ObsidianMonolithStartUpTime.get());
                             if (this.startUp > totalTime / 4.0F) {
@@ -769,19 +780,19 @@ public abstract class AbstractObsidianMonolith extends AbstractMonolith {
                 case 1 -> x *= -1;
                 case 2 -> z *= -1;
             }
-            Heretic heretic = new Heretic(ModEntityType.HERETIC.get(), this.level);
+            Heretic heretic = new Heretic(ModEntityType.HERETIC.get(), this.level());
             BlockPos blockPos = BlockPos.containing(this.getX() + x, this.getY() - 1, this.getZ() + z);
-            if (!this.level.getBlockState(blockPos).getCollisionShape(this.level, blockPos).isEmpty()) {
+            if (!this.level().getBlockState(blockPos).getCollisionShape(this.level(), blockPos).isEmpty()) {
                 heretic.setPos(blockPos.getX() + 0.5D, this.getY(), blockPos.getZ() + 0.5D);
-                if (this.level.noCollision(heretic.getBoundingBox()) && this.level.getEntityCollisions(heretic, heretic.getBoundingBox()).isEmpty() && !this.level.containsAnyLiquid(heretic.getBoundingBox())) {
-                    if (this.level instanceof ServerLevel serverLevel) {
-                        heretic.finalizeSpawn(serverLevel, this.level.getCurrentDifficultyAt(blockPos), MobSpawnType.MOB_SUMMONED, null, null);
+                if (this.level().noCollision(heretic.getBoundingBox()) && this.level().getEntityCollisions(heretic, heretic.getBoundingBox()).isEmpty() && !this.level().containsAnyLiquid(heretic.getBoundingBox())) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
+                        heretic.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockPos), EntitySpawnReason.MOB_SUMMONED, null);
                     }
                     MobUtil.instaLook(heretic, this);
                     heretic.setPersistenceRequired();
                     heretic.spawnAnim();
                     heretic.setLeader(this);
-                    if (this.level.addFreshEntity(heretic)) {
+                    if (this.level().addFreshEntity(heretic)) {
                         heretic.setMonolith(this);
                     }
                 }

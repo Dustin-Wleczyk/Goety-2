@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sfs",
+    "fef",
+    "sfs"
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "f": "#c:dusts/prismarine",
+    "s": "#c:gems/prismarine"
+  },
+  "result": {
+    "id": "goety:prisma_beam_focus",
+    "count": 1
+  }
+}

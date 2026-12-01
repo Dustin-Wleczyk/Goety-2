@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " l ",
+    "lsl",
+    " l "
+  ],
+  "key": {
+    "s": "goety:shocking_focus",
+    "l": "minecraft:lightning_rod"
+  },
+  "result": {
+    "id": "goety:electrocute_focus",
+    "count": 1
+  }
+}

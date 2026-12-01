@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.utils;
 
+import net.minecraft.world.level.Explosion;
+
+import net.minecraft.world.level.ServerExplosion;
+
+import net.minecraft.server.level.ServerLevel;
+
 import com.Polarice3.Goety.common.entities.projectiles.AbstractCyclone;
 import com.Polarice3.Goety.config.SpellConfig;
 import net.minecraft.core.BlockPos;
@@ -9,7 +15,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.enchantment.ProtectionEnchantment;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -34,6 +40,9 @@ public class SpellExplosion {
             f2 *= 2.0F;
         }
         Vec3 vec3 = new Vec3(x, y, z);
+        ServerExplosion explosion = level instanceof ServerLevel serverLevel
+                ? new ServerExplosion(serverLevel, source, damageSource, null, vec3, radius, false, Explosion.BlockInteraction.KEEP)
+                : null;
         if (!ExplosionUtil.enterExplosion()) {
             return;
         }
@@ -56,7 +65,7 @@ public class SpellExplosion {
                         boolean hurt = true;
                         if (entity instanceof ItemEntity) {
                             hurt = false;
-                        } else if (damageSource.is(DamageTypeTags.IS_EXPLOSION) && entity.ignoreExplosion()){
+                        } else if (damageSource.is(DamageTypeTags.IS_EXPLOSION) && explosion != null && entity.ignoreExplosion(explosion)){
                             hurt = false;
                         } else if (damageSource.getEntity() != null){
                             trueSource = damageSource.getEntity();
@@ -80,12 +89,12 @@ public class SpellExplosion {
     }
 
     public void explodeHurt(Entity target, DamageSource damageSource, double x, double y, double z, double seen, float actualDamage){
-        if (target.hurt(damageSource, actualDamage)) {
+        if (target.hurtOrSimulate(damageSource, actualDamage)) {
             this.postHurtEffect(target, damageSource, actualDamage);
         }
         double d11 = seen;
-        if (target instanceof LivingEntity) {
-            d11 = ProtectionEnchantment.getExplosionKnockbackAfterDampener((LivingEntity) target, seen);
+        if (target instanceof LivingEntity living) {
+            d11 *= 1.0D - living.getAttributeValue(Attributes.EXPLOSION_KNOCKBACK_RESISTANCE);
         }
         if (damageSource.is(DamageTypeTags.WITCH_RESISTANT_TO)){
             if (target instanceof AbstractCyclone cyclone && (cyclone.getTrueOwner() == null || damageSource.getEntity() == null || !MobUtil.areAllies(damageSource.getEntity(), cyclone.getTrueOwner()))){
@@ -137,7 +146,7 @@ public class SpellExplosion {
                         double d9 = Mth.lerp(d6, aabb.minY, aabb.maxY);
                         double d10 = Mth.lerp(d7, aabb.minZ, aabb.maxZ);
                         Vec3 vec3 = new Vec3(d8 + d3, d9, d10 + d4);
-                        if (target.level.clip(new ClipContext(vec3, vector, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, target)).getType() == HitResult.Type.MISS) {
+                        if (target.level().clip(new ClipContext(vec3, vector, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, target)).getType() == HitResult.Type.MISS) {
                             ++i;
                         }
 

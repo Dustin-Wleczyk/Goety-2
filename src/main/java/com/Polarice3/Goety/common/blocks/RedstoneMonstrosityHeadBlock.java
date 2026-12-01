@@ -1,22 +1,24 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.server.level.ServerPlayer;
 import com.Polarice3.Goety.common.blocks.entities.RedstoneMonstrosityHeadBlockEntity;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ally.golem.RedstoneMonstrosity;
 import com.Polarice3.Goety.common.items.block.RedstoneMonstrosityHeadItem;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -29,7 +31,6 @@ import net.minecraft.world.level.block.state.predicate.BlockStatePredicate;
 import net.minecraft.world.level.block.state.properties.*;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.pathfinder.PathComputationType;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -46,15 +47,15 @@ public class RedstoneMonstrosityHeadBlock extends BaseEntityBlock {
     private BlockPattern redstoneMonstrosityFull;
 
     public RedstoneMonstrosityHeadBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .strength(1.0F)
                 .instrument(NoteBlockInstrument.CUSTOM_HEAD)
-                .pushReaction(PushReaction.DESTROY)
+                .pushReaction(PushReaction.POPPED)
         );
         this.registerDefaultState(this.stateDefinition.any().setValue(ROTATION, 0).setValue(HALF, DoubleBlockHalf.LOWER));
     }
 
-    public ItemStack getCloneItemStack(BlockState state, HitResult target, BlockGetter world, BlockPos pos, Player player) {
+    public ItemStack getCloneItemStack(LevelReader world, BlockPos pos, BlockState state, boolean includeData, Player player) {
         ItemStack itemStack = new ItemStack(this);
         if (player.isCrouching()) {
             BlockEntity tileEntity = world.getBlockEntity(pos);
@@ -80,7 +81,7 @@ public class RedstoneMonstrosityHeadBlock extends BaseEntityBlock {
         }
     }
 
-    public void playerDestroy(Level pLevel, Player pPlayer, BlockPos pPos, BlockState pState, @Nullable BlockEntity pTe, ItemStack pStack) {
+    public void playerDestroy(ServerLevel pLevel, ServerPlayer pPlayer, BlockPos pPos, BlockState pState, @Nullable BlockEntity pTe, ItemStack pStack) {
         ItemStack itemStack = new ItemStack(this);
         if (pTe instanceof RedstoneMonstrosityHeadBlockEntity blockEntity) {
             this.setOwner(itemStack, blockEntity);
@@ -130,7 +131,7 @@ public class RedstoneMonstrosityHeadBlock extends BaseEntityBlock {
         pBuilder.add(ROTATION, HALF);
     }
 
-    public boolean isPathfindable(BlockState pState, BlockGetter pLevel, BlockPos pPos, PathComputationType pType) {
+    public boolean isPathfindable(BlockState pState, PathComputationType pType) {
         return false;
     }
 
@@ -146,7 +147,7 @@ public class RedstoneMonstrosityHeadBlock extends BaseEntityBlock {
             }
 
             BlockPos blockpos = blockpattern$blockpatternmatch.getBlock(1, 2, 0).getPos();
-            RedstoneMonstrosity redstoneGolem = ModEntityType.REDSTONE_MONSTROSITY.get().create(p_51379_);
+            RedstoneMonstrosity redstoneGolem = ModEntityType.REDSTONE_MONSTROSITY.get().create(p_51379_, EntitySpawnReason.MOB_SUMMONED);
             if (redstoneGolem != null) {
                 if (RedstoneMonstrosityHeadItem.getOwnerID(itemStack) != null){
                     redstoneGolem.setOwnerId(RedstoneMonstrosityHeadItem.getOwnerID(itemStack));
@@ -157,9 +158,9 @@ public class RedstoneMonstrosityHeadBlock extends BaseEntityBlock {
                 if (string != null){
                     redstoneGolem.setCustomName(Component.literal(string));
                 }
-                redstoneGolem.moveTo((double) blockpos.getX() + 0.5D, (double) blockpos.getY() + 0.05D, (double) blockpos.getZ() + 0.5D, 0.0F, 0.0F);
+                redstoneGolem.snapTo((double) blockpos.getX() + 0.5D, (double) blockpos.getY() + 0.05D, (double) blockpos.getZ() + 0.5D, 0.0F, 0.0F);
                 if (p_51379_ instanceof ServerLevel serverLevel) {
-                    redstoneGolem.finalizeSpawn(serverLevel, p_51379_.getCurrentDifficultyAt(p_51380_), MobSpawnType.MOB_SUMMONED, null, null);
+                    redstoneGolem.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(p_51380_), EntitySpawnReason.MOB_SUMMONED, null);
                 }
                 p_51379_.addFreshEntity(redstoneGolem);
             }
@@ -167,7 +168,7 @@ public class RedstoneMonstrosityHeadBlock extends BaseEntityBlock {
             for(int i1 = 0; i1 < this.getOrCreateRedstoneMonstrosityFull().getWidth(); ++i1) {
                 for(int j1 = 0; j1 < this.getOrCreateRedstoneMonstrosityFull().getHeight(); ++j1) {
                     BlockInWorld blockinworld1 = blockpattern$blockpatternmatch.getBlock(i1, j1, 0);
-                    p_51379_.blockUpdated(blockinworld1.getPos(), Blocks.AIR);
+                    p_51379_.updateNeighborsAt(blockinworld1.getPos(), Blocks.AIR);
                 }
             }
         }
@@ -215,12 +216,13 @@ public class RedstoneMonstrosityHeadBlock extends BaseEntityBlock {
         return blockState.getValue(HALF) == DoubleBlockHalf.LOWER ? super.canSurvive(blockState, level, blockPos) : blockstate.is(this);
     }
 
-    public BlockState updateShape(BlockState pState, Direction pFacing, BlockState pFacingState, LevelAccessor pLevel, BlockPos pCurrentPos, BlockPos pFacingPos) {
+    public BlockState updateShape(BlockState pState, LevelReader pLevel, ScheduledTickAccess scheduledTicks, BlockPos pCurrentPos,
+            Direction pFacing, BlockPos pFacingPos, BlockState pFacingState, RandomSource shapeRandom) {
         DoubleBlockHalf doubleblockhalf = pState.getValue(HALF);
         if (pFacing.getAxis() == Direction.Axis.Y && doubleblockhalf == DoubleBlockHalf.LOWER == (pFacing == Direction.UP)) {
             return pFacingState.is(this) && pFacingState.getValue(HALF) != doubleblockhalf ? pState.setValue(ROTATION, pFacingState.getValue(ROTATION)) : Blocks.AIR.defaultBlockState();
         } else {
-            return doubleblockhalf == DoubleBlockHalf.LOWER && pFacing == Direction.DOWN && !pState.canSurvive(pLevel, pCurrentPos) ? Blocks.AIR.defaultBlockState() : super.updateShape(pState, pFacing, pFacingState, pLevel, pCurrentPos, pFacingPos);
+            return doubleblockhalf == DoubleBlockHalf.LOWER && pFacing == Direction.DOWN && !pState.canSurvive(pLevel, pCurrentPos) ? Blocks.AIR.defaultBlockState() : super.updateShape(pState, pLevel, scheduledTicks, pCurrentPos, pFacing, pFacingPos, pFacingState, shapeRandom);
         }
     }
 

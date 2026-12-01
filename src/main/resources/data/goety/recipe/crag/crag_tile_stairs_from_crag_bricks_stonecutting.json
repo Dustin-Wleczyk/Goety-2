@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "goety:crag_bricks",
+  "result": {
+    "id": "goety:crag_tile_stairs"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "type": "goety:soul_absorber_recipes",
+  "ingredient": "minecraft:totem_of_undying",
+  "soulIncrease": 200,
+  "cookingtime": 200
+}

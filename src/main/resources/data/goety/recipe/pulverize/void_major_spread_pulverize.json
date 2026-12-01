@@ -1,0 +1,13 @@
+{
+  "type": "goety:pulverize",
+  "ingredient": {
+    "neoforge:ingredient_type": "neoforge:compound",
+    "children": [
+      "goety:void_block"
+    ]
+  },
+  "item_result": {
+    "id": "goety:void_major_spread",
+    "count": 4
+  }
+}

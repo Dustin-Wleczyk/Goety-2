@@ -1,0 +1,6 @@
+{
+  "type": "goety:soul_absorber_recipes",
+  "ingredient": "minecraft:sculk",
+  "soulIncrease": 5,
+  "cookingtime": 50
+}

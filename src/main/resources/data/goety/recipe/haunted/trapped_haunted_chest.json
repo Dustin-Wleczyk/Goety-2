@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "goety:haunted_chest",
+    "minecraft:tripwire_hook"
+  ],
+  "result": {
+    "id": "goety:trapped_haunted_chest"
+  }
+}

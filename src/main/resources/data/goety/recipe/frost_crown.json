@@ -1,0 +1,20 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:soul_emerald",
+  "craftType": "frost",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:occult_fabric",
+    "goety:chill_fabric",
+    "goety:chill_fabric",
+    "goety:ectoplasm",
+    "minecraft:snow_block",
+    "goety:ectoplasm",
+    "minecraft:snow_block"
+  ],
+  "result": {
+    "id": "goety:frost_crown"
+  }
+}

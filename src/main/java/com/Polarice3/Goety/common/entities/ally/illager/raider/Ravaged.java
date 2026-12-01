@@ -1,5 +1,10 @@
 package com.Polarice3.Goety.common.entities.ally.illager.raider;
 
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.resources.Identifier;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IGolem;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ally.Summoned;
@@ -29,8 +34,8 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.monster.AbstractIllager;
-import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.monster.illager.AbstractIllager;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.item.ItemStack;
@@ -40,15 +45,14 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
 
 import javax.annotation.Nullable;
 import java.util.EnumSet;
 import java.util.UUID;
 
 public class Ravaged extends RaiderServant {
-    private static final UUID SPEED_BOOST_UUID = UUID.fromString("B9766B59-9566-4402-BC1F-2EE2A276D836");
-    private static final AttributeModifier SPEED_BOOST = new AttributeModifier(SPEED_BOOST_UUID, "Aggressive speed boost", 0.5D, AttributeModifier.Operation.MULTIPLY_BASE);
+    private static final Identifier SPEED_BOOST_ID = Identifier.withDefaultNamespace("baby");
+    private static final AttributeModifier SPEED_BOOST = new AttributeModifier(SPEED_BOOST_ID, 0.5D, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
     private static final EntityDataAccessor<Integer> ID_SIZE = SynchedEntityData.defineId(Ravaged.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_CONVERSION_ID = SynchedEntityData.defineId(Ravaged.class, EntityDataSerializers.BOOLEAN);
     private int bitingTick;
@@ -84,14 +88,14 @@ public class Ravaged extends RaiderServant {
                 .add(Attributes.FOLLOW_RANGE, 35.0D)
                 .add(Attributes.MOVEMENT_SPEED, (double)0.23F)
                 .add(Attributes.ATTACK_DAMAGE, 3.0D)
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 1.0D)
+                .add(Attributes.STEP_HEIGHT, 1.6D)
                 .add(Attributes.ARMOR, 2.0D);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ID_SIZE, 0);
-        this.getEntityData().define(DATA_CONVERSION_ID, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ID_SIZE, 0);
+        builder.define(DATA_CONVERSION_ID, false);
     }
 
     public void setRavagedSize(int p_33109_) {
@@ -116,22 +120,25 @@ public class Ravaged extends RaiderServant {
         super.onSyncedDataUpdated(p_33134_);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_33353_) {
-        super.addAdditionalSaveData(p_33353_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_33353_ = new CompoundTag();
         p_33353_.putInt("BitingTick", this.bitingTick);
         p_33353_.putInt("ExcessFood", this.excessFood);
         p_33353_.putInt("ConversionTime", this.isConverting() ? this.conversionTime : -1);
         p_33353_.putInt("Size", this.getRavagedSize());
+        saveOutput.store(p_33353_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_33344_) {
-        super.readAdditionalSaveData(p_33344_);
-        this.bitingTick = p_33344_.getInt("BitingTick");
-        this.excessFood = p_33344_.getInt("ExcessFood");
-        if (p_33344_.contains("ConversionTime", 99) && p_33344_.getInt("ConversionTime") > -1) {
-            this.startConversion(p_33344_.getInt("StrayConversionTime"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_33344_ = EntitySaveData.read(saveInput);
+        this.bitingTick = p_33344_.getIntOr("BitingTick", 0);
+        this.excessFood = p_33344_.getIntOr("ExcessFood", 0);
+        if (EntitySaveData.contains(p_33344_, "ConversionTime", 99) && p_33344_.getIntOr("ConversionTime", 0) > -1) {
+            this.startConversion(p_33344_.getIntOr("StrayConversionTime", 0));
         }
-        this.setRavagedSize(p_33344_.getInt("Size"));
+        this.setRavagedSize(p_33344_.getIntOr("Size", 0));
     }
 
     public boolean isConverting() {
@@ -200,11 +207,11 @@ public class Ravaged extends RaiderServant {
             AttributeInstance speed = this.getAttribute(Attributes.MOVEMENT_SPEED);
             if (speed != null) {
                 if (this.getTarget() != null) {
-                    if (!speed.hasModifier(SPEED_BOOST)) {
+                    if (!speed.hasModifier(SPEED_BOOST.id())) {
                         speed.addPermanentModifier(SPEED_BOOST);
                     }
                 } else {
-                    if (speed.hasModifier(SPEED_BOOST)) {
+                    if (speed.hasModifier(SPEED_BOOST.id())) {
                         speed.removeModifier(SPEED_BOOST);
                     }
                 }
@@ -213,7 +220,7 @@ public class Ravaged extends RaiderServant {
                 --this.bitingTick;
             }
 
-            if (!this.level.isClientSide && this.isAlive() && !this.isNoAi()){
+            if (!this.level().isClientSide() && this.isAlive() && !this.isNoAi()){
                 if (this.isConverting()) {
                     --this.conversionTime;
                     if (this.conversionTime < 0) {
@@ -224,16 +231,16 @@ public class Ravaged extends RaiderServant {
                 }
             }
 
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 if (this.getRavagedSize() >= 4) {
                     if (this.getDeltaMovement().horizontalDistanceSqr() > (double) 2.5000003E-7F && this.random.nextInt(5) == 0) {
                         int i = Mth.floor(this.getX());
                         int j = Mth.floor(this.getY() - (double) 0.2F);
                         int k = Mth.floor(this.getZ());
                         BlockPos pos = new BlockPos(i, j, k);
-                        BlockState blockstate = this.level.getBlockState(pos);
+                        BlockState blockstate = this.level().getBlockState(pos);
                         if (!blockstate.isAir()) {
-                            this.level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, blockstate).setPos(pos), this.getX() + ((double) this.random.nextFloat() - 0.5D) * (double) this.getBbWidth(), this.getY() + 0.1D, this.getZ() + ((double) this.random.nextFloat() - 0.5D) * (double) this.getBbWidth(), 4.0D * ((double) this.random.nextFloat() - 0.5D), 0.5D, ((double) this.random.nextFloat() - 0.5D) * 4.0D);
+                            this.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, blockstate, pos), this.getX() + ((double) this.random.nextFloat() - 0.5D) * (double) this.getBbWidth(), this.getY() + 0.1D, this.getZ() + ((double) this.random.nextFloat() - 0.5D) * (double) this.getBbWidth(), 4.0D * ((double) this.random.nextFloat() - 0.5D), 0.5D, ((double) this.random.nextFloat() - 0.5D) * 4.0D);
                         }
                     }
                 }
@@ -254,13 +261,13 @@ public class Ravaged extends RaiderServant {
         if (this.getTrueOwner() instanceof Player player) {
             MobUtil.convertTo(this, ModEntityType.MOD_RAVAGER.get(), false, player);
         } else {
-            ModRavager ravager = this.convertTo(ModEntityType.MOD_RAVAGER.get(), false);
+            ModRavager ravager = MobUtil.convertMob(this, ModEntityType.MOD_RAVAGER.get(), false);
             if (ravager != null) {
                 ravager.setHostile(this.isHostile());
             }
         }
         if (!this.isSilent()) {
-            this.level.levelEvent(null, 1027, this.blockPosition(), 0);
+            this.level().levelEvent(null, 1027, this.blockPosition(), 0);
         }
 
     }
@@ -273,27 +280,27 @@ public class Ravaged extends RaiderServant {
         return 10;
     }
 
-    public boolean doHurtTarget(Entity entityIn) {
-        boolean flag = super.doHurtTarget(entityIn);
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
+        boolean flag = super.doHurtTarget(attackLevel, entityIn);
         if (flag) {
             this.bitingTick = attackTotalTick();
             if (entityIn instanceof AbstractVillager){
-                this.level.broadcastEntityEvent(this, (byte)11);
+                this.level().broadcastEntityEvent(this, (byte)11);
                 this.playSound(ModSounds.RAVAGED_EAT.get(), this.getSoundVolume(), this.getVoicePitch());
             }
-            this.level.broadcastEntityEvent(this, (byte)4);
+            this.level().broadcastEntityEvent(this, (byte)4);
             this.playSound(ModSounds.RAVAGED_BITE.get(), this.getSoundVolume(), this.getVoicePitch());
-            float f = this.level.getCurrentDifficultyAt(this.blockPosition()).getEffectiveDifficulty();
+            float f = MobUtil.localDifficulty(this.level(), this.blockPosition()).getEffectiveDifficulty();
             if (this.isOnFire() && this.random.nextFloat() < f * 0.3F) {
-                entityIn.setSecondsOnFire(2 * (int)f);
+                entityIn.igniteForSeconds(2 * (int)f);
             }
         }
 
         return flag;
     }
 
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, MobSpawnType reason, @Nullable SpawnGroupData spawnDataIn, @Nullable CompoundTag dataTag) {
-        spawnDataIn = super.finalizeSpawn(worldIn, difficultyIn, reason, spawnDataIn, dataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, EntitySpawnReason reason, @Nullable SpawnGroupData spawnDataIn) {
+        spawnDataIn = super.finalizeSpawn(worldIn, difficultyIn, reason, spawnDataIn);
         return spawnDataIn;
     }
 
@@ -311,8 +318,9 @@ public class Ravaged extends RaiderServant {
         super.handleEntityEvent(p_33335_);
     }
 
-    public boolean killedEntity(ServerLevel p_219160_, LivingEntity p_219161_) {
-        boolean flag = super.killedEntity(p_219160_, p_219161_);
+    @Override
+    public boolean killedEntity(ServerLevel p_219160_, LivingEntity p_219161_, DamageSource source) {
+        boolean flag = super.killedEntity(p_219160_, p_219161_, source);
         if (p_219161_ instanceof AbstractVillager || p_219161_ instanceof Prisoner){
             this.cannibalize(this.random.nextInt(5) + 1);
         }
@@ -322,20 +330,20 @@ public class Ravaged extends RaiderServant {
         return flag;
     }
 
-    public boolean hurt(DamageSource p_34288_, float p_34289_) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_34288_, float p_34289_) {
         Entity entity = p_34288_.getEntity();
         if (entity instanceof LivingEntity living){
-            if (this.canAttack(living, TargetingConditions.DEFAULT)) {
+            if (TargetingConditions.DEFAULT.test(damageLevel, this, living)) {
                 this.setTarget(living);
             }
         }
-        return super.hurt(p_34288_, p_34289_);
+        return super.hurtServer(damageLevel, p_34288_, p_34289_);
     }
 
-    public EntityDimensions getDimensions(Pose p_33113_) {
+    protected EntityDimensions getDefaultDimensions(Pose p_33113_) {
         int i = this.getRavagedSize();
-        EntityDimensions entitydimensions = super.getDimensions(p_33113_);
-        float f = (entitydimensions.width + 0.2F * (float)i) / entitydimensions.width;
+        EntityDimensions entitydimensions = super.getDefaultDimensions(p_33113_);
+        float f = (entitydimensions.width() + 0.2F * (float)i) / entitydimensions.width();
         return entitydimensions.scale(f);
     }
 
@@ -368,7 +376,7 @@ public class Ravaged extends RaiderServant {
         }
 
         public boolean canUse() {
-            for (ItemEntity itemEntity : Ravaged.this.level.getEntitiesOfClass(ItemEntity.class, Ravaged.this.getBoundingBox().inflate(32))){
+            for (ItemEntity itemEntity : Ravaged.this.level().getEntitiesOfClass(ItemEntity.class, Ravaged.this.getBoundingBox().inflate(32))){
                 if (itemEntity.getItem().is(Items.ROTTEN_FLESH)){
                     this.food = itemEntity;
                 }
@@ -404,14 +412,14 @@ public class Ravaged extends RaiderServant {
                     --this.feedingTime;
                     if (this.feedingTime % 5 == 0){
                         Ravaged.this.playSound(ModSounds.RAVAGED_EAT.get(), Ravaged.this.getSoundVolume(), Ravaged.this.getVoicePitch());
-                        Ravaged.this.level.broadcastEntityEvent(Ravaged.this, (byte) 10);
+                        Ravaged.this.level().broadcastEntityEvent(Ravaged.this, (byte) 10);
                     }
-                    if (Ravaged.this.level instanceof ServerLevel serverLevel) {
+                    if (Ravaged.this.level() instanceof ServerLevel serverLevel) {
                         for(int i = 0; i < 5; ++i) {
                             Vec3 vec3 = new Vec3(((double) Ravaged.this.random.nextFloat() - 0.5D) * 0.1D, Math.random() * 0.1D + 0.1D, 0.0D);
                             vec3 = vec3.xRot(-Ravaged.this.getXRot() * ((float)Math.PI / 180F));
                             vec3 = vec3.yRot(-Ravaged.this.getYRot() * ((float)Math.PI / 180F));
-                            serverLevel.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, this.food.getItem()), this.food.getX(), this.food.getY() + 0.25D, this.food.getZ(), 1, vec3.x, vec3.y + 0.05D, vec3.z, 0);
+                            serverLevel.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, ItemStackTemplate.fromNonEmptyStack(this.food.getItem())), this.food.getX(), this.food.getY() + 0.25D, this.food.getZ(), 1, vec3.x, vec3.y + 0.05D, vec3.z, 0);
                         }
                     }
                 } else {

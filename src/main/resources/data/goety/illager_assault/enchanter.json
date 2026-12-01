@@ -6,9 +6,9 @@
     "extra": 1,
     "chance": 1.0
   },
-  "conditions": [
+  "neoforge:conditions": [
     {
-      "type": "forge:mod_loaded",
+      "type": "neoforge:mod_loaded",
       "modid": "enchantwithmob"
     }
   ]

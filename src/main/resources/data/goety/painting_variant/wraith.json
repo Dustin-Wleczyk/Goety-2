@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:wraith",
+  "width": 1,
+  "height": 1,
+  "title": {
+    "translate": "painting.goety.wraith.title"
+  },
+  "author": {
+    "translate": "painting.goety.wraith.author"
+  }
+}

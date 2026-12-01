@@ -93,8 +93,8 @@ public class Tremor extends BlockPos {
         int maxDistance = 8;
         float f5 = (float) Math.PI * maxDistance * maxDistance;
         for (int k1 = 0; (float) k1 < f5; ++k1) {
-            float f6 = level.random.nextFloat() * ((float) Math.PI * 2F);
-            float f7 = Mth.sqrt(level.random.nextFloat()) * maxDistance;
+            float f6 = level.getRandom().nextFloat() * ((float) Math.PI * 2F);
+            float f7 = Mth.sqrt(level.getRandom().nextFloat()) * maxDistance;
             float f8 = Mth.cos(f6) * f7;
             float f9 = Mth.sin(f6) * f7;
             addTremor(level, source, false, tremors, (int) (source.getX() + f8), y, (int) (source.getZ() + f9), extraDamage);
@@ -107,7 +107,7 @@ public class Tremor extends BlockPos {
             list.add(new Tremor(x, y, z, false, playEffects, level, livingEntity, extraDamage));
         }
 
-        if (level.random.nextInt(2) == 0) {
+        if (level.getRandom().nextInt(2) == 0) {
             list.add(new Tremor(x, y + 1, z, false, playEffects, level, livingEntity, extraDamage));
         }
 
@@ -149,14 +149,14 @@ public class Tremor extends BlockPos {
 
         AABB box = new AABB(this.getX(), (double) this.getY() + 1.0, this.getZ(), (double) this.getX() + 1.0, (double) this.getY() + 2.0, (double) this.getZ() + 1.0);
 
-        for (LivingEntity livingEntity : source.level.getEntitiesOfClass(LivingEntity.class, box)) {
+        for (LivingEntity livingEntity : source.level().getEntitiesOfClass(LivingEntity.class, box)) {
             if (livingEntity != source && source.getVehicle() != livingEntity) {
                 float damage = 4.0F;
                 if (this.isFirst()){
                     damage = 6.0F;
                 }
                 damage += extraDamage;
-                if (livingEntity.hurt(source.damageSources().mobAttack(source), damage)) {
+                if (livingEntity.hurtOrSimulate(source.damageSources().mobAttack(source), damage)) {
                     MobUtil.knockBack(livingEntity, source, 0.5D, 0.2D, 0.5D);
                 }
             }

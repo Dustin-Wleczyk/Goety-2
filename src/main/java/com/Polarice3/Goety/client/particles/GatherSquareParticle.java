@@ -1,17 +1,18 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 
-public class GatherSquareParticle extends TextureSheetParticle {
+public class GatherSquareParticle extends SingleQuadParticle {
     public final Vec3 fromPos;
     public final Vec3 toPos;
 
     protected GatherSquareParticle(ClientLevel world, double x, double y, double z, double xd, double yd, double zd, float red, float green, float blue, Vec3 end, SpriteSet spriteSet) {
-        super(world, x, y, z, 0.0D, 0.0D, 0.0D);
+        super(world, x, y, z, 0.0D, 0.0D, 0.0D, spriteSet.first());
         this.fromPos = new Vec3(x, y, z);
         this.toPos = end;
         this.xo = this.fromPos.x();
@@ -28,7 +29,7 @@ public class GatherSquareParticle extends TextureSheetParticle {
         this.gCol = green;
         this.bCol = blue;
         this.lifetime = Math.round(this.random.nextFloat() * 3.0F) + 5;
-        this.pickSprite(spriteSet);
+        this.setSprite(spriteSet.get(this.random));
     }
 
     public void tick() {
@@ -47,12 +48,12 @@ public class GatherSquareParticle extends TextureSheetParticle {
         }
     }
 
-    public int getLightColor(float p_233983_) {
-        return LightTexture.FULL_BRIGHT;
+    public int getLightCoords(float p_233983_) {
+        return LightCoordsUtil.FULL_BRIGHT;
     }
 
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    protected Layer getLayer() {
+        return Layer.TRANSLUCENT;
     }
 
     public void move(double pX, double pY, double pZ) {
@@ -76,7 +77,7 @@ public class GatherSquareParticle extends TextureSheetParticle {
             this.sprites = spriteSet;
         }
 
-        public Particle createParticle(GatherSquareParticleOption pType, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed) {
+        public Particle createParticle(GatherSquareParticleOption pType, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed, RandomSource providerRandom) {
             return new GatherSquareParticle(pLevel, pX, pY, pZ, pXSpeed, pYSpeed, pZSpeed, pType.getRed(), pType.getGreen(), pType.getBlue(), new Vec3(pType.getEndX(), pType.getEndY(), pType.getEndZ()), sprites);
         }
     }

@@ -1,0 +1,18 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:animation_core",
+  "craftType": "deep",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:prisma_beam_focus",
+    "minecraft:prismarine_bricks",
+    "minecraft:prismarine_bricks",
+    "minecraft:pufferfish",
+    "minecraft:cod"
+  ],
+  "result": {
+    "id": "goety:guardian_focus"
+  }
+}

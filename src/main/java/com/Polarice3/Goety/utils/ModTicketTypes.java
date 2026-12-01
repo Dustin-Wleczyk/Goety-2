@@ -1,10 +1,18 @@
 package com.Polarice3.Goety.utils;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Vec3i;
+import com.Polarice3.Goety.Goety;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.TicketType;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
-public class ModTicketTypes {
-    public static final TicketType<BlockPos> SERVANT = TicketType.create("goety:servant", Vec3i::compareTo, 40);
-    public static final TicketType<BlockPos> BLOCK = TicketType.create("goety:block", Vec3i::compareTo, 20);
+public final class ModTicketTypes {
+    public static final DeferredRegister<TicketType> TYPES = DeferredRegister.create(Registries.TICKET_TYPE, Goety.MOD_ID);
+    private static final int LOAD_AND_TICK = TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION
+            | TicketType.FLAG_KEEP_DIMENSION_ACTIVE | TicketType.FLAG_CAN_EXPIRE_IF_UNLOADED;
+    public static final DeferredHolder<TicketType, TicketType> SERVANT = TYPES.register("servant", () -> new TicketType(40L, LOAD_AND_TICK));
+    public static final DeferredHolder<TicketType, TicketType> BLOCK = TYPES.register("block", () -> new TicketType(20L, LOAD_AND_TICK));
+
+    private ModTicketTypes() {
+    }
 }

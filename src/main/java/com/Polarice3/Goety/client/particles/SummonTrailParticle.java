@@ -1,15 +1,16 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
 
-public class SummonTrailParticle extends TextureSheetParticle {
+public class SummonTrailParticle extends SingleQuadParticle {
     private final SpriteSet sprites;
 
     protected SummonTrailParticle(ClientLevel clientLevel, double x, double y, double z, double xd, double yd, double zd, float size, SpriteSet spriteSet) {
-        super(clientLevel, x, y, z, 0.0, 0.0, 0.0);
+        super(clientLevel, x, y, z, 0.0, 0.0, 0.0, spriteSet.first());
         this.sprites = spriteSet;
         this.friction = 0.96F;
         this.gravity = 0.0F;
@@ -27,12 +28,12 @@ public class SummonTrailParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+    protected Layer getLayer() {
+        return Layer.OPAQUE;
     }
 
     @Override
-    public int getLightColor(float f) {
+    public int getLightCoords(float f) {
         return 240;
     }
 
@@ -54,7 +55,7 @@ public class SummonTrailParticle extends TextureSheetParticle {
             this.sprites = spriteSet;
         }
 
-        public Particle createParticle(SimpleParticleType simpleParticleType, ClientLevel clientLevel, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(SimpleParticleType simpleParticleType, ClientLevel clientLevel, double d, double e, double f, double g, double h, double i, RandomSource providerRandom) {
             return new SummonTrailParticle(clientLevel, d, e, f, g, h, i, 1.5F, this.sprites);
         }
     }

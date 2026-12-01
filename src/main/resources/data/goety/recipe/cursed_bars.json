@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "bbb",
+    "bbb"
+  ],
+  "key": {
+    "b": "goety:cursed_ingot"
+  },
+  "result": {
+    "id": "goety:cursed_bars",
+    "count": 16
+  }
+}

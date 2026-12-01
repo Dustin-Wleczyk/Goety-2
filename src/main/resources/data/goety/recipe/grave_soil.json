@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "DRD",
+    "BGB",
+    "DRD"
+  ],
+  "key": {
+    "R": "minecraft:rotten_flesh",
+    "B": "#c:bones",
+    "G": "goety:grave_dust",
+    "D": "goety:dark_dirt"
+  },
+  "result": {
+    "id": "goety:grave_soil",
+    "count": 4
+  }
+}

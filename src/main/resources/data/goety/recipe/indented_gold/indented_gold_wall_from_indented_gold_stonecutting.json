@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "goety:indented_gold",
+  "result": {
+    "id": "goety:indented_gold_wall"
+  }
+}

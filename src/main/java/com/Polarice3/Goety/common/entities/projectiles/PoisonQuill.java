@@ -1,5 +1,14 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.world.item.ItemStack;
+
+import net.minecraft.world.item.Items;
+
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.core.Holder;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.api.entities.ISpellEntity;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
@@ -26,7 +35,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
@@ -52,11 +61,11 @@ public class PoisonQuill extends Arrow implements ISpellEntity {
     }
 
     public PoisonQuill(Level p_36861_, double p_36862_, double p_36863_, double p_36864_) {
-        super(p_36861_, p_36862_, p_36863_, p_36864_);
+        super(p_36861_, p_36862_, p_36863_, p_36864_, new ItemStack(Items.ARROW), null);
     }
 
     public PoisonQuill(Level p_36866_, LivingEntity p_36867_) {
-        super(p_36866_, p_36867_);
+        super(p_36866_, p_36867_, new ItemStack(Items.ARROW), null);
     }
 
     @Override
@@ -64,39 +73,42 @@ public class PoisonQuill extends Arrow implements ISpellEntity {
         return ModEntityType.POISON_QUILL.get();
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(AQUA, false);
-        this.entityData.define(SPEAR, false);
-        this.entityData.define(PIERCE_LEVEL, 0);
-        this.entityData.define(DATA_EXTRA_DAMAGE, 0.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(AQUA, false);
+        builder.define(SPEAR, false);
+        builder.define(PIERCE_LEVEL, 0);
+        builder.define(DATA_EXTRA_DAMAGE, 0.0F);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_36881_) {
-        super.addAdditionalSaveData(p_36881_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_36881_ = new CompoundTag();
         p_36881_.putBoolean("Aqua", this.isAqua());
         p_36881_.putBoolean("Spear", this.isSpear());
         p_36881_.putInt("SpearLevel", this.getSpearLevel());
         p_36881_.putInt("Duration", this.getDuration());
         p_36881_.putFloat("ExtraDamage", this.getExtraDamage());
+        saveOutput.store(p_36881_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_36875_) {
-        super.readAdditionalSaveData(p_36875_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_36875_ = EntitySaveData.read(saveInput);
         if (p_36875_.contains("Aqua")){
-            this.setAqua(p_36875_.getBoolean("Aqua"));
+            this.setAqua(p_36875_.getBooleanOr("Aqua", false));
         }
         if (p_36875_.contains("Spear")){
-            this.setSpear(p_36875_.getBoolean("Spear"));
+            this.setSpear(p_36875_.getBooleanOr("Spear", false));
         }
         if (p_36875_.contains("SpearLevel")){
-            this.setSpearLevel(p_36875_.getInt("SpearLevel"));
+            this.setSpearLevel(p_36875_.getIntOr("SpearLevel", 0));
         }
         if (p_36875_.contains("Duration")){
-            this.setDuration(p_36875_.getInt("Duration"));
+            this.setDuration(p_36875_.getIntOr("Duration", 0));
         }
         if (p_36875_.contains("ExtraDamage")) {
-            this.setExtraDamage(p_36875_.getFloat("ExtraDamage"));
+            this.setExtraDamage(p_36875_.getFloatOr("ExtraDamage", 0.0F));
         }
     }
 
@@ -158,20 +170,20 @@ public class PoisonQuill extends Arrow implements ISpellEntity {
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isLoaded(this.blockPosition())){
+        if (!this.level().isLoaded(this.blockPosition())){
             this.discard();
         }
         if (this.tickCount >= 100) {
             this.discard();
         }
-        if (!this.inGround) {
+        if (!this.isInGround()) {
             Vec3 vec3 = this.getDeltaMovement();
             double d0 = this.getX() + vec3.x;
             double d1 = this.getY() + vec3.y;
             double d2 = this.getZ() + vec3.z;
             ColorUtil colorUtil = new ColorUtil(0xefec8b);
             for (int i = 0; i < 4; ++i) {
-                this.level.addParticle(ModParticleTypes.TRAIL.get(), d0 + (this.random.nextGaussian() / 2), d1 + 0.5D + (this.random.nextGaussian() / 2), d2 + (this.random.nextGaussian() / 2), colorUtil.red(), colorUtil.green(), colorUtil.blue());
+                this.level().addParticle(ModParticleTypes.TRAIL.get(), d0 + (this.random.nextGaussian() / 2), d1 + 0.5D + (this.random.nextGaussian() / 2), d2 + (this.random.nextGaussian() / 2), colorUtil.red(), colorUtil.green(), colorUtil.blue());
             }
         } else {
             this.discard();
@@ -190,7 +202,7 @@ public class PoisonQuill extends Arrow implements ISpellEntity {
 
     @Override
     protected void onHitEntity(EntityHitResult pResult) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             Entity entity = pResult.getEntity();
             if (this.getSpearLevel() > 0) {
                 if (this.piercingIgnoreEntityIds == null) {
@@ -216,27 +228,26 @@ public class PoisonQuill extends Arrow implements ISpellEntity {
                 if (!entity.isAlive() && this.piercedAndKilledEntities != null) {
                     this.piercedAndKilledEntities.add(livingentity);
                 }
-                flag = entity.hurt(this.damageSources().arrow(this, entity1), damage);
+                flag = entity.hurtOrSimulate(this.damageSources().arrow(this, entity1), damage);
                 if (flag) {
                     if (entity.isAlive()) {
-                        this.doEnchantDamageEffects(livingentity, entity);
+                        MobUtil.applyPostAttackEnchantments(this.level(), entity, this.damageSources().arrow(this, entity1));
                     }
                 }
             } else {
-                flag = entity.hurt(this.damageSources().arrow(this, this), damage);
+                flag = entity.hurtOrSimulate(this.damageSources().arrow(this, this), damage);
             }
-            if (flag && entity.getType() != EntityType.ENDERMAN && entity instanceof LivingEntity livingEntity) {
+            if (flag && entity.getType() != EntityTypes.ENDERMAN && entity instanceof LivingEntity livingEntity) {
                 if (entity1 instanceof LivingEntity) {
-                    EnchantmentHelper.doPostHurtEffects(livingEntity, entity1);
-                    EnchantmentHelper.doPostDamageEffects((LivingEntity) entity1, livingEntity);
+                    MobUtil.applyPostAttackEnchantments(this.level(), livingEntity, this.damageSources().arrow(this, entity1));
                 }
 
                 this.doPostHurtEffects(livingEntity);
 
-                MobEffect mobEffect = MobEffects.POISON;
+                Holder<MobEffect> mobEffect = MobEffects.POISON;
                 if ((entity1 instanceof IOwned owned && CuriosFinder.hasWildRobe(owned.getMasterOwner()))
                         || (entity1 instanceof LivingEntity livingEntity1 && CuriosFinder.hasWildRobe(livingEntity1))) {
-                    mobEffect = GoetyEffects.ACID_VENOM.get();
+                    mobEffect = GoetyEffects.ACID_VENOM;
                 }
                 livingEntity.addEffect(new MobEffectInstance(mobEffect, MathHelper.secondsToTicks(2 + this.getDuration())));
 
@@ -251,7 +262,7 @@ public class PoisonQuill extends Arrow implements ISpellEntity {
     protected void onHitBlock(BlockHitResult p_36755_) {
         super.onHitBlock(p_36755_);
         this.resetPiercedEntities();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.discard();
         }
     }

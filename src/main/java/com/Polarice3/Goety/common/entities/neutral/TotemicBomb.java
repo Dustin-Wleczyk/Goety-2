@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.CircleExplodeParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.client.particles.SphereExplodeParticleOption;
@@ -17,7 +20,7 @@ import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -42,21 +45,24 @@ public class TotemicBomb extends AbstractMonolith{
                 .add(Attributes.FOLLOW_RANGE, 32.0D);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_31485_) {
-        super.addAdditionalSaveData(p_31485_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_31485_ = new CompoundTag();
         p_31485_.putFloat("ExplosionPower", this.getExplosionPower());
+        saveOutput.store(p_31485_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_31474_) {
-        super.readAdditionalSaveData(p_31474_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_31474_ = EntitySaveData.read(saveInput);
         if (p_31474_.contains("ExplosionPower")) {
-            this.setExplosionPower(p_31474_.getFloat("ExplosionPower"));
+            this.setExplosionPower(p_31474_.getFloatOr("ExplosionPower", 0.0F));
         }
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         if (this.canSpawn(pLevel.getLevel())){
             this.playSound(ModSounds.BOMB_SPAWN.get(), 2.0F, 1.0F);
             ServerLevel serverLevel = pLevel.getLevel();
@@ -77,12 +83,12 @@ public class TotemicBomb extends AbstractMonolith{
         return true;
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         if (!pSource.is(DamageTypeTags.BYPASSES_ARMOR)) {
             this.playSound(ModSounds.BOMB_SPARKLE.get());
         }
         if (pSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-            return super.hurt(pSource, pAmount);
+            return super.hurtServer(damageLevel, pSource, pAmount);
         }
         return false;
     }
@@ -106,8 +112,8 @@ public class TotemicBomb extends AbstractMonolith{
     }
 
     private void explode() {
-        if (!this.level.isClientSide) {
-            if (this.level instanceof ServerLevel serverLevel){
+        if (!this.level().isClientSide()) {
+            if (this.level() instanceof ServerLevel serverLevel){
                 ColorUtil colorUtil = new ColorUtil(0xff8905);
                 serverLevel.sendParticles(new CircleExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, this.getExplosionPower(), 1), this.getX(), this.getY(), this.getZ(), 0, 0.0D, 0.0D, 0.0D, 0);
                 serverLevel.sendParticles(new SphereExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, this.getExplosionPower(), 1), this.getX(), this.getY(), this.getZ(), 0, 0.0D, 0.0D, 0.0D, 0);
@@ -118,8 +124,8 @@ public class TotemicBomb extends AbstractMonolith{
                 }
             }
             this.dead = true;
-            new SpellExplosion(this.level, this.getTrueOwner() != null ? this.getTrueOwner() : this, this.damageSources().explosion(this, this.getTrueOwner() != null ? this.getTrueOwner() : this), this.getX(), this.getY(), this.getZ(), this.getExplosionPower(), 0);
-            this.playSound(SoundEvents.GENERIC_EXPLODE, 4.0F, (1.0F + (this.level.getRandom().nextFloat() - this.level.getRandom().nextFloat()) * 0.2F) * 0.7F);
+            new SpellExplosion(this.level(), this.getTrueOwner() != null ? this.getTrueOwner() : this, this.damageSources().explosion(this, this.getTrueOwner() != null ? this.getTrueOwner() : this), this.getX(), this.getY(), this.getZ(), this.getExplosionPower(), 0);
+            this.playSound(SoundEvents.GENERIC_EXPLODE.value(), 4.0F, (1.0F + (this.level().getRandom().nextFloat() - this.level().getRandom().nextFloat()) * 0.2F) * 0.7F);
             this.discard();
         }
     }

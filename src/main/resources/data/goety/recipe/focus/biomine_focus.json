@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:empty_focus",
+  "craftType": "deep",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:overgrown_roots",
+    "minecraft:kelp",
+    "goety:venomous_fang",
+    "#c:eggs"
+  ],
+  "result": {
+    "id": "goety:biomine_focus"
+  }
+}

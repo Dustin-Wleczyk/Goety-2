@@ -11,7 +11,8 @@ public interface IGolem {
 
     default double getAttackReachSqr(LivingEntity enemy) {
         if (this instanceof Mob mob) {
-            return mob.getMeleeAttackRangeSqr(enemy);
+            float reach = mob.getBbWidth() * 2.0F;
+            return reach * reach + enemy.getBbWidth();
         }
         return 0.0D;
     }

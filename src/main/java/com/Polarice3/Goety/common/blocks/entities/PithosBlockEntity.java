@@ -1,5 +1,12 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import com.mojang.serialization.JsonOps;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+import net.minecraft.world.entity.ContainerUser;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IChunkLoader;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.blocks.CryptChestBlock;
@@ -7,7 +14,6 @@ import com.Polarice3.Goety.common.blocks.ModBlocks;
 import com.Polarice3.Goety.common.blocks.PithosBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -43,7 +49,7 @@ public class PithosBlockEntity extends RandomizableContainerBlockEntity implemen
         protected void openerCountChanged(Level p_155066_, BlockPos p_155067_, BlockState p_155068_, int p_155069_, int p_155070_) {
         }
 
-        protected boolean isOwnContainer(Player p_155060_) {
+        public boolean isOwnContainer(Player p_155060_) {
             if (p_155060_.containerMenu instanceof ChestMenu) {
                 Container container = ((ChestMenu)p_155060_.containerMenu).getContainer();
                 return container == PithosBlockEntity.this;
@@ -80,25 +86,32 @@ public class PithosBlockEntity extends RandomizableContainerBlockEntity implemen
         this.saveDataCheck = false;
     }
 
-    protected void saveAdditional(CompoundTag p_187459_) {
+    protected void saveAdditional(ValueOutput p_187459_) {
         super.saveAdditional(p_187459_);
         if (!this.trySaveLootTable(p_187459_)) {
             ContainerHelper.saveAllItems(p_187459_, this.items);
         }
         if (this.hasCustomSLName()) {
-            p_187459_.putString("SkullLordName", Component.Serializer.toJson(this.skullLordName));
+            p_187459_.store("SkullLordNameComponent", ComponentSerialization.CODEC, this.skullLordName);
         }
     }
 
-    public void load(CompoundTag p_155055_) {
-        super.load(p_155055_);
+    protected void loadAdditional(ValueInput p_155055_) {
+        super.loadAdditional(p_155055_);
         this.items = NonNullList.withSize(this.getContainerSize(), ItemStack.EMPTY);
         if (!this.tryLoadLootTable(p_155055_)) {
             ContainerHelper.loadAllItems(p_155055_, this.items);
         }
-        if (p_155055_.contains("SkullLordName")) {
-            this.skullLordName = Component.Serializer.fromJson(p_155055_.getString("SkullLordName"));
-            this.hasCustomSLName = true;
+        this.setSkullLordName(p_155055_.read("SkullLordNameComponent", ComponentSerialization.CODEC)
+                .or(() -> p_155055_.getString("SkullLordName").map(PithosBlockEntity::readLegacySkullLordName))
+                .orElse(null));
+    }
+
+    private static @Nullable Component readLegacySkullLordName(String serializedName) {
+        try {
+            return ComponentSerialization.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(serializedName)).result().orElse(null);
+        } catch (JsonParseException ignored) {
+            return null;
         }
     }
 
@@ -122,22 +135,22 @@ public class PithosBlockEntity extends RandomizableContainerBlockEntity implemen
         return ChestMenu.threeRows(pId, pPlayer, this);
     }
 
-    public void startOpen(Player p_58616_) {
+    public void startOpen(ContainerUser user) {
         if (this.getLevel() == null) {
             return;
         }
-        if (!this.remove && !p_58616_.isSpectator()) {
-            this.openersCounter.incrementOpeners(p_58616_, this.getLevel(), this.getBlockPos(), this.getBlockState());
+        if (!this.remove && !user.getLivingEntity().isSpectator()) {
+            this.openersCounter.incrementOpeners(user.getLivingEntity(), this.getLevel(), this.getBlockPos(), this.getBlockState(), user.getContainerInteractionRange());
         }
 
     }
 
-    public void stopOpen(Player p_58614_) {
+    public void stopOpen(ContainerUser user) {
         if (this.getLevel() == null) {
             return;
         }
-        if (!this.remove && !p_58614_.isSpectator()) {
-            this.openersCounter.decrementOpeners(p_58614_, this.getLevel(), this.getBlockPos(), this.getBlockState());
+        if (!this.remove && !user.getLivingEntity().isSpectator()) {
+            this.openersCounter.decrementOpeners(user.getLivingEntity(), this.getLevel(), this.getBlockPos(), this.getBlockState());
         }
 
     }
@@ -198,8 +211,8 @@ public class PithosBlockEntity extends RandomizableContainerBlockEntity implemen
                             if (blockState.hasProperty(CryptChestBlock.LOCKED) && blockState.getValue(CryptChestBlock.LOCKED)) {
                                 this.level.setBlock(blockPos, blockState.setValue(CryptChestBlock.LOCKED, false), 3);
                                 if (this.level instanceof ServerLevel serverLevel){
-                                    for (int i1 = 0; i1 < serverLevel.random.nextInt(10) + 10; ++i1) {
-                                        serverLevel.sendParticles(ModParticleTypes.SUMMON.get(), this.getRandomX(1.5D, serverLevel.random), this.getRandomY(serverLevel.random), this.getRandomZ(1.5D, serverLevel.random), 0, 0.0F, 0.0F, 0.0F, 1.0F);
+                                    for (int i1 = 0; i1 < serverLevel.getRandom().nextInt(10) + 10; ++i1) {
+                                        serverLevel.sendParticles(ModParticleTypes.SUMMON.get(), this.getRandomX(1.5D, serverLevel.getRandom()), this.getRandomY(serverLevel.getRandom()), this.getRandomZ(1.5D, serverLevel.getRandom()), 0, 0.0F, 0.0F, 0.0F, 1.0F);
                                     }
                                 }
                             }

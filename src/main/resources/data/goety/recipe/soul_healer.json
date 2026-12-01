@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "PFP",
+    " P "
+  ],
+  "key": {
+    "P": "goety:pale_steel_ingot",
+    "F": "goety:soul_heal_focus"
+  },
+  "result": {
+    "id": "goety:soul_healer",
+    "count": 1
+  }
+}

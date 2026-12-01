@@ -1,11 +1,11 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
-import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
@@ -18,7 +18,7 @@ public class AoEParticle extends GroundCircleParticle {
    private final SpriteSet spriteSet;
 
    AoEParticle(ClientLevel clientLevel, double x, double y, double z, float red, float green, float blue, SpriteSet spriteSet) {
-      super(clientLevel, x, y, z, 0.0D, 0.0D, 0.0D);
+      super(clientLevel, x, y, z, 0.0D, 0.0D, 0.0D, spriteSet);
       this.quadSize = 10.0F;
       this.lifetime = 100;
       this.gravity = 0.0F;
@@ -37,12 +37,12 @@ public class AoEParticle extends GroundCircleParticle {
       return this.quadSize;
    }
 
-   public int getLightColor(float p_233983_) {
-      return LightTexture.FULL_BRIGHT;
+   public int getLightCoords(float p_233983_) {
+      return LightCoordsUtil.FULL_BRIGHT;
    }
 
-   public ParticleRenderType getRenderType() {
-      return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+   protected Layer getLayer() {
+      return Layer.TRANSLUCENT;
    }
 
    public Vec3 getPosition() {
@@ -78,11 +78,6 @@ public class AoEParticle extends GroundCircleParticle {
       }
    }
 
-   @Override
-   public boolean shouldCull() {
-      return false;
-   }
-
    public static class Provider implements ParticleProvider<AoEParticleOption> {
       private final SpriteSet sprite;
 
@@ -90,7 +85,7 @@ public class AoEParticle extends GroundCircleParticle {
          this.sprite = p_234008_;
       }
 
-      public Particle createParticle(AoEParticleOption p_234019_, ClientLevel p_234020_, double p_234021_, double p_234022_, double p_234023_, double p_234024_, double p_234025_, double p_234026_) {
+      public Particle createParticle(AoEParticleOption p_234019_, ClientLevel p_234020_, double p_234021_, double p_234022_, double p_234023_, double p_234024_, double p_234025_, double p_234026_, RandomSource providerRandom) {
          AoEParticle shockwaveParticle = new AoEParticle(p_234020_, p_234021_, p_234022_, p_234023_, (float) p_234024_, (float) p_234025_, (float) p_234026_, sprite);
          shockwaveParticle.initialSize = p_234019_.getSize();
          shockwaveParticle.quadSize = p_234019_.getSize();

@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:thunderbolt_focus",
+  "craftType": "storm",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:lightning_rod",
+    "#c:storage_blocks/copper",
+    "#c:storage_blocks/copper",
+    "#c:gems/prismarine",
+    "#c:dusts/prismarine",
+    "#c:tools/trident"
+  ],
+  "result": {
+    "id": "goety:lightning_focus"
+  }
+}

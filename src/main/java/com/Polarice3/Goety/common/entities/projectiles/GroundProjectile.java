@@ -1,20 +1,32 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.ISpellEntity;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.network.NetworkHooks;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
 
 public abstract class GroundProjectile extends Entity implements ISpellEntity {
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (!this.isInvulnerableToBase(source)) {
+            this.markHurt();
+        }
+        return false;
+    }
+
     public int warmupDelayTicks;
     public boolean sentTrapEvent;
     public boolean playSound;
@@ -34,8 +46,8 @@ public abstract class GroundProjectile extends Entity implements ISpellEntity {
 
     @Nullable
     public LivingEntity getOwner() {
-        if (this.owner == null && this.ownerUUID != null && this.level instanceof ServerLevel) {
-            Entity entity = ((ServerLevel)this.level).getEntity(this.ownerUUID);
+        if (this.owner == null && this.ownerUUID != null && this.level() instanceof ServerLevel) {
+            Entity entity = ((ServerLevel)this.level()).getEntity(this.ownerUUID);
             if (entity instanceof LivingEntity) {
                 this.owner = (LivingEntity)entity;
             }
@@ -45,40 +57,42 @@ public abstract class GroundProjectile extends Entity implements ISpellEntity {
     }
 
     @Override
-    protected void defineSynchedData() {
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
     }
 
-    protected void readAdditionalSaveData(CompoundTag pCompound) {
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("LifeTicks")) {
-            this.lifeTicks = pCompound.getInt("LifeTicks");
+            this.lifeTicks = pCompound.getIntOr("LifeTicks", 0);
         }
-        this.warmupDelayTicks = pCompound.getInt("Warmup");
-        this.playSound = pCompound.getBoolean("PlaySound");
+        this.warmupDelayTicks = pCompound.getIntOr("Warmup", 0);
+        this.playSound = pCompound.getBooleanOr("PlaySound", false);
         if (pCompound.contains("sentEvent")){
-            this.sentTrapEvent = pCompound.getBoolean("sentEvent");
+            this.sentTrapEvent = pCompound.getBooleanOr("sentEvent", false);
         }
-        if (pCompound.hasUUID("Owner")) {
-            this.ownerUUID = pCompound.getUUID("Owner");
+        if (pCompound.read("Owner", UUIDUtil.CODEC).isPresent()) {
+            this.ownerUUID = pCompound.read("Owner", UUIDUtil.CODEC).orElseThrow();
         }
 
     }
 
-    protected void addAdditionalSaveData(CompoundTag pCompound) {
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("LifeTicks", this.lifeTicks);
         pCompound.putInt("Warmup", this.warmupDelayTicks);
         pCompound.putBoolean("PlaySound", this.playSound);
         pCompound.putBoolean("sentEvent", this.sentTrapEvent);
         if (this.ownerUUID != null) {
-            pCompound.putUUID("Owner", this.ownerUUID);
+            pCompound.store("Owner", UUIDUtil.CODEC, this.ownerUUID);
         }
-
+        saveOutput.store(pCompound);
     }
 
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             if (this.sentTrapEvent){
-                this.level.broadcastEntityEvent(this, (byte)4);
+                this.level().broadcastEntityEvent(this, (byte)4);
             }
         }
     }
@@ -101,10 +115,5 @@ public abstract class GroundProjectile extends Entity implements ISpellEntity {
         if (pId == 4) {
             this.sentTrapEvent = true;
         }
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

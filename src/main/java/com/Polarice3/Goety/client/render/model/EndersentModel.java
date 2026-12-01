@@ -1,15 +1,16 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.EndersentAnimations;
-import com.Polarice3.Goety.common.entities.hostile.ender.Endersent;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.world.entity.AnimationState;
 
-public class EndersentModel<T extends Endersent> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class EndersentModel extends EntityModel<EndersentModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
+    private final boolean hideEye;
 	private final ModelPart endersent;
 	private final ModelPart rightLeg;
 	private final ModelPart leftLeg;
@@ -25,8 +26,13 @@ public class EndersentModel<T extends Endersent> extends HierarchicalModel<T> {
 	private final ModelPart leftArmBone;
 	private final ModelPart leftHand;
 
-	public EndersentModel(ModelPart root) {
-		this.root = root;
+    public EndersentModel(ModelPart root) {
+        this(root, false);
+    }
+
+    public EndersentModel(ModelPart root, boolean hideEye) {
+		super(root);
+        this.hideEye = hideEye;
 		this.endersent = root.getChild("endersent");
 		this.rightLeg = this.endersent.getChild("rightLeg");
 		this.leftLeg = this.endersent.getChild("leftLeg");
@@ -108,36 +114,43 @@ public class EndersentModel<T extends Endersent> extends HierarchicalModel<T> {
 		return LayerDefinition.create(meshdefinition, 128, 128);
 	}
 
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
-		}
-		AnimationState animationState = new AnimationState();
-		animationState.start(entity.tickCount);
-		this.animate(animationState, EndersentAnimations.SCALE, ageInTicks);
-		this.animate(entity.idleAnimationState, EndersentAnimations.IDLE, ageInTicks);
-		if (!entity.isDeadlyEscape()
-				&& !entity.teleportInAnimationState.isStarted()
-				&& !entity.teleportOutAnimationState.isStarted()){
-			this.animateWalk(EndersentAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
-		}
-		this.animate(entity.attackAnimationState, EndersentAnimations.ATTACK, ageInTicks);
-		this.animate(entity.swipeAnimationState, EndersentAnimations.SWING, ageInTicks);
-		this.animate(entity.deadlyEscapeAnimationState, EndersentAnimations.DEADLY_ESCAPE, ageInTicks);
-		this.animate(entity.teleportInAnimationState, EndersentAnimations.TELEPORT_IN, ageInTicks);
-		this.animate(entity.teleportOutAnimationState, EndersentAnimations.TELEPORT_OUT, ageInTicks);
-		this.animate(entity.deathAnimationState, EndersentAnimations.DEATH, ageInTicks);
-	}
+    @Override
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        float age = state.ageInTicks;
+        this.ender_eye.visible = !this.hideEye;
+        if (!state.dying) {
+            this.animateHeadLookTarget(state.yRot, state.xRot);
+        }
+        this.keyframes.get(EndersentAnimations.SCALE).apply(state.scaleAnimation, age);
+        this.keyframes.get(EndersentAnimations.IDLE).apply(state.idle, age);
+        if (!state.deadlyEscape && !state.teleportIn.isStarted() && !state.teleportOut.isStarted()) {
+            this.keyframes.get(EndersentAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.5F, 20.0F);
+        }
+        this.keyframes.get(EndersentAnimations.ATTACK).apply(state.attack, age);
+        this.keyframes.get(EndersentAnimations.SWING).apply(state.swipe, age);
+        this.keyframes.get(EndersentAnimations.DEADLY_ESCAPE).apply(state.escape, age);
+        this.keyframes.get(EndersentAnimations.TELEPORT_IN).apply(state.teleportIn, age);
+        this.keyframes.get(EndersentAnimations.TELEPORT_OUT).apply(state.teleportOut, age);
+        this.keyframes.get(EndersentAnimations.DEATH).apply(state.death, age);
+    }
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
 		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
+    public static final class State extends LivingEntityRenderState {
+        public final AnimationState scaleAnimation = new AnimationState();
+        public final AnimationState idle = new AnimationState();
+        public final AnimationState attack = new AnimationState();
+        public final AnimationState swipe = new AnimationState();
+        public final AnimationState escape = new AnimationState();
+        public final AnimationState teleportIn = new AnimationState();
+        public final AnimationState teleportOut = new AnimationState();
+        public final AnimationState death = new AnimationState();
+        public boolean deadlyEscape;
+        public boolean hasEye;
+        public boolean dying;
+    }
 }

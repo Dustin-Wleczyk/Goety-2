@@ -1,17 +1,18 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
 
-public class GatheringParticle extends TextureSheetParticle {
+public class GatheringParticle extends SingleQuadParticle {
     private final double xStart;
     private final double yStart;
     private final double zStart;
 
-    protected GatheringParticle(ClientLevel p_i232380_1_, double p_i232380_2_, double p_i232380_4_, double p_i232380_6_, double p_i232380_8_, double p_i232380_10_, double p_i232380_12_) {
-        super(p_i232380_1_, p_i232380_2_, p_i232380_4_, p_i232380_6_);
+    protected GatheringParticle(ClientLevel p_i232380_1_, double p_i232380_2_, double p_i232380_4_, double p_i232380_6_, double p_i232380_8_, double p_i232380_10_, double p_i232380_12_, SpriteSet sprites) {
+        super(p_i232380_1_, p_i232380_2_, p_i232380_4_, p_i232380_6_, sprites.first());
         this.xd = p_i232380_8_;
         this.yd = p_i232380_10_;
         this.zd = p_i232380_12_;
@@ -29,8 +30,8 @@ public class GatheringParticle extends TextureSheetParticle {
         this.lifetime = (int)(Math.random() * 10.0D) + 30;
     }
 
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+    protected Layer getLayer() {
+        return Layer.OPAQUE;
     }
 
     public void move(double pX, double pY, double pZ) {
@@ -43,10 +44,10 @@ public class GatheringParticle extends TextureSheetParticle {
         return this.quadSize * (1.0F - f * f * 0.5F);
     }
 
-    public int getLightColor(float pPartialTick) {
+    public int getLightCoords(float pPartialTick) {
         float f = ((float)this.age + pPartialTick) / (float)this.lifetime;
         f = Mth.clamp(f, 0.0F, 1.0F);
-        int i = super.getLightColor(pPartialTick);
+        int i = super.getLightCoords(pPartialTick);
         int j = i & 255;
         int k = i >> 16 & 255;
         j = j + (int)(f * 15.0F * 16.0F);
@@ -82,9 +83,9 @@ public class GatheringParticle extends TextureSheetParticle {
             this.sprite = p_i50607_1_;
         }
 
-        public Particle createParticle(SimpleParticleType pType, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed) {
-            GatheringParticle gatheringParticle = new GatheringParticle(pLevel, pX, pY, pZ, pXSpeed, pYSpeed, pZSpeed);
-            gatheringParticle.pickSprite(this.sprite);
+        public Particle createParticle(SimpleParticleType pType, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed, RandomSource providerRandom) {
+            GatheringParticle gatheringParticle = new GatheringParticle(pLevel, pX, pY, pZ, pXSpeed, pYSpeed, pZSpeed, this.sprite);
+            gatheringParticle.setSprite(this.sprite.get(gatheringParticle.random));
             return gatheringParticle;
         }
     }

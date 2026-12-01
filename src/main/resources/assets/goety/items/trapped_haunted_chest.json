@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "goety:item/trapped_haunted_chest",
+    "model": {
+      "type": "minecraft:chest",
+      "texture": "goety:haunted/trapped"
+    }
+  }
+}

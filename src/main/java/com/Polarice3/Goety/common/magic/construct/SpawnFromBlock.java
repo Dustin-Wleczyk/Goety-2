@@ -6,14 +6,14 @@ import com.Polarice3.Goety.common.entities.ally.Summoned;
 import com.Polarice3.Goety.common.world.structures.ModStructures;
 import com.Polarice3.Goety.config.SpellConfig;
 import com.Polarice3.Goety.utils.BlockFinder;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -56,23 +56,23 @@ public class SpawnFromBlock {
 
     public static boolean spawnServant(Player player, ItemStack stack, Level level, BlockPos blockPos) {
         BlockState blockState = level.getBlockState(blockPos);
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             Summoned summoned = null;
             if (blockState.is(Blocks.SLIME_BLOCK)) {
-                summoned = ModEntityType.SLIME_SERVANT.get().create(level);
+                summoned = ModEntityType.SLIME_SERVANT.get().create(level, EntitySpawnReason.MOB_SUMMONED);
                 if (surroundedWater(level, blockPos)){
-                    summoned = ModEntityType.TROPICAL_SLIME_SERVANT.get().create(level);
+                    summoned = ModEntityType.TROPICAL_SLIME_SERVANT.get().create(level, EntitySpawnReason.MOB_SUMMONED);
                 } else if (BlockFinder.findStructure(level, blockPos, ModStructures.CRYPT_KEY)){
-                    summoned = ModEntityType.CRYPT_SLIME_SERVANT.get().create(level);
+                    summoned = ModEntityType.CRYPT_SLIME_SERVANT.get().create(level, EntitySpawnReason.MOB_SUMMONED);
                 }
             } else if (blockState.is(Blocks.MAGMA_BLOCK)){
-                summoned = ModEntityType.MAGMA_CUBE_SERVANT.get().create(level);
+                summoned = ModEntityType.MAGMA_CUBE_SERVANT.get().create(level, EntitySpawnReason.MOB_SUMMONED);
             }
             if (summoned != null){
                 if (conditionsMet(level, player)){
                     summoned.setTrueOwner(player);
-                    summoned.finalizeSpawn((ServerLevelAccessor) level, level.getCurrentDifficultyAt(summoned.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
-                    summoned.moveTo((double) blockPos.getX() + 0.5D, (double) blockPos.getY() + 0.05D, (double) blockPos.getZ() + 0.5D, 0.0F, 0.0F);
+                    summoned.finalizeSpawn((ServerLevelAccessor) level, ((ServerLevelAccessor) level).getCurrentDifficultyAt(summoned.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
+                    summoned.snapTo((double) blockPos.getX() + 0.5D, (double) blockPos.getY() + 0.05D, (double) blockPos.getZ() + 0.5D, 0.0F, 0.0F);
                     if (summoned instanceof SlimeServant slime) {
                         slime.setSize(2, true);
                     }
@@ -86,7 +86,7 @@ public class SpawnFromBlock {
                         return true;
                     }
                 } else {
-                    player.displayClientMessage(Component.translatable("info.goety.summon.limit"), true);
+                    player.sendOverlayMessage(Component.translatable("info.goety.summon.limit"));
                     summoned.discard();
                 }
             }

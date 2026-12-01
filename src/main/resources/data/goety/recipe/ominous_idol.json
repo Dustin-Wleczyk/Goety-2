@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "minecraft:totem_of_undying",
+  "craftType": "forge",
+  "soulCost": 10,
+  "duration": 10,
+  "ingredients": [
+    "goety:ominous_stone_bricks",
+    "goety:ominous_stone_bricks",
+    "goety:ominous_stone_bricks",
+    "goety:magic_emerald",
+    "goety:ominous_stone_bricks",
+    "goety:magic_emerald"
+  ],
+  "result": {
+    "id": "goety:ominous_idol"
+  }
+}

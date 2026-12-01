@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.ally.undead.zombie;
 
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ally.Summoned;
 import com.Polarice3.Goety.common.entities.ally.illager.VindicatorServant;
@@ -21,7 +25,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
@@ -65,23 +69,26 @@ public class ZombieRoyalGuardServant extends BlackguardServant {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ARMOR_TOUGHNESS), AttributesConfig.RoyalGuardServantToughness.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_CONVERTING_ID, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_CONVERTING_ID, false);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("ConversionTime", this.isConverting() ? this.villagerConversionTime : -1);
         if (this.conversionStarter != null) {
-            pCompound.putUUID("ConversionPlayer", this.conversionStarter);
+            pCompound.store("ConversionPlayer", UUIDUtil.CODEC, this.conversionStarter);
         }
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        if (pCompound.contains("ConversionTime", 99) && pCompound.getInt("ConversionTime") > -1) {
-            this.startConverting(pCompound.hasUUID("ConversionPlayer") ? pCompound.getUUID("ConversionPlayer") : null, pCompound.getInt("ConversionTime"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        if (EntitySaveData.contains(pCompound, "ConversionTime", 99) && pCompound.getIntOr("ConversionTime", 0) > -1) {
+            this.startConverting(pCompound.read("ConversionPlayer", UUIDUtil.CODEC).isPresent() ? pCompound.read("ConversionPlayer", UUIDUtil.CODEC).orElseThrow() : null, pCompound.getIntOr("ConversionTime", 0));
         }
     }
 
@@ -103,10 +110,10 @@ public class ZombieRoyalGuardServant extends BlackguardServant {
     }
 
     public void tick() {
-        if (this.level instanceof ServerLevel serverLevel && this.isAlive() && this.isConverting()) {
+        if (this.level() instanceof ServerLevel serverLevel && this.isAlive() && this.isConverting()) {
             int i = this.getConversionProgress();
             this.villagerConversionTime -= i;
-            if (this.villagerConversionTime <= 0 && net.minecraftforge.event.ForgeEventFactory.canLivingConvert(this, ModEntityType.ROYAL_GUARD_SERVANT.get(), (timer) -> this.villagerConversionTime = timer)) {
+            if (this.villagerConversionTime <= 0 && net.neoforged.neoforge.event.EventHooks.canLivingConvert(this, ModEntityType.ROYAL_GUARD_SERVANT.get(), (timer) -> this.villagerConversionTime = timer)) {
                 this.finishConversion(serverLevel);
             }
         }
@@ -127,14 +134,14 @@ public class ZombieRoyalGuardServant extends BlackguardServant {
         this.villagerConversionTime = p_34385_;
         this.getEntityData().set(DATA_CONVERTING_ID, true);
         this.removeEffect(MobEffects.WEAKNESS);
-        this.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, p_34385_, Math.min(this.level().getDifficulty().getId() - 1, 0)));
-        this.level.broadcastEntityEvent(this, (byte)16);
+        this.addEffect(new MobEffectInstance(MobEffects.STRENGTH, p_34385_, Math.min(this.level().getDifficulty().getId() - 1, 0)));
+        this.level().broadcastEntityEvent(this, (byte)16);
     }
 
     public void handleEntityEvent(byte p_34372_) {
         if (p_34372_ == 16) {
             if (!this.isSilent()) {
-                this.level.playLocalSound(this.getX(), this.getEyeY(), this.getZ(), SoundEvents.ZOMBIE_VILLAGER_CURE, this.getSoundSource(), 1.0F + this.random.nextFloat(), this.random.nextFloat() * 0.7F + 0.3F, false);
+                this.level().playLocalSound(this.getX(), this.getEyeY(), this.getZ(), SoundEvents.ZOMBIE_VILLAGER_CURE, this.getSoundSource(), 1.0F + this.random.nextFloat(), this.random.nextFloat() * 0.7F + 0.3F, false);
             }
 
         } else {
@@ -149,12 +156,12 @@ public class ZombieRoyalGuardServant extends BlackguardServant {
         }
         Entity servant = MobUtil.convertTo(this, ModEntityType.ROYAL_GUARD_SERVANT.get(), true, player);
         if (servant instanceof VindicatorServant vindicator){
-            vindicator.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(servant.blockPosition()), MobSpawnType.CONVERSION, null, null);
-            vindicator.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 200, 0));
+            vindicator.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(servant.blockPosition()), EntitySpawnReason.CONVERSION, null);
+            vindicator.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 200, 0));
             if (!this.isSilent()) {
                 serverLevel.levelEvent((Player)null, 1027, this.blockPosition(), 0);
             }
-            net.minecraftforge.event.ForgeEventFactory.onLivingConvert(this, vindicator);
+            net.neoforged.neoforge.event.EventHooks.onLivingConvert(this, vindicator);
         }
     }
 
@@ -185,7 +192,7 @@ public class ZombieRoyalGuardServant extends BlackguardServant {
 
     public InteractionResult mobInteract(Player p_34394_, InteractionHand pHand) {
         ItemStack itemstack = p_34394_.getItemInHand(pHand);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.canConvert() && itemstack.is(Items.GOLDEN_APPLE)) {
                 if (this.hasEffect(MobEffects.WEAKNESS)) {
                     if (!p_34394_.getAbilities().instabuild) {

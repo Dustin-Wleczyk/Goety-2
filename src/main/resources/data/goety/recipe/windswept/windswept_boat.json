@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "boat",
+  "pattern": [
+    "# #",
+    "###"
+  ],
+  "key": {
+    "#": "goety:windswept_planks"
+  },
+  "result": {
+    "id": "goety:windswept_boat"
+  }
+}

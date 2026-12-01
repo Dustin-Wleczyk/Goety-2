@@ -1,29 +1,40 @@
 package com.Polarice3.Goety.common.network.client;
 
+import com.Polarice3.Goety.Goety;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import com.Polarice3.Goety.config.MainConfig;
 import com.Polarice3.Goety.utils.LichdomHelper;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.network.NetworkEvent;
 
-import java.util.function.Supplier;
 
-public class CSetLichNightVisionMode {
+public class CSetLichNightVisionMode implements CustomPacketPayload {
+    public static final Type<CSetLichNightVisionMode> TYPE = new Type<>(Goety.location("channel/18"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, CSetLichNightVisionMode> CODEC =
+            StreamCodec.ofMember(CSetLichNightVisionMode::encode, CSetLichNightVisionMode::decode);
 
-    public static void encode(CSetLichNightVisionMode packet, FriendlyByteBuf buffer) {
+    @Override
+    public Type<CSetLichNightVisionMode> type() {
+        return TYPE;
     }
 
-    public static CSetLichNightVisionMode decode(FriendlyByteBuf buffer) {
+
+    public static void encode(CSetLichNightVisionMode packet, RegistryFriendlyByteBuf buffer) {
+    }
+
+    public static CSetLichNightVisionMode decode(RegistryFriendlyByteBuf buffer) {
         return new CSetLichNightVisionMode();
     }
 
-    public static void consume(CSetLichNightVisionMode packet, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            ServerPlayer playerEntity = ctx.get().getSender();
+    public static void consume(CSetLichNightVisionMode packet, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            ServerPlayer playerEntity = (ServerPlayer) ctx.player();
             if (playerEntity != null && LichdomHelper.isLich(playerEntity) && MainConfig.LichNightVision.get()) {
                 LichdomHelper.setNightVision(playerEntity, !LichdomHelper.nightVision(playerEntity));
             }
         });
-        ctx.get().setPacketHandled(true);
+
     }
 }

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " ic",
+    " gc",
+    "s  "
+  ],
+  "key": {
+    "i": "#c:ingots/iron",
+    "g": "#c:ingots/gold",
+    "c": "goety:pale_steel_ingot",
+    "s": "#c:rods/wooden"
+  },
+  "result": {
+    "id": "goety:reinforced_ice_axe"
+  }
+}

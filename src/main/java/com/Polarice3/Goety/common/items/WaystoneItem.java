@@ -1,25 +1,23 @@
 package com.Polarice3.Goety.common.items;
 
-import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.api.entities.ally.IServant;
+import com.Polarice3.Goety.api.items.IPosHolder;
 import com.Polarice3.Goety.api.items.IShowOutlines;
 import com.Polarice3.Goety.common.blocks.entities.PlinthHooks;
 import com.Polarice3.Goety.common.network.ModNetwork;
 import com.Polarice3.Goety.common.network.server.SPlayPlayerSoundPacket;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -27,137 +25,78 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
 import java.util.List;
-import java.util.Optional;
+import java.util.function.Consumer;
 
 public class WaystoneItem extends ItemBase implements IShowOutlines {
-    public static final String TAG_OWNER = "Owner";
-    public static final String TAG_OWNER_NAME = "Owner_Name";
-    public static final String TAG_POS = "Pos";
-    public static final String TAG_DIRECTION = "Direction";
-    public static final String TAG_FACING = "Facing";
-    public static final String TAG_DIMENSION = "Dimension";
+
+    public WaystoneItem(Properties properties) {
+        super(properties);
+    }
+    public static final String TAG_OWNER = IPosHolder.TAG_OWNER;
+    public static final String TAG_OWNER_NAME = IPosHolder.TAG_OWNER_NAME;
+    public static final String TAG_POS = IPosHolder.TAG_POS;
+    public static final String TAG_DIRECTION = IPosHolder.TAG_DIRECTION;
+    public static final String TAG_FACING = IPosHolder.TAG_FACING;
+    public static final String TAG_DIMENSION = IPosHolder.TAG_DIMENSION;
 
     public boolean isFoil(ItemStack pStack) {
         return hasBlock(pStack);
     }
 
-    public static boolean hasBlock(ItemStack p_40737_) {
-        CompoundTag compoundtag = p_40737_.getTag();
-        return compoundtag != null && (compoundtag.contains(TAG_DIMENSION) || compoundtag.contains(TAG_POS));
-    }
-
-    private static Optional<ResourceKey<Level>> getBlockDimension(CompoundTag p_40728_) {
-        return Level.RESOURCE_KEY_CODEC.parse(NbtOps.INSTANCE, p_40728_.get(TAG_DIMENSION)).result();
+    public static boolean hasBlock(ItemStack stack) {
+        return IPosHolder.hasBlock(stack);
     }
 
     @Nullable
-    public static GlobalPos getPosition(ItemStack itemStack) {
-        if (itemStack.isEmpty()
-                || itemStack.getTag() == null
-                || !itemStack.getTag().contains(TAG_POS)
-                || !itemStack.getTag().contains(TAG_DIMENSION)) {
-            return null;
-        }
-        CompoundTag tag = itemStack.getOrCreateTag();
-        return getPosition(tag);
+    public static GlobalPos getPosition(ItemStack stack) {
+        return IPosHolder.getPosition(stack);
     }
 
     @Nullable
-    public static GlobalPos getPosition(CompoundTag p_220022_) {
-        boolean flag = p_220022_.contains(TAG_POS);
-        boolean flag1 = p_220022_.contains(TAG_DIMENSION);
-        if (flag && flag1) {
-            Optional<ResourceKey<Level>> optional = getBlockDimension(p_220022_);
-            if (optional.isPresent()) {
-                BlockPos blockpos = NbtUtils.readBlockPos(p_220022_.getCompound(TAG_POS));
-                return GlobalPos.of(optional.get(), blockpos);
-            }
-        }
-
-        return null;
+    public static GlobalPos getPosition(CompoundTag tag) {
+        return IPosHolder.getPosition(tag);
     }
 
     @Nullable
-    public static BlockPos getBlockPos(ItemStack itemStack){
-        GlobalPos globalPos = getPosition(itemStack);
-        if (globalPos != null){
-            return globalPos.pos();
-        } else {
-            return null;
-        }
+    public static BlockPos getBlockPos(ItemStack stack) {
+        return IPosHolder.getBlockPos(stack);
     }
 
     @Nullable
-    public static BlockEntity getBlockEntity(ItemStack itemStack, Level level) {
-        BlockPos blockPos = getBlockPos(itemStack);
-        if (blockPos == null) {
-            return null;
-        }
-        BlockState blockState = level.getBlockState(blockPos);
-        if (blockState.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
-            if (level.getBlockEntity(blockPos) == null && blockState.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER) {
-                return level.getBlockEntity(blockPos.below());
-            }
-        }
-        return level.getBlockEntity(blockPos);
+    public static BlockEntity getBlockEntity(ItemStack stack, Level level) {
+        return IPosHolder.getBlockEntity(stack, level);
     }
 
     @Nullable
-    public static Direction getDirection(ItemStack itemStack) {
-        if (itemStack.isEmpty()
-                || itemStack.getTag() == null
-                || !itemStack.getTag().contains(TAG_DIRECTION)) {
-            return null;
-        }
-        CompoundTag tag = itemStack.getOrCreateTag();
-        return getDirection(tag);
+    public static Direction getDirection(ItemStack stack) {
+        return IPosHolder.getDirection(stack);
     }
 
     @Nullable
-    public static Direction getDirection(CompoundTag p_220022_){
-        boolean flag = p_220022_.contains(TAG_DIRECTION);
-        if (flag){
-            return Direction.values()[p_220022_.getInt(TAG_DIRECTION)];
-        }
-        return null;
+    public static Direction getDirection(CompoundTag tag) {
+        return IPosHolder.getDirection(tag);
     }
 
     @Nullable
-    public static Direction getFacing(CompoundTag p_220022_){
-        boolean flag = p_220022_.contains(TAG_FACING);
-        if (flag){
-            return Direction.values()[p_220022_.getInt(TAG_FACING)];
-        }
-        return null;
+    public static Direction getFacing(CompoundTag tag) {
+        return IPosHolder.getFacing(tag);
     }
 
-    public static boolean isSameDimension(LivingEntity livingEntity, ItemStack stack){
-        GlobalPos globalPos = getPosition(stack);
-        return globalPos != null && globalPos.dimension() == livingEntity.level.dimension();
+    public static boolean isSameDimension(LivingEntity entity, ItemStack stack) {
+        return IPosHolder.isSameDimension(entity, stack);
     }
 
-    public static boolean isSameDimension(BlockEntity blockEntity, ItemStack stack){
-        GlobalPos globalPos = getPosition(stack);
-        return globalPos != null && blockEntity.getLevel() != null && globalPos.dimension() == blockEntity.getLevel().dimension();
+    public static boolean isSameDimension(BlockEntity blockEntity, ItemStack stack) {
+        return IPosHolder.isSameDimension(blockEntity, stack);
     }
 
-    public static boolean isInRange(Vec3 origin, ItemStack stack, int increase){
-        GlobalPos globalPos = getPosition(stack);
-        if (globalPos != null) {
-            double scale = 6.0D * (increase + 1.0F);
-            double trueRange = Mth.square(scale) * 2.0D;
-            return globalPos.pos().distToCenterSqr(origin) <= Mth.square(trueRange);
-        } else {
-            return false;
-        }
+    public static boolean isInRange(Vec3 origin, ItemStack stack, int increase) {
+        return IPosHolder.isInRange(origin, stack, increase);
     }
 
     public static boolean canAffect(LivingEntity livingEntity, ItemStack stack, Vec3 origin, int increase){
@@ -165,7 +104,7 @@ public class WaystoneItem extends ItemBase implements IShowOutlines {
     }
 
     public @NotNull InteractionResult interactLivingEntity(@NotNull ItemStack stack, Player player, @NotNull LivingEntity entity, @NotNull InteractionHand hand) {
-        if (!player.level.isClientSide) {
+        if (!player.level().isClientSide()) {
             if (stack.getItem() instanceof WaystoneItem) {
                 InteractionResult plinthResult = PlinthHooks.tryBindToPlinth(stack, player, entity);
                 if (plinthResult.consumesAction()) {
@@ -175,11 +114,11 @@ public class WaystoneItem extends ItemBase implements IShowOutlines {
                     if (owned.getTrueOwner() == player) {
                         GlobalPos globalPos = getPosition(stack);
                         if (globalPos != null) {
-                            if (globalPos.dimension() == player.level.dimension()) {
+                            if (globalPos.dimension() == player.level().dimension()) {
                                 owned.setBoundPos(globalPos.pos());
                                 owned.setWandering(false);
                                 owned.setStaying(false);
-                                player.displayClientMessage(Component.translatable("info.goety.servant.guard", entity.getDisplayName()), true);
+                                player.sendOverlayMessage(Component.translatable("info.goety.servant.guard", entity.getDisplayName()));
                                 player.playSound(SoundEvents.ARROW_HIT_PLAYER, 1.0F, 0.45F);
                                 ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.ARROW_HIT_PLAYER, 1.0F, 0.45F));
                                 return InteractionResult.SUCCESS;
@@ -201,63 +140,36 @@ public class WaystoneItem extends ItemBase implements IShowOutlines {
         if (player != null) {
             ItemStack held = player.getItemInHand(hand);
             if (!held.isEmpty() && held.getItem() instanceof WaystoneItem) {
-                player.swing(hand);
-                CompoundTag nbt = held.getOrCreateTag();
-                nbt.putUUID(TAG_OWNER, player.getUUID());
-                nbt.putString(TAG_OWNER_NAME, player.getDisplayName().getString());
-                addBlockTags(player.level.dimension(), blockpos, nbt);
-                nbt.putInt(TAG_DIRECTION, side.ordinal());
-                nbt.putInt(TAG_FACING, player.getDirection().ordinal());
+                player.swing(hand, SwingAnimation.DEFAULT, false);
+                IPosHolder.bind(held, player, player.level().dimension(), blockpos, side);
                 player.playSound(SoundEvents.ARROW_HIT_PLAYER, 1.0F, 0.45F);
-                player.level.playLocalSound(blockpos.getX(), blockpos.getY(), blockpos.getZ(), SoundEvents.ARROW_HIT_PLAYER, SoundSource.PLAYERS, 1.0F, 0.45F, false);
-                held.setTag(nbt);
-                return InteractionResult.sidedSuccess(player.level.isClientSide);
+                player.level().playLocalSound(blockpos.getX(), blockpos.getY(), blockpos.getZ(), SoundEvents.ARROW_HIT_PLAYER, SoundSource.PLAYERS, 1.0F, 0.45F, false);
+                return (player.level().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
             }
         }
         return InteractionResult.PASS;
     }
 
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack itemstack = player.getItemInHand(hand);
         if (player.isShiftKeyDown() || player.isCrouching()){
             if (itemstack.getItem() instanceof WaystoneItem){
-                if (hasBlock(itemstack) && itemstack.getTag() != null){
-                    itemstack.setTag(new CompoundTag());
+                if (hasBlock(itemstack)) {
+                    itemstack.remove(DataComponents.CUSTOM_DATA);
                 }
             }
-            return InteractionResultHolder.sidedSuccess(itemstack, level.isClientSide());
+            return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
         }
-        return InteractionResultHolder.pass(itemstack);
-    }
-
-    private void addBlockTags(ResourceKey<Level> p_40733_, BlockPos p_40734_, CompoundTag p_40735_) {
-        p_40735_.put(TAG_POS, NbtUtils.writeBlockPos(p_40734_));
-        Level.RESOURCE_KEY_CODEC.encodeStart(NbtOps.INSTANCE, p_40733_).resultOrPartial(Goety.LOGGER::error).ifPresent((p_40731_) -> {
-            p_40735_.put(TAG_DIMENSION, p_40731_);
-        });
+        return InteractionResult.PASS;
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level worldIn, List<Component> tooltip, TooltipFlag flagIn) {
-        super.appendHoverText(stack, worldIn, tooltip, flagIn);
-        addWaystoneText(stack, tooltip);
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flagIn) {
+        super.appendHoverText(stack, context, display, tooltip, flagIn);
+        IPosHolder.addHolderText(stack, tooltip);
     }
 
-    public static void addWaystoneText(ItemStack stack, List<Component> tooltip){
-        if (stack.getTag() != null) {
-            if (!hasBlock(stack)) {
-                tooltip.add(Component.translatable("info.goety.focus.noPos2"));
-            } else {
-                GlobalPos globalPos = getPosition(stack.getTag());
-                if (globalPos != null) {
-                    tooltip.add(Component.translatable("info.goety.focus.Pos2").append(" ").append(Component.translatable("info.goety.focus.PosNum", globalPos.pos().getX(), globalPos.pos().getY(), globalPos.pos().getZ())));
-                    tooltip.add(Component.translatable("info.goety.focus.PosDim", globalPos.dimension().location().toString()));
-                }
-                Direction direction = getDirection(stack.getTag());
-                if (direction != null){
-                    tooltip.add(Component.translatable("info.goety.focus.PosDirection", direction.getName()));
-                }
-            }
-        }
+    public static void addWaystoneText(ItemStack stack, List<Component> tooltip) {
+        IPosHolder.addHolderText(stack, tooltip);
     }
 }

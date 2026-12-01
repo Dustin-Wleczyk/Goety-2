@@ -15,6 +15,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -56,18 +57,18 @@ public class FlameStrikeSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
-        list.add(ModEnchantments.RANGE.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
+        list.add(ModEnchantments.RANGE);
         return list;
     }
 
     @Override
     public void startSpell(ServerLevel worldIn, LivingEntity caster, ItemStack staff, SpellStat spellStat) {
         int warmUp = this.castDuration(caster, staff) - 10;
-        int duration = spellStat.getDuration() * (WandUtil.getLevels(ModEnchantments.DURATION.get(), caster) + 1);
+        int duration = spellStat.getDuration() * (WandUtil.getLevels(ModEnchantments.DURATION, caster) + 1);
         int range = spellStat.getRange() + WandUtil.getRangeLevel(caster);
         LivingEntity target = this.getTarget(caster, range);
         if (target != null && !this.isShifting(caster)){

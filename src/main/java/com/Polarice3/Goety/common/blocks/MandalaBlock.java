@@ -1,20 +1,23 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.server.level.ServerLevel;
 import com.Polarice3.Goety.common.blocks.entities.MandalaBlockEntity;
 import com.Polarice3.Goety.common.blocks.properties.ModStateProperties;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
@@ -31,12 +34,12 @@ public class MandalaBlock extends Block implements SimpleWaterloggedBlock, Entit
     private static final VoxelShape SHAPE_WALL_E = Block.box(0, 0, 0, 1, 16, 16);
     private static final VoxelShape SHAPE_WALL_W = Block.box(15, 0, 0, 16, 16, 16);
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
-    public static final DirectionProperty FACING = BlockStateProperties.FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
     public static final IntegerProperty PART = ModStateProperties.PART;
 
     public MandalaBlock() {
         super(ModBlocks.OminousStoneProperties()
-                .noCollission()
+                .noCollision()
                 .noOcclusion());
         registerDefaultState(stateDefinition.any()
                 .setValue(PART, 0)
@@ -122,23 +125,18 @@ public class MandalaBlock extends Block implements SimpleWaterloggedBlock, Entit
     }
 
     @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
-        if (newState.is(this)) {
-            return;
-        }
-
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
         BlockPos anchor = getAnchorPos(state, pos);
         Direction facing = state.getValue(FACING);
-
-        for (int i = 0; i < 16; i++) {
-            int col = i % 4, row = i / 4;
-            BlockPos partPos = this.getPartPos(anchor, facing, col, row);
-            if (!partPos.equals(pos) && level.getBlockState(partPos).is(this)) {
-                level.removeBlock(partPos, false);
+        for (int row = 0; row < 4; row++) {
+            for (int column = 0; column < 4; column++) {
+                BlockPos part = this.getPartPos(anchor, facing, column, row);
+                if (!part.equals(pos) && level.getBlockState(part).is(this)) {
+                    level.removeBlock(part, false);
+                }
             }
         }
-
-        super.onRemove(state, level, pos, newState, moving);
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
     }
 
     private BlockPos getAnchorPos(BlockState state, BlockPos pos) {
@@ -180,11 +178,12 @@ public class MandalaBlock extends Block implements SimpleWaterloggedBlock, Entit
     }
 
     @Override
-    public @NotNull BlockState updateShape(BlockState state, @NotNull Direction facing, @NotNull BlockState facingState, @NotNull LevelAccessor world, @NotNull BlockPos currentPos, @NotNull BlockPos facingPos) {
+    public @NotNull BlockState updateShape(BlockState state, @NotNull LevelReader world, ScheduledTickAccess scheduledTicks, @NotNull BlockPos currentPos,
+            @NotNull Direction facing, @NotNull BlockPos facingPos, @NotNull BlockState facingState, RandomSource shapeRandom) {
         if (state.getValue(WATERLOGGED)) {
-            world.scheduleTick(currentPos, Fluids.WATER, Fluids.WATER.getTickDelay(world));
+            scheduledTicks.scheduleTick(currentPos, Fluids.WATER, Fluids.WATER.getTickDelay(world));
         }
-        return super.updateShape(state, facing, facingState, world, currentPos, facingPos);
+        return super.updateShape(state, world, scheduledTicks, currentPos, facing, facingPos, facingState, shapeRandom);
     }
 
     @Nullable

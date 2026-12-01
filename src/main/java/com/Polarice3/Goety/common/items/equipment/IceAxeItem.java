@@ -2,11 +2,12 @@ package com.Polarice3.Goety.common.items.equipment;
 
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.utils.ItemHelper;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -22,16 +23,13 @@ import net.minecraft.world.phys.HitResult;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import java.util.function.Consumer;
 
-public class IceAxeItem extends DiggerItem {
-    private static final double MAX_ICE_AXE_DISTANCE = Math.sqrt(ServerGamePacketListenerImpl.MAX_INTERACTION_DISTANCE) - 1.0D;
+public class IceAxeItem extends Item {
+    private static final double MAX_ICE_AXE_DISTANCE = 5.0D;
 
-    public IceAxeItem(Tier tier, Properties properties) {
-        super(6.0F, -3.1F, tier, BlockTags.ICE, properties);
-    }
-
-    public IceAxeItem(Tier tier) {
-        this(tier, new Properties());
+    public IceAxeItem(ToolMaterial material, Properties properties) {
+        super(properties.tool(material, BlockTags.ICE, 6.0F, -3.1F, 0.0F));
     }
 
     @Override
@@ -43,24 +41,24 @@ public class IceAxeItem extends DiggerItem {
         BlockState blockstate = level.getBlockState(blockpos);
         if (player != null) {
             ItemStack itemStack = context.getItemInHand();
-            if (direction.getAxis().isHorizontal() && (blockstate.isSolidRender(level, blockpos) || blockstate.is(BlockTags.ICE))) {
+            if (direction.getAxis().isHorizontal() && (blockstate.isSolidRender() || blockstate.is(BlockTags.ICE))) {
                 ItemHelper.hurtAndBreak(itemStack, 1, player);
                 double yDelta = 0.52D;
-                player.swing(context.getHand());
+                player.swing(context.getHand(), SwingAnimation.DEFAULT, false);
                 player.setDeltaMovement(player.getDeltaMovement().x(), yDelta, player.getDeltaMovement().z());
                 player.resetFallDistance();
-            } else if (player.onGround() && direction == Direction.UP && (blockstate.isSolidRender(level, blockpos) || blockstate.is(BlockTags.ICE))) {
+            } else if (player.onGround() && direction == Direction.UP && (blockstate.isSolidRender() || blockstate.is(BlockTags.ICE))) {
                 player.startUsingItem(context.getHand());
             }
         }
         return super.useOn(context);
     }
 
-    public UseAnim getUseAnimation(ItemStack p_273490_) {
-        return UseAnim.BOW;
+    public ItemUseAnimation getUseAnimation(ItemStack p_273490_) {
+        return ItemUseAnimation.BOW;
     }
 
-    public int getUseDuration(ItemStack p_272765_) {
+    public int getUseDuration(ItemStack p_272765_, LivingEntity user) {
         return 72000;
     }
 
@@ -71,8 +69,8 @@ public class IceAxeItem extends DiggerItem {
                 if (hitresult.getType() == HitResult.Type.BLOCK) {
                     BlockPos blockPos = blockhitresult.getBlockPos();
                     BlockState blockState = p_273467_.getBlockState(blockPos);
-                    if (blockhitresult.getDirection() == Direction.UP && (blockState.isSolidRender(p_273467_, blockPos) || blockState.is(BlockTags.ICE))) {
-                        player.addEffect(new MobEffectInstance(GoetyEffects.TANGLED.get(), 2, 0, false, false));
+                    if (blockhitresult.getDirection() == Direction.UP && (blockState.isSolidRender() || blockState.is(BlockTags.ICE))) {
+                        player.addEffect(new MobEffectInstance(GoetyEffects.TANGLED, 2, 0, false, false));
                     } else {
                         p_273619_.releaseUsingItem();
                     }
@@ -94,11 +92,11 @@ public class IceAxeItem extends DiggerItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level worldIn, List<Component> tooltip, TooltipFlag flagIn) {
-        super.appendHoverText(stack, worldIn, tooltip, flagIn);
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flagIn) {
+        super.appendHoverText(stack, context, display, tooltip, flagIn);
         ChatFormatting main = ChatFormatting.DARK_PURPLE;
         ChatFormatting secondary = ChatFormatting.BLUE;
-        tooltip.add(Component.translatable("info.goety.ice_axe").withStyle(main));
-        tooltip.add(Component.translatable("info.goety.ice_axe.push").withStyle(secondary));
+        tooltip.accept(Component.translatable("info.goety.ice_axe").withStyle(main));
+        tooltip.accept(Component.translatable("info.goety.ice_axe.push").withStyle(secondary));
     }
 }

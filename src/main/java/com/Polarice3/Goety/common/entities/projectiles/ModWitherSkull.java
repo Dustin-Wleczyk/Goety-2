@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.world.phys.Vec3;
+import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -17,7 +21,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.WitherSkull;
+import net.minecraft.world.entity.projectile.hurtingprojectile.WitherSkull;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -39,14 +43,9 @@ public class ModWitherSkull extends WitherSkull {
 
    public ModWitherSkull(double p_i50167_2_, double p_i50167_4_, double p_i50167_6_, double p_i50167_8_, double p_i50167_10_, double p_i50167_12_, Level p_i50167_14_) {
       this(ModEntityType.MOD_WITHER_SKULL.get(), p_i50167_14_);
-      this.moveTo(p_i50167_2_, p_i50167_4_, p_i50167_6_, this.getYRot(), this.getXRot());
+      this.snapTo(p_i50167_2_, p_i50167_4_, p_i50167_6_, this.getYRot(), this.getXRot());
       this.reapplyPosition();
-      double d0 = Math.sqrt(p_i50167_8_ * p_i50167_8_ + p_i50167_10_ * p_i50167_10_ + p_i50167_12_ * p_i50167_12_);
-      if (d0 != 0.0D) {
-         this.xPower = p_i50167_8_ / d0 * 0.1D;
-         this.yPower = p_i50167_10_ / d0 * 0.1D;
-         this.zPower = p_i50167_12_ / d0 * 0.1D;
-      }
+      this.setDeltaMovement(new Vec3(p_i50167_8_, p_i50167_10_, p_i50167_12_).normalize().scale(this.accelerationPower));
    }
 
    public ModWitherSkull(Level p_37609_, LivingEntity p_37610_, double p_37611_, double p_37612_, double p_37613_) {
@@ -60,13 +59,13 @@ public class ModWitherSkull extends WitherSkull {
       return ModEntityType.MOD_WITHER_SKULL.get();
    }
 
-   protected void defineSynchedData() {
-      super.defineSynchedData();
-      this.entityData.define(DATA_UPGRADED, false);
-      this.entityData.define(DATA_EXTRA_DAMAGE, 0.0F);
-      this.entityData.define(DATA_FIERY, 0);
-      this.entityData.define(DATA_EXPLOSION, 1.0F);
-      this.entityData.define(DATA_DAMAGE, 8.0F);
+   protected void defineSynchedData(SynchedEntityData.Builder builder) {
+      super.defineSynchedData(builder);
+      builder.define(DATA_UPGRADED, false);
+      builder.define(DATA_EXTRA_DAMAGE, 0.0F);
+      builder.define(DATA_FIERY, 0);
+      builder.define(DATA_EXPLOSION, 1.0F);
+      builder.define(DATA_DAMAGE, 8.0F);
    }
 
    public float getExplosionPower() {
@@ -109,31 +108,34 @@ public class ModWitherSkull extends WitherSkull {
       this.entityData.set(DATA_UPGRADED, upgraded);
    }
 
-   public void addAdditionalSaveData(CompoundTag pCompound) {
-      super.addAdditionalSaveData(pCompound);
+   public void addAdditionalSaveData(ValueOutput saveOutput) {
+      super.addAdditionalSaveData(saveOutput);
+       CompoundTag pCompound = new CompoundTag();
       pCompound.putFloat("ExplosionPower", this.getExplosionPower());
       pCompound.putFloat("Damage", this.getDamage());
       pCompound.putFloat("ExtraDamage", this.getExtraDamage());
       pCompound.putInt("Fiery", this.getFiery());
       pCompound.putBoolean("Upgraded", this.isUpgraded());
+       saveOutput.store(pCompound);
    }
 
-   public void readAdditionalSaveData(CompoundTag pCompound) {
-      super.readAdditionalSaveData(pCompound);
-      if (pCompound.contains("ExplosionPower", 99)) {
-         this.setExplosionPower(pCompound.getFloat("ExplosionPower"));
+   public void readAdditionalSaveData(ValueInput saveInput) {
+      super.readAdditionalSaveData(saveInput);
+       CompoundTag pCompound = EntitySaveData.read(saveInput);
+      if (EntitySaveData.contains(pCompound, "ExplosionPower", 99)) {
+         this.setExplosionPower(pCompound.getFloatOr("ExplosionPower", 0.0F));
       }
-      if (pCompound.contains("Damage", 99)) {
-         this.setDamage(pCompound.getFloat("Damage"));
+      if (EntitySaveData.contains(pCompound, "Damage", 99)) {
+         this.setDamage(pCompound.getFloatOr("Damage", 0.0F));
       }
-      if (pCompound.contains("ExtraDamage", 99)) {
-         this.setExtraDamage(pCompound.getFloat("ExtraDamage"));
+      if (EntitySaveData.contains(pCompound, "ExtraDamage", 99)) {
+         this.setExtraDamage(pCompound.getFloatOr("ExtraDamage", 0.0F));
       }
       if (pCompound.contains("Fiery")) {
-         this.setFiery(pCompound.getInt("Fiery"));
+         this.setFiery(pCompound.getIntOr("Fiery", 0));
       }
       if (pCompound.contains("Upgraded")) {
-         this.setUpgraded(pCompound.getBoolean("Upgraded"));
+         this.setUpgraded(pCompound.getBooleanOr("Upgraded", false));
       }
    }
 
@@ -145,7 +147,7 @@ public class ModWitherSkull extends WitherSkull {
    }
 
    protected void onHitEntity(EntityHitResult p_37626_) {
-      if (!this.level.isClientSide) {
+      if (!this.level().isClientSide()) {
          Entity entity = p_37626_.getEntity();
          Entity entity1 = this.getOwner();
          boolean flag;
@@ -158,22 +160,22 @@ public class ModWitherSkull extends WitherSkull {
             } else {
                damage = this.getDamage();
             }
-            flag = entity.hurt(this.damageSources().witherSkull(this, livingentity), damage + enchantment);
+            flag = entity.hurtOrSimulate(this.damageSources().witherSkull(this, livingentity), damage + enchantment);
             if (flag) {
                if (entity.isAlive()) {
-                  this.doEnchantDamageEffects(livingentity, entity);
+                  MobUtil.applyPostAttackEnchantments(this.level(), entity, this.damageSources().witherSkull(this, livingentity));
                } else {
                   livingentity.heal(5.0F);
                }
             }
          } else {
-            flag = entity.hurt(this.damageSources().magic(), 5.0F);
+            flag = entity.hurtOrSimulate(this.damageSources().magic(), 5.0F);
          }
 
          if (flag && entity instanceof LivingEntity livingEntity) {
             if (livingEntity instanceof Player player){
                if (WandUtil.enchantedFocus(player)){
-                  duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), player);
+                  duration += WandUtil.getLevels(ModEnchantments.DURATION, player);
                }
             }
             livingEntity.addEffect(new MobEffectInstance(MobEffects.WITHER, 200 * duration, 1), this.getEffectSource());
@@ -193,16 +195,16 @@ public class ModWitherSkull extends WitherSkull {
          BlockPos blockpos = blockhitresult.getBlockPos();
          this.level().gameEvent(GameEvent.PROJECTILE_LAND, blockpos, GameEvent.Context.of(this, this.level().getBlockState(blockpos)));
       }
-      if (!this.level.isClientSide) {
+      if (!this.level().isClientSide()) {
          Entity owner = this.getOwner();
          boolean flaming = this.getFiery() > 0;
          boolean loot = CuriosFinder.hasWanting(owner);
-         Explosion.BlockInteraction explodeMode = net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(this.level, this) ? Explosion.BlockInteraction.DESTROY : Explosion.BlockInteraction.KEEP;
+         Explosion.BlockInteraction explodeMode = MobUtil.canEntityGrief(this.level(), this) ? Explosion.BlockInteraction.DESTROY : Explosion.BlockInteraction.KEEP;
          if (owner instanceof Player || (owner instanceof IOwned iOwned && iOwned.getMasterOwner() instanceof Player)) {
             explodeMode = SpellConfig.WitherSkullGriefing.get() ? Explosion.BlockInteraction.DESTROY : Explosion.BlockInteraction.KEEP;
          }
          LootingExplosion.Mode lootMode = loot ? LootingExplosion.Mode.LOOT : LootingExplosion.Mode.REGULAR;
-         ExplosionUtil.lootExplode(this.level, this, this.getX(), this.getY(), this.getZ(), this.getExplosionPower(), flaming, explodeMode, lootMode);
+         ExplosionUtil.lootExplode(this.level(), this, this.getX(), this.getY(), this.getZ(), this.getExplosionPower(), flaming, explodeMode, lootMode);
          this.discard();
       }
    }

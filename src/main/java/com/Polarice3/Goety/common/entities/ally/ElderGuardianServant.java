@@ -4,6 +4,7 @@ import com.Polarice3.Goety.common.entities.neutral.Owned;
 import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.config.SpellConfig;
 import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.core.Holder;
 import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -64,32 +65,32 @@ public class ElderGuardianServant extends GuardianServant {
     }
 
     protected SoundEvent getAmbientSound() {
-        return this.isInWaterOrBubble() ? SoundEvents.ELDER_GUARDIAN_AMBIENT : SoundEvents.ELDER_GUARDIAN_AMBIENT_LAND;
+        return this.isInWater() ? SoundEvents.ELDER_GUARDIAN_AMBIENT : SoundEvents.ELDER_GUARDIAN_AMBIENT_LAND;
     }
 
     protected SoundEvent getHurtSound(DamageSource p_32468_) {
-        return this.isInWaterOrBubble() ? SoundEvents.ELDER_GUARDIAN_HURT : SoundEvents.ELDER_GUARDIAN_HURT_LAND;
+        return this.isInWater() ? SoundEvents.ELDER_GUARDIAN_HURT : SoundEvents.ELDER_GUARDIAN_HURT_LAND;
     }
 
     protected SoundEvent getDeathSound() {
-        return this.isInWaterOrBubble() ? SoundEvents.ELDER_GUARDIAN_DEATH : SoundEvents.ELDER_GUARDIAN_DEATH_LAND;
+        return this.isInWater() ? SoundEvents.ELDER_GUARDIAN_DEATH : SoundEvents.ELDER_GUARDIAN_DEATH_LAND;
     }
 
     protected SoundEvent getFlopSound() {
         return SoundEvents.ELDER_GUARDIAN_FLOP;
     }
 
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if ((this.tickCount + this.getId()) % 1200 == 0) {
-            MobEffectInstance mobeffectinstance = new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 6000, 2);
+            MobEffectInstance mobeffectinstance = new MobEffectInstance(MobEffects.MINING_FATIGUE, 6000, 2);
             List<ServerPlayer> list = this.addEffectToPlayersAround((ServerLevel)this.level(), this.position(), 50.0D, mobeffectinstance, 1200);
             list.forEach((serverPlayer) -> serverPlayer.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.GUARDIAN_ELDER_EFFECT, this.isSilent() ? 0.0F : 1.0F)));
         }
     }
 
     public List<ServerPlayer> addEffectToPlayersAround(ServerLevel p_216947_, Vec3 p_216949_, double p_216950_, MobEffectInstance p_216951_, int p_216952_) {
-        MobEffect mobeffect = p_216951_.getEffect();
+        Holder<MobEffect> mobeffect = p_216951_.getEffect();
         List<ServerPlayer> list = p_216947_.getPlayers((serverPlayer) -> {
             return serverPlayer.gameMode.isSurvival() && !MobUtil.areAllies(this, serverPlayer) && p_216949_.closerThan(serverPlayer.position(), p_216950_) && (!serverPlayer.hasEffect(mobeffect) || serverPlayer.getEffect(mobeffect).getAmplifier() < p_216951_.getAmplifier() || serverPlayer.getEffect(mobeffect).endsWithin(p_216952_ - 1));
         });

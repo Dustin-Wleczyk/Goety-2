@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:empty_focus",
+  "craftType": "magic",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:shield",
+    "minecraft:golden_apple",
+    "minecraft:shield",
+    "goety:ectoplasm",
+    "minecraft:shield",
+    "minecraft:golden_apple",
+    "minecraft:shield",
+    "goety:ectoplasm"
+  ],
+  "result": {
+    "id": "goety:bulwark_focus"
+  }
+}

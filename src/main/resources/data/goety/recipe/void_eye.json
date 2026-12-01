@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ddd",
+    "ded",
+    "ddd"
+  ],
+  "key": {
+    "d": "goety:void_bottle",
+    "e": "minecraft:ender_eye"
+  },
+  "result": {
+    "id": "goety:void_eye",
+    "count": 1
+  }
+}

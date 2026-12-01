@@ -15,8 +15,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import org.jetbrains.annotations.Nullable;
 
@@ -57,10 +58,10 @@ public class CarrionSpell extends SummonSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -80,7 +81,7 @@ public class CarrionSpell extends SummonSpell {
         int duration = spellStat.getDuration();
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster) + 1;
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster) + 1;
         }
         if (!isShifting(caster)) {
             int i = 3;
@@ -91,10 +92,10 @@ public class CarrionSpell extends SummonSpell {
                 BlockPos blockpos = caster.blockPosition().offset(-2 + caster.getRandom().nextInt(5), 1, -2 + caster.getRandom().nextInt(5));
                 CarrionFly summonedentity = new CarrionFly(ModEntityType.CARRION_FLY.get(), worldIn);
                 summonedentity.setTrueOwner(caster);
-                summonedentity.moveTo(blockpos, 0.0F, 0.0F);
+                summonedentity.snapTo(blockpos, 0.0F, 0.0F);
                 summonedentity.setPersistenceRequired();
                 summonedentity.setLimitedLife(MobUtil.getSummonLifespan(worldIn) * duration);
-                summonedentity.finalizeSpawn(worldIn, caster.level.getCurrentDifficultyAt(caster.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+                summonedentity.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(caster.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
                 this.buffSummon(caster, summonedentity, potency);
                 this.SummonSap(caster, summonedentity);
                 this.setTarget(caster, summonedentity);

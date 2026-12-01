@@ -4,18 +4,17 @@ import com.Polarice3.Goety.client.particles.*;
 import com.Polarice3.Goety.utils.ColorUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraft.util.LightCoordsUtil;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
+import net.neoforged.bus.api.IEventBus;
 
 @OnlyIn(Dist.CLIENT)
 public class ClientSideInit extends SidedInit {
 
-    @SuppressWarnings("removal")
-    public void init() {
-        FMLJavaModLoadingContext.get().getModEventBus().addListener(this::setupParticles);
+    public void init(IEventBus modEventBus) {
+        modEventBus.addListener(this::setupParticles);
     }
 
     public void setupParticles(RegisterParticleProvidersEvent event) {
@@ -52,7 +51,11 @@ public class ClientSideInit extends SidedInit {
         event.registerSpriteSet(ModParticleTypes.FIERY_PILLAR.get(), FieryPillarParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.SOUL_EXPLODE_BITS.get(), AdditiveFlameParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.XP_TAKE.get(), AdditiveFlameParticle.Provider::new);
-        event.registerSpriteSet(ModParticleTypes.CULT_SPELL.get(), SpellParticle.MobProvider::new);
+        event.registerSpriteSet(ModParticleTypes.CULT_SPELL.get(), sprites -> (option, level, x, y, z, red, green, blue, random) -> {
+            SpellParticle particle = new SpellParticle(level, x, y, z, red, green, blue, sprites);
+            particle.setColor((float) red, (float) green, (float) blue);
+            return particle;
+        });
         event.registerSpriteSet(ModParticleTypes.BIG_CULT_SPELL.get(), BigSpellParticle.MobProvider::new);
         event.registerSpriteSet(ModParticleTypes.SMALL_STATION_CULT_SPELL.get(), FireParticle.SmallerColorProvider::new);
         event.registerSpriteSet(ModParticleTypes.STATION_CULT_SPELL.get(), FireParticle.ColorProvider::new);
@@ -103,8 +106,8 @@ public class ClientSideInit extends SidedInit {
         event.registerSpriteSet(ModParticleTypes.FAN_CLOUD.get(), FanCloudParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.REDSTONE_DEBRIS.get(), FootprintParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.GOO_STAIN.get(), StainGroundParticle.GlowProvider::new);
-        event.registerSpriteSet(ModParticleTypes.CHORUS_LEAVES.get(), FallingLeavesParticle.Provider::new);
-        event.registerSpriteSet(ModParticleTypes.CHORUS_BLOSSOM_LEAVES.get(), FallingLeavesParticle.Provider::new);
+        event.registerSpriteSet(ModParticleTypes.CHORUS_LEAVES.get(), com.Polarice3.Goety.client.particles.FallingLeavesParticle.Provider::new);
+        event.registerSpriteSet(ModParticleTypes.CHORUS_BLOSSOM_LEAVES.get(), com.Polarice3.Goety.client.particles.FallingLeavesParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.MAGIC_BOLT.get(), RollingParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.NECRO_BOLT.get(), RollingParticle.QuickProvider::new);
         event.registerSpriteSet(ModParticleTypes.STUN.get(), RollingParticle.Provider::new);
@@ -124,7 +127,7 @@ public class ClientSideInit extends SidedInit {
         event.registerSpriteSet(ModParticleTypes.VOID_VAULT_CONNECT.get(), ConnectionParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.SPELL_SQUARE.get(), SpellSquareParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.SMALL_SPELL_SQUARE.get(), SpellSquareParticle.SmallProvider::new);
-        event.registerSpriteSet(ModParticleTypes.TRAIL.get(), TrailParticle.MobProvider::new);
+        event.registerSpriteSet(ModParticleTypes.TRAIL.get(), com.Polarice3.Goety.client.particles.TrailParticle.MobProvider::new);
         event.registerSpriteSet(ModParticleTypes.SUMMON_TRAIL.get(), SummonTrailParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.DROPLET.get(), DropParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.GO.get(), SoulExplodeParticle.Provider::new);
@@ -171,8 +174,8 @@ public class ClientSideInit extends SidedInit {
         event.registerSpecial(ModParticleTypes.SOUL_BURST_COLORED.get(), new SoulLeaderCCParticle.Provider(SoulLeaderCCParticle.Behaviour.BURST));
         event.registerSpriteSet(ModParticleTypes.MAGIC_RUNES.get(), MagicRuneParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.SWIRL_CLOUD.get(), SwirlCloudParticle.Provider::new);
-        event.registerSpriteSet(ModParticleTypes.GOD_RAY.get(), GodRayParticle.Provider::new);
-        event.registerSpriteSet(ModParticleTypes.STRETCHED_GOD_RAY.get(), StretchedGodRayParticle.Provider::new);
+        event.registerSpecial(ModParticleTypes.GOD_RAY.get(), new GodRayParticle.Provider());
+        event.registerSpecial(ModParticleTypes.STRETCHED_GOD_RAY.get(), new StretchedGodRayParticle.Provider());
         event.registerSpecial(ModParticleTypes.WATER_STREAM.get(), new WaterStreamParticle.Provider());
         event.registerSpriteSet(ModParticleTypes.WATER_JET.get(), WaterJetParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.WATER_TRAIL.get(), WaterTrailParticle.Provider::new);
@@ -182,7 +185,7 @@ public class ClientSideInit extends SidedInit {
                             GeometricParticle particle = new GeometricParticle(particleContext, 30, GeometricParticle.Geometries::buildFlatGeometry, true, true);
                             particle.setColorOverride(f -> new ColorUtil(ChatFormatting.LIGHT_PURPLE));
                             particle.setColorVariation(0.2D);
-                            particle.setBrightnessOverride(f -> LightTexture.FULL_BRIGHT);
+                            particle.setBrightnessOverride(f -> LightCoordsUtil.FULL_BRIGHT);
                             particle.setScaleOverride(f -> (1.0F + f) * 0.25F);
                             return particle;
                         }));

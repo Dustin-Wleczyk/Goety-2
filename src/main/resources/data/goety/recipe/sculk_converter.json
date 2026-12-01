@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "e",
+    "b",
+    "c"
+  ],
+  "key": {
+    "e": "goety:soul_absorber",
+    "b": "goety:cursed_cage",
+    "c": "minecraft:sculk_catalyst"
+  },
+  "result": {
+    "id": "goety:sculk_converter",
+    "count": 1
+  }
+}

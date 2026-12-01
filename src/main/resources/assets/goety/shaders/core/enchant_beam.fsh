@@ -1,13 +1,15 @@
-#version 150
+#version 330
+#extension GL_ARB_separate_shader_objects : require
+
+#include <minecraft:dynamictransforms.glsl>
+#include <minecraft:globals.glsl>
 
 uniform sampler2D Sampler0;
-uniform vec4 ColorModulator;
-uniform float GameTime;
 
-in vec4 vertexColor;
-in vec2 texCoord0;
+layout(location = 0) in vec4 vertexColor;
+layout(location = 1) in vec2 texCoord0;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 const float COORDINATE_MULTIPLIER = 1.5;
 const float CLOUD_STRENGTH = 2.0;

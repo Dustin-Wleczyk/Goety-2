@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:revelation",
+  "width": 2,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.revelation.title"
+  },
+  "author": {
+    "translate": "painting.goety.revelation.author"
+  }
+}

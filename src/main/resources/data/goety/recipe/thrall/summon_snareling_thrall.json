@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:summon_tamed",
+  "activation_item": "goety:spider_egg",
+  "craftType": "end",
+  "entity_to_summon": "goety:snareling_servant",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:chorus_fruit",
+    "minecraft:ender_eye",
+    "minecraft:slime_block"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

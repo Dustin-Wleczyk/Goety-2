@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ete",
+    " m ",
+    " c "
+  ],
+  "key": {
+    "t": "goety:empty_focus",
+    "e": "#c:gems/lapis",
+    "m": "goety:magic_fabric",
+    "c": "#minecraft:planks"
+  },
+  "result": {
+    "id": "goety:dark_wand",
+    "count": 1
+  }
+}

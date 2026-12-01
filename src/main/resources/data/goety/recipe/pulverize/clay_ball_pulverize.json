@@ -1,0 +1,13 @@
+{
+  "type": "goety:pulverize",
+  "ingredient": {
+    "neoforge:ingredient_type": "neoforge:compound",
+    "children": [
+      "minecraft:clay"
+    ]
+  },
+  "item_result": {
+    "id": "minecraft:clay_ball",
+    "count": 4
+  }
+}

@@ -1,10 +1,13 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.init.ModEntityDataSerializers;
 import com.Polarice3.Goety.api.entities.ISpellEntity;
 import com.Polarice3.Goety.utils.EntityFinder;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -12,7 +15,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
@@ -20,9 +22,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 public abstract class SpellTargetProjectile extends Projectile implements ISpellEntity {
-    protected static final EntityDataAccessor<Optional<UUID>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(SpellTargetProjectile.class, EntityDataSerializers.OPTIONAL_UUID);
+    protected static final EntityDataAccessor<Optional<UUID>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(SpellTargetProjectile.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
     protected static final EntityDataAccessor<Integer> OWNER_CLIENT_ID = SynchedEntityData.defineId(SpellTargetProjectile.class, EntityDataSerializers.INT);
-    protected static final EntityDataAccessor<Optional<UUID>> TARGET_UNIQUE_ID = SynchedEntityData.defineId(SpellTargetProjectile.class, EntityDataSerializers.OPTIONAL_UUID);
+    protected static final EntityDataAccessor<Optional<UUID>> TARGET_UNIQUE_ID = SynchedEntityData.defineId(SpellTargetProjectile.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
     protected static final EntityDataAccessor<Integer> TARGET_CLIENT_ID = SynchedEntityData.defineId(SpellTargetProjectile.class, EntityDataSerializers.INT);
     public static final EntityDataAccessor<Float> DATA_EXTRA_DAMAGE = SynchedEntityData.defineId(SpellTargetProjectile.class, EntityDataSerializers.FLOAT);
     public boolean staff = false;
@@ -31,55 +33,58 @@ public abstract class SpellTargetProjectile extends Projectile implements ISpell
         super(p_37248_, p_37249_);
     }
 
-    protected void defineSynchedData() {
-        this.entityData.define(OWNER_UNIQUE_ID, Optional.empty());
-        this.entityData.define(OWNER_CLIENT_ID, -1);
-        this.entityData.define(TARGET_UNIQUE_ID, Optional.empty());
-        this.entityData.define(TARGET_CLIENT_ID, -1);
-        this.entityData.define(DATA_EXTRA_DAMAGE, 0.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(OWNER_UNIQUE_ID, Optional.empty());
+        builder.define(OWNER_CLIENT_ID, -1);
+        builder.define(TARGET_UNIQUE_ID, Optional.empty());
+        builder.define(TARGET_CLIENT_ID, -1);
+        builder.define(DATA_EXTRA_DAMAGE, 0.0F);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("Owner")) {
-            this.setOwnerId(compound.getUUID("Owner"));
+            this.setOwnerId(compound.read("Owner", UUIDUtil.CODEC).orElseThrow());
         }
 
         if (compound.contains("OwnerClient")){
-            this.setOwnerClientId(compound.getInt("OwnerClient"));
+            this.setOwnerClientId(compound.getIntOr("OwnerClient", 0));
         }
 
-        if (compound.hasUUID("Target")) {
-            this.setTargetId(compound.getUUID("Target"));
+        if (compound.read("Target", UUIDUtil.CODEC).isPresent()) {
+            this.setTargetId(compound.read("Target", UUIDUtil.CODEC).orElseThrow());
         }
 
         if (compound.contains("TargetClient")){
-            this.setTargetClientId(compound.getInt("TargetClient"));
+            this.setTargetClientId(compound.getIntOr("TargetClient", 0));
         }
         if (compound.contains("ExtraDamage")) {
-            this.setExtraDamage(compound.getFloat("ExtraDamage"));
+            this.setExtraDamage(compound.getFloatOr("ExtraDamage", 0.0F));
         }
         if (compound.contains("staff")) {
-            this.staff = compound.getBoolean("staff");
+            this.staff = compound.getBooleanOr("staff", false);
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         if (this.getOwnerId() != null) {
-            compound.putUUID("Owner", this.getOwnerId());
+            compound.store("Owner", UUIDUtil.CODEC, this.getOwnerId());
         }
         if (this.getOwnerClientId() > -1) {
             compound.putInt("OwnerClient", this.getOwnerClientId());
         }
         if (this.getTargetId() != null) {
-            compound.putUUID("Target", this.getTargetId());
+            compound.store("Target", UUIDUtil.CODEC, this.getTargetId());
         }
         if (this.getTargetClientId() > -1) {
             compound.putInt("TargetClient", this.getTargetClientId());
         }
         compound.putFloat("ExtraDamage", this.getExtraDamage());
         compound.putBoolean("staff", this.isStaff());
+        saveOutput.store(compound);
     }
 
     public void setStaff(boolean staff){
@@ -92,12 +97,12 @@ public abstract class SpellTargetProjectile extends Projectile implements ISpell
 
     @Nullable
     public LivingEntity getOwner() {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             UUID uuid = this.getOwnerId();
             return uuid == null ? null : EntityFinder.getLivingEntityByUuiD(uuid);
         } else {
             int id = this.getOwnerClientId();
-            return id <= -1 ? null : this.level.getEntity(this.getOwnerClientId()) instanceof LivingEntity living ? living : null;
+            return id <= -1 ? null : this.level().getEntity(this.getOwnerClientId()) instanceof LivingEntity living ? living : null;
         }
     }
 
@@ -125,12 +130,12 @@ public abstract class SpellTargetProjectile extends Projectile implements ISpell
 
     @Nullable
     public LivingEntity getTarget() {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             UUID uuid = this.getTargetId();
             return uuid == null ? null : EntityFinder.getLivingEntityByUuiD(uuid);
         } else {
             int id = this.getTargetClientId();
-            return id <= -1 ? null : this.level.getEntity(this.getTargetClientId()) instanceof LivingEntity living ? living : null;
+            return id <= -1 ? null : this.level().getEntity(this.getTargetClientId()) instanceof LivingEntity living ? living : null;
         }
     }
 
@@ -171,10 +176,5 @@ public abstract class SpellTargetProjectile extends Projectile implements ISpell
 
     public void setExtraDamage(float pDamage) {
         this.entityData.set(DATA_EXTRA_DAMAGE, pDamage);
-    }
-
-    @Override
-    public @NotNull Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

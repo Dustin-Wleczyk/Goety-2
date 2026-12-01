@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.client.particles.CircleExplodeParticleOption;
 import com.Polarice3.Goety.client.particles.NecroVFXPalette;
@@ -18,6 +20,8 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.InterpolationHandler;
+import net.minecraft.world.entity.SteppedInterpolationHandler;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -28,7 +32,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.entity.PartEntity;
+import net.neoforged.neoforge.entity.PartEntity;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -79,31 +83,34 @@ public class SoulStar extends SpellEntity {
         this.noPhysics = true;
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_NECRO, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_NECRO, false);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("Necro")) {
-            this.setNecro(pCompound.getBoolean("Necro"));
+            this.setNecro(pCompound.getBooleanOr("Necro", false));
         }
         if (pCompound.contains("BaseDamage")){
-            this.baseDamage = pCompound.getFloat("BaseDamage");
+            this.baseDamage = pCompound.getFloatOr("BaseDamage", 0.0F);
         }
         if (pCompound.contains("ExtraRadius")) {
-            this.setExtraRadius(pCompound.getFloat("ExtraRadius"));
+            this.setExtraRadius(pCompound.getFloatOr("ExtraRadius", 0.0F));
         }
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putBoolean("Necro", this.isNecro());
         pCompound.putFloat("BaseDamage", this.baseDamage);
         pCompound.putFloat("ExtraRadius", this.getExtraRadius());
+        saveOutput.store(pCompound);
     }
 
     public float getExtraRadius(){
@@ -132,7 +139,11 @@ public class SoulStar extends SpellEntity {
         return p_36966_ < d0 * d0;
     }
 
-    public void lerpMotion(double p_36984_, double p_36985_, double p_36986_) {
+    @Override
+    public void lerpMotion(Vec3 movement) {
+        double p_36984_ = movement.x;
+        double p_36985_ = movement.y;
+        double p_36986_ = movement.z;
         this.setDeltaMovement(p_36984_, p_36985_, p_36986_);
         if (this.xRotO == 0.0F && this.yRotO == 0.0F) {
             double d0 = Math.sqrt(p_36984_ * p_36984_ + p_36986_ * p_36986_);
@@ -178,7 +189,7 @@ public class SoulStar extends SpellEntity {
         super.tick();
         ++this.life;
 
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.pendingHit != null) {
                 this.onHit(this.pendingHit);
                 return;
@@ -190,7 +201,7 @@ public class SoulStar extends SpellEntity {
             this.setXRot(MathHelper.lerpRotation(this.xRotO, (float)(Mth.atan2(vec3.y, d3) * (double)(180F / (float)Math.PI))));
             this.setYRot(MathHelper.lerpRotation(this.yRotO, (float)(Mth.atan2(vec3.x, vec3.z) * (double)(180F / (float)Math.PI))));
 
-            if (this.life >= this.initTime && this.level.isLoaded(this.blockPosition())) {
+            if (this.life >= this.initTime && this.level().isLoaded(this.blockPosition())) {
                 HitResult hitresult = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
                 if (hitresult.getType() != HitResult.Type.MISS) {
                     Vec3 impact = this.impactPoint(hitresult, vec3);
@@ -268,7 +279,7 @@ public class SoulStar extends SpellEntity {
         this.setDeltaMovement(vec3.scale(this.speed));
         this.launchTick = this.life;
         this.hasTarget = true;
-        this.level.broadcastEntityEvent(this, (byte) 4);
+        this.level().broadcastEntityEvent(this, (byte) 4);
     }
 
     private void homeInTarget() {
@@ -314,7 +325,7 @@ public class SoulStar extends SpellEntity {
     }
 
     protected void onHit(HitResult pResult) {
-        if (this.level instanceof ServerLevel serverLevel){
+        if (this.level() instanceof ServerLevel serverLevel){
             if (this.life < this.initTime) {
                 return;
             }
@@ -325,7 +336,7 @@ public class SoulStar extends SpellEntity {
                 public void postHurtEffect(Entity target, DamageSource damageSource, float actualDamage) {
                     super.postHurtEffect(target, damageSource, actualDamage);
                     if (target instanceof LivingEntity livingEntity) {
-                        livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SOUL_BURN.get(), MathHelper.secondsToTicks(5)));
+                        livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SOUL_BURN, MathHelper.secondsToTicks(5)));
                     }
                 }
             };
@@ -349,18 +360,8 @@ public class SoulStar extends SpellEntity {
     }
 
     @Override
-    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {
-        this.lerpX = x;
-        this.lerpY = y;
-        this.lerpZ = z;
-        this.lerpYRot = yRot;
-        this.lerpXRot = xRot;
-        this.lerpSteps = Math.min(steps, 1);
-    }
-
-    @Override
-    public AABB getBoundingBoxForCulling() {
-        return this.getBoundingBox().inflate(3.0D);
+    protected InterpolationHandler createInterpolationHandler() {
+        return SteppedInterpolationHandler.create(this);
     }
 
     @Override

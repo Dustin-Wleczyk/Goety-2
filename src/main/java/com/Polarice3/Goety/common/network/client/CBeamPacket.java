@@ -1,14 +1,25 @@
 package com.Polarice3.Goety.common.network.client;
 
+import com.Polarice3.Goety.Goety;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import com.Polarice3.Goety.common.entities.projectiles.AbstractBeam;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraftforge.network.NetworkEvent;
 
-import java.util.function.Supplier;
 
-public class CBeamPacket {
+public class CBeamPacket implements CustomPacketPayload {
+    public static final Type<CBeamPacket> TYPE = new Type<>(Goety.location("channel/19"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, CBeamPacket> CODEC =
+            StreamCodec.ofMember(CBeamPacket::encode, CBeamPacket::decode);
+
+    @Override
+    public Type<CBeamPacket> type() {
+        return TYPE;
+    }
+
     private final int beamEntityID;
     private final double positionX;
     private final double positionY;
@@ -40,7 +51,7 @@ public class CBeamPacket {
         this.yRotO = yRotO;
     }
 
-    public static void encode(CBeamPacket packet, FriendlyByteBuf buf) {
+    public static void encode(CBeamPacket packet, RegistryFriendlyByteBuf buf) {
         buf.writeInt(packet.beamEntityID);
         buf.writeDouble(packet.positionX);
         buf.writeDouble(packet.positionY);
@@ -51,7 +62,7 @@ public class CBeamPacket {
         buf.writeFloat(packet.yRotO);
     }
 
-    public static CBeamPacket decode(FriendlyByteBuf buf) {
+    public static CBeamPacket decode(RegistryFriendlyByteBuf buf) {
         return new CBeamPacket(
                 buf.readInt(),
                 buf.readDouble(),
@@ -64,13 +75,13 @@ public class CBeamPacket {
         );
     }
 
-    public static void consume(CBeamPacket packet, Supplier<NetworkEvent.Context> ctx) {
+    public static void consume(CBeamPacket packet, IPayloadContext ctx) {
         if (packet != null) {
-            ctx.get().setPacketHandled(true);
-            ctx.get().enqueueWork(() -> {
-                ServerPlayer player = ctx.get().getSender();
+
+            ctx.enqueueWork(() -> {
+                ServerPlayer player = (ServerPlayer) ctx.player();
                 if (player != null) {
-                    Entity entity = player.level.getEntity(packet.beamEntityID);
+                    Entity entity = player.level().getEntity(packet.beamEntityID);
                     if (entity instanceof AbstractBeam corruptedBeam) {
                         if (corruptedBeam.getOwner() != player) {
                             return;

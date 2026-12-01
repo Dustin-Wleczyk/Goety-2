@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.redstone.Orientation;
 import com.Polarice3.Goety.common.blocks.entities.SculkConverterBlockEntity;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
 import net.minecraft.core.BlockPos;
@@ -31,7 +33,7 @@ public class SculkConverterBlock extends EnchanteableBlock {
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
 
     public SculkConverterBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.COLOR_BLACK)
                 .strength(3.0F, 3.0F)
                 .sound(SoundType.SCULK_CATALYST)
@@ -39,21 +41,21 @@ public class SculkConverterBlock extends EnchanteableBlock {
         this.registerDefaultState(this.stateDefinition.any().setValue(LIT, Boolean.valueOf(false)).setValue(POWERED, Boolean.valueOf(false)));
     }
 
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pResult) {
-        if (pPlayer.getItemInHand(pHand).isEmpty()) {
-            if (!pLevel.isClientSide) {
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pResult) {
+        if (heldStack.isEmpty()) {
+            if (!pLevel.isClientSide()) {
                 BlockEntity tileentity = pLevel.getBlockEntity(pPos);
                 if (tileentity instanceof SculkConverterBlockEntity converterBlockEntity) {
                     converterBlockEntity.findRelay();
                 }
             }
-            return InteractionResult.sidedSuccess(pLevel.isClientSide);
+            return (pLevel.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
         } else {
             return InteractionResult.PASS;
         }
     }
 
-    public void neighborChanged(BlockState pState, Level pLevel, BlockPos pPos, Block pBlock, BlockPos pFromPos, boolean pIsMoving) {
+    public void neighborChanged(BlockState pState, Level pLevel, BlockPos pPos, Block pBlock, @Nullable Orientation orientation, boolean pIsMoving) {
         boolean flag = pLevel.hasNeighborSignal(pPos) || pLevel.hasNeighborSignal(pPos.above());
         if (flag != pState.getValue(POWERED)) {
             if (flag) {
@@ -87,7 +89,7 @@ public class SculkConverterBlock extends EnchanteableBlock {
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level p_222100_, BlockState p_222101_, BlockEntityType<T> p_222102_) {
         return (world, pos, state, blockEntity) -> {
-            if (!world.isClientSide) {
+            if (!world.isClientSide()) {
                 if (blockEntity instanceof SculkConverterBlockEntity blockEntity1) {
                     blockEntity1.tick();
                 }

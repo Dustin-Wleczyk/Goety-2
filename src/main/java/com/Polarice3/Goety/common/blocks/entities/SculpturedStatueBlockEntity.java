@@ -11,8 +11,4 @@ public class SculpturedStatueBlockEntity extends BlockEntity {
         super(ModBlockEntities.SCULPTURED_STATUE.get(), p_155229_, p_155230_);
     }
 
-    @Override
-    public AABB getRenderBoundingBox() {
-        return BlockEntity.INFINITE_EXTENT_AABB;
-    }
 }

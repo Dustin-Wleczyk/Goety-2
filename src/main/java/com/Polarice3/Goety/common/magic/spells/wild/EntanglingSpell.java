@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -54,10 +55,10 @@ public class EntanglingSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.RANGE.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.RANGE);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -67,7 +68,7 @@ public class EntanglingSpell extends Spell {
         int duration = spellStat.getDuration();
         if (WandUtil.enchantedFocus(caster)) {
             range += WandUtil.getRangeLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster);
         }
         HitResult rayTraceResult = this.rayTrace(worldIn, caster, range, 3);
         if (rightStaff(staff)){
@@ -79,7 +80,7 @@ public class EntanglingSpell extends Spell {
             if (!list.isEmpty()) {
                 for (LivingEntity entity : list) {
                     if (amount < SpellConfig.EntanglingStaffAmount.get()) {
-                        if (entity != caster && !MobUtil.areAllies(entity, caster) && !entity.getType().is(ModTags.EntityTypes.UNTANGLEABLE)) {
+                        if (entity != caster && !MobUtil.areAllies(entity, caster) && !entity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.UNTANGLEABLE)) {
                             EntangleVines entangleVines = new EntangleVines(worldIn, caster, entity);
                             entangleVines.setLifeSpan(entangleVines.getLifeSpan() + MathHelper.secondsToTicks(duration));
                             if (CuriosFinder.hasWildRobe(caster)){

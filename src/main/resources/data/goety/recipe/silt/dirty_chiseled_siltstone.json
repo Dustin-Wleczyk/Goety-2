@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "mmm",
+    "mlm",
+    "mmm"
+  ],
+  "key": {
+    "m": "goety:chiseled_siltstone",
+    "l": "minecraft:dirt"
+  },
+  "result": {
+    "id": "goety:dirty_chiseled_siltstone",
+    "count": 8
+  }
+}

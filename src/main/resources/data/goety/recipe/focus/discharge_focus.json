@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:charge_focus",
+  "craftType": "storm",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:storage_blocks/jade",
+    "#c:storage_blocks/copper",
+    "minecraft:tnt",
+    "#c:storage_blocks/copper",
+    "#c:storage_blocks/redstone",
+    "#c:storage_blocks/copper",
+    "#c:dusts/prismarine",
+    "#c:storage_blocks/copper"
+  ],
+  "result": {
+    "id": "goety:discharge_focus"
+  }
+}

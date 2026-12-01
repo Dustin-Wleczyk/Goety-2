@@ -3,18 +3,22 @@ package com.Polarice3.Goety.common.items.magic;
 import com.Polarice3.Goety.common.network.ModNetwork;
 import com.Polarice3.Goety.common.network.server.SPlayPlayerSoundPacket;
 import com.Polarice3.Goety.utils.EntityFinder;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -22,7 +26,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
@@ -31,52 +37,28 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.UUID;
+import java.util.function.Consumer;
 
 public class TaglockKit extends Item {
     public static final String TAG_ENTITY = "Tagged";
     public static final String TAG_PLAYER_NAME = "TaggedPlayerName";
     public static final String TAG_TICKET = "Ticket";
 
-    public TaglockKit() {
-        super(new Properties()
-                .rarity(Rarity.UNCOMMON)
-                .setNoRepair());
+    public TaglockKit(Properties properties) {
+        super(properties.rarity(Rarity.UNCOMMON));
     }
 
     @Override
-    public void inventoryTick(@NotNull ItemStack stack, Level worldIn, @NotNull Entity entityIn, int itemSlot, boolean isSelected) {
-        if (!worldIn.isClientSide) {
-            if (stack.getTag() != null){
-                LivingEntity livingEntity = getEntity(stack.getTag());
-                if (livingEntity != null && livingEntity.isDeadOrDying()){
-                    stack.getTag().remove(TAG_ENTITY);
-                    stack.getTag().remove(TAG_PLAYER_NAME);
-                } else if (livingEntity == null && !stack.getTag().contains(TAG_PLAYER_NAME)) {
-                    stack.getTag().remove(TAG_ENTITY);
-                }
-                //Saving it if I wanna add this to another item.
-                /*if (worldIn instanceof ServerLevel serverLevel && livingEntity != null) {
-                    if (stack.getTag().contains(TAG_TICKET)) {
-                        int i = SectionPos.blockToSectionCoord(livingEntity.position().x());
-                        int j = SectionPos.blockToSectionCoord(livingEntity.position().z());
-                        BlockPos blockPos = BlockPos.containing(livingEntity.position());
-                        if (decreaseTicketTime(stack) <= 0L || i != SectionPos.blockToSectionCoord(blockPos.getX()) || j != SectionPos.blockToSectionCoord(blockPos.getZ())) {
-                            serverLevel.getChunkSource().addRegionTicket(ModTicketTypes.SERVANT, livingEntity.chunkPosition(), 5, livingEntity.blockPosition());
-                            serverLevel.resetEmptyTime();
-                            setTicketTime(stack, ModTicketTypes.SERVANT.timeout() - 1L);
-                        }
-                    } else {
-                        stack.getTag().putInt(TAG_TICKET, 0);
-                    }
-                } else {
-                    if (stack.getTag().contains(TAG_TICKET)) {
-                        stack.getTag().remove(TAG_TICKET);
-                    }
-                }*/
+    public void inventoryTick(ItemStack stack, ServerLevel level, Entity owner, @Nullable EquipmentSlot slot) {
+        if (hasEntity(stack)) {
+            LivingEntity target = getEntity(stack);
+            if (target != null && target.isDeadOrDying()) {
+                clearBinding(stack);
+            } else if (target == null && !hasPlayerName(stack)) {
+                removeEntity(stack);
             }
         }
-        super.inventoryTick(stack, worldIn, entityIn, itemSlot, isSelected);
+        super.inventoryTick(stack, level, owner, slot);
     }
 
     @Override
@@ -85,21 +67,16 @@ public class TaglockKit extends Item {
     }
 
     public boolean onLeftClickEntity(ItemStack stack, Player player, Entity entity) {
-        if (!player.level.isClientSide) {
+        if (!player.level().isClientSide()) {
             if (entity instanceof LivingEntity target) {
                 if (stack.getItem() instanceof TaglockKit) {
                     if (!hasEntity(stack)) {
                         if (entity instanceof Player player1 && !sneakATag(player, player1)){
-                            player.displayClientMessage(Component.translatable("info.goety.taglock.failed").withStyle(ChatFormatting.RED), true);
-                            player1.displayClientMessage(Component.translatable("info.goety.taglock.discover").withStyle(ChatFormatting.GOLD), true);
-                            player.level.playSound(player, player, SoundEvents.NOTE_BLOCK_SNARE.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
+                            player.sendOverlayMessage(Component.translatable("info.goety.taglock.failed").withStyle(ChatFormatting.RED));
+                            player1.sendOverlayMessage(Component.translatable("info.goety.taglock.discover").withStyle(ChatFormatting.GOLD));
+                            player.level().playSound(player, player, SoundEvents.NOTE_BLOCK_SNARE.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
                         } else {
-                            CompoundTag compoundTag = new CompoundTag();
-                            if (stack.hasTag()) {
-                                compoundTag = stack.getTag();
-                            }
-                            setEntity(compoundTag, target);
-                            stack.setTag(compoundTag);
+                            setEntity(stack, target);
                             ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.ARROW_HIT_PLAYER, 1.0F, 0.45F));
                         }
                         return true;
@@ -120,32 +97,25 @@ public class TaglockKit extends Item {
         if (player != null) {
             if (!blockState.isAir()) {
                 taglockFromBed(player, stack, level, blockpos);
-                return InteractionResult.sidedSuccess(level.isClientSide);
+                return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
             }
         }
         return super.useOn(pContext);
     }
 
-    public @NotNull InteractionResultHolder<ItemStack> use(@NotNull Level level, Player player, @NotNull InteractionHand hand) {
+    public @NotNull InteractionResult use(@NotNull Level level, Player player, @NotNull InteractionHand hand) {
         ItemStack itemstack = player.getItemInHand(hand);
         if (player.isShiftKeyDown() || player.isCrouching()){
             if (itemstack.getItem() instanceof TaglockKit){
-                if (itemstack.getTag() != null){
-                    if (hasEntity(itemstack)) {
-                        itemstack.getTag().remove(TAG_ENTITY);
-                    }
-                    if (hasPlayerName(itemstack)) {
-                        itemstack.getTag().remove(TAG_PLAYER_NAME);
-                    }
-                }
+                clearBinding(itemstack);
             }
-            return InteractionResultHolder.sidedSuccess(itemstack, level.isClientSide());
+            return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
         }
-        return InteractionResultHolder.pass(itemstack);
+        return InteractionResult.PASS;
     }
 
     private void taglockFromBed(Player player, ItemStack stack, Level level, BlockPos blockPos) {
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             String boundName = "";
             LivingEntity boundEntity = getEntity(stack);
             if (boundEntity instanceof Player player1) {
@@ -156,8 +126,9 @@ public class TaglockKit extends Item {
 
             for (Player found : level.players()) {
                 if (found instanceof ServerPlayer serverPlayer) {
-                    BlockPos respawn = serverPlayer.getRespawnPosition();
-                    if (respawn != null && respawn.equals(blockPos)) {
+                    ServerPlayer.RespawnConfig respawn = serverPlayer.getRespawnConfig();
+                    if (respawn != null && respawn.respawnData().dimension().equals(level.dimension())
+                            && respawn.respawnData().pos().equals(blockPos)) {
                         players.add(found);
                     }
                 }
@@ -192,61 +163,61 @@ public class TaglockKit extends Item {
         }
     }
 
+    private static CustomData binding(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+    }
+
     public static boolean hasEntity(ItemStack stack) {
-        CompoundTag compoundtag = stack.getTag();
-        return compoundtag != null && stack.getTag().contains(TAG_ENTITY);
+        return binding(stack).contains(TAG_ENTITY);
     }
 
     public static boolean hasPlayerName(ItemStack stack) {
-        CompoundTag compoundtag = stack.getTag();
-        return compoundtag != null && stack.getTag().contains(TAG_PLAYER_NAME);
+        return binding(stack).contains(TAG_PLAYER_NAME);
     }
 
-    public static void removeEntity(ItemStack stack){
-        CompoundTag compoundtag = stack.getTag();
-        if (hasEntity(stack) && compoundtag != null){
-            compoundtag.remove(TAG_ENTITY);
+    public static void removeEntity(ItemStack stack) {
+        if (hasEntity(stack)) {
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.remove(TAG_ENTITY));
         }
     }
 
-    public static void setNewTaglock(Player player, ItemStack itemStack, LivingEntity livingEntity){
-        if (livingEntity != null) {
-            CompoundTag compoundTag = new CompoundTag();
-            if (itemStack.hasTag()) {
-                compoundTag = itemStack.getTag();
-            }
-            setEntity(compoundTag, livingEntity);
-            itemStack.setTag(compoundTag);
+    private static void clearBinding(ItemStack stack) {
+        if (hasEntity(stack) || hasPlayerName(stack)) {
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+                tag.remove(TAG_ENTITY);
+                tag.remove(TAG_PLAYER_NAME);
+            });
+        }
+    }
+
+    public static void setNewTaglock(Player player, ItemStack stack, LivingEntity target) {
+        if (target != null) {
+            setEntity(stack, target);
             player.playSound(SoundEvents.ARROW_HIT_PLAYER, 1.0F, 0.45F);
             ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.ARROW_HIT_PLAYER, 1.0F, 0.45F));
         }
     }
 
-    public static void setEntity(CompoundTag compoundTag, LivingEntity livingEntity){
-        if (compoundTag != null) {
-            if (livingEntity != null) {
-                compoundTag.putUUID(TAG_ENTITY, livingEntity.getUUID());
-                if (livingEntity instanceof Player player1) {
-                    compoundTag.putString(TAG_PLAYER_NAME, player1.getDisplayName().getString());
-                }
+    public static void setEntity(CompoundTag tag, LivingEntity target) {
+        if (tag != null && target != null) {
+            tag.store(TAG_ENTITY, UUIDUtil.CODEC, target.getUUID());
+            if (target instanceof Player player) {
+                tag.putString(TAG_PLAYER_NAME, player.getDisplayName().getString());
+            } else {
+                tag.remove(TAG_PLAYER_NAME);
             }
         }
     }
 
-    public static void setEntity(ItemStack itemStack, LivingEntity livingEntity){
-        if (livingEntity != null) {
-            CompoundTag compoundTag = new CompoundTag();
-            if (itemStack.hasTag()) {
-                compoundTag = itemStack.getTag();
-            }
-            setEntity(compoundTag, livingEntity);
-            itemStack.setTag(compoundTag);
+    public static void setEntity(ItemStack stack, LivingEntity target) {
+        if (target != null) {
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> setEntity(tag, target));
         }
     }
 
     public static boolean isSameDimension(LivingEntity livingEntity, ItemStack stack){
         LivingEntity tagged = getEntity(stack);
-        return tagged != null && tagged.level.dimension() == livingEntity.level.dimension();
+        return tagged != null && tagged.level().dimension() == livingEntity.level().dimension();
     }
 
     public static boolean isInRange(Vec3 origin, ItemStack stack, int increase){
@@ -265,21 +236,11 @@ public class TaglockKit extends Item {
     }
 
     public static LivingEntity getEntity(ItemStack stack) {
-        CompoundTag compoundtag = stack.getTag();
-        if (compoundtag != null) {
-            return getEntity(compoundtag);
-        } else {
-            return null;
-        }
+        return getEntity(binding(stack).copyTag());
     }
 
-    public static LivingEntity getEntity(CompoundTag compoundTag){
-        boolean flag = compoundTag.contains(TAG_ENTITY);
-        if (flag){
-            UUID uuid = compoundTag.getUUID(TAG_ENTITY);
-            return EntityFinder.getLivingEntityByUuiD(uuid);
-        }
-        return null;
+    public static LivingEntity getEntity(CompoundTag tag) {
+        return tag.read(TAG_ENTITY, UUIDUtil.CODEC).map(EntityFinder::getLivingEntityByUuiD).orElse(null);
     }
 
     private boolean sneakATag(Player source, LivingEntity target) {
@@ -314,8 +275,8 @@ public class TaglockKit extends Item {
 
     public static boolean isNotAllowed(Player collector, LivingEntity target) {
         if(target instanceof Player && collector != target) {
-            if (collector.level.getServer() != null) {
-                if (!collector.level.getServer().isPvpAllowed()) {
+            if (collector.level().getServer() != null) {
+                if (!collector.level().getServer().getGameRules().get(GameRules.PVP)) {
                     return true;
                 } else {
                     Player targetPlayer = (Player) target;
@@ -332,17 +293,13 @@ public class TaglockKit extends Item {
         return ticket;
     }
 
-    public static long getTicketTime(ItemStack itemStack) {
-        if (itemStack.getTag() != null) {
-            return itemStack.getTag().getInt(TAG_TICKET);
-        } else {
-            return 0;
-        }
+    public static long getTicketTime(ItemStack stack) {
+        return binding(stack).copyTag().getIntOr(TAG_TICKET, 0);
     }
 
-    public static void setTicketTime(ItemStack itemStack, long time) {
-        if (itemStack.getTag() != null) {
-            itemStack.getTag().putInt(TAG_TICKET, (int) time);
+    public static void setTicketTime(ItemStack stack, long time) {
+        if (stack.has(DataComponents.CUSTOM_DATA)) {
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(TAG_TICKET, (int) time));
         }
     }
 
@@ -352,29 +309,26 @@ public class TaglockKit extends Item {
     }
 
     @Override
-    public void appendHoverText(@NotNull ItemStack stack, @Nullable Level worldIn, @NotNull List<Component> tooltip, @NotNull TooltipFlag flagIn) {
-        super.appendHoverText(stack, worldIn, tooltip, flagIn);
+    public void appendHoverText(@NotNull ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, @NotNull TooltipFlag flagIn) {
+        super.appendHoverText(stack, context, display, tooltip, flagIn);
         addTaggedText(stack, tooltip);
     }
 
-    public static void addTaggedText(ItemStack stack, List<Component> tooltip){
-        if (stack.getTag() != null) {
-            if (hasEntity(stack)) {
-                LivingEntity livingEntity = getEntity(stack.getTag());
-                if (livingEntity != null){
-                    tooltip.add(Component.translatable("info.goety.taglock.tagged").append(" ")
-                            .append(livingEntity.getCustomName() != null ? livingEntity.getCustomName() : livingEntity.getDisplayName())
-                            .withStyle(ChatFormatting.GRAY));
-                } else if (hasPlayerName(stack)) {
-                    tooltip.add(Component.translatable("info.goety.taglock.tagged").append(" ")
-                            .append(stack.getTag().getString(TAG_PLAYER_NAME))
-                            .withStyle(ChatFormatting.GRAY));
-                }
-            } else if (hasPlayerName(stack)) {
-                tooltip.add(Component.translatable("info.goety.taglock.tagged").append(" ")
-                        .append(stack.getTag().getString(TAG_PLAYER_NAME))
-                        .withStyle(ChatFormatting.GRAY));
+    public static void addTaggedText(ItemStack stack, Consumer<Component> tooltip) {
+        LivingEntity target = hasEntity(stack) ? getEntity(stack) : null;
+        if (target != null) {
+            Component name = target.getCustomName() != null ? target.getCustomName() : target.getDisplayName();
+            if (name != null) {
+                addTaggedName(tooltip, name);
             }
+        } else {
+            binding(stack).copyTag().getString(TAG_PLAYER_NAME)
+                    .ifPresent(name -> addTaggedName(tooltip, Component.literal(name)));
         }
+    }
+
+    private static void addTaggedName(Consumer<Component> tooltip, Component name) {
+        tooltip.accept(Component.translatable("info.goety.taglock.tagged").append(" ").append(name)
+                .withStyle(ChatFormatting.GRAY));
     }
 }

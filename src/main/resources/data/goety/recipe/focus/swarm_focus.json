@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sfs",
+    "fef",
+    "sfs"
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "s": "minecraft:rotten_flesh",
+    "f": "goety:corpse_blossom"
+  },
+  "result": {
+    "id": "goety:swarm_focus",
+    "count": 1
+  }
+}

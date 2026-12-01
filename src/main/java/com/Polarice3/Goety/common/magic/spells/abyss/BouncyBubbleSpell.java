@@ -12,6 +12,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -48,11 +49,11 @@ public class BouncyBubbleSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.VELOCITY.get());
-        list.add(ModEnchantments.RADIUS.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.VELOCITY);
+        list.add(ModEnchantments.RADIUS);
         return list;
     }
 
@@ -62,8 +63,8 @@ public class BouncyBubbleSpell extends Spell {
         int radius = (int) spellStat.getRadius();
         if (WandUtil.enchantedFocus(caster)) {
             potency += WandUtil.getPotencyLevel(caster);
-            velocity += WandUtil.getLevels(ModEnchantments.VELOCITY.get(), caster);
-            radius += WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster);
+            velocity += WandUtil.getLevels(ModEnchantments.VELOCITY, caster);
+            radius += WandUtil.getLevels(ModEnchantments.RADIUS, caster);
         }
         Vec3 vector3d = caster.getLookAngle();
         BouncyBubble bouncyBubble = new BouncyBubble(
@@ -82,9 +83,9 @@ public class BouncyBubbleSpell extends Spell {
         if (rightStaff(staff)) {
             for (int i = 0; i < 2; ++i) {
                 BouncyBubble bouncyBubble2 = new BouncyBubble(
-                        caster.getX() + vector3d.x / 2 + worldIn.random.nextGaussian(),
+                        caster.getX() + vector3d.x / 2 + worldIn.getRandom().nextGaussian(),
                         caster.getEyeY() - 0.2,
-                        caster.getZ() + vector3d.z / 2 + worldIn.random.nextGaussian(),
+                        caster.getZ() + vector3d.z / 2 + worldIn.getRandom().nextGaussian(),
                         vector3d.x,
                         vector3d.y,
                         vector3d.z, worldIn);

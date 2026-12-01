@@ -1,0 +1,25 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "goety:item_state",
+    "state": "nameless_colored",
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "goety:item/nameless_cape_normal"
+    },
+    "entries": [
+      {
+        "threshold": 1.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "goety:item/nameless_cape_colored",
+          "tints": [
+            {
+              "type": "goety:nameless_dye"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

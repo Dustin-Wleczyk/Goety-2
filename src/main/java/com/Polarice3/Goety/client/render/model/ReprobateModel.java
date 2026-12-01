@@ -1,20 +1,20 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.ReprobateAnimations;
-import com.Polarice3.Goety.common.entities.ally.illager.cultist.ReprobateServant;
-import com.Polarice3.Goety.common.entities.hostile.cultists.Reprobate;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.ArmedModel;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.world.entity.HumanoidArm;
 
-public class ReprobateModel<T extends Entity> extends HierarchicalModel<T> implements ArmedModel {
-	private final ModelPart root;
+public class ReprobateModel extends EntityModel<ReprobateModel.State> implements ArmedModel<ReprobateModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart warlock;
 	private final ModelPart upperBody;
 	private final ModelPart head;
@@ -38,7 +38,7 @@ public class ReprobateModel<T extends Entity> extends HierarchicalModel<T> imple
 	private final ModelPart leftLeg;
 
 	public ReprobateModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.warlock = root.getChild("warlock");
 		this.upperBody = this.warlock.getChild("upperBody");
 		this.head = this.upperBody.getChild("head");
@@ -140,89 +140,53 @@ public class ReprobateModel<T extends Entity> extends HierarchicalModel<T> imple
 	}
 
 	@Override
-	public void setupAnim(Entity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		float f = 0.01F * (float)(entity.getId() % 10);
-		this.nose.xRot = Mth.sin((float)entity.tickCount * f) * 4.5F * ((float)Math.PI / 180F);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		float swing = state.walkAnimationPos;
+		float speed = state.walkAnimationSpeed;
+		float frequency = 0.01F * (state.entityId % 10);
+		this.nose.xRot = Mth.sin(state.tickCount * frequency) * 4.5F * ((float)Math.PI / 180F);
 		this.nose.yRot = 0.0F;
-		this.nose.zRot = Mth.cos((float)entity.tickCount * f) * 2.5F * ((float)Math.PI / 180F);
-		if (entity instanceof Reprobate reprobate) {
-			this.animate(reprobate.idleAnimationState, ReprobateAnimations.IDLE, ageInTicks);
-			this.animate(reprobate.throwAnimationState, ReprobateAnimations.ATTACK, ageInTicks);
-
-			if (reprobate.isCurrentAnimation(Reprobate.IDLE) || reprobate.isCurrentAnimation(Reprobate.INSPECT)) {
-				if (reprobate.isSprinting()) {
-					this.animateWalk(ReprobateAnimations.RUN, limbSwing, limbSwingAmount, 1.0F, 2.5F);
-				} else {
-					this.animateWalk(ReprobateAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
-				}
-			}
-
-			if (reprobate.isCurrentAnimation(Reprobate.INSPECT)) {
-				this.head.xRot = 0.5F;
-				this.head.yRot = 0.0F;
-				this.leftarm.yRot = 0.5F;
-				this.leftarm.xRot = -0.9F;
+		this.nose.zRot = Mth.cos(state.tickCount * frequency) * 2.5F * ((float)Math.PI / 180F);
+		this.keyframes.get(ReprobateAnimations.IDLE).apply(state.idle, state.ageInTicks);
+		this.keyframes.get(ReprobateAnimations.ATTACK).apply(state.throwing, state.ageInTicks);
+		if (state.walking) {
+			if (state.sprinting) {
+				this.keyframes.get(ReprobateAnimations.RUN).applyWalk(swing, speed, 1.0F, 2.5F);
 			} else {
-				this.animateHeadLookTarget(netHeadYaw, headPitch);
+				this.keyframes.get(ReprobateAnimations.WALK).applyWalk(swing, speed, 2.5F, 20.0F);
 			}
-			if (reprobate.isBarrel()) {
-				this.barrel.visible = true;
-				this.bottle_case.visible = false;
-			} else {
-				this.barrel.visible = false;
-				this.bottle_case.visible = true;
-			}
-		} else if (entity instanceof ReprobateServant reprobate) {
-			this.animate(reprobate.idleAnimationState, ReprobateAnimations.IDLE, ageInTicks);
-			this.animate(reprobate.throwAnimationState, ReprobateAnimations.ATTACK, ageInTicks);
-
-			if (reprobate.isCurrentAnimation(Reprobate.IDLE) || reprobate.isCurrentAnimation(Reprobate.INSPECT)) {
-				if (reprobate.isSprinting()) {
-					this.animateWalk(ReprobateAnimations.RUN, limbSwing, limbSwingAmount, 1.0F, 2.5F);
-				} else {
-					this.animateWalk(ReprobateAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
-				}
-			}
-
-			if (reprobate.isCurrentAnimation(Reprobate.INSPECT)) {
-				this.head.xRot = 0.5F;
-				this.head.yRot = 0.0F;
-				this.leftarm.yRot = 0.5F;
-				this.leftarm.xRot = -0.9F;
-			} else {
-				this.animateHeadLookTarget(netHeadYaw, headPitch);
-			}
-			if (reprobate.isBarrel()) {
-				this.barrel.visible = true;
-				this.bottle_case.visible = false;
-			} else {
-				this.barrel.visible = false;
-				this.bottle_case.visible = true;
-			}
-		} else {
-			this.disableItems();
 		}
-	}
-
-	public void disableItems() {
-		this.barrel.visible = false;
-	}
-
-	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
-		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.head.xRot = headPitch * ((float)Math.PI / 180F);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
+		if (state.inspecting) {
+			this.head.xRot = 0.5F;
+			this.head.yRot = 0.0F;
+			this.leftarm.yRot = 0.5F;
+			this.leftarm.xRot = -0.9F;
+		} else {
+			this.head.yRot = state.yRot * ((float)Math.PI / 180F);
+			this.head.xRot = state.xRot * ((float)Math.PI / 180F);
+		}
+		this.barrel.visible = state.barrel;
+		this.bottle_case.visible = !state.barrel;
 	}
 
 	@Override
-	public void translateToHand(HumanoidArm sideIn, PoseStack matrixStackIn) {
-		this.warlock.translateAndRotate(matrixStackIn);
-		this.upperBody.translateAndRotate(matrixStackIn);
-		this.leftarm.translateAndRotate(matrixStackIn);
+	public void translateToHand(State state, HumanoidArm arm, PoseStack pose) {
+		this.warlock.translateAndRotate(pose);
+		this.upperBody.translateAndRotate(pose);
+		this.leftarm.translateAndRotate(pose);
+	}
+
+	public static class State extends ArmedEntityRenderState {
+		public final AnimationState idle = new AnimationState();
+		public final AnimationState throwing = new AnimationState();
+		public int entityId;
+		public int tickCount;
+		public boolean walking;
+		public boolean sprinting;
+		public boolean inspecting;
+		public boolean barrel;
+		public boolean holdingCurrency;
+		public Identifier texture;
 	}
 }

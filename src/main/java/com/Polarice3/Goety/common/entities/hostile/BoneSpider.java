@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.hostile;
 
+import net.minecraft.resources.Identifier;
 import com.Polarice3.Goety.common.entities.ally.spider.SpiderServant;
 import com.Polarice3.Goety.common.entities.projectiles.BoneShard;
 import com.Polarice3.Goety.config.AttributesConfig;
@@ -22,7 +23,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.monster.RangedAttackMob;
-import net.minecraft.world.entity.monster.Spider;
+import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,8 +34,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 public class BoneSpider extends Spider implements RangedAttackMob {
-    private static final UUID SPEED_MODIFIER_UUID = UUID.fromString("2a3ee720-61cb-402c-affa-2eef9343910d");
-    public static final AttributeModifier STOP_MODIFIER = new AttributeModifier(SPEED_MODIFIER_UUID, "Stop Moving Dammit", -1.0D, AttributeModifier.Operation.ADDITION);
+    private static final Identifier SPEED_MODIFIER_ID = Identifier.withDefaultNamespace("2a3ee720-61cb-402c-affa-2eef9343910d");
+    public static final AttributeModifier STOP_MODIFIER = new AttributeModifier(SPEED_MODIFIER_ID, -1.0D, AttributeModifier.Operation.ADD_VALUE);
     private static final EntityDataAccessor<Integer> ANIM_STATE = SynchedEntityData.defineId(BoneSpider.class, EntityDataSerializers.INT);
     public static String ATTACK = "attack";
     public int attackAnim;
@@ -60,9 +61,9 @@ public class BoneSpider extends Spider implements RangedAttackMob {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.BoneSpiderServantDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ANIM_STATE, 0);
     }
 
     public void setAnimationState(String input) {
@@ -87,7 +88,7 @@ public class BoneSpider extends Spider implements RangedAttackMob {
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         this.attackAnimationState.stop();
@@ -128,7 +129,7 @@ public class BoneSpider extends Spider implements RangedAttackMob {
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             AttributeInstance modifiableattributeinstance = this.getAttribute(Attributes.MOVEMENT_SPEED);
             if (this.getCurrentAnimation() == this.getAnimationState(ATTACK)){
                 this.getNavigation().stop();
@@ -140,7 +141,7 @@ public class BoneSpider extends Spider implements RangedAttackMob {
                 }
             } else {
                 if (modifiableattributeinstance != null) {
-                    if (modifiableattributeinstance.hasModifier(STOP_MODIFIER)) {
+                    if (modifiableattributeinstance.hasModifier(STOP_MODIFIER.id())) {
                         modifiableattributeinstance.removeModifier(STOP_MODIFIER);
                     }
                 }
@@ -154,24 +155,25 @@ public class BoneSpider extends Spider implements RangedAttackMob {
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_32259_, DifficultyInstance p_32260_, MobSpawnType p_32261_, @Nullable SpawnGroupData p_32262_, @Nullable CompoundTag p_32263_) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_32259_, DifficultyInstance p_32260_, EntitySpawnReason p_32261_, @Nullable SpawnGroupData p_32262_) {
         return p_32262_;
     }
 
-    protected float getStandingEyeHeight(Pose p_32265_, EntityDimensions p_32266_) {
-        return 0.45F;
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        return super.getDefaultDimensions(pose).withEyeHeight(0.45F);
     }
 
     @Override
     public void performRangedAttack(LivingEntity target, float p_33318_) {
-        BoneShard boneShard = new BoneShard(this, this.level);
+        BoneShard boneShard = new BoneShard(this, this.level());
         double d0 = target.getX() - this.getX();
         double d1 = target.getY(0.3333333333333333D) - boneShard.getY();
         double d2 = target.getZ() - this.getZ();
         double d3 = Mth.sqrt((float) (d0 * d0 + d2 * d2));
-        boneShard.setBaseDamage(boneShard.getBaseDamage() + AttributesConfig.BoneSpiderServantRangeDamage.get());
-        boneShard.shoot(d0, d1 + d3 * (double) 0.2F, d2, 1.6F, (float) (14 - this.level.getDifficulty().getId() * 4));
-        this.level.addFreshEntity(boneShard);
+        boneShard.setBaseDamage(MobUtil.arrowBaseDamage(boneShard) + AttributesConfig.BoneSpiderServantRangeDamage.get());
+        boneShard.shoot(d0, d1 + d3 * (double) 0.2F, d2, 1.6F, (float) (14 - this.level().getDifficulty().getId() * 4));
+        this.level().addFreshEntity(boneShard);
     }
 
     static class ShootBoneGoal extends Goal {

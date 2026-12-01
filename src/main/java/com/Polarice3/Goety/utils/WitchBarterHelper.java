@@ -12,7 +12,7 @@ import javax.annotation.Nullable;
 
 public class WitchBarterHelper {
     public static IWitchBarter getCapability(LivingEntity livingEntity) {
-        return livingEntity.getCapability(WitchBarterProvider.CAPABILITY).orElse(new WitchBarterImp());
+        return WitchBarterProvider.supports(livingEntity) ? livingEntity.getData(WitchBarterProvider.WITCH_BARTER) : new WitchBarterImp();
     }
 
     public static int getTimer(Raider witch){
@@ -31,7 +31,7 @@ public class WitchBarterHelper {
 
     @Nullable
     public static LivingEntity getTrader(Raider witch){
-        return witch.level.getEntity(getCapability(witch).getTraderID()) instanceof LivingEntity livingEntity ? livingEntity : null;
+        return witch.level().getEntity(getCapability(witch).getTraderID()) instanceof LivingEntity livingEntity ? livingEntity : null;
     }
 
     public static void setTrader(Raider witch, @Nullable LivingEntity livingEntity){
@@ -44,7 +44,7 @@ public class WitchBarterHelper {
     }
 
     public static void sendWitchBarterUpdatePacket(Raider witch) {
-        if (!witch.level.isClientSide()) {
+        if (!witch.level().isClientSide()) {
             ModNetwork.sentToTrackingEntityAndPlayer(witch, new WBUpdatePacket(witch));
         }
     }

@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
@@ -91,7 +92,7 @@ public class MagicRuneParticle extends NoRenderParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double r, double g, double b) {
+        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double r, double g, double b, RandomSource providerRandom) {
             return new MagicRuneParticle(level, x, y, z, (float) r, (float) g, (float) b, this.sprites);
         }
     }

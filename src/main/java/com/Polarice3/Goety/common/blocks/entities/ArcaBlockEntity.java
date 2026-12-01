@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import com.Polarice3.Goety.common.capabilities.soulenergy.ISoulEnergy;
 import com.Polarice3.Goety.utils.SEHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -36,16 +37,32 @@ public class ArcaBlockEntity extends OwnedBlockEntity {
         BlockPos blockpos = this.getBlockPos();
 
         if (this.level != null) {
-            if (!this.level.isClientSide) {
+            if (!this.level.isClientSide()) {
                 ServerLevel serverWorld = (ServerLevel) this.level;
-                double d0 = (double) blockpos.getX() + this.level.random.nextDouble();
-                double d1 = (double) blockpos.getY() + this.level.random.nextDouble();
-                double d2 = (double) blockpos.getZ() + this.level.random.nextDouble();
+                double d0 = (double) blockpos.getX() + this.level.getRandom().nextDouble();
+                double d1 = (double) blockpos.getY() + this.level.getRandom().nextDouble();
+                double d2 = (double) blockpos.getZ() + this.level.getRandom().nextDouble();
                 for (int p = 0; p < 4; ++p) {
                     serverWorld.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, d0, d1, d2, 1, 0, 0, 0, 0);
                     serverWorld.sendParticles(ParticleTypes.SMOKE, d0, d1, d2, 1, 0.0D, 5.0E-4D, 0.0D, 5.0E-4D);
                 }
             }
         }
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (this.getPlayer() != null) {
+            ISoulEnergy souls = SEHelper.getCapability(this.getPlayer());
+            if (pos.equals(souls.getArcaBlock())
+                    && (souls.getArcaBlockDimension() == null || this.level == null || souls.getArcaBlockDimension().equals(this.level.dimension()))) {
+                souls.setSEActive(false);
+                souls.setArcaBlock(null);
+                souls.setArcaRevivePos(null);
+                souls.setArcaBlockDimension(null);
+                SEHelper.sendSEUpdatePacket(this.getPlayer());
+            }
+        }
+        super.preRemoveSideEffects(pos, state);
     }
 }

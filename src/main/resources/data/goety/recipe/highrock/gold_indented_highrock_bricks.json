@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "gmg"
+  ],
+  "key": {
+    "m": "goety:highrock_bricks",
+    "g": "#c:nuggets/gold"
+  },
+  "result": {
+    "id": "goety:gold_indented_highrock_bricks",
+    "count": 1
+  }
+}

@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "#minecraft:snow_golem_melts"
+    "#goety:snow_golem_melts"
   ]
 }

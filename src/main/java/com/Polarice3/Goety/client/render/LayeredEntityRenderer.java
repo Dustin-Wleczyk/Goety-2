@@ -1,41 +1,44 @@
 package com.Polarice3.Goety.client.render;
 
-import com.google.common.collect.Lists;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.util.Mth;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.entity.Entity;
 
+import java.util.ArrayList;
 import java.util.List;
 
-public abstract class LayeredEntityRenderer<T extends Entity, M extends EntityModel<T>> extends EntityRenderer<T> implements RenderLayerParent<T, M> {
-    protected M model;
-    protected final List<RenderLayer<T, M>> layers = Lists.newArrayList();
+public abstract class LayeredEntityRenderer<T extends Entity, S extends ProjectileRotationState, M extends EntityModel<? super S>>
+        extends EntityRenderer<T, S> implements RenderLayerParent<S, M> {
+    protected final M model;
+    private final List<RenderLayer<S, M>> layers = new ArrayList<>();
 
-    public LayeredEntityRenderer(EntityRendererProvider.Context p_174289_, M p_174290_) {
-        super(p_174289_);
-        this.model = p_174290_;
+    protected LayeredEntityRenderer(EntityRendererProvider.Context context, M model) {
+        super(context);
+        this.model = model;
     }
 
-    public final boolean addLayer(RenderLayer<T, M> p_115327_) {
-        return this.layers.add(p_115327_);
+    protected final void addLayer(RenderLayer<S, M> layer) {
+        this.layers.add(layer);
     }
 
-    public void render(T p_115308_, float p_115309_, float p_115310_, PoseStack p_115311_, MultiBufferSource p_115312_, int p_115313_) {
-        p_115311_.pushPose();
-        float f = Mth.rotLerp(p_115308_.yRotO, p_115308_.getYRot(), p_115310_);
-        float f6 = Mth.lerp(p_115310_, p_115308_.xRotO, p_115308_.getXRot());
-        float f7 = p_115308_.tickCount + p_115310_;
-        for(RenderLayer<T, M> renderlayer : this.layers) {
-            renderlayer.render(p_115311_, p_115312_, p_115313_, p_115308_, 0.0F, 0.0F, p_115310_, f7, f, f6);
+    @Override
+    public void extractRenderState(T entity, S state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        state.extractRotation(entity, partialTicks);
+    }
+
+    @Override
+    public void submit(S state, PoseStack poses, SubmitNodeCollector queue, CameraRenderState camera) {
+        for (RenderLayer<S, M> layer : this.layers) {
+            layer.submit(poses, queue, state.lightCoords, state, state.yaw, state.pitch);
         }
-        p_115311_.popPose();
-        super.render(p_115308_, p_115309_, p_115310_, p_115311_, p_115312_, p_115313_);
+        super.submit(state, poses, queue, camera);
     }
 
     @Override

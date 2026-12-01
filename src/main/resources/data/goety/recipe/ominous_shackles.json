@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " c ",
+    "c c",
+    "psp"
+  ],
+  "key": {
+    "p": "#goety:ominous_metal_ingot",
+    "s": "#c:slime_balls",
+    "c": "minecraft:iron_chain"
+  },
+  "result": {
+    "id": "goety:ominous_shackles"
+  }
+}

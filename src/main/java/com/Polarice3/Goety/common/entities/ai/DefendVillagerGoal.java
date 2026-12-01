@@ -6,8 +6,8 @@ import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.target.TargetGoal;
-import net.minecraft.world.entity.animal.IronGolem;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 
@@ -27,7 +27,7 @@ public class DefendVillagerGoal extends TargetGoal {
     @Override
     public boolean canUse() {
         AABB aabb = this.protector.getBoundingBox().inflate(10.0D, 8.0D, 10.0D);
-        List<Mob> list = this.protector.level.getEntitiesOfClass(Mob.class, aabb);
+        List<Mob> list = this.protector.level().getEntitiesOfClass(Mob.class, aabb);
         for (Mob mob1 : list) {
             if (mob1 instanceof Villager villager) {
                 if (villager.getLastHurtByMob() instanceof IOwned) {

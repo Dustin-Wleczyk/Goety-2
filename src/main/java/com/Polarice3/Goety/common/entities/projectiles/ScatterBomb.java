@@ -1,11 +1,16 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.ServerExplosion;
+import net.minecraft.world.level.block.Portal;
+import net.minecraft.util.ARGB;
 import com.Polarice3.Goety.client.particles.CircleExplodeParticleOption;
 import com.Polarice3.Goety.client.particles.DustCloudParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.client.particles.SphereExplodeParticleOption;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.utils.*;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -16,7 +21,6 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.item.enchantment.ProtectionEnchantment;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -55,7 +59,7 @@ public class ScatterBomb extends Projectile {
     }
 
     @Override
-    protected void defineSynchedData() {
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
     }
 
     public void tick() {
@@ -65,24 +69,19 @@ public class ScatterBomb extends Projectile {
         if (hitresult.getType() == HitResult.Type.BLOCK) {
             BlockPos blockpos = ((BlockHitResult)hitresult).getBlockPos();
             BlockState blockstate = this.level().getBlockState(blockpos);
-            if (blockstate.is(Blocks.NETHER_PORTAL)) {
-                this.handleInsidePortal(blockpos);
-                flag = true;
-            } else if (blockstate.is(Blocks.END_GATEWAY)) {
-                BlockEntity blockentity = this.level().getBlockEntity(blockpos);
-                if (blockentity instanceof TheEndGatewayBlockEntity && TheEndGatewayBlockEntity.canEntityTeleport(this)) {
-                    TheEndGatewayBlockEntity.teleportEntity(this.level(), blockpos, blockstate, this, (TheEndGatewayBlockEntity)blockentity);
+            if (blockstate.is(Blocks.NETHER_PORTAL) || blockstate.is(Blocks.END_GATEWAY)) {
+                if (blockstate.getBlock() instanceof Portal portal && this.canUsePortal(false)) {
+                    this.setAsInsidePortal(portal, blockpos);
                 }
-
                 flag = true;
             }
         }
 
-        if (hitresult.getType() != HitResult.Type.MISS && !flag && !net.minecraftforge.event.ForgeEventFactory.onProjectileImpact(this, hitresult)) {
+        if (hitresult.getType() != HitResult.Type.MISS && !flag && !net.neoforged.neoforge.event.EventHooks.onProjectileImpact(this, hitresult)) {
             this.onHit(hitresult);
         }
 
-        this.checkInsideBlocks();
+        this.applyEffectsFromBlocks();
         Vec3 vec3 = this.getDeltaMovement();
         double d2 = this.getX() + vec3.x;
         double d0 = this.getY() + vec3.y;
@@ -100,8 +99,8 @@ public class ScatterBomb extends Projectile {
 
     protected void onHit(HitResult p_37406_) {
         super.onHit(p_37406_);
-        if (!this.level.isClientSide) {
-            this.playSound(SoundEvents.GENERIC_EXPLODE, 4.0F, (1.0F + (this.level.random.nextFloat() - this.level.random.nextFloat()) * 0.2F) * 0.7F);
+        if (this.level() instanceof ServerLevel serverLevel) {
+            this.playSound(SoundEvents.GENERIC_EXPLODE.value(), 4.0F, (1.0F + (this.level().getRandom().nextFloat() - this.level().getRandom().nextFloat()) * 0.2F) * 0.7F);
             float damage = 12.5F;
             if (this.getOwner() instanceof Mob mob && mob.getAttribute(Attributes.ATTACK_DAMAGE) != null){
                 damage = (float) mob.getAttributeValue(Attributes.ATTACK_DAMAGE) / 2.0F;
@@ -112,8 +111,10 @@ public class ScatterBomb extends Projectile {
             if (this.getOwner() != null) {
                 trueSource = this.getOwner();
             }
-            for (LivingEntity livingEntity : this.level.getEntitiesOfClass(LivingEntity.class, aabb)) {
-                boolean hurt = !livingEntity.ignoreExplosion();
+            var explosion = new ServerExplosion(serverLevel, this, this.damageSources().explosion(this, this.getOwner()),
+                    null, this.position(), 4.5F, false, Explosion.BlockInteraction.KEEP);
+            for (LivingEntity livingEntity : serverLevel.getEntitiesOfClass(LivingEntity.class, aabb)) {
+                boolean hurt = !livingEntity.ignoreExplosion(explosion);
                 if (MobUtil.areAllies(trueSource, livingEntity) || livingEntity == trueSource){
                     hurt = false;
                 }
@@ -125,7 +126,7 @@ public class ScatterBomb extends Projectile {
                     if (d12 <= 1.0D) {
                         double d14 = SpellExplosion.getSeenPercent(this.position(), livingEntity);
                         double d10 = (1.0D - d12) * d14;
-                        double d11 = ProtectionEnchantment.getExplosionKnockbackAfterDampener(livingEntity, d10);
+                        double d11 = d10 * (1.0D - livingEntity.getAttributeValue(Attributes.EXPLOSION_KNOCKBACK_RESISTANCE));
                         double d13 = Math.sqrt(d5 * d5 + d7 * d7 + d9 * d9);
                         if (d13 != 0.0D) {
                             d5 /= d13;
@@ -134,20 +135,20 @@ public class ScatterBomb extends Projectile {
                             MobUtil.push(livingEntity, d5 * d11, d7 * d11, d9 * d11);
                         }
                     }
-                    if (MobUtil.canPositionBeSeen(this.level, livingEntity, this.getX(), this.getY(), this.getZ())) {
-                        if (livingEntity.hurt(this.damageSources().explosion(this, this.getOwner()), damage)){
-                            livingEntity.invulnerableTime = 15;
+                    if (MobUtil.canPositionBeSeen(this.level(), livingEntity, this.getX(), this.getY(), this.getZ())) {
+                        if (livingEntity.hurtOrSimulate(this.damageSources().explosion(this, this.getOwner()), damage)){
+                            livingEntity.setInvulnerableTime(15);
                         }
                     }
                 }
             }
-            if (this.level instanceof ServerLevel serverLevel) {
+            {
                 ServerParticleUtil.addParticlesAroundSelf(serverLevel, ModParticleTypes.BIG_FIRE.get(), this);
                 ServerParticleUtil.addAuraParticles(serverLevel, ModParticleTypes.BIG_FIRE_GROUND.get(), this, 2.0F);
                 ColorUtil colorUtil = new ColorUtil(0xffe183);
                 serverLevel.sendParticles(new CircleExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, 4.5F, 1), this.getX(), BlockFinder.moveDownToGround(this), this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
                 serverLevel.sendParticles(new SphereExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, 4.5F, 1), this.getX(), BlockFinder.moveDownToGround(this) + 0.5F, this.getZ(), 1, 0, 0, 0, 0);
-                DustCloudParticleOption cloudParticleOptions = new DustCloudParticleOption(new Vector3f(Vec3.fromRGB24(0x814342).toVector3f()), 1.0F);
+                DustCloudParticleOption cloudParticleOptions = new DustCloudParticleOption(ARGB.vector3fFromRGB24(0x814342), 1.0F);
                 ServerParticleUtil.circularParticles(serverLevel, cloudParticleOptions, this.getX(), this.getY() + 0.25D, this.getZ(), 0, 0.14D, 0, 1.0F);
             }
             this.discard();

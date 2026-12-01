@@ -27,9 +27,9 @@ public class SnowBlockEffect extends BrewEffect {
     @Override
     public void applyBlockEffect(Level pLevel, BlockPos pPos, LivingEntity pSource, int pAmplifier, int pAreaOfEffect) {
         for (BlockPos blockPos : this.getSpherePos(pPos, pAreaOfEffect + 2)){
-            if (pLevel.getBlockState(blockPos).isAir() && pLevel.getBlockState(blockPos.below()).isSolidRender(pLevel, blockPos.below())){
+            if (pLevel.getBlockState(blockPos).isAir() && pLevel.getBlockState(blockPos.below()).isSolidRender()){
                 pLevel.setBlockAndUpdate(blockPos, Blocks.SNOW.defaultBlockState());
-            } else if (pLevel.getBlockState(blockPos).is(Blocks.SNOW) && pLevel.random.nextFloat() <= 0.1 + (pAmplifier / 10.0F)){
+            } else if (pLevel.getBlockState(blockPos).is(Blocks.SNOW) && pLevel.getRandom().nextFloat() <= 0.1 + (pAmplifier / 10.0F)){
                 pLevel.setBlockAndUpdate(blockPos, Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, Math.min(pLevel.getBlockState(blockPos).getValue(SnowLayerBlock.LAYERS) + 1, 8)));
             }
             for (LivingEntity livingEntity : pLevel.getEntitiesOfClass(LivingEntity.class, new AABB(blockPos))){
@@ -40,7 +40,7 @@ public class SnowBlockEffect extends BrewEffect {
 
     @Override
     public void applyEntityEffect(LivingEntity pTarget, @Nullable Entity pSource, int pAmplifier){
-        if (pTarget.getType().is(EntityTypeTags.FREEZE_HURTS_EXTRA_TYPES)){
+        if (pTarget.getType().builtInRegistryHolder().is(EntityTypeTags.FREEZE_HURTS_EXTRA_TYPES)){
             pTarget.hurt(pTarget.damageSources().freeze(), pAmplifier + 1.0F);
         }
     }

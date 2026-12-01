@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "minecraft:gold_ingot",
+  "craftType": "sky",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:rabbit_foot",
+    "goety:gale_fabric",
+    "minecraft:pufferfish",
+    "#c:leathers"
+  ],
+  "result": {
+    "id": "goety:wayfarers_belt"
+  }
+}

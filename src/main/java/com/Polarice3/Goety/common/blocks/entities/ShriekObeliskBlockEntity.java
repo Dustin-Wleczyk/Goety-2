@@ -32,7 +32,7 @@ public class ShriekObeliskBlockEntity extends BlockEntity {
     public void tick(){
         if (this.level != null) {
             this.power = updateBase(this.level, this.getBlockPos());
-            if (!this.level.isClientSide) {
+            if (!this.level.isClientSide()) {
                 this.level.setBlock(this.getBlockPos(), this.getBlockState().setValue(ShriekObeliskBlock.POWERED, this.checkCage()), 3);
             }
         }
@@ -45,7 +45,7 @@ public class ShriekObeliskBlockEntity extends BlockEntity {
         for(int levels = 1; levels <= 4; levels++) {
             int lowerLevel = levels - 1;
             int newY = blockPos.getY() - levels;
-            if (newY < pLevel.getMinBuildHeight()) {
+            if (newY < pLevel.getMinY()) {
                 break;
             }
 

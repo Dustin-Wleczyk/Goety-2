@@ -3,9 +3,9 @@ package com.Polarice3.Goety.api.entities.ally.illager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
+import com.Polarice3.Goety.utils.EntitySaveData;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.npc.InventoryCarrier;
 import net.minecraft.world.item.ItemStack;
@@ -51,19 +51,19 @@ public interface ILooter extends InventoryCarrier {
     }
 
     default ResourceKey<Level> getChestLevel() {
-        ResourceLocation resourcelocation = new ResourceLocation(this.getChestDim());
+        Identifier resourcelocation = Identifier.parse(this.getChestDim());
         return ResourceKey.create(Registries.DIMENSION, resourcelocation);
     }
 
     default String getChestDim() {
-        return Level.OVERWORLD.toString();
+        return Level.OVERWORLD.identifier().toString();
     }
 
     default void setChestDim(String string) {
     }
 
     default void setChestDim(ResourceKey<Level> resourceKey) {
-        this.setChestDim(resourceKey.location().toString());
+        this.setChestDim(resourceKey.identifier().toString());
     }
 
     @Nullable
@@ -75,43 +75,43 @@ public interface ILooter extends InventoryCarrier {
     }
 
     default ResourceKey<Level> getDumpChestLevel() {
-        ResourceLocation resourcelocation = new ResourceLocation(this.getDumpChestDim());
+        Identifier resourcelocation = Identifier.parse(this.getDumpChestDim());
         return ResourceKey.create(Registries.DIMENSION, resourcelocation);
     }
 
     default String getDumpChestDim() {
-        return Level.OVERWORLD.toString();
+        return Level.OVERWORLD.identifier().toString();
     }
 
     default void setDumpChestDim(String string) {
     }
 
     default void setDumpChestDim(ResourceKey<Level> resourceKey) {
-        this.setDumpChestDim(resourceKey.location().toString());
+        this.setDumpChestDim(resourceKey.identifier().toString());
     }
 
     default void readLooterData(CompoundTag compound){
         if (compound.contains("ChestPos")){
-            this.setChestPos(NbtUtils.readBlockPos(compound.getCompound("ChestPos")));
+            compound.read("ChestPos", EntitySaveData.SAVED_BLOCK_POS).ifPresent(this::setChestPos);
             if (compound.contains("ChestDim")){
-                this.setChestDim(compound.getString("ChestDim"));
+                compound.getString("ChestDim").filter(dim -> Identifier.tryParse(dim) != null).ifPresent(this::setChestDim);
             }
         }
         if (compound.contains("DumpChestPos")){
-            this.setDumpChestPos(NbtUtils.readBlockPos(compound.getCompound("DumpChestPos")));
+            compound.read("DumpChestPos", EntitySaveData.SAVED_BLOCK_POS).ifPresent(this::setDumpChestPos);
             if (compound.contains("DumpChestDim")){
-                this.setDumpChestDim(compound.getString("DumpChestDim"));
+                compound.getString("DumpChestDim").filter(dim -> Identifier.tryParse(dim) != null).ifPresent(this::setDumpChestDim);
             }
         }
     }
 
     default void saveLooterData(CompoundTag compound){
         if (this.getChestPos() != null) {
-            compound.put("ChestPos", NbtUtils.writeBlockPos(this.getChestPos()));
+            compound.store("ChestPos", EntitySaveData.SAVED_BLOCK_POS, this.getChestPos());
             compound.putString("ChestDim", this.getChestDim());
         }
         if (this.getDumpChestPos() != null) {
-            compound.put("DumpChestPos", NbtUtils.writeBlockPos(this.getDumpChestPos()));
+            compound.store("DumpChestPos", EntitySaveData.SAVED_BLOCK_POS, this.getDumpChestPos());
             compound.putString("DumpChestDim", this.getDumpChestDim());
         }
     }

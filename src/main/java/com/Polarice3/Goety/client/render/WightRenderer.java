@@ -2,70 +2,62 @@ package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.model.WightModel;
+import com.Polarice3.Goety.client.render.model.WightModel.State;
 import com.Polarice3.Goety.common.entities.hostile.Wight;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 
-import javax.annotation.Nullable;
-
-public class WightRenderer<T extends Wight> extends MobRenderer<T, WightModel<T>> {
-    private static final ResourceLocation TEXTURES = Goety.location("textures/entity/wight/wight.png");
-    private static final ResourceLocation EASTER_EGG = Goety.location("textures/entity/wight/waltuh.png");
-    protected static final ResourceLocation DEATH = Goety.location("textures/entity/wight/wight_death.png");
-
-    public WightRenderer(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new WightModel<>(renderManagerIn.bakeLayer(ModModelLayer.WIGHT)), 0.5F);
+public class WightRenderer<T extends Wight> extends MobRenderer<T, State, WightModel> {
+    private static final Identifier TEXTURE = Goety.location("textures/entity/wight/wight.png");
+    private static final Identifier EASTER_EGG = Goety.location("textures/entity/wight/waltuh.png");
+    private static final Identifier DEATH_MASK = Goety.location("textures/entity/wight/wight_death.png");
+    private static final RenderType DISSOLVE = RenderTypes.entityCutoutDissolve(TEXTURE, DEATH_MASK);
+    private static final RenderType EASTER_DISSOLVE = RenderTypes.entityCutoutDissolve(EASTER_EGG, DEATH_MASK);
+    public WightRenderer(EntityRendererProvider.Context context) {
+        super(context, new WightModel(context.bakeLayer(ModModelLayer.WIGHT)), 0.5F);
     }
 
     @Override
-    public void render(T pEntity, float pEntityYaw, float pPartialTicks, PoseStack pMatrixStack, MultiBufferSource pBuffer, int pPackedLight) {
-        super.render(pEntity, pEntityYaw, pPartialTicks, pMatrixStack, pBuffer, pPackedLight);
-        if (pEntity.deathTime > 0){
-            pMatrixStack.pushPose();
-            boolean flag = pEntity.hurtTime > 0;
-            float f = Mth.rotLerp(pPartialTicks, pEntity.yBodyRotO, pEntity.yBodyRot);
-            float f1 = Mth.rotLerp(pPartialTicks, pEntity.yHeadRotO, pEntity.yHeadRot);
-            float f2 = f1 - f;
-            float f6 = Mth.lerp(pPartialTicks, pEntity.xRotO, pEntity.getXRot());
-            float f71 = this.getBob(pEntity, pPartialTicks);
-            this.setupRotations(pEntity, pMatrixStack, f71, f, pPartialTicks);
-            pMatrixStack.scale(-1.0F, -1.0F, 1.0F);
-            this.scale(pEntity, pMatrixStack, pPartialTicks);
-            pMatrixStack.translate(0.0D, (double)-1.501F, 0.0D);
-            this.model.prepareMobModel(pEntity, 0.0F, 0.0F, pPartialTicks);
-            this.model.setupAnim(pEntity, 0.0F, 0.0F, f71, f2, f6);
-            float f8 = 60.0F;
-            float f9 = (float)pEntity.deathTime / f8;
-            float f10 = 1.0F - (pEntity.deathTime / 60.0F);
-            VertexConsumer vertexconsumer = pBuffer.getBuffer(RenderType.dragonExplosionAlpha(DEATH));
-            this.model.renderToBuffer(pMatrixStack, vertexconsumer, pPackedLight, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, f9);
-            VertexConsumer ivertexbuilder1 = pBuffer.getBuffer(RenderType.entityDecal(this.getTextureLocation(pEntity)));
-            this.model.renderToBuffer(pMatrixStack, ivertexbuilder1, pPackedLight, OverlayTexture.pack(0.0F, flag), f10, f10, f10, 1.0F);
-            pMatrixStack.popPose();
-        }
-    }
-
-    @Nullable
-    protected RenderType getRenderType(T p_230496_1_, boolean p_230496_2_, boolean p_230496_3_, boolean p_230496_4_) {
-        if (p_230496_1_.deathTime > 0){
-            return RenderType.dragonExplosionAlpha(DEATH);
-        } else {
-            return super.getRenderType(p_230496_1_, p_230496_2_, p_230496_3_, p_230496_4_);
-        }
+    public State createRenderState() {
+        return new State();
     }
 
     @Override
-    public ResourceLocation getTextureLocation(T entity) {
-        if (entity.isEasterEgg()){
-            return EASTER_EGG;
-        }
-        return TEXTURES;
+    public Identifier getTextureLocation(State state) {
+        return state.easterEgg ? EASTER_EGG : TEXTURE;
+    }
+
+    @Override
+    public void extractRenderState(T entity, State state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.dying = entity.isDeadOrDying();
+        state.melee = entity.isMeleeAttacking();
+        state.climbing = entity.isClimbing();
+        state.fast = entity.attackFast;
+        state.easterEgg = entity.isEasterEgg();
+        float speed = entity.getFallFlyingTicks() > 4 ? (float) entity.getDeltaMovement().lengthSqr() / 0.2F : 1.0F;
+        state.movementDivisor = Math.max(1.0F, speed * speed * speed);
+        state.idle.copyFrom(entity.idleAnimationState);
+        state.attack.copyFrom(entity.attackAnimationState);
+        state.smash.copyFrom(entity.smashAnimationState);
+        state.unleash.copyFrom(entity.unleashAnimationState);
+        state.summon.copyFrom(entity.summonAnimationState);
+        state.superSmash.copyFrom(entity.superSmashAnimationState);
+    }
+
+    @Override
+    protected RenderType getRenderType(State state, boolean bodyVisible, boolean translucent, boolean glowing) {
+        return state.deathTime > 0.0F ? (state.easterEgg ? EASTER_DISSOLVE : DISSOLVE)
+                : super.getRenderType(state, bodyVisible, translucent, glowing);
+    }
+
+    @Override
+    protected int getModelTint(State state) {
+        return ARGB.white(1.0F - Mth.clamp(state.deathTime / 60.0F, 0.0F, 1.0F));
     }
 }

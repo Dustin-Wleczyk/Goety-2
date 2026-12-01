@@ -12,6 +12,8 @@ import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.utils.SEHelper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -20,9 +22,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.ChiseledBookShelfBlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 
 public class ModIllagerType implements ITrainIllager {
+    private static final TagKey<Block> AMETHYST_STORAGE_BLOCKS = BlockTags.create(Identifier.parse("c:storage_blocks/amethyst"));
 
     @Override
     public boolean canSpawn(Level level, BlockPos blockPos, int range) {
@@ -69,7 +72,7 @@ public class ModIllagerType implements ITrainIllager {
         } else if (checker.hasBlocks(blockState -> blockState.getBlock() instanceof OminousStatueBlock || blockState.getBlock() instanceof OminousBrazierStatueBlock, 4)
                 && checker.hasBlocks(blockState -> blockState.is(BlockTags.BANNERS), 4)
                 && checker.hasBlocks(blockState -> blockState.is(Blocks.HAY_BLOCK) || blockState.is(Blocks.TARGET), 4)
-                && checker.hasBlocks(blockState -> blockState.getBlock() instanceof FletchingTableBlock, 4)
+                && checker.hasBlocks(blockState -> blockState.is(Blocks.FLETCHING_TABLE), 4)
                 && checker.hasBlocks(blockState -> blockState.getBlock() instanceof StashUrnBlock, 8)){
             return ModEntityType.IMPERIAL_GUARD_SERVANT.get();
         } else if (checker.hasBlocks(blockState -> blockState.getBlock() instanceof GrindstoneBlock, 2)
@@ -100,7 +103,7 @@ public class ModIllagerType implements ITrainIllager {
                 && checker.hasBlocks(blockState -> blockState.is(Tags.Blocks.FENCES_WOODEN), 16)
                 && checker.hasBlocks(blockState -> blockState.is(BlockTags.WOOL), 20)
                 && checker.hasBlocks(blockState -> blockState.getBlock() instanceof BarrelBlock, 8)
-                && level.getBiome(blockPos).get().coldEnoughToSnow(blockPos)){
+                && level.getBiome(blockPos).value().coldEnoughToSnow(blockPos, level.getSeaLevel())){
             return ModEntityType.MOUNTAINEER_SERVANT.get();
         } else if (checker.hasBlocks(blockState -> blockState.getBlock() instanceof BlastFurnaceBlock, 8)
                 && checker.hasBlocks(blockState -> blockState.getBlock() instanceof LavaCauldronBlock, 2)
@@ -120,16 +123,16 @@ public class ModIllagerType implements ITrainIllager {
                 && checker.hasBlocks(blockState -> blockState.getBlock() instanceof StashUrnBlock, 4)
                 && checker.hasBlocks(blockState -> blockState.is(BlockTags.BANNERS), 2)
                 && checker.hasBlocks(blockState -> blockState.getBlock() instanceof AbstractSkullBlock || blockState.getBlock() instanceof TallSkullBlock || blockState.getBlock() instanceof WallTallSkullBlock, 4)
-                && checker.hasBlocks(blockState -> blockState.getBlock() instanceof FlowerPotBlock flowerPotBlock && flowerPotBlock.getContent() != Blocks.AIR, 4)) {
+                && checker.hasBlocks(blockState -> blockState.getBlock() instanceof FlowerPotBlock flowerPotBlock && flowerPotBlock.getPotted() != Blocks.AIR, 4)) {
             return ModEntityType.EVOKER_SERVANT.get();
         } else if (BlockFinder.getNearbyEnchantPower(level, blockPos, range, 64)
                 && checker.hasBlocks(blockState -> (blockState.getBlock() instanceof CandlestickBlock && blockState.getValue(BlockStateProperties.LIT)) || (blockState.getBlock() instanceof WallCandlestickBlock && blockState.getValue(BlockStateProperties.LIT)) || (blockState.getBlock() instanceof CandelabraBlock && blockState.getValue(BlockStateProperties.LIT)), 2)
                 && checker.hasBlocks(blockState -> blockState.is(Blocks.LECTERN), 1)
                 && checker.hasBlocks(blockState -> blockState.getBlock() instanceof StashUrnBlock, 4)
-                && checker.hasBlocks(blockState -> blockState.getBlock() instanceof EnchantmentTableBlock, 1)
+                && checker.hasBlocks(blockState -> blockState.getBlock() instanceof EnchantingTableBlock, 1)
                 && checker.hasBlockEntities(blockEntity -> blockEntity instanceof ChiseledBookShelfBlockEntity blockEntity1 && BlockFinder.filledWithEnchantedBook(blockEntity1), 4)) {
             return ModEntityType.ENCHANTER_SERVANT.get();
-        } else if (checker.hasBlocks(blockState -> blockState.is(Tags.Blocks.STORAGE_BLOCKS_AMETHYST), 16)
+        } else if (checker.hasBlocks(blockState -> blockState.is(Blocks.AMETHYST_BLOCK) || blockState.is(AMETHYST_STORAGE_BLOCKS), 16)
                 && checker.hasBlocks(blockState -> blockState.getBlock().getDescriptionId().contains("deepslate"), 64)
                 && checker.hasBlocks(blockState -> blockState.is(ModBlocks.CREEPER_TOTEM.get()), 16)) {
             return ModEntityType.GEOMANCER_SERVANT.get();
@@ -144,7 +147,7 @@ public class ModIllagerType implements ITrainIllager {
         } else if (BlockFinder.getNearbyEnchantPower(level, blockPos, range, 16)
                 && checker.hasBlocks(blockState -> blockState.is(Blocks.POWDER_SNOW), 32)
                 && checker.hasBlocks(blockState -> blockState.is(ModBlocks.CREEPER_TOTEM.get()), 16)
-                && level.getBiome(blockPos).get().coldEnoughToSnow(blockPos)) {
+                && level.getBiome(blockPos).value().coldEnoughToSnow(blockPos, level.getSeaLevel())) {
             return ModEntityType.CRYOLOGER_SERVANT.get();
         } else if (checker.hasBlocks(blockState -> blockState.getBlock().getDescriptionId().contains("copper"), 32)
                 && checker.hasBlocks(blockState -> blockState.getBlock().getDescriptionId().contains("bricks"), 64)

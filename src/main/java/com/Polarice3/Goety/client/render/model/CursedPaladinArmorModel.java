@@ -1,16 +1,14 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.google.common.collect.ImmutableList;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.LayerDefinitions;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 
-public class CursedPaladinArmorModel extends HumanoidModel<LivingEntity> {
+public class CursedPaladinArmorModel extends HumanoidModel<HumanoidRenderState> {
     public final ModelPart head;
     public final ModelPart body;
     public final ModelPart bottom;
@@ -96,32 +94,15 @@ public class CursedPaladinArmorModel extends HumanoidModel<LivingEntity> {
                 .texOffs(17, 50).addBox(-2.0F, 0.0F, -2.0F, 4.0F, 10.0F, 4.0F, new CubeDeformation(0.3F))
                 .texOffs(0, 56).addBox(-1.9F, 0.0F, -2.0F, 4.0F, 4.0F, 4.0F, new CubeDeformation(0.5F)), PartPose.offset(1.9F, 12.0F, 0.0F));
 
+        head.addOrReplaceChild("hat", CubeListBuilder.create(), PartPose.ZERO);
         return LayerDefinition.create(meshdefinition, 128, 64);
     }
 
-    public CursedPaladinArmorModel animate(LivingEntity entity){
-        float partialTick = Minecraft.getInstance().getFrameTime();
-        float limbSwingAmount = entity.walkAnimation.speed(partialTick);
-        float limbSwing = entity.walkAnimation.position(partialTick);
-        float f = Mth.cos(limbSwing * 0.6662F) * 1.4F * limbSwingAmount;
-        float f1 = Mth.cos((float) (limbSwing * 0.6662F + Math.PI)) * 1.4F * limbSwingAmount;
-        float f2 = Math.min(f, f1);
-        this.cape.xRot += -f2 / 2.0F;
-        return this;
-    }
-
     @Override
-    public void setupAnim(LivingEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
-    }
-
-    @Override
-    protected Iterable<ModelPart> headParts() {
-        return ImmutableList.of(this.head);
-    }
-
-    @Override
-    protected Iterable<ModelPart> bodyParts() {
-        return ImmutableList.of(this.body, this.rightArm, this.leftArm, this.rightLeg, this.leftLeg);
+    public void setupAnim(HumanoidRenderState state) {
+        super.setupAnim(state);
+        float stride = state.walkAnimationPos * 0.6662F;
+        float amplitude = state.walkAnimationSpeed * 1.4F;
+        this.cape.xRot -= Math.min(Mth.cos(stride), Mth.cos(stride + Mth.PI)) * amplitude / 2.0F;
     }
 }

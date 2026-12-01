@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "goety:polished_dark_ominous_stone"
+  },
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "result": {
+    "id": "goety:polished_dark_ominous_stone_stairs",
+    "count": 4
+  },
+  "show_notification": true
+}

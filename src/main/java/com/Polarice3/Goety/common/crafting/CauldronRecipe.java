@@ -1,37 +1,42 @@
 package com.Polarice3.Goety.common.crafting;
 
-import com.google.common.collect.Lists;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.ArrayList;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.GsonHelper;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.util.Mth;
-import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
 
-public class CauldronRecipe implements Recipe<Container> {
-    public static Serializer SERIALIZER = new Serializer();
-    public final ResourceLocation id;
-    public final ItemStack result;
-    public final NonNullList<Ingredient> ingredients;
+public class CauldronRecipe implements Recipe<CraftingInput> {
+    private static final MapCodec<CauldronRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+            ItemStackTemplate.CODEC.fieldOf("result").forGetter(recipe -> recipe.result),
+            Ingredient.CODEC.listOf(1, Integer.MAX_VALUE).fieldOf("ingredients").forGetter(recipe -> recipe.ingredients),
+            Ingredient.CODEC.fieldOf("take_with").forGetter(CauldronRecipe::getTakeWith),
+            Codec.INT.optionalFieldOf("levelLeft", 3).forGetter(CauldronRecipe::getLevelLeft),
+            Codec.INT.optionalFieldOf("soulCost", 0).forGetter(CauldronRecipe::getSoulCost),
+            Codec.INT.optionalFieldOf("color", 0x3F76E4).forGetter(CauldronRecipe::getColor)
+    ).apply(instance, CauldronRecipe::new));
+    public static final RecipeSerializer<CauldronRecipe> SERIALIZER = new RecipeSerializer<>(
+            CODEC, ByteBufCodecs.fromCodecWithRegistries(CODEC.codec()));
+
+    public final ItemStackTemplate result;
+    public final List<Ingredient> ingredients;
     public final Ingredient takeWith;
     public final int levelLeft;
     public final int soulCost;
     public final int color;
 
-    public CauldronRecipe(ResourceLocation p_44246_, ItemStack p_44248_, NonNullList<Ingredient> p_44249_, Ingredient takeWith, int levelLeft, int soulCost, int color) {
-        this.id = p_44246_;
-        this.result = p_44248_;
-        this.ingredients = p_44249_;
+    protected CauldronRecipe(ItemStackTemplate result, List<Ingredient> ingredients, Ingredient takeWith, int levelLeft, int soulCost, int color) {
+        this.result = result;
+        this.ingredients = List.copyOf(ingredients);
         this.takeWith = takeWith;
         this.levelLeft = Mth.clamp(levelLeft, 1, 3);
         this.soulCost = soulCost;
@@ -42,11 +47,11 @@ public class CauldronRecipe implements Recipe<Container> {
      * Based on Runic Altar Recipe code by @Vazkii
      */
     @Override
-    public boolean matches(Container container, Level p_44003_) {
-        List<Ingredient> missingIngredients = Lists.newArrayList(this.ingredients);
+    public boolean matches(CraftingInput input, Level p_44003_) {
+        List<Ingredient> missingIngredients = new ArrayList<>(this.ingredients);
 
-        for (int i = 0; i < container.getContainerSize(); i++) {
-            ItemStack itemStack = container.getItem(i);
+        for (int i = 0; i < input.size(); i++) {
+            ItemStack itemStack = input.getItem(i);
             if (itemStack.isEmpty()) {
                 break;
             }
@@ -72,37 +77,52 @@ public class CauldronRecipe implements Recipe<Container> {
     }
 
     @Override
-    public ItemStack assemble(Container p_44001_, RegistryAccess pAccess) {
-        return this.result.copy();
+    public ItemStack assemble(CraftingInput input) {
+        return this.result.create();
     }
 
-    @Override
     public NonNullList<Ingredient> getIngredients() {
-        return this.ingredients;
+        var copy = NonNullList.<Ingredient>createWithCapacity(this.ingredients.size());
+        copy.addAll(this.ingredients);
+        return copy;
     }
 
     @Override
-    public boolean canCraftInDimensions(int p_43999_, int p_44000_) {
+    public String group() {
+        return "";
+    }
+
+    @Override
+    public boolean isSpecial() {
+        return true;
+    }
+
+    @Override
+    public boolean showNotification() {
         return false;
     }
 
     @Override
-    public ItemStack getResultItem(RegistryAccess pAccess) {
-        return this.result;
+    public PlacementInfo placementInfo() {
+        return PlacementInfo.NOT_PLACEABLE;
     }
 
     @Override
-    public ResourceLocation getId() {
-        return this.id;
+    public RecipeBookCategory recipeBookCategory() {
+        return RecipeBookCategories.CRAFTING_MISC;
+    }
+
+    public ItemStack getResultItem(RegistryAccess registries) {
+        return this.result.create();
     }
 
     @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<? extends CauldronRecipe> getSerializer() {
         return SERIALIZER;
     }
 
     @Override
-    public RecipeType<?> getType() {
+    public RecipeType<CauldronRecipe> getType() {
         return ModRecipeSerializer.CAULDRON_TYPE.get();
     }
 
@@ -122,11 +142,11 @@ public class CauldronRecipe implements Recipe<Container> {
         return this.color;
     }
 
-    public boolean couldMatch(Container container, Level level) {
-        List<Ingredient> remainingIngredients = Lists.newArrayList(this.ingredients);
+    public boolean couldMatch(CraftingInput input, Level level) {
+        List<Ingredient> remainingIngredients = new ArrayList<>(this.ingredients);
 
-        for (int i = 0; i < container.getContainerSize(); i++) {
-            ItemStack itemStack = container.getItem(i);
+        for (int i = 0; i < input.size(); i++) {
+            ItemStack itemStack = input.getItem(i);
             if (itemStack.isEmpty()) {
                 continue;
             }
@@ -146,79 +166,4 @@ public class CauldronRecipe implements Recipe<Container> {
         return true;
     }
 
-    public static class Serializer implements RecipeSerializer<CauldronRecipe> {
-        @Override
-        public CauldronRecipe fromJson(ResourceLocation recipeId, JsonObject json) {
-
-            NonNullList<Ingredient> ingredients = itemsFromJson(GsonHelper.getAsJsonArray(json, "ingredients"));
-            if (ingredients.isEmpty()) {
-                throw new JsonParseException("No ingredients for Cauldron recipe");
-            }
-            ItemStack result = ShapedRecipe.itemStackFromJson(GsonHelper.getAsJsonObject(json, "result"));
-
-            JsonElement jsonelement = GsonHelper.isArrayNode(json, "take_with") ? GsonHelper.getAsJsonArray(json, "take_with") : GsonHelper.getAsJsonObject(json, "take_with");
-            Ingredient takeWith = Ingredient.fromJson(jsonelement);
-            if (takeWith.isEmpty()) {
-                takeWith = Ingredient.EMPTY;
-            }
-
-            int levelLeft = GsonHelper.getAsInt(json, "levelLeft", 3);
-
-            int soulCost = GsonHelper.getAsInt(json, "soulCost", 0);
-
-            int color = GsonHelper.getAsInt(json, "color", 0x3F76E4);
-
-            return new CauldronRecipe(recipeId, result, ingredients, takeWith, levelLeft, soulCost, color);
-        }
-
-        public static NonNullList<Ingredient> itemsFromJson(JsonArray pIngredientArray) {
-            NonNullList<Ingredient> nonnulllist = NonNullList.create();
-
-            for(int i = 0; i < pIngredientArray.size(); ++i) {
-                Ingredient ingredient = Ingredient.fromJson(pIngredientArray.get(i));
-                if (!ingredient.isEmpty()) {
-                    nonnulllist.add(ingredient);
-                }
-            }
-
-            return nonnulllist;
-        }
-
-        @Override
-        public CauldronRecipe fromNetwork(ResourceLocation recipeId, FriendlyByteBuf buffer) {
-            int i = buffer.readVarInt();
-            NonNullList<Ingredient> ingredients1 = NonNullList.withSize(i, Ingredient.EMPTY);
-
-            for(int j = 0; j < ingredients1.size(); ++j) {
-                ingredients1.set(j, Ingredient.fromNetwork(buffer));
-            }
-
-            ItemStack result = buffer.readItem();
-
-            Ingredient takeWith = Ingredient.fromNetwork(buffer);
-
-            int levelLeft = buffer.readVarInt();
-
-            int soulCost = buffer.readVarInt();
-
-            int color = buffer.readVarInt();
-
-            return new CauldronRecipe(recipeId, result, ingredients1, takeWith, levelLeft, soulCost, color);
-        }
-
-        @Override
-        public void toNetwork(FriendlyByteBuf buffer, CauldronRecipe recipe) {
-            buffer.writeVarInt(recipe.ingredients.size());
-
-            for(Ingredient ingredient : recipe.ingredients) {
-                ingredient.toNetwork(buffer);
-            }
-
-            buffer.writeItem(recipe.result);
-            recipe.takeWith.toNetwork(buffer);
-            buffer.writeVarInt(recipe.levelLeft);
-            buffer.writeVarInt(recipe.soulCost);
-            buffer.writeVarInt(recipe.color);
-        }
-    }
 }

@@ -15,6 +15,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
@@ -56,10 +57,10 @@ public class ChillHideSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -68,23 +69,23 @@ public class ChillHideSpell extends Spell {
         int potency = spellStat.getPotency();
         int duration = spellStat.getDuration();
         if (WandUtil.enchantedFocus(caster)){
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster);
             potency += WandUtil.getPotencyLevel(caster);
         }
         LivingEntity target = this.getTarget(caster);
         AABB aabb = caster.getBoundingBox().inflate(4.0D);
         if (isShifting(caster) && target != null){
             if (MobUtil.areAllies(target, caster)){
-                target.addEffect(new MobEffectInstance(GoetyEffects.CHILL_HIDE.get(), MathHelper.secondsToTicks(45 * duration), potency));
+                target.addEffect(new MobEffectInstance(GoetyEffects.CHILL_HIDE, MathHelper.secondsToTicks(45 * duration), potency));
                 aabb = target.getBoundingBox().inflate(4.0D);
             }
         } else {
-            caster.addEffect(new MobEffectInstance(GoetyEffects.CHILL_HIDE.get(), MathHelper.secondsToTicks(45 * duration), potency));
+            caster.addEffect(new MobEffectInstance(GoetyEffects.CHILL_HIDE, MathHelper.secondsToTicks(45 * duration), potency));
         }
         if (this.rightStaff(staff)){
             for (LivingEntity livingEntity : worldIn.getEntitiesOfClass(LivingEntity.class, aabb)) {
                 if (MobUtil.areAllies(livingEntity, caster) && livingEntity != caster) {
-                    livingEntity.addEffect(new MobEffectInstance(GoetyEffects.CHILL_HIDE.get(), MathHelper.secondsToTicks(45 * duration), potency));
+                    livingEntity.addEffect(new MobEffectInstance(GoetyEffects.CHILL_HIDE, MathHelper.secondsToTicks(45 * duration), potency));
                 }
             }
         }

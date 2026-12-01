@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " i ",
+    "iei",
+    " i "
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "i": "goety:cursed_ingot"
+  },
+  "result": {
+    "id": "goety:flame_capture",
+    "count": 1
+  }
+}

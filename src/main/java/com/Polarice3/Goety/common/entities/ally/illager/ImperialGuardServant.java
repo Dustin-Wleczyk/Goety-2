@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.ally.illager;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IShielded;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
@@ -112,24 +116,27 @@ public class ImperialGuardServant extends AbstractIllagerServant implements IShi
         return AttributesConfig.ImperialGuardServantRangeDamage.get();
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ANIM_STATE, 0);
-        this.entityData.define(HAS_SHIELD, true);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ANIM_STATE, 0);
+        builder.define(HAS_SHIELD, true);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         this.readShieldedData(pCompound);
-        this.setArrowPower(pCompound.getInt("arrowPower"));
+        this.setArrowPower(pCompound.getIntOr("arrowPower", 0));
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         this.addShieldedData(pCompound);
         if (pCompound.contains("arrowPower")){
             pCompound.putDouble("arrowPower", this.arrowPower);
         }
+        saveOutput.store(pCompound);
     }
 
     @Override
@@ -179,11 +186,11 @@ public class ImperialGuardServant extends AbstractIllagerServant implements IShi
     protected void populateDefaultEquipmentSlots(RandomSource randomSource, DifficultyInstance difficulty) {
     }
 
-    public boolean wantsToPickUp(ItemStack itemStack) {
+    public boolean wantsToPickUp(ServerLevel pickupLevel, ItemStack itemStack) {
         return MobsConfig.IllagerServantPickUpDrops.get()
                 && this.isShieldRepair(itemStack)
                 && this.getInventory().canAddItem(itemStack)
-                || super.wantsToPickUp(itemStack);
+                || super.wantsToPickUp(pickupLevel, itemStack);
     }
 
     public boolean validLootToStore(ItemStack itemStack) {
@@ -197,7 +204,7 @@ public class ImperialGuardServant extends AbstractIllagerServant implements IShi
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_33609_) {
         if (ANIM_STATE.equals(p_33609_)) {
-            if (this.level.isClientSide) {
+            if (this.level().isClientSide()) {
                 switch (this.entityData.get(ANIM_STATE)) {
                     case 0:
                         this.stopAllAnimations();
@@ -317,7 +324,7 @@ public class ImperialGuardServant extends AbstractIllagerServant implements IShi
     @Override
     public void tick() {
         super.tick();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             this.idleAnimationState.animateWhen(!this.walkAnimation.isMoving() && !this.isStaying() && this.getCurrentAnimation() == 0, this.tickCount);
             this.standAnimationState.animateWhen(!this.walkAnimation.isMoving() && this.isStaying() && this.getCurrentAnimation() == 0, this.tickCount);
         } else {
@@ -355,7 +362,7 @@ public class ImperialGuardServant extends AbstractIllagerServant implements IShi
     @Override
     public void healServant() {
         super.healServant();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.getShieldHealth() < this.getMaxShieldHealth() && this.getTarget() == null && this.hurtTime <= 0) {
                 this.itemsInInv(this::isShieldRepair)
                         .stream()
@@ -366,14 +373,14 @@ public class ImperialGuardServant extends AbstractIllagerServant implements IShi
     }
 
     @Override
-    public boolean hurt(DamageSource source, float amount) {
-        return this.hurtShielded(source, amount, () -> super.hurt(source, amount));
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
+        return this.hurtShielded(source, amount, () -> super.hurtServer(damageLevel, source, amount));
     }
 
     @Override
-    public void knockback(double p_147241_, double p_147242_, double p_147243_) {
+    public void knockback(double p_147241_, double p_147242_, double p_147243_, DamageSource source, float damage, boolean fromEffect) {
         if (!this.hasShield()) {
-            super.knockback(p_147241_, p_147242_, p_147243_);
+            super.knockback(p_147241_, p_147242_, p_147243_, source, damage, fromEffect);
         }
     }
 
@@ -397,11 +404,10 @@ public class ImperialGuardServant extends AbstractIllagerServant implements IShi
     }
 
     public void performRangedAttack(LivingEntity p_33272_, float p_33273_) {
-        HeavyArrow heavyArrow = new HeavyArrow(this.level, this);
+        HeavyArrow heavyArrow = new HeavyArrow(this.level(), this);
         heavyArrow.setBaseDamage(this.getArrowPower() + this.getBaseRangeDamage());
-        heavyArrow.setPierceLevel((byte) 4);
+        heavyArrow.setGoetyPierceLevel((byte) 4);
         heavyArrow.setSoundEvent(SoundEvents.CROSSBOW_HIT);
-        heavyArrow.setShotFromCrossbow(true);
         this.shootCrossbowProjectile(p_33272_, ItemStack.EMPTY, heavyArrow, 0.0F);
     }
 
@@ -412,13 +418,13 @@ public class ImperialGuardServant extends AbstractIllagerServant implements IShi
         double d5 = target.getZ() - this.getZ();
         projectile.shoot(d3, d4, d5, velocity, 0.0F);
         this.playSound(SoundEvents.CROSSBOW_SHOOT, 1.0F, 1.0F / (this.getRandom().nextFloat() * 0.4F + 0.8F));
-        this.level.addFreshEntity(projectile);
+        this.level().addFreshEntity(projectile);
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
         ItemStack itemstack = pPlayer.getItemInHand(pHand);
         if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 if (!this.hasShield() && this.isShieldRepair(itemstack) && this.getTarget() == null && this.hurtTime <= 0) {
                     return this.repairShield(pPlayer, itemstack);
                 }
@@ -488,7 +494,7 @@ public class ImperialGuardServant extends AbstractIllagerServant implements IShi
                 double distanceSq = this.mob.distanceToSqr(this.target);
                 double distance = Mth.sqrt((float) distanceSq);
                 if (distance <= 14.0F && !this.mob.hasShield()) {
-                    if (this.mob.getBlockStateOn().isFaceSturdy(this.mob.level, this.mob.blockPosition(), Direction.UP, SupportType.CENTER)) {
+                    if (this.mob.getBlockStateOn().isFaceSturdy(this.mob.level(), this.mob.blockPosition(), Direction.UP, SupportType.CENTER)) {
                         this.mob.getMoveControl().strafe(-0.75F, 0);
                     }
                 }
@@ -507,7 +513,7 @@ public class ImperialGuardServant extends AbstractIllagerServant implements IShi
                 } else {
                     if (!this.mob.isCurrentAnimation(PRE_ATTACK)) {
                         this.mob.setAnimationState(PRE_ATTACK);
-                        this.mob.playSound(SoundEvents.CROSSBOW_LOADING_START);
+                        this.mob.playSound(SoundEvents.CROSSBOW_LOADING_START.value());
                     }
                 }
             }

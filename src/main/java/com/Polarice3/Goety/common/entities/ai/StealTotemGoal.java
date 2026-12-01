@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.ai;
 
+import net.minecraft.server.level.ServerLevel;
 import com.Polarice3.Goety.api.items.magic.ITotem;
 import com.Polarice3.Goety.common.entities.hostile.illagers.HuntingIllagerEntity;
 import com.Polarice3.Goety.config.MobsConfig;
@@ -23,7 +24,7 @@ public class StealTotemGoal<T extends HuntingIllagerEntity> extends Goal {
     }
 
     public boolean canUse() {
-        List<ItemEntity> list = this.mob.level.getEntitiesOfClass(ItemEntity.class, this.mob.getBoundingBox().inflate(16.0D, 8.0D, 16.0D), ALLOWED_ITEMS);
+        List<ItemEntity> list = this.mob.level().getEntitiesOfClass(ItemEntity.class, this.mob.getBoundingBox().inflate(16.0D, 8.0D, 16.0D), ALLOWED_ITEMS);
         if (!list.isEmpty() && this.mob.inventory.canAddItem(list.get(0).getItem()) && MobsConfig.IllagerSteal.get()) {
             return this.mob.getNavigation().moveTo(list.get(0), 1.15F);
         } else {
@@ -32,10 +33,11 @@ public class StealTotemGoal<T extends HuntingIllagerEntity> extends Goal {
     }
 
     public void tick() {
-        if (this.mob.getNavigation().getTargetPos().closerToCenterThan(this.mob.position(), 1.414D)) {
-            List<ItemEntity> list = this.mob.level.getEntitiesOfClass(ItemEntity.class, this.mob.getBoundingBox().inflate(4.0D, 4.0D, 4.0D), ALLOWED_ITEMS);
+        if (this.mob.level() instanceof ServerLevel level && this.mob.getNavigation().getTargetPos() != null
+                && this.mob.getNavigation().getTargetPos().closerToCenterThan(this.mob.position(), 1.414D)) {
+            List<ItemEntity> list = this.mob.level().getEntitiesOfClass(ItemEntity.class, this.mob.getBoundingBox().inflate(4.0D, 4.0D, 4.0D), ALLOWED_ITEMS);
             if (!list.isEmpty()) {
-                this.mob.pickUpItem(list.get(0));
+                this.mob.pickUpItem(level, list.getFirst());
             }
         }
 

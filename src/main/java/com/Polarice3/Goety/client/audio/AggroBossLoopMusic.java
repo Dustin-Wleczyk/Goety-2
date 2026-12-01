@@ -58,13 +58,13 @@ public class AggroBossLoopMusic extends AbstractTickableSoundInstance {
             ClientEvents.BOSS_MUSIC = null;
             this.stop();
         }
-        boolean target = MiscCapHelper.getMobTarget(this.mobEntity) instanceof Player || (MiscCapHelper.getMobTarget(this.mobEntity) instanceof OwnableEntity ownable && ownable.getOwner() instanceof Player) || this.mobEntity.getType().is(ModTags.EntityTypes.GLOBAL_MUSIC_BOSS);
+        boolean target = MiscCapHelper.getMobTarget(this.mobEntity) instanceof Player || (MiscCapHelper.getMobTarget(this.mobEntity) instanceof OwnableEntity ownable && ownable.getOwner() instanceof Player) || this.mobEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.GLOBAL_MUSIC_BOSS);
         if (!target || this.mobEntity.isRemoved()
                 || this.mobEntity.isDeadOrDying()
                 || !this.mobEntity.isAlive()){
             if (this.mobEntity.isDeadOrDying()){
                 this.timeUntilFade = 0;
-                if (this.mobEntity.level.isClientSide){
+                if (this.mobEntity.level().isClientSide()){
                     Minecraft minecraft = Minecraft.getInstance();
                     SoundManager soundHandler = minecraft.getSoundManager();
                     if (!this.isStopped()){

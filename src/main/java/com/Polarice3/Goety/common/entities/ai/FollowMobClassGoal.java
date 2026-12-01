@@ -6,7 +6,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 
 import javax.annotation.Nullable;
 import java.util.EnumSet;
@@ -39,7 +39,7 @@ public class FollowMobClassGoal extends Goal {
    }
 
    public boolean canUse() {
-      List<Mob> list = this.mob.level.getEntitiesOfClass(Mob.class, this.mob.getBoundingBox().inflate((double)this.areaSize), this.followPredicate);
+      List<Mob> list = this.mob.level().getEntitiesOfClass(Mob.class, this.mob.getBoundingBox().inflate((double)this.areaSize), this.followPredicate);
       if (!list.isEmpty()) {
          for(Mob mob : list) {
             if (!mob.isInvisible()) {
@@ -58,14 +58,14 @@ public class FollowMobClassGoal extends Goal {
 
    public void start() {
       this.timeToRecalcPath = 0;
-      this.oldWaterCost = this.mob.getPathfindingMalus(BlockPathTypes.WATER);
-      this.mob.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
+      this.oldWaterCost = this.mob.getPathfindingMalus(PathType.WATER);
+      this.mob.setPathfindingMalus(PathType.WATER, 0.0F);
    }
 
    public void stop() {
       this.followingMob = null;
       this.navigation.stop();
-      this.mob.setPathfindingMalus(BlockPathTypes.WATER, this.oldWaterCost);
+      this.mob.setPathfindingMalus(PathType.WATER, this.oldWaterCost);
    }
 
    public void tick() {

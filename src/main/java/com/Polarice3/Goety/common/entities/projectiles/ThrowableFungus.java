@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ThrowableProjectile;
@@ -16,10 +17,11 @@ public class ThrowableFungus extends ThrowableProjectile {
     }
 
     protected ThrowableFungus(EntityType<? extends ThrowableProjectile> p_37462_, LivingEntity p_37463_, Level p_37464_) {
-        super(p_37462_, p_37463_, p_37464_);
+        super(p_37462_, p_37463_.getX(), p_37463_.getEyeY() - 0.1F, p_37463_.getZ(), p_37464_);
+        this.setOwner(p_37463_);
     }
 
     @Override
-    protected void defineSynchedData() {
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
     }
 }

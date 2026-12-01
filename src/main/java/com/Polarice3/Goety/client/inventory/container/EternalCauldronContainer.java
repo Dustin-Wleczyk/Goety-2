@@ -2,16 +2,14 @@ package com.Polarice3.Goety.client.inventory.container;
 
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.items.handler.EternalCauldronItemHandler;
-import com.mojang.datafixers.util.Pair;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.items.SlotItemHandler;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 import org.jetbrains.annotations.NotNull;
 
 public class EternalCauldronContainer extends AbstractContainerMenu {
@@ -24,9 +22,9 @@ public class EternalCauldronContainer extends AbstractContainerMenu {
     public EternalCauldronContainer(int id, Inventory playerInventory, EternalCauldronItemHandler handler, ItemStack stack) {
         super(ModContainerType.ETERNAL_CAULDRON.get(), id);
         this.stack = stack;
-        this.addSlot(new SlotItemHandler(handler, 0, 80, 35){
-            public @NotNull Pair<ResourceLocation, ResourceLocation> getNoItemIcon() {
-                return Pair.of(InventoryMenu.BLOCK_ATLAS, Goety.location("item/empty_slot_potion"));
+        this.addSlot(new ResourceHandlerSlot(handler, handler::setSlotContents, 0, 80, 35){
+            public @NotNull Identifier getNoItemIcon() {
+                return Goety.location("item/empty_slot_potion");
             }
         });
 

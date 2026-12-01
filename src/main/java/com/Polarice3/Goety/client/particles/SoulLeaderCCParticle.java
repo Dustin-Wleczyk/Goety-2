@@ -1,9 +1,8 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.Polarice3.Goety.client.render.ModRenderType;
 import com.Polarice3.Goety.utils.ColorUtil;
-import com.Polarice3.Goety.utils.ParticleUtil;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
@@ -13,7 +12,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
-public class SoulLeaderCCParticle extends Particle {
+public class SoulLeaderCCParticle extends GoetyGeometryParticle {
     public static final int MODE_LEADER = 0;
     public static final int MODE_TRAIL = 1;
 
@@ -93,8 +92,8 @@ public class SoulLeaderCCParticle extends Particle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ModRenderType.PARTICLE_SOUL;
+    public ParticleRenderType getGroup() {
+        return GoetyGeometryParticleGroup.SOUL;
     }
 
     @Override
@@ -180,12 +179,12 @@ public class SoulLeaderCCParticle extends Particle {
             }
             case BURST -> {
                 float i = ColorUtil.sample(BURST_I, p);
-                ParticleUtil.setHdrColor(this, this.hue[0] * i, this.hue[1] * i, this.hue[2] * i);
+                this.setHdrColor(this.hue[0] * i, this.hue[1] * i, this.hue[2] * i);
                 this.alpha = fade;
             }
             default -> {
                 float i = ColorUtil.sample(SOUL_GREEN_SHADER, p);
-                ParticleUtil.setHdrColor(this, this.hue[0] * i, this.hue[1] * i, this.hue[2] * i);
+                this.setHdrColor(this.hue[0] * i, this.hue[1] * i, this.hue[2] * i);
                 this.alpha = 1.0F;
             }
         }
@@ -193,7 +192,7 @@ public class SoulLeaderCCParticle extends Particle {
 
     @Override
     public void render(VertexConsumer buffer, Camera camera, float partialTicks) {
-        Vec3 cam = camera.getPosition();
+        Vec3 cam = camera.position();
         float renderTime = this.age - 1 + partialTicks;
         boolean alive = this.soulAlive();
         Vector3f head = new Vector3f(
@@ -254,7 +253,7 @@ public class SoulLeaderCCParticle extends Particle {
             Vector3f tangent = new Vector3f(pts[Math.max(i - 1, 0)]).sub(pts[Math.min(i + 1, n - 1)]);
             Vector3f side = tangent.cross(new Vector3f(pts[i]).negate(), new Vector3f());
             if (side.lengthSquared() < 1.0E-10F) {
-                side = i > 0 ? new Vector3f(sides[i - 1]) : new Vector3f(camera.getLeftVector());
+                side = i > 0 ? new Vector3f(sides[i - 1]) : new Vector3f(camera.leftVector());
             }
             sides[i] = side.normalize().mul(TRAIL_HALF_WIDTH);
         }
@@ -282,7 +281,7 @@ public class SoulLeaderCCParticle extends Particle {
         }
         Vector3f side = axis.cross(new Vector3f(c).negate(), new Vector3f());
         if (side.lengthSquared() < 1.0E-10F) {
-            side.set(camera.getLeftVector());
+            side.set(camera.leftVector());
         }
         side.normalize();
 
@@ -306,10 +305,10 @@ public class SoulLeaderCCParticle extends Particle {
     }
 
     static void quad(VertexConsumer b, int mode, Vector3f p0, float u0, float v0, Vector3f p1, float u1, float v1, Vector3f p2, float u2, float v2, Vector3f p3, float u3, float v3, float r, float g, float bl, float a) {
-        b.vertex(p0.x, p0.y, p0.z).uv(u0, v0).color(r, g, bl, a).uv2(mode, 0).endVertex();
-        b.vertex(p1.x, p1.y, p1.z).uv(u1, v1).color(r, g, bl, a).uv2(mode, 0).endVertex();
-        b.vertex(p2.x, p2.y, p2.z).uv(u2, v2).color(r, g, bl, a).uv2(mode, 0).endVertex();
-        b.vertex(p3.x, p3.y, p3.z).uv(u3, v3).color(r, g, bl, a).uv2(mode, 0).endVertex();
+        b.addVertex(p0.x, p0.y, p0.z).setUv(u0, v0).setColor(r, g, bl, a).setUv2(mode, 0);
+        b.addVertex(p1.x, p1.y, p1.z).setUv(u1, v1).setColor(r, g, bl, a).setUv2(mode, 0);
+        b.addVertex(p2.x, p2.y, p2.z).setUv(u2, v2).setColor(r, g, bl, a).setUv2(mode, 0);
+        b.addVertex(p3.x, p3.y, p3.z).setUv(u3, v3).setColor(r, g, bl, a).setUv2(mode, 0);
     }
 
     public static class Provider implements ParticleProvider<SoulLeaderCCParticleOption> {
@@ -324,7 +323,7 @@ public class SoulLeaderCCParticle extends Particle {
         }
 
         @Override
-        public Particle createParticle(SoulLeaderCCParticleOption option, ClientLevel level, double x, double y, double z, double xd, double yd, double zd) {
+        public Particle createParticle(SoulLeaderCCParticleOption option, ClientLevel level, double x, double y, double z, double xd, double yd, double zd, RandomSource providerRandom) {
             return new SoulLeaderCCParticle(level, x, y, z, xd, yd, zd, option, this.behaviour);
         }
     }

@@ -1,36 +1,41 @@
 package com.Polarice3.Goety.common.world.features;
 
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.feature.Feature;
-import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
-import net.minecraft.world.level.levelgen.feature.configurations.RandomPatchConfiguration;
+import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
-public class SinglePatchFeature extends Feature<RandomPatchConfiguration> {
-    public SinglePatchFeature(Codec<RandomPatchConfiguration> p_66605_) {
-        super(p_66605_);
+public record SinglePatchFeature(int tries, int xzSpread, int ySpread, Holder<PlacedFeature> feature) implements Feature {
+    public static final MapCodec<SinglePatchFeature> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("tries", 128).forGetter(SinglePatchFeature::tries),
+            ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("xz_spread", 7).forGetter(SinglePatchFeature::xzSpread),
+            ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("y_spread", 3).forGetter(SinglePatchFeature::ySpread),
+            PlacedFeature.CODEC.fieldOf("feature").forGetter(SinglePatchFeature::feature)
+    ).apply(instance, SinglePatchFeature::new));
+
+    @Override
+    public MapCodec<SinglePatchFeature> codec() {
+        return CODEC;
     }
 
-    public boolean place(FeaturePlaceContext<RandomPatchConfiguration> p_160210_) {
-        RandomPatchConfiguration randompatchconfiguration = p_160210_.config();
-        RandomSource randomsource = p_160210_.random();
-        BlockPos blockpos = p_160210_.origin();
-        WorldGenLevel worldgenlevel = p_160210_.level();
-        boolean flag = false;
-        BlockPos.MutableBlockPos blockpos$mutableblockpos = new BlockPos.MutableBlockPos();
-        int j = randompatchconfiguration.xzSpread() + 1;
-        int k = randompatchconfiguration.ySpread() + 1;
-
-        for(int l = 0; l < randompatchconfiguration.tries(); ++l) {
-            blockpos$mutableblockpos.setWithOffset(blockpos, randomsource.nextInt(j) - randomsource.nextInt(j), randomsource.nextInt(k) - randomsource.nextInt(k), randomsource.nextInt(j) - randomsource.nextInt(j));
-            if (randompatchconfiguration.feature().value().place(worldgenlevel, p_160210_.chunkGenerator(), randomsource, blockpos$mutableblockpos)) {
-                flag = true;
-                break;
+    @Override
+    public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
+        BlockPos.MutableBlockPos candidate = new BlockPos.MutableBlockPos();
+        int horizontal = this.xzSpread + 1;
+        int vertical = this.ySpread + 1;
+        for (int i = 0; i < this.tries; ++i) {
+            candidate.setWithOffset(origin, random.nextInt(horizontal) - random.nextInt(horizontal),
+                    random.nextInt(vertical) - random.nextInt(vertical), random.nextInt(horizontal) - random.nextInt(horizontal));
+            if (this.feature.value().place(level, generator, random, candidate)) {
+                return true;
             }
         }
-
-        return flag;
+        return false;
     }
 }

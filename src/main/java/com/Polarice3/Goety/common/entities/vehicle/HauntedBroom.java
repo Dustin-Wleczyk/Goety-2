@@ -1,5 +1,13 @@
 package com.Polarice3.Goety.common.entities.vehicle;
 
+import net.minecraft.util.Prediction;
+import net.minecraft.core.PositionAndRotation;
+import com.Polarice3.Goety.utils.WorldRules;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.init.ModEntityDataSerializers;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -15,8 +23,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -30,12 +36,11 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Explosion;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
@@ -43,7 +48,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public class HauntedBroom extends Entity implements OwnableEntity {
-    protected static final EntityDataAccessor<Optional<UUID>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(HauntedBroom.class, EntityDataSerializers.OPTIONAL_UUID);
+    protected static final EntityDataAccessor<Optional<UUID>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(HauntedBroom.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
     protected static final EntityDataAccessor<Integer> OWNER_CLIENT_ID = SynchedEntityData.defineId(HauntedBroom.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<ItemStack> ITEM = SynchedEntityData.defineId(HauntedBroom.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<Integer> HURT_TIME = SynchedEntityData.defineId(HauntedBroom.class, EntityDataSerializers.INT);
@@ -58,12 +63,6 @@ public class HauntedBroom extends Entity implements OwnableEntity {
     public Vec3 prevLoc = Vec3.ZERO;
     public double speedMultiplier = BASE_SPEED_MULTIPLIER;
     public float damageThreshold = 40.0F;
-    private int lerpSteps;
-    private double lerpX;
-    private double lerpY;
-    private double lerpZ;
-    private double lerpYRot;
-    private double lerpXRot;
 
     public HauntedBroom(EntityType<? extends HauntedBroom> entityType, Level level) {
         super(entityType, level);
@@ -81,30 +80,35 @@ public class HauntedBroom extends Entity implements OwnableEntity {
     }
 
     @Override
-    protected void defineSynchedData() {
-        this.entityData.define(OWNER_UNIQUE_ID, Optional.empty());
-        this.entityData.define(OWNER_CLIENT_ID, -1);
-        this.entityData.define(ITEM, ItemStack.EMPTY);
-        this.entityData.define(HURT_TIME, 0);
-        this.entityData.define(HURT_DIR, 1);
-        this.entityData.define(DAMAGE, 0.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(OWNER_UNIQUE_ID, Optional.empty());
+        builder.define(OWNER_CLIENT_ID, -1);
+        builder.define(ITEM, ItemStack.EMPTY);
+        builder.define(HURT_TIME, 0);
+        builder.define(HURT_DIR, 1);
+        builder.define(DAMAGE, 0.0F);
     }
 
     @Nullable
     public LivingEntity getOwner() {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             UUID uuid = this.getOwnerId();
             return uuid == null ? null : EntityFinder.getLivingEntityByUuiD(uuid);
         } else {
             int id = this.getOwnerClientId();
-            return id <= -1 ? null : this.level.getEntity(this.getOwnerClientId()) instanceof LivingEntity living ? living : null;
+            return id <= -1 ? null : this.level().getEntity(this.getOwnerClientId()) instanceof LivingEntity living ? living : null;
         }
     }
 
     @Nullable
-    @Override
     public UUID getOwnerUUID() {
         return this.getOwnerId();
+    }
+
+    @Override
+    public @Nullable EntityReference<LivingEntity> getOwnerReference() {
+        UUID owner = this.getOwnerUUID();
+        return owner == null ? null : EntityReference.of(owner);
     }
 
     @Nullable
@@ -128,6 +132,9 @@ public class HauntedBroom extends Entity implements OwnableEntity {
         if (livingEntity != null) {
             this.setOwnerId(livingEntity.getUUID());
             this.setOwnerClientId(livingEntity.getId());
+            ItemStack ownedItem = this.getItem().copy();
+            HauntedBroomItem.setOwner(livingEntity, ownedItem);
+            this.setItem(ownedItem);
         }
     }
 
@@ -137,14 +144,14 @@ public class HauntedBroom extends Entity implements OwnableEntity {
     }
 
     @Override
-    public double getPassengersRidingOffset() {
-        return 0.1D;
+    protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
+        return new Vec3(0.0D, 0.1D * scale, 0.0D);
     }
 
-    public boolean hurt(DamageSource source, float amount) {
-        if (this.isInvulnerableTo(source)) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
+        if (this.isInvulnerableToBase(source)) {
             return false;
-        } else if (!this.level.isClientSide && !this.isRemoved()) {
+        } else if (!this.level().isClientSide() && !this.isRemoved()) {
             this.setHurtDir(-this.getHurtDir());
             this.setHurtTime(10);
             this.setDamage(this.getDamage() + amount * 10.0F);
@@ -153,7 +160,7 @@ public class HauntedBroom extends Entity implements OwnableEntity {
             boolean flag = source.getEntity() instanceof Player player && player.getAbilities().instabuild;
             if (flag || this.getDamage() > this.getDamageThreshold()) {
                 this.playSound(ModSounds.BROOM_BREAK.get(), 0.8F, 1.0F);
-                if (!flag && this.level.getGameRules().getBoolean(GameRules.RULE_DOENTITYDROPS)) {
+                if (!flag && WorldRules.get(this.level(), GameRules.ENTITY_DROPS)) {
                     this.spawnBroomItem();
                 }
                 this.discard();
@@ -183,13 +190,8 @@ public class HauntedBroom extends Entity implements OwnableEntity {
     }
 
     @Override
-    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean flag) {
-        this.lerpX = x;
-        this.lerpY = y;
-        this.lerpZ = z;
-        this.lerpYRot = yRot;
-        this.lerpXRot = xRot;
-        this.lerpSteps = 10;
+    protected InterpolationHandler createInterpolationHandler() {
+        return LinearInterpolationHandler.create(this, 10);
     }
 
     @Override
@@ -209,7 +211,10 @@ public class HauntedBroom extends Entity implements OwnableEntity {
     @Override
     public void tick() {
         super.tick();
-        this.tickLerp();
+        if (this.isLocalInstanceAuthoritative()) {
+            this.getInterpolation().cancel();
+            this.syncPacketPositionCodec(this.getX(), this.getY(), this.getZ());
+        }
 
         if (this.getHurtTime() > 0) {
             this.setHurtTime(this.getHurtTime() - 1);
@@ -225,7 +230,7 @@ public class HauntedBroom extends Entity implements OwnableEntity {
 
         if (this.isVehicle() && this.getControllingPassenger() != null) {
             this.setYRot(this.getControllingPassenger().getYRot());
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 if (this.getControllingPassenger() instanceof Player player) {
                     if (ItemConfig.HauntedBroomSoulDistance.get() > 0) {
                         if (this.prevLoc.distanceTo(this.position()) >= Mth.square(ItemConfig.HauntedBroomSoulDistance.get())) {
@@ -242,31 +247,10 @@ public class HauntedBroom extends Entity implements OwnableEntity {
             }
         }
 
-        if (this.isControlledByLocalInstance()) {
+        if (this.isLocalInstanceAuthoritative()) {
             this.handleInputs();
         } else {
             this.setDeltaMovement(Vec3.ZERO);
-        }
-    }
-
-    private void tickLerp() {
-        if (this.isControlledByLocalInstance()) {
-            this.lerpSteps = 0;
-            this.syncPacketPositionCodec(this.getX(), this.getY(), this.getZ());
-        }
-
-        if (this.lerpSteps > 0) {
-            double stepX = this.getX() + (this.lerpX - this.getX()) / (double) this.lerpSteps;
-            double stepY = this.getY() + (this.lerpY - this.getY()) / (double) this.lerpSteps;
-            double stepZ = this.getZ() + (this.lerpZ - this.getZ()) / (double) this.lerpSteps;
-            float stepYRot = (float) (this.getYRot() + Mth.wrapDegrees(this.lerpYRot - this.getYRot()) / this.lerpSteps);
-            float stepXRot = this.getXRot() + (float) (this.lerpXRot - (double) this.getXRot()) / (float) this.lerpSteps;
-
-            this.setYRot(stepYRot);
-            this.setXRot(stepXRot);
-            --this.lerpSteps;
-            this.setPos(stepX, stepY, stepZ);
-            this.setRot(this.getYRot(), this.getXRot());
         }
     }
 
@@ -284,7 +268,7 @@ public class HauntedBroom extends Entity implements OwnableEntity {
 
         LivingEntity rider = this.getControllingPassenger();
         if (rider != null) {
-            boolean goingDown = rider.hasEffect(GoetyEffects.PLUNGE.get()) || MobUtil.starAmuletActive(rider);
+            boolean goingDown = rider.hasEffect(GoetyEffects.PLUNGE) || MobUtil.starAmuletActive(rider);
             float forward = rider.zza;
             if (forward > 0.0F) {
                 double riderDirection = rider.getYRot() * Math.PI / 180.0D;
@@ -341,7 +325,7 @@ public class HauntedBroom extends Entity implements OwnableEntity {
     }
 
     public void applyCollisionDamage(double speedBeforeImpact) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             double d11 = this.getDeltaMovement().horizontalDistance();
             double d7 = speedBeforeImpact - d11;
             float f1 = (float)(d7 * 10.0D - 3.0D);
@@ -356,11 +340,11 @@ public class HauntedBroom extends Entity implements OwnableEntity {
                 if (f1 > threshold) {
                     this.hurt(damageSource, f1);
                     if (rider instanceof Player player) {
-                        player.getCooldowns().addCooldown(this.getItem().getItem(), 50);
+                        player.getCooldowns().addCooldown(this.getItem(), 50);
                     }
                     if (this.isBurning()) {
                         float explodeSize = f1 / threshold;
-                        ExplosionUtil.lootExplode(this.level, this, this.getX(), this.getY(), this.getZ(), explodeSize, true, Explosion.BlockInteraction.DESTROY, LootingExplosion.Mode.LOOT);
+                        ExplosionUtil.lootExplode(this.level(), this, this.getX(), this.getY(), this.getZ(), explodeSize, true, Explosion.BlockInteraction.DESTROY, LootingExplosion.Mode.LOOT);
                     }
                 }
             }
@@ -369,7 +353,7 @@ public class HauntedBroom extends Entity implements OwnableEntity {
 
     private void checkCollisionDamage(double speedBeforeImpact) {
         if (this.horizontalCollision) {
-            if (this.level.isClientSide) {
+            if (this.level().isClientSide()) {
                 ModNetwork.sendToServer(new CBroomCollisionPacket(this.getId(), speedBeforeImpact));
             } else {
                 this.applyCollisionDamage(speedBeforeImpact);
@@ -386,10 +370,10 @@ public class HauntedBroom extends Entity implements OwnableEntity {
     }
 
     public void ownerCheck(){
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.getOwner() != null) {
                 if (this.getOwner().tickCount < 20) {
-                    Entity entity = this.level.getEntity(this.getOwnerClientId());
+                    Entity entity = this.level().getEntity(this.getOwnerClientId());
                     if (entity instanceof LivingEntity livingEntity) {
                         if (livingEntity != this.getOwner()) {
                             this.setOwnerClientId(this.getOwner().getId());
@@ -403,43 +387,47 @@ public class HauntedBroom extends Entity implements OwnableEntity {
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag compoundTag) {
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        CompoundTag compoundTag = new CompoundTag();
         if (this.getOwnerId() != null) {
-            compoundTag.putUUID("Owner", this.getOwnerId());
+            compoundTag.store("Owner", UUIDUtil.CODEC, this.getOwnerId());
         }
         if (this.getOwnerClientId() > -1) {
             compoundTag.putInt("OwnerClient", this.getOwnerClientId());
         }
         compoundTag.putFloat("DamageThreshold", this.getDamageThreshold());
-        compoundTag.put("Item", this.getItem().save(new CompoundTag()));
+        if (!this.getItem().isEmpty()) {
+            saveOutput.store("Item", ItemStack.CODEC, this.getItem());
+        }
+        saveOutput.store(compoundTag);
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag compoundTag) {
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        CompoundTag compoundTag = EntitySaveData.read(saveInput);
         if (compoundTag.contains("Owner")) {
-            this.setOwnerId(compoundTag.getUUID("Owner"));
+            this.setOwnerId(compoundTag.read("Owner", UUIDUtil.CODEC).orElseThrow());
         }
 
         if (compoundTag.contains("OwnerClient")){
-            this.setOwnerClientId(compoundTag.getInt("OwnerClient"));
+            this.setOwnerClientId(compoundTag.getIntOr("OwnerClient", 0));
         }
 
         if (compoundTag.contains("DamageThreshold")){
-            this.setDamageThreshold(compoundTag.getFloat("DamageThreshold"));
+            this.setDamageThreshold(compoundTag.getFloatOr("DamageThreshold", 0.0F));
         }
-        CompoundTag itemTag = compoundTag.getCompound("Item");
-        this.setItem(ItemStack.of(itemTag));
+        this.setItem(LegacySaveData.readItem(saveInput, "Item"));
     }
 
     @Override
-    public InteractionResult interact(Player pPlayer, InteractionHand pHand) {
+    public InteractionResult interact(Player pPlayer, InteractionHand pHand, Vec3 hitLocation) {
         if (pPlayer.isSecondaryUseActive()) {
             return InteractionResult.PASS;
-        } else if (this.getOwner() == null || this.getOwner() == pPlayer) {
-            if (!this.level.isClientSide) {
+        } else if (this.getOwnerId() == null || this.getOwnerId().equals(pPlayer.getUUID())) {
+            if (!this.level().isClientSide()) {
                 if (ItemConfig.HauntedBroomSoulDistance.get() > 0 && !SEHelper.getSoulsAmount(pPlayer, ItemConfig.HauntedBroomSouls.get())) {
-                    pPlayer.displayClientMessage(Component.translatable("info.goety.broom.noSouls.ride"), true);
-                    pPlayer.level.playSound(pPlayer, pPlayer.getX(), pPlayer.getY(), pPlayer.getZ(), SoundEvents.GENERIC_EXTINGUISH_FIRE, SoundSource.PLAYERS, 1.0F, 1.0F);
+                    pPlayer.sendOverlayMessage(Component.translatable("info.goety.broom.noSouls.ride"));
+                    pPlayer.level().playSound(pPlayer, pPlayer.getX(), pPlayer.getY(), pPlayer.getZ(), SoundEvents.GENERIC_EXTINGUISH_FIRE, SoundSource.PLAYERS, 1.0F, 1.0F);
                     return InteractionResult.PASS;
                 }
                 return pPlayer.startRiding(this) ? InteractionResult.CONSUME : InteractionResult.PASS;
@@ -465,16 +453,14 @@ public class HauntedBroom extends Entity implements OwnableEntity {
     }
 
     @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
-    }
-
-    @Override
     protected void addPassenger(Entity passenger) {
         super.addPassenger(passenger);
-        if (this.isControlledByLocalInstance() && this.lerpSteps > 0) {
-            this.lerpSteps = 0;
-            this.absMoveTo(this.lerpX, this.lerpY, this.lerpZ, (float) this.lerpYRot, (float) this.lerpXRot);
+        if (this.isLocalInstanceAuthoritative() && this.getInterpolation().hasActiveInterpolation()) {
+            PositionAndRotation target = this.getInterpolation().target();
+            this.getInterpolation().cancel();
+            if (target != null) {
+                this.snapTo(target.position(), target.yRot(), target.xRot());
+            }
         }
     }
 
@@ -489,17 +475,17 @@ public class HauntedBroom extends Entity implements OwnableEntity {
                 ItemStack itemStack = this.getItem();
                 HauntedBroomItem.setOwner(player, itemStack);
                 if (!player.getInventory().add(itemStack)) {
-                    player.drop(itemStack, false, true);
+                    player.drop(itemStack, false, Prediction.SERVER_ONLY);
                 } else {
-                    if (!this.level.isClientSide){
+                    if (!this.level().isClientSide()){
                         ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.ITEM_PICKUP, 0.2F, (this.random.nextFloat() - this.random.nextFloat()) * 1.4F + 2.0F));
                     }
                 }
             } else {
-                this.spawnAtLocation(this.getItem());
+                MobUtil.dropItem(this, this.getItem());
             }
         } else {
-            this.spawnAtLocation(new ItemStack(ModItems.HAUNTED_BROOM.get()));
+            MobUtil.dropItem(this, new ItemStack(ModItems.HAUNTED_BROOM.get()));
         }
     }
 
@@ -544,10 +530,10 @@ public class HauntedBroom extends Entity implements OwnableEntity {
     }
 
     public boolean isBurning() {
-        return this.getItem().getEnchantmentLevel(ModEnchantments.BURNING.get()) > 0;
+        return ModEnchantments.level(this.getItem(), ModEnchantments.BURNING) > 0;
     }
 
     public double getSpeedBoost() {
-        return this.getItem().getEnchantmentLevel(ModEnchantments.VELOCITY.get()) / 10.0F;
+        return ModEnchantments.level(this.getItem(), ModEnchantments.VELOCITY) / 10.0F;
     }
 }

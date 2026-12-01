@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.ally.illager;
 
+import java.util.Optional;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.api.entities.GoetyMobLoot;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ai.AvoidTargetGoal;
 import com.Polarice3.Goety.common.entities.ally.illager.raider.AllyVex;
@@ -15,7 +21,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -27,7 +33,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
-import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
@@ -42,7 +48,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 
-public class EvokerServant extends SpellcasterIllagerServant{
+public class EvokerServant extends SpellcasterIllagerServant implements GoetyMobLoot {
     @Nullable
     private Sheep wololoTarget;
     @Nullable
@@ -86,15 +92,18 @@ public class EvokerServant extends SpellcasterIllagerServant{
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
-        this.ravageCool = compound.getInt("RavageCool");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
+        this.ravageCool = compound.getIntOr("RavageCool", 0);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putInt("RavageCool", this.ravageCool);
+        saveOutput.store(compound);
     }
 
     @Override
@@ -103,11 +112,11 @@ public class EvokerServant extends SpellcasterIllagerServant{
     }
 
     @Override
-    protected ResourceLocation getDefaultLootTable() {
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
         if (this.isNatural()){
-            return EntityType.EVOKER.getDefaultLootTable();
+            return EntityTypes.EVOKER.getDefaultLootTable();
         } else {
-            return super.getDefaultLootTable();
+            return this.getType().getDefaultLootTable();
         }
     }
 
@@ -227,11 +236,11 @@ public class EvokerServant extends SpellcasterIllagerServant{
 
             do {
                 BlockPos blockpos1 = blockpos.below();
-                BlockState blockstate = EvokerServant.this.level.getBlockState(blockpos1);
-                if (blockstate.isFaceSturdy(EvokerServant.this.level, blockpos1, Direction.UP)) {
-                    if (!EvokerServant.this.level.isEmptyBlock(blockpos)) {
-                        BlockState blockstate1 = EvokerServant.this.level.getBlockState(blockpos);
-                        VoxelShape voxelshape = blockstate1.getCollisionShape(EvokerServant.this.level, blockpos);
+                BlockState blockstate = EvokerServant.this.level().getBlockState(blockpos1);
+                if (blockstate.isFaceSturdy(EvokerServant.this.level(), blockpos1, Direction.UP)) {
+                    if (!EvokerServant.this.level().isEmptyBlock(blockpos)) {
+                        BlockState blockstate1 = EvokerServant.this.level().getBlockState(blockpos);
+                        VoxelShape voxelshape = blockstate1.getCollisionShape(EvokerServant.this.level(), blockpos);
                         if (!voxelshape.isEmpty()) {
                             d0 = voxelshape.max(Direction.Axis.Y);
                         }
@@ -245,7 +254,7 @@ public class EvokerServant extends SpellcasterIllagerServant{
             } while(blockpos.getY() >= Mth.floor(p_32675_) - 1);
 
             if (flag) {
-                EvokerServant.this.level.addFreshEntity(new Fangs(EvokerServant.this.level, p_32673_, (double)blockpos.getY() + d0, p_32674_, p_32677_, p_32678_, EvokerServant.this));
+                EvokerServant.this.level().addFreshEntity(new Fangs(EvokerServant.this.level(), p_32673_, (double)blockpos.getY() + d0, p_32674_, p_32677_, p_32678_, EvokerServant.this));
             }
 
         }
@@ -277,7 +286,7 @@ public class EvokerServant extends SpellcasterIllagerServant{
             if (!super.canUse()) {
                 return false;
             } else {
-                int i = EvokerServant.this.level.getNearbyEntities(AllyVex.class, this.vexCountTargeting, EvokerServant.this, EvokerServant.this.getBoundingBox().inflate(16.0D)).size();
+                int i = getServerLevel(EvokerServant.this).getNearbyEntities(AllyVex.class, this.vexCountTargeting, EvokerServant.this, EvokerServant.this.getBoundingBox().inflate(16.0D)).size();
                 return EvokerServant.this.random.nextInt(8) + 1 > i;
             }
         }
@@ -291,14 +300,14 @@ public class EvokerServant extends SpellcasterIllagerServant{
         }
 
         protected void performSpellCasting() {
-            ServerLevel serverlevel = (ServerLevel)EvokerServant.this.level;
+            ServerLevel serverlevel = (ServerLevel)EvokerServant.this.level();
 
             for(int i = 0; i < 3; ++i) {
                 BlockPos blockpos = EvokerServant.this.blockPosition().offset(-2 + EvokerServant.this.random.nextInt(5), 1, -2 + EvokerServant.this.random.nextInt(5));
-                AllyVex vex = ModEntityType.VEX_SERVANT.get().create(EvokerServant.this.level());
+                AllyVex vex = ModEntityType.VEX_SERVANT.get().create(EvokerServant.this.level(), EntitySpawnReason.MOB_SUMMONED);
                 if (vex != null) {
-                    vex.moveTo(blockpos, 0.0F, 0.0F);
-                    vex.finalizeSpawn(serverlevel, EvokerServant.this.level.getCurrentDifficultyAt(blockpos), MobSpawnType.MOB_SUMMONED, (SpawnGroupData)null, (CompoundTag)null);
+                    vex.snapTo(blockpos, 0.0F, 0.0F);
+                    vex.finalizeSpawn(serverlevel, serverlevel.getCurrentDifficultyAt(blockpos), EntitySpawnReason.MOB_SUMMONED, (SpawnGroupData)null);
                     vex.setTrueOwner(EvokerServant.this);
                     vex.setBoundOrigin(blockpos);
                     vex.setLimitedLife(20 * (30 + EvokerServant.this.random.nextInt(90)));
@@ -318,7 +327,7 @@ public class EvokerServant extends SpellcasterIllagerServant{
     }
 
     public class EvokerWololoSpellGoal extends SpellcasterUseSpellGoal {
-        private final TargetingConditions wololoTargeting = TargetingConditions.forNonCombat().range(16.0D).selector((p_32710_) -> {
+        private final TargetingConditions wololoTargeting = TargetingConditions.forNonCombat().range(16.0D).selector((p_32710_, level) -> {
             return ((Sheep)p_32710_).getColor() == DyeColor.BLUE;
         });
 
@@ -329,10 +338,10 @@ public class EvokerServant extends SpellcasterIllagerServant{
                 return false;
             } else if (EvokerServant.this.tickCount < this.nextAttackTickCount) {
                 return false;
-            } else if (!net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(EvokerServant.this.level, EvokerServant.this)) {
+            } else if (!MobUtil.canEntityGrief(EvokerServant.this.level(), EvokerServant.this)) {
                 return false;
             } else {
-                List<Sheep> list = EvokerServant.this.level.getNearbyEntities(Sheep.class, this.wololoTargeting, EvokerServant.this, EvokerServant.this.getBoundingBox().inflate(16.0D, 4.0D, 16.0D));
+                List<Sheep> list = getServerLevel(EvokerServant.this).getNearbyEntities(Sheep.class, this.wololoTargeting, EvokerServant.this, EvokerServant.this.getBoundingBox().inflate(16.0D, 4.0D, 16.0D));
                 if (list.isEmpty()) {
                     return false;
                 } else {
@@ -385,14 +394,14 @@ public class EvokerServant extends SpellcasterIllagerServant{
             return !(MobUtil.areAllies(mob, EvokerServant.this)) && !(mob instanceof OwnableEntity ownable && ownable.getOwner() != null && EvokerServant.this.getTrueOwner() != null && (ownable.getOwner() == EvokerServant.this.getTrueOwner() || MobUtil.areAllies(ownable.getOwner(), EvokerServant.this.getTrueOwner())));
         };
         private final Predicate<LivingEntity> ravagePredicate = mob -> {
-            return (mob.getType().is(ModTags.EntityTypes.VILLAGERS) || mob.getType().is(ModTags.EntityTypes.PILLAGERS));
+            return (mob.getType().builtInRegistryHolder().is(ModTags.EntityTypes.VILLAGERS) || mob.getType().builtInRegistryHolder().is(ModTags.EntityTypes.PILLAGERS));
         };
-        private final TargetingConditions ravageTargeting = TargetingConditions.forNonCombat().range(16.0D).selector(this.ravagePredicate);
-        private final TargetingConditions pillagerTargeting = TargetingConditions.forNonCombat().range(16.0D).selector((p_32710_) -> {
-            return p_32710_.getType().is(ModTags.EntityTypes.PILLAGERS) && this.alliedPredicate.test(p_32710_);
+        private final TargetingConditions ravageTargeting = TargetingConditions.forNonCombat().range(16.0D).selector((target, level) -> this.ravagePredicate.test(target));
+        private final TargetingConditions pillagerTargeting = TargetingConditions.forNonCombat().range(16.0D).selector((p_32710_, level) -> {
+            return p_32710_.getType().builtInRegistryHolder().is(ModTags.EntityTypes.PILLAGERS) && this.alliedPredicate.test(p_32710_);
         });
-        private final TargetingConditions villagerTargeting = TargetingConditions.forNonCombat().range(16.0D).selector((p_32710_) -> {
-            return p_32710_.getType().is(ModTags.EntityTypes.VILLAGERS) && this.alliedPredicate.test(p_32710_);
+        private final TargetingConditions villagerTargeting = TargetingConditions.forNonCombat().range(16.0D).selector((p_32710_, level) -> {
+            return p_32710_.getType().builtInRegistryHolder().is(ModTags.EntityTypes.VILLAGERS) && this.alliedPredicate.test(p_32710_);
         });
 
         public boolean canUse() {
@@ -424,7 +433,7 @@ public class EvokerServant extends SpellcasterIllagerServant{
                         } else if (!EvokerServant.this.isGrudgedTowardsTag(ModTags.EntityTypes.PILLAGERS)) {
                             conditions = this.villagerTargeting;
                         }
-                        List<Mob> list = EvokerServant.this.level.getNearbyEntities(Mob.class, conditions, EvokerServant.this, EvokerServant.this.getBoundingBox().inflate(16.0D, 4.0D, 16.0D));
+                        List<Mob> list = getServerLevel(EvokerServant.this).getNearbyEntities(Mob.class, conditions, EvokerServant.this, EvokerServant.this.getBoundingBox().inflate(16.0D, 4.0D, 16.0D));
                         if (list.isEmpty()) {
                             return false;
                         } else {
@@ -459,7 +468,7 @@ public class EvokerServant extends SpellcasterIllagerServant{
                 victim.getNavigation().stop();
                 victim.getMoveControl().strafe(0.0F, 0.0F);
                 if (victim.tickCount % 20 == 0) {
-                    if (victim.level instanceof ServerLevel serverLevel){
+                    if (victim.level() instanceof ServerLevel serverLevel){
                         ServerParticleUtil.addParticlesAroundSelf(serverLevel, ParticleTypes.ENCHANT, victim);
                     }
                 }
@@ -490,10 +499,10 @@ public class EvokerServant extends SpellcasterIllagerServant{
         private Vec3 groundOf(Vec3 in) {
             BlockPos origin = BlockPos.containing(in);
             BlockPos.MutableBlockPos blockPos = origin.mutable();
-            while (!EvokerServant.this.level.isEmptyBlock(blockPos) && blockPos.getY() < EvokerServant.this.level.getMaxBuildHeight()) {
+            while (!EvokerServant.this.level().isEmptyBlock(blockPos) && blockPos.getY() < (EvokerServant.this.level().getMaxY() + 1)) {
                 blockPos.move(0, 1, 0);
             }
-            while (EvokerServant.this.level.isEmptyBlock(blockPos.below()) && blockPos.getY() > EvokerServant.this.level.getMinBuildHeight()) {
+            while (EvokerServant.this.level().isEmptyBlock(blockPos.below()) && blockPos.getY() > EvokerServant.this.level().getMinY()) {
                 blockPos.move(0, -1, 0);
             }
             return new Vec3(in.x, blockPos.getY(), in.z);
@@ -507,7 +516,7 @@ public class EvokerServant extends SpellcasterIllagerServant{
                     player = player1;
                 }
                 EntityType<?> entityType = ModEntityType.RAVAGED.get();
-                if (victim.getType().is(ModTags.EntityTypes.PILLAGERS)) {
+                if (victim.getType().builtInRegistryHolder().is(ModTags.EntityTypes.PILLAGERS)) {
                     entityType = ModEntityType.TRAMPLER_SERVANT.get();
                 }
                 Entity entity = MobUtil.convertTo(victim, entityType, true, player);

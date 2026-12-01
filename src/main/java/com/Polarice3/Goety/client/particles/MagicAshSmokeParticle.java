@@ -1,18 +1,19 @@
 package com.Polarice3.Goety.client.particles;
 
 import com.Polarice3.Goety.utils.ColorUtil;
-import net.minecraft.Util;
-import net.minecraft.client.Timer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.BaseAshSmokeParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.util.FastColor;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
 
 public class MagicAshSmokeParticle extends BaseAshSmokeParticle {
-    public Timer timer;
     public int colorFrom;
     public int colorTo;
     private final SpriteSet sprites;
@@ -26,7 +27,6 @@ public class MagicAshSmokeParticle extends BaseAshSmokeParticle {
         this.bCol = colorUtil.blue();
         this.colorFrom = colorFrom;
         this.colorTo = colorTo;
-        this.timer = new Timer(this.lifetime + 1, 0);
     }
 
     @Override
@@ -54,19 +54,22 @@ public class MagicAshSmokeParticle extends BaseAshSmokeParticle {
                 this.zd *= 0.7F;
             }
 
-            this.timer.advanceTime(Util.getMillis());
-            float lerp = (this.age + this.timer.partialTick) / this.lifetime;
-            int newColor = FastColor.ARGB32.lerp(lerp, this.colorFrom, this.colorTo);
-            ColorUtil colorUtil = new ColorUtil(newColor);
-            this.rCol = colorUtil.red();
-            this.gCol = colorUtil.green();
-            this.bCol = colorUtil.blue();
         }
     }
 
     @Override
-    public int getLightColor(float f) {
-        return LightTexture.FULL_BRIGHT;
+    public void extract(QuadParticleRenderState state, Camera camera, float partialTick) {
+        float progress = Mth.clamp((this.age + partialTick) / this.lifetime, 0.0F, 1.0F);
+        ColorUtil color = new ColorUtil(ARGB.srgbLerp(progress, this.colorFrom, this.colorTo));
+        this.rCol = color.red();
+        this.gCol = color.green();
+        this.bCol = color.blue();
+        super.extract(state, camera, partialTick);
+    }
+
+    @Override
+    protected int getLightCoords(float partialTick) {
+        return LightCoordsUtil.FULL_BRIGHT;
     }
 
     public static class Provider implements ParticleProvider<MagicAshSmokeParticleOption> {
@@ -76,9 +79,9 @@ public class MagicAshSmokeParticle extends BaseAshSmokeParticle {
             this.sprite = spriteSet;
         }
 
-        public Particle createParticle(MagicAshSmokeParticleOption option, ClientLevel clientLevel, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(MagicAshSmokeParticleOption option, ClientLevel clientLevel, double d, double e, double f, double g, double h, double i, RandomSource providerRandom) {
             MagicAshSmokeParticle trailParticle = new MagicAshSmokeParticle(clientLevel, d, e, f, g, h, i, option.getColorFrom(), option.getColorTo(), this.sprite);
-            trailParticle.pickSprite(this.sprite);
+            trailParticle.setSprite(this.sprite.get(trailParticle.random));
             return trailParticle;
         }
     }

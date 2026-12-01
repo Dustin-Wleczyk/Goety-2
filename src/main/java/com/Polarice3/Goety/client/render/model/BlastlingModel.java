@@ -2,21 +2,22 @@ package com.Polarice3.Goety.client.render.model;
 
 
 import com.Polarice3.Goety.client.render.animation.BlastlingAnimations;
-import com.Polarice3.Goety.common.entities.neutral.ender.AbstractBlastling;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.world.entity.AnimationState;
 
-public class BlastlingModel<T extends AbstractBlastling> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class BlastlingModel extends EntityModel<BlastlingModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
+
 	private final ModelPart watchling;
 	private final ModelPart body;
 	private final ModelPart head;
 
 	public BlastlingModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.watchling = root.getChild("watchling");
 		this.body = this.watchling.getChild("body");
 		this.head = this.body.getChild("head");
@@ -73,19 +74,17 @@ public class BlastlingModel<T extends AbstractBlastling> extends HierarchicalMod
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		if (!state.dead){
+			this.animateHeadLookTarget(state.yRot, state.xRot);
 		}
-		AnimationState animationState = new AnimationState();
-		animationState.start(entity.tickCount);
-		this.animate(animationState, BlastlingAnimations.SCALE, ageInTicks);
-		this.animate(entity.idleAnimationState, BlastlingAnimations.CUSTOM_IDLE, ageInTicks);
-		this.animateWalk(BlastlingAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
-		this.animate(entity.preAttackAnimationState, BlastlingAnimations.PRE_ATTACK, ageInTicks);
-		this.animate(entity.attackAnimationState, BlastlingAnimations.SHOT, ageInTicks);
-		this.animate(entity.postAttackAnimationState, BlastlingAnimations.POST_ATTACK, ageInTicks);
+		this.keyframes.get(BlastlingAnimations.SCALE).apply(state.scaleAnimationState, state.ageInTicks);
+		this.keyframes.get(BlastlingAnimations.CUSTOM_IDLE).apply(state.idleAnimationState, state.ageInTicks);
+		this.keyframes.get(BlastlingAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.5F, 20.0F);
+		this.keyframes.get(BlastlingAnimations.PRE_ATTACK).apply(state.preAttackAnimationState, state.ageInTicks);
+		this.keyframes.get(BlastlingAnimations.SHOT).apply(state.attackAnimationState, state.ageInTicks);
+		this.keyframes.get(BlastlingAnimations.POST_ATTACK).apply(state.postAttackAnimationState, state.ageInTicks);
 	}
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
@@ -93,8 +92,14 @@ public class BlastlingModel<T extends AbstractBlastling> extends HierarchicalMod
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public static class State extends LivingEntityRenderState {
+		public boolean dead;
+		public boolean servant;
+		public int fireFrame;
+		public final AnimationState scaleAnimationState = new AnimationState();
+		public final AnimationState idleAnimationState = new AnimationState();
+		public final AnimationState preAttackAnimationState = new AnimationState();
+		public final AnimationState attackAnimationState = new AnimationState();
+		public final AnimationState postAttackAnimationState = new AnimationState();
 	}
 }

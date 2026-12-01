@@ -1,33 +1,30 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 
 import java.util.Locale;
 
 public record PulsatingCircleParticleOption(float size) implements ParticleOptions {
-   public static final Codec<PulsatingCircleParticleOption> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+   public static final MapCodec<PulsatingCircleParticleOption> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
            Codec.FLOAT.fieldOf("size").forGetter(d -> d.size)
    ).apply(instance, PulsatingCircleParticleOption::new));
-   public static final Deserializer<PulsatingCircleParticleOption> DESERIALIZER = new Deserializer<>() {
-      public PulsatingCircleParticleOption fromCommand(ParticleType<PulsatingCircleParticleOption> p_235961_, StringReader p_235962_) throws CommandSyntaxException {
-         p_235962_.expect(' ');
-         float s = p_235962_.readFloat();
-         return new PulsatingCircleParticleOption(s);
-      }
 
-      public PulsatingCircleParticleOption fromNetwork(ParticleType<PulsatingCircleParticleOption> p_235964_, FriendlyByteBuf p_235965_) {
-         return new PulsatingCircleParticleOption(p_235965_.readFloat());
-      }
-   };
 
-   public void writeToNetwork(FriendlyByteBuf p_235956_) {
+    static final StreamCodec<RegistryFriendlyByteBuf, PulsatingCircleParticleOption> STREAM_CODEC =
+            StreamCodec.ofMember(PulsatingCircleParticleOption::writeToNetwork, PulsatingCircleParticleOption::readFromNetwork);
+
+    private static PulsatingCircleParticleOption readFromNetwork(RegistryFriendlyByteBuf p_235965_) {
+        return new PulsatingCircleParticleOption(p_235965_.readFloat());
+    }
+
+   public void writeToNetwork(RegistryFriendlyByteBuf p_235956_) {
       p_235956_.writeFloat(this.size);
    }
 

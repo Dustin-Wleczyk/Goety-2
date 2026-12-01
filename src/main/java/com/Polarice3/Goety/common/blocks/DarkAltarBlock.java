@@ -5,7 +5,6 @@ import com.Polarice3.Goety.init.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -32,21 +31,15 @@ import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.extensions.IForgeBlock;
-import net.minecraftforge.items.IItemHandler;
+import net.neoforged.neoforge.common.extensions.IBlockExtension;
 
 import javax.annotation.Nullable;
 
-public class DarkAltarBlock extends BaseEntityBlock implements IForgeBlock, SimpleWaterloggedBlock {
+public class DarkAltarBlock extends BaseEntityBlock implements IBlockExtension, SimpleWaterloggedBlock {
     public static final VoxelShape SHAPE = Block.box(1.0D, 0.0D, 1.0D, 15.0D, 13.0D, 15.0D);
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     public static final BooleanProperty OCCUPIED = BlockStateProperties.OCCUPIED;
-
-    public DarkAltarBlock() {
-        this(ModBlocks.ShadeStoneProperties().noOcclusion());
-    }
 
     public DarkAltarBlock(Properties properties) {
         super(properties);
@@ -54,54 +47,38 @@ public class DarkAltarBlock extends BaseEntityBlock implements IForgeBlock, Simp
     }
 
     @Override
-    public void neighborChanged(BlockState state, Level world, BlockPos pos, Block blockIn, BlockPos fromPos,
-                                boolean isMoving) {
-        super.neighborChanged(state, world, pos, blockIn, fromPos, isMoving);
-        world.getBlockTicks().willTickThisTick(pos, this);
+    protected InteractionResult useItemOn(ItemStack held, BlockState state, Level world, BlockPos pos,
+                                          Player player, InteractionHand hand, BlockHitResult hit) {
+        return this.interactWithInventory(state, world, pos, player, hand, hit);
     }
 
     @Override
-    public InteractionResult use(BlockState state, Level world, BlockPos pos, Player player,
-                                 InteractionHand hand, BlockHitResult hit) {
-        BlockEntity tileEntity = world.getBlockEntity(pos);
-        if (tileEntity instanceof DarkAltarBlockEntity darkAltarTile) {
-            if (darkAltarTile.itemStackHandler.isPresent()){
-                IItemHandler handler = darkAltarTile.itemStackHandler.orElseThrow(RuntimeException::new);
-                ItemStack itemStack = handler.getStackInSlot(0);
-                if (!itemStack.isEmpty()){
-                    darkAltarTile.removeItem(player);
-                    return InteractionResult.SUCCESS;
-                } else if (!player.getItemInHand(hand).isEmpty()){
-                    return darkAltarTile.activate(world, pos, player, hand,
-                            hit.getDirection()) ? InteractionResult.SUCCESS : InteractionResult.PASS;
-                } else if (player.isCrouching()) {
-                    darkAltarTile.setShowArea(!darkAltarTile.isShowArea());
-                    world.playSound(null, pos, ModSounds.CAST_SPELL.get(), SoundSource.BLOCKS, 0.25F, 2.0F);
-                    return InteractionResult.SUCCESS;
+    protected InteractionResult useWithoutItem(BlockState state, Level world, BlockPos pos, Player player, BlockHitResult hit) {
+        return this.interactWithInventory(state, world, pos, player, InteractionHand.MAIN_HAND, hit);
+    }
+
+    private InteractionResult interactWithInventory(BlockState state, Level world, BlockPos pos, Player player,
+                                                   InteractionHand hand, BlockHitResult hit) {
+        if (world.getBlockEntity(pos) instanceof DarkAltarBlockEntity altar) {
+            if (!altar.getItem().isEmpty()) {
+                if (world instanceof ServerLevel) {
+                    altar.removeItem(player);
                 }
+                return InteractionResult.SUCCESS;
+            }
+            if (!player.getItemInHand(hand).isEmpty()) {
+                return altar.activate(world, pos, player, hand, hit.getDirection())
+                        ? InteractionResult.SUCCESS : InteractionResult.PASS;
+            }
+            if (player.isCrouching()) {
+                if (world instanceof ServerLevel) {
+                    altar.setShowArea(!altar.isShowArea());
+                    world.playSound(null, pos, ModSounds.CAST_SPELL.get(), SoundSource.BLOCKS, 0.25F, 2.0F);
+                }
+                return InteractionResult.SUCCESS;
             }
         }
-        return super.use(state, world, pos, player, hand, hit);
-    }
-
-    public void onRemove(BlockState pState, Level pLevel, BlockPos pPos, BlockState pNewState, boolean pIsMoving) {
-        if (!pState.is(pNewState.getBlock())) {
-            BlockEntity tileentity = pLevel.getBlockEntity(pPos);
-            if (tileentity instanceof DarkAltarBlockEntity) {
-                ((DarkAltarBlockEntity) tileentity).stopRitual(false);
-                tileentity.getCapability(ForgeCapabilities.ITEM_HANDLER).ifPresent(handler -> {
-                    dropInventoryItems(tileentity.getLevel(), tileentity.getBlockPos(), handler);
-                });
-            }
-
-            super.onRemove(pState, pLevel, pPos, pNewState, pIsMoving);
-        }
-    }
-
-    public static void dropInventoryItems(Level worldIn, BlockPos pos, IItemHandler itemHandler) {
-        for (int i = 0; i < itemHandler.getSlots(); i++) {
-            Containers.dropItemStack(worldIn, pos.getX(), pos.getY(), pos.getZ(), itemHandler.getStackInSlot(i));
-        }
+        return InteractionResult.PASS;
     }
 
     public RenderShape getRenderShape(BlockState state) {
@@ -120,7 +97,7 @@ public class DarkAltarBlock extends BaseEntityBlock implements IForgeBlock, Simp
         return SHAPE;
     }
 
-    public boolean isPathfindable(BlockState pState, BlockGetter pLevel, BlockPos pPos, PathComputationType pType) {
+    public boolean isPathfindable(BlockState pState, PathComputationType pType) {
         return false;
     }
 

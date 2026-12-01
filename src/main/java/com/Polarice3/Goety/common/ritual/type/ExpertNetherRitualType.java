@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 
 public class ExpertNetherRitualType implements IRitualType {
     @Override
@@ -25,9 +26,9 @@ public class ExpertNetherRitualType implements IRitualType {
 
     @Override
     public boolean getRequirement(RitualBlockEntity pTileEntity, Player pPlayer, BlockPos pPos, Level pLevel) {
-        if (!(pLevel.dimensionType().ultraWarm() || pLevel.getBiome(pPos).is(BiomeTags.IS_NETHER))) {
+        if (!(pLevel.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, pPos) || pLevel.getBiome(pPos).is(BiomeTags.IS_NETHER))) {
             if (pPlayer != null) {
-                pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.nether"), true);
+                pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.nether"));
             }
             return false;
         }

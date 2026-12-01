@@ -50,10 +50,10 @@ public class MobFurnaceGoal<T extends Mob & IMobCrafter> extends Goal {
         if (this.mob.getTarget() != null) {
             return false;
         }
-        long now = this.mob.level.getGameTime();
+        long now = this.mob.level().getGameTime();
         if (!this.inventoryChanged() && now < this.nextCooldown) {
             return this.cachedCanSmelt && !this.mob.isUsingFurnace()
-                    && this.mob.level instanceof ServerLevel;
+                    && this.mob.level() instanceof ServerLevel;
         }
         this.nextCooldown = now + 40L;
         this.cachedCanSmelt = this.smeltCheck();
@@ -61,7 +61,7 @@ public class MobFurnaceGoal<T extends Mob & IMobCrafter> extends Goal {
     }
 
     public boolean smeltCheck() {
-        if (this.mob.level instanceof ServerLevel) {
+        if (this.mob.level() instanceof ServerLevel) {
             if (this.canStartFurnaceUsing()) {
                 this.furnace = this.findFurnace();
                 if (this.furnace != null) {
@@ -90,12 +90,12 @@ public class MobFurnaceGoal<T extends Mob & IMobCrafter> extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        if (this.mob.level instanceof ServerLevel serverLevel) {
+        if (this.mob.level() instanceof ServerLevel serverLevel) {
             if (this.canStartFurnaceUsing()) {
                 if (this.furnace != null) {
                     if (this.getNearbyFurnaceUsers(serverLevel, new AABB(this.furnace).inflate(4.0D), this.furnace).isEmpty()) {
                         if (this.tryTicks <= 1200) {
-                            BlockState blockState = this.mob.level.getBlockState(this.furnace);
+                            BlockState blockState = this.mob.level().getBlockState(this.furnace);
                             return this.mob.isFurnace(blockState);
                         }
                     }
@@ -141,7 +141,7 @@ public class MobFurnaceGoal<T extends Mob & IMobCrafter> extends Goal {
             this.stop();
             return;
         }
-        if (this.mob.level instanceof ServerLevel serverLevel) {
+        if (this.mob.level() instanceof ServerLevel serverLevel) {
             if (this.mob.distanceToSqr(Vec3.atCenterOf(this.furnace)) > Mth.square(2)) {
                 ++this.tryTicks;
                 if (this.shouldRecalculatePath()) {
@@ -199,9 +199,9 @@ public class MobFurnaceGoal<T extends Mob & IMobCrafter> extends Goal {
                 for(int i1 = 0; i1 <= l; i1 = i1 > 0 ? -i1 : 1 - i1) {
                     for(int j1 = i1 < l && i1 > -l ? l : 0; j1 <= l; j1 = j1 > 0 ? -j1 : 1 - j1) {
                         BlockPos blockPos1 = this.mob.blockPosition().offset(i1, k - 1, j1);
-                        BlockState blockState = this.mob.level.getBlockState(blockPos1);
+                        BlockState blockState = this.mob.level().getBlockState(blockPos1);
                         if (this.mob.isFurnace(blockState)){
-                            if (this.getNearbyFurnaceUsers(this.mob.level, new AABB(blockPos1).inflate(4.0D), blockPos1).isEmpty()) {
+                            if (this.getNearbyFurnaceUsers(this.mob.level(), new AABB(blockPos1).inflate(4.0D), blockPos1).isEmpty()) {
                                 return blockPos1;
                             }
                         }

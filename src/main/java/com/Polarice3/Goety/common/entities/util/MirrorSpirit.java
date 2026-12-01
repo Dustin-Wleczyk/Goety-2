@@ -1,6 +1,7 @@
 package com.Polarice3.Goety.common.entities.util;
 
 import com.Polarice3.Goety.common.entities.neutral.Owned;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -93,7 +94,7 @@ public class MirrorSpirit extends Owned {
     }
 
     @Override
-    public boolean hurt(DamageSource p_21016_, float p_21017_) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_21016_, float p_21017_) {
         return p_21016_.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
     }
 

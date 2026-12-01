@@ -1,19 +1,13 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.config.ItemConfig;
-import com.Polarice3.Goety.utils.CuriosFinder;
-import com.google.common.collect.ImmutableList;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.model.geom.LayerDefinitions;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
 
-public class DarkRobeModel extends HumanoidModel<LivingEntity> {
+public class DarkRobeModel extends HumanoidModel<HumanoidRenderState> {
     private final ModelPart cape;
 
     public DarkRobeModel(ModelPart root) {
@@ -64,23 +58,21 @@ public class DarkRobeModel extends HumanoidModel<LivingEntity> {
     }
 
     @Override
-    public void setupAnim(LivingEntity entityIn, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch){
-        super.setupAnim(entityIn, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
-        this.bodyParts().forEach((modelPart -> modelPart.visible = !entityIn.isInvisible()));
-        this.head.visible = ItemConfig.ShowRobeHoods.get() && CuriosFinder.noHeadWear(entityIn) && entityIn.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+    public void setupAnim(HumanoidRenderState state) {
+        super.setupAnim(state);
+        boolean visible = !state.isInvisible;
+        this.head.visible = visible;
+        this.hat.visible = false;
+        this.body.visible = visible;
+        this.leftArm.visible = visible;
+        this.rightArm.visible = visible;
+        this.leftLeg.visible = false;
+        this.rightLeg.visible = false;
+        this.cape.visible = false;
     }
 
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-        this.bodyParts().forEach((modelPart -> modelPart.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha)));
-    }
 
-    public void renderCape(PoseStack pMatrixStack, VertexConsumer pBuffer, int pPackedLight, int pPackedOverlay) {
-        this.cape.render(pMatrixStack, pBuffer, pPackedLight, pPackedOverlay);
-    }
-
-    @Override
-    protected Iterable<ModelPart> bodyParts() {
-        return ImmutableList.of(this.head, this.body, this.rightArm, this.leftArm);
+    public ModelPart cape() {
+        return this.cape;
     }
 }

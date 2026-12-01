@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " O",
+    "BO",
+    "BB"
+  ],
+  "key": {
+    "B": "#goety:full_end_basalt_craft",
+    "O": "goety:end_mineral_bottle"
+  },
+  "result": {
+    "id": "goety:end_floating_lantern"
+  }
+}

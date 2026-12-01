@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.ally.undead;
 
+import com.Polarice3.Goety.utils.ItemSaveData;
+import net.minecraft.server.level.ServerEntity;
+import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.client.particles.SmashParticleOption;
 import com.Polarice3.Goety.client.particles.SphereExplodeParticleOption;
@@ -47,14 +53,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -117,7 +121,7 @@ public class GraveGolem extends AbstractGolemServant {
                 .add(Attributes.MOVEMENT_SPEED, 0.23D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D)
                 .add(Attributes.ATTACK_KNOCKBACK, 5.0D)
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 1.0D)
+                .add(Attributes.STEP_HEIGHT, 1.6D)
                 .add(Attributes.ATTACK_DAMAGE, AttributesConfig.GraveGolemDamage.get())
                 .add(Attributes.FOLLOW_RANGE, AttributesConfig.GraveGolemFollowRange.get());
     }
@@ -129,14 +133,15 @@ public class GraveGolem extends AbstractGolemServant {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.FOLLOW_RANGE), AttributesConfig.GraveGolemFollowRange.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
+        builder.define(ANIM_STATE, 0);
     }
 
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return new ClientboundAddEntityPacket(this, this.hasPose(Pose.EMERGING) ? 1 : 0);
+    @Override
+    public Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity tracker) {
+        return new ClientboundAddEntityPacket(this, tracker, this.hasPose(Pose.EMERGING) ? 1 : 0);
     }
 
     public void recreateFromPacket(ClientboundAddEntityPacket p_219420_) {
@@ -204,7 +209,7 @@ public class GraveGolem extends AbstractGolemServant {
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_219422_) {
         if (ANIM_STATE.equals(p_219422_)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         break;
@@ -249,8 +254,9 @@ public class GraveGolem extends AbstractGolemServant {
         super.onSyncedDataUpdated(p_219422_);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("ActivateTick", this.activateTick);
         pCompound.putInt("SummonTick", this.summonTick);
         pCompound.putInt("SummonCount", this.summonCount);
@@ -260,29 +266,31 @@ public class GraveGolem extends AbstractGolemServant {
         for(int i = 0; i < this.inventory.getContainerSize(); ++i) {
             ItemStack itemstack = this.inventory.getItem(i);
             if (!itemstack.isEmpty()) {
-                listnbt.add(itemstack.save(new CompoundTag()));
+                listnbt.add(ItemSaveData.writeStack(itemstack, this.registryAccess()));
             }
         }
 
         pCompound.put("Inventory", listnbt);
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("ActivateTick")) {
-            this.activateTick = pCompound.getInt("ActivateTick");
+            this.activateTick = pCompound.getIntOr("ActivateTick", 0);
         }
         if (pCompound.contains("SummonTick")) {
-            this.summonTick = pCompound.getInt("SummonTick");
+            this.summonTick = pCompound.getIntOr("SummonTick", 0);
         }
         if (pCompound.contains("SummonCount")) {
-            this.summonCount = pCompound.getInt("SummonCount");
+            this.summonCount = pCompound.getIntOr("SummonCount", 0);
         }
         if (pCompound.contains("Inventory")) {
-            ListTag listnbt = pCompound.getList("Inventory", 10);
+            ListTag listnbt = pCompound.getListOrEmpty("Inventory");
 
             for (int i = 0; i < listnbt.size(); ++i) {
-                ItemStack itemstack = ItemStack.of(listnbt.getCompound(i));
+                ItemStack itemstack = ItemSaveData.readStack(listnbt.getCompoundOrEmpty(i), saveInput.lookup());
                 if (!itemstack.isEmpty()) {
                     this.inventory.addItem(itemstack);
                 }
@@ -292,25 +300,21 @@ public class GraveGolem extends AbstractGolemServant {
 
     public SlotAccess getSlot(int p_149743_) {
         int i = p_149743_ - 300;
-        return i >= 0 && i < this.inventory.getContainerSize() ? SlotAccess.forContainer(this.inventory, i) : super.getSlot(p_149743_);
+        return i >= 0 && i < this.inventory.getContainerSize() ? SlotAccess.of(() -> this.inventory.getItem(i), stack -> this.inventory.setItem(i, stack)) : super.getSlot(p_149743_);
     }
 
-    @Override
-    public MobType getMobType() {
-        return MobType.UNDEAD;
-    }
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        if (pReason == MobSpawnType.MOB_SUMMONED){
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        if (pReason == EntitySpawnReason.MOB_SUMMONED){
             this.setPose(Pose.EMERGING);
         }
-        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
     }
 
     @Override
-    public void summonParticles(ServerLevel pLevel, MobSpawnType pReason) {
+    public void summonParticles(ServerLevel pLevel, EntitySpawnReason pReason) {
     }
 
     public boolean canAnimateMove(){
@@ -413,12 +417,12 @@ public class GraveGolem extends AbstractGolemServant {
                 if (this.getCustomName() != null){
                     GraveGolemSkullItem.setCustomName(this.getCustomName().getString(), itemStack);
                 }
-                ItemEntity itemEntity = this.spawnAtLocation(itemStack);
+                ItemEntity itemEntity = MobUtil.dropItem(this, itemStack);
                 if (itemEntity != null){
                     itemEntity.setExtendedLifetime();
                 }
-            } else if (this.level.getRandom().nextFloat() <= 0.11F){
-                this.spawnAtLocation(itemStack);
+            } else if (this.level().getRandom().nextFloat() <= 0.11F){
+                MobUtil.dropItem(this, itemStack);
             }
             this.dropInventory();
             this.remove(RemovalReason.KILLED);
@@ -445,12 +449,12 @@ public class GraveGolem extends AbstractGolemServant {
             if (this.inventory.canAddItem(itemStack)) {
                 this.inventory.addItem(itemStack);
             } else {
-                ItemEntity itemEntity = new ItemEntity(this.level, this.getX(), this.getY(), this.getZ(), itemStack);
+                ItemEntity itemEntity = new ItemEntity(this.level(), this.getX(), this.getY(), this.getZ(), itemStack);
                 itemEntity.setDefaultPickUpDelay();
                 float f = this.random.nextFloat() * 0.5F;
                 float f1 = this.random.nextFloat() * ((float)Math.PI * 2F);
                 itemEntity.setDeltaMovement((double)(-Mth.sin(f1) * f), (double)0.2F, (double)(Mth.cos(f1) * f));
-                this.level.addFreshEntity(itemEntity);
+                this.level().addFreshEntity(itemEntity);
             }
         }
     }
@@ -468,9 +472,9 @@ public class GraveGolem extends AbstractGolemServant {
             for(int i = 0; i < this.inventory.getContainerSize(); ++i) {
                 ItemStack itemstack = this.inventory.getItem(i);
                 if (itemstack != ItemStack.EMPTY){
-                    ItemEntity itemEntity = new ItemEntity(this.level, x, y, z, itemstack);
+                    ItemEntity itemEntity = new ItemEntity(this.level(), x, y, z, itemstack);
                     itemEntity.setDefaultPickUpDelay();
-                    if (this.level.addFreshEntity(itemEntity)){
+                    if (this.level().addFreshEntity(itemEntity)){
                         this.inventory.setItem(i, ItemStack.EMPTY);
                     }
                 }
@@ -495,7 +499,7 @@ public class GraveGolem extends AbstractGolemServant {
                 this.playSound(ModSounds.GRAVE_GOLEM_AWAKEN.get(), 2.0F, 1.0F);
             }
             if (this.activateTick > 20) {
-                if (this.level.isClientSide()) {
+                if (this.level().isClientSide()) {
                     this.getGlow = 1.0F;
                 }
             }
@@ -503,7 +507,7 @@ public class GraveGolem extends AbstractGolemServant {
                 this.setPose(Pose.STANDING);
             }
         }
-        if (this.level.isClientSide()) {
+        if (this.level().isClientSide()) {
             if (this.isAlive() && !this.isActivating()) {
                 this.idleAnimationState.animateWhen(!this.walkAnimation.isMoving() && this.isCurrentAnimation(IDLE), this.tickCount);
                 this.sitAnimationState.animateWhen(!this.walkAnimation.isMoving() && this.isCurrentAnimation(SIT), this.tickCount);
@@ -516,7 +520,7 @@ public class GraveGolem extends AbstractGolemServant {
                 }
             }
         }
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             if (!this.isDeadOrDying()) {
                 if (!this.isActivating() && !this.isMeleeAttacking() && !this.isSummoning() && !this.isShooting()) {
                     if (this.isStaying()) {
@@ -550,14 +554,14 @@ public class GraveGolem extends AbstractGolemServant {
                 --this.summonCool;
             }
             if (!this.inventory.isEmpty()){
-                this.level.broadcastEntityEvent(this, (byte) 19);
+                this.level().broadcastEntityEvent(this, (byte) 19);
             } else {
-                this.level.broadcastEntityEvent(this, (byte) 24);
+                this.level().broadcastEntityEvent(this, (byte) 24);
             }
             if (this.isSummoning()) {
-                this.level.broadcastEntityEvent(this, (byte) 14);
-                this.level.broadcastEntityEvent(this, (byte) 15);
-                if (this.level instanceof ServerLevel serverLevel) {
+                this.level().broadcastEntityEvent(this, (byte) 14);
+                this.level().broadcastEntityEvent(this, (byte) 15);
+                if (this.level() instanceof ServerLevel serverLevel) {
                     for (int i = 0; i < 5; ++i) {
                         double d0 = serverLevel.getRandom().nextGaussian() * 0.02D;
                         double d1 = serverLevel.getRandom().nextGaussian() * 0.02D;
@@ -567,21 +571,21 @@ public class GraveGolem extends AbstractGolemServant {
                 }
                 if (this.summonTick == MathHelper.secondsToTicks(SUMMON_SECONDS_TIME) - 36){
                     this.playSound(ModSounds.GRAVE_GOLEM_ROAR.get(), 2.0F, 1.0F);
-                    this.gameEvent(GameEvent.ENTITY_ROAR, this);
+                    this.gameEvent(GameEvent.ENTITY_ACTION, this);
                 }
                 if (this.summonTick <= (MathHelper.secondsToTicks(SUMMON_SECONDS_TIME - 2)) && this.summonCount != 0) {
                     int j = 0;
                     for (int i = 0; i < 32; ++i){
                         if (j < 6) {
                             BlockPos blockPos = this.blockPosition();
-                            blockPos = blockPos.offset(-8 + this.level.getRandom().nextInt(16), 0, -8 + this.level.getRandom().nextInt(16));
+                            blockPos = blockPos.offset(-8 + this.level().getRandom().nextInt(16), 0, -8 + this.level().getRandom().nextInt(16));
                             Vec3 vec3 = Vec3.atBottomCenterOf(blockPos);
-                            Summoned summoned = new Haunt(ModEntityType.HAUNT.get(), this.level);
+                            Summoned summoned = new Haunt(ModEntityType.HAUNT.get(), this.level());
                             summoned.setLimitedLife(SUMMON_COOL);
-                            if (this.level.noCollision(summoned, summoned.getBoundingBox().move(vec3))) {
-                                SummonCircle summonCircle = new SummonCircle(this.level, blockPos, summoned, true, true, this);
+                            if (this.level().noCollision(summoned, summoned.getBoundingBox().move(vec3))) {
+                                SummonCircle summonCircle = new SummonCircle(this.level(), blockPos, summoned, true, true, this);
                                 summonCircle.noParticles = true;
-                                if (this.level.addFreshEntity(summonCircle)) {
+                                if (this.level().addFreshEntity(summonCircle)) {
                                     ++j;
                                 }
                             }
@@ -642,8 +646,8 @@ public class GraveGolem extends AbstractGolemServant {
         return targetClose(enemy, this.distanceToSqr(enemy.getX(), enemy.getY(), enemy.getZ()));
     }
 
-    public boolean doHurtTarget(Entity entityIn) {
-        if (!this.level.isClientSide && !this.isMeleeAttacking()) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
+        if (!this.level().isClientSide() && !this.isMeleeAttacking()) {
             this.setMeleeAttacking(true);
         }
         return true;
@@ -659,7 +663,7 @@ public class GraveGolem extends AbstractGolemServant {
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand p_230254_2_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             ItemStack itemstack = pPlayer.getItemInHand(p_230254_2_);
             Item item = itemstack.getItem();
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
@@ -674,7 +678,7 @@ public class GraveGolem extends AbstractGolemServant {
                         this.heal((this.getMaxHealth() / 4.0F) / 8.0F);
                         this.playSound(SoundEvents.IRON_GOLEM_REPAIR, 0.25F, 0.75F);
                     }
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = serverLevel.getRandom().nextGaussian() * 0.02D;
                             double d1 = serverLevel.getRandom().nextGaussian() * 0.02D;
@@ -683,8 +687,8 @@ public class GraveGolem extends AbstractGolemServant {
                         }
                     }
                     return InteractionResult.SUCCESS;
-                } else if (item instanceof ShovelItem && !this.inventory.isEmpty()){
-                    this.playSound(SoundEvents.SHOVEL_FLATTEN, 1.0F, 1.0F);
+                } else if (itemstack.is(ItemTags.SHOVELS) && !this.inventory.isEmpty()){
+                    this.playSound(SoundEvents.SHOVEL_FLATTEN.value(), 1.0F, 1.0F);
                     this.dropInventory(pPlayer.blockPosition());
                     return InteractionResult.SUCCESS;
                 }
@@ -709,13 +713,13 @@ public class GraveGolem extends AbstractGolemServant {
         double d1 = vec3.x() - (this.getX() + x);
         double d2 = vec3.y() - this.getY(0.5D);
         double d3 = vec3.z() - (this.getZ() + z);
-        HauntedSkullProjectile soulSkull = new HauntedSkullProjectile(this, d1, d2, d3, this.level);
+        HauntedSkullProjectile soulSkull = new HauntedSkullProjectile(this, d1, d2, d3, this.level());
         soulSkull.setPos(spawnX, spawnY, spawnZ);
         soulSkull.setYRot(this.getYRot());
         soulSkull.setXRot(this.getXRot());
         soulSkull.setDamage(this.getAttributeValue(Attributes.ATTACK_DAMAGE));
         soulSkull.setUpgraded(true);
-        this.level.addFreshEntity(soulSkull);
+        this.level().addFreshEntity(soulSkull);
         this.playSound(ModSounds.GRAVE_GOLEM_BLAST.get(), 1.0F, 1.0F);
     }
 
@@ -761,13 +765,14 @@ public class GraveGolem extends AbstractGolemServant {
                 GraveGolem.this.getNavigation().moveTo(livingentity, this.moveSpeed);
             }
 
-            this.checkAndPerformAttack(livingentity, GraveGolem.this.distanceToSqr(livingentity.getX(), livingentity.getY(), livingentity.getZ()));
+            this.checkAndPerformAttack(livingentity);
         }
 
         @Override
-        protected void checkAndPerformAttack(LivingEntity enemy, double distToEnemySqr) {
+        protected void checkAndPerformAttack(LivingEntity enemy) {
+            double distToEnemySqr = this.mob.distanceToSqr(enemy);
             if (GraveGolem.this.targetClose(enemy, distToEnemySqr) && !GraveGolem.this.isShooting()) {
-                GraveGolem.this.doHurtTarget(enemy);
+                MobUtil.tryMeleeAttack(GraveGolem.this, enemy);
             }
         }
 
@@ -818,20 +823,20 @@ public class GraveGolem extends AbstractGolemServant {
             }
             if (GraveGolem.this.attackTick == 24) {
                 GraveGolem.this.playSound(ModSounds.REDSTONE_MONSTROSITY_SMASH.get(), 2.0F, 0.2F);
-                GraveGolem.this.playSound(SoundEvents.GENERIC_EXPLODE, 0.5F, 0.9F);
+                GraveGolem.this.playSound(SoundEvents.GENERIC_EXPLODE.value(), 0.5F, 0.9F);
                 AABB aabb = MobUtil.makeAttackRange(GraveGolem.this.getX() + GraveGolem.this.getHorizontalLookAngle().x * 2,
                         GraveGolem.this.getY(),
                         GraveGolem.this.getZ() + GraveGolem.this.getHorizontalLookAngle().z * 2, 7, 7, 7);
-                for (LivingEntity target : GraveGolem.this.level.getEntitiesOfClass(LivingEntity.class, aabb)) {
+                for (LivingEntity target : GraveGolem.this.level().getEntitiesOfClass(LivingEntity.class, aabb)) {
                     if (target != GraveGolem.this && !target.isAlliedTo(GraveGolem.this) && !GraveGolem.this.isAlliedTo(target)) {
-                        if (target.isDamageSourceBlocked(ModDamageSource.summonAttack(GraveGolem.this, GraveGolem.this.getTrueOwner()))) {
+                        if (MobUtil.wouldBlock(target, ModDamageSource.summonAttack(GraveGolem.this, GraveGolem.this.getTrueOwner()))) {
                             MobUtil.disableShield(target, 100);
                         }
                         this.hurtTarget(target);
                     }
                 }
-                CameraShake.cameraShake(GraveGolem.this.level, GraveGolem.this.position(), 18.0F, 0.3F, 0, 20);
-                if (GraveGolem.this.level instanceof ServerLevel serverLevel){
+                CameraShake.cameraShake(GraveGolem.this.level(), GraveGolem.this.position(), 18.0F, 0.3F, 0, 20);
+                if (GraveGolem.this.level() instanceof ServerLevel serverLevel){
                     Vec3 vec31 = new Vec3(GraveGolem.this.getX() + GraveGolem.this.getHorizontalLookAngle().x * 2, GraveGolem.this.getY() + 0.25D, GraveGolem.this.getZ() + GraveGolem.this.getHorizontalLookAngle().z * 2);
                     serverLevel.sendParticles(new SmashParticleOption(SMASH_COLOR, 7, 10), vec31.x, vec31.y, vec31.z, 0, 0, 0, 0, 0);
                     serverLevel.sendParticles(new SphereExplodeParticleOption(SMASH_COLOR, 7, 1), vec31.x, vec31.y, vec31.z, 1, 0, 0, 0, 0);
@@ -851,18 +856,18 @@ public class GraveGolem extends AbstractGolemServant {
                 f += (livingEntity.getMaxHealth() * 0.08F);
             }
 
-            boolean flag = target.hurt(GraveGolem.this.getServantAttack(), f);
+            boolean flag = target.hurtOrSimulate(GraveGolem.this.getServantAttack(), f);
             if (flag) {
                 if (f1 > 0.0F && target instanceof LivingEntity livingEntity) {
                     if (livingEntity.getBoundingBox().getSize() > GraveGolem.this.getBoundingBox().getSize()){
-                        livingEntity.knockback((double)(f1 * 0.5F), (double) Mth.sin(GraveGolem.this.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(GraveGolem.this.getYRot() * ((float)Math.PI / 180F))));
+                        livingEntity.knockback((double)(f1 * 0.5F), (double) Mth.sin(GraveGolem.this.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(GraveGolem.this.getYRot() * ((float)Math.PI / 180F))), livingEntity.damageSources().generic(), 0.0F);
                     } else {
                         MobUtil.forcefulKnockBack(livingEntity, (double)(f1 * 0.5F), (double)Mth.sin(GraveGolem.this.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(GraveGolem.this.getYRot() * ((float)Math.PI / 180F))), 0.5D);
                     }
                     GraveGolem.this.setDeltaMovement(GraveGolem.this.getDeltaMovement().multiply(0.6D, 1.0D, 0.6D));
                 }
 
-                GraveGolem.this.doEnchantDamageEffects(GraveGolem.this, target);
+                MobUtil.applyPostAttackEnchantments(GraveGolem.this.level(), target, GraveGolem.this.getServantAttack());
                 GraveGolem.this.setLastHurtMob(target);
             }
         }
@@ -940,9 +945,9 @@ public class GraveGolem extends AbstractGolemServant {
             if (this.attackTime == 1) {
                 this.mob.setShooting(true);
                 this.mob.setAnimationState(SHOOT);
-                this.mob.level.broadcastEntityEvent(this.mob, (byte) 13);
+                this.mob.level().broadcastEntityEvent(this.mob, (byte) 13);
             } else if (this.attackTime == 10) {
-                this.mob.level.broadcastEntityEvent(this.mob, (byte) 15);
+                this.mob.level().broadcastEntityEvent(this.mob, (byte) 15);
                 this.mob.shootProjectile(this.target != null ? this.target : null);
             } else if (this.attackTime >= 23) {
                 this.mob.setShooting(false);
@@ -957,7 +962,7 @@ public class GraveGolem extends AbstractGolemServant {
         @Override
         public boolean canUse() {
             LivingEntity livingentity = GraveGolem.this.getTarget();
-            int i = GraveGolem.this.level.getEntitiesOfClass(Haunt.class, GraveGolem.this.getBoundingBox().inflate(32), haunt -> haunt.getTrueOwner() == GraveGolem.this).size();
+            int i = GraveGolem.this.level().getEntitiesOfClass(Haunt.class, GraveGolem.this.getBoundingBox().inflate(32), haunt -> haunt.getTrueOwner() == GraveGolem.this).size();
             if (livingentity != null && livingentity.isAlive()) {
                 return GraveGolem.this.summonCool <= 0
                         && i < 3
@@ -974,7 +979,7 @@ public class GraveGolem extends AbstractGolemServant {
         @Override
         public void start() {
             super.start();
-            GraveGolem.this.level.broadcastEntityEvent(GraveGolem.this, (byte) 14);
+            GraveGolem.this.level().broadcastEntityEvent(GraveGolem.this, (byte) 14);
             GraveGolem.this.summonTick = MathHelper.secondsToTicks(SUMMON_SECONDS_TIME);
             GraveGolem.this.setAnimationState(SUMMON);
             GraveGolem.this.playSound(ModSounds.GRAVE_GOLEM_ARM.get(), GraveGolem.this.getSoundVolume(), GraveGolem.this.getVoicePitch());

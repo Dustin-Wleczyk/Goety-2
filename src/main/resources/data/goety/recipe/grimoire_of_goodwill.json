@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " i ",
+    "rbv",
+    " c "
+  ],
+  "key": {
+    "i": "minecraft:ink_sac",
+    "r": "#minecraft:banners",
+    "v": "minecraft:golden_apple",
+    "b": "minecraft:book",
+    "c": "#c:feathers"
+  },
+  "result": {
+    "id": "goety:grimoire_of_goodwill"
+  }
+}

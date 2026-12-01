@@ -1,22 +1,42 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.ally.Summoned;
 import net.minecraft.client.model.AnimationUtils;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.entity.state.UndeadRenderState;
+import net.minecraft.client.renderer.entity.state.VillagerDataHolderRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.npc.villager.VillagerData;
+import org.jspecify.annotations.Nullable;
 
-public class ZombieServantModel<T extends Summoned> extends HumanoidModel<T> {
-    public ZombieServantModel(ModelPart p_170337_) {
-        super(p_170337_);
+import java.util.function.Function;
+
+public class ZombieServantModel extends HumanoidModel<ZombieServantModel.State> {
+    public ZombieServantModel(ModelPart root) {
+        super(root);
     }
 
-    public void setupAnim(T pEntity, float pLimbSwing, float pLimbSwingAmount, float pAgeInTicks, float pNetHeadYaw, float pHeadPitch) {
-        super.setupAnim(pEntity, pLimbSwing, pLimbSwingAmount, pAgeInTicks, pNetHeadYaw, pHeadPitch);
-        AnimationUtils.animateZombieArms(this.leftArm, this.rightArm, this.isAggressive(pEntity), this.attackTime, pAgeInTicks);
+    protected ZombieServantModel(ModelPart root, Function<Identifier, RenderType> renderType) {
+        super(root, renderType);
     }
 
-    public boolean isAggressive(T entityIn) {
-        return entityIn.isAggressive();
+    @Override
+    protected void setupAttackAnimation(State state) {
+        super.setupAttackAnimation(state);
+        AnimationUtils.animateZombieArms(this.leftArm, this.rightArm, state.aggressive, state);
     }
 
+    public static class State extends UndeadRenderState implements VillagerDataHolderRenderState {
+        public boolean aggressive;
+        public boolean converting;
+        public boolean customTexture;
+        public Identifier texture;
+        public @Nullable VillagerData villagerData;
+
+        @Override
+        public @Nullable VillagerData getVillagerData() {
+            return this.villagerData;
+        }
+    }
 }

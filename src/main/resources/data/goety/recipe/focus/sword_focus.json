@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:soul_bolt_focus",
+  "craftType": "magic",
+  "soulCost": 5,
+  "duration": 10,
+  "ingredients": [
+    "goety:soul_ruby",
+    "goety:fireball_focus",
+    "goety:vexing_focus",
+    "minecraft:book"
+  ],
+  "result": {
+    "id": "goety:sword_focus"
+  }
+}

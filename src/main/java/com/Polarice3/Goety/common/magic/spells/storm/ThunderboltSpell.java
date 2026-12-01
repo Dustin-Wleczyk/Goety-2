@@ -18,10 +18,10 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeHooks;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -54,10 +54,10 @@ public class ThunderboltSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
         return list;
     }
 
@@ -84,18 +84,18 @@ public class ThunderboltSpell extends Spell {
             this.playSound(worldIn, caster, ModSounds.THUNDERBOLT.get());
         } else {
             LivingEntity livingEntity = MobUtil.getLivingTarget(target);
-            if (livingEntity != null && ForgeHooks.onLivingAttack(livingEntity, ModDamageSource.directShock(caster), damage)) {
+            if (livingEntity != null) {
                 Vec3 vec31 = new Vec3(livingEntity.getX(), livingEntity.getY() + livingEntity.getBbHeight() / 2, livingEntity.getZ());
                 ModNetwork.sendToALL(new SThunderBoltPacket(vec3, vec31, colorUtil, 10));
-                if (livingEntity.hurt(ModDamageSource.directShock(caster), damage)){
+                if (livingEntity.hurtOrSimulate(ModDamageSource.directShock(caster), damage)){
                     float chance = rightStaff(staff) ? 0.25F : 0.05F;
                     float chainDamage = damage / 2.0F;
                     if (worldIn.isThundering() && worldIn.isRainingAt(livingEntity.blockPosition())){
                         chance += 0.25F;
                         chainDamage = damage;
                     }
-                    if (worldIn.random.nextFloat() <= chance){
-                        livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SPASMS.get(), MathHelper.secondsToTicks(5)));
+                    if (worldIn.getRandom().nextFloat() <= chance){
+                        livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SPASMS, MathHelper.secondsToTicks(5)));
                     }
                     if (rightStaff(staff)){
                         WandUtil.chainLightning(livingEntity, caster, range / 4.0D, chainDamage);

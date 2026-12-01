@@ -2,12 +2,11 @@ package com.Polarice3.Goety.utils;
 
 import com.Polarice3.Goety.common.capabilities.misc.IMisc;
 import com.Polarice3.Goety.common.capabilities.misc.MiscCapUpdatePacket;
-import com.Polarice3.Goety.common.capabilities.misc.MiscImp;
 import com.Polarice3.Goety.common.capabilities.misc.MiscProvider;
 import com.Polarice3.Goety.common.network.ModNetwork;
 import com.Polarice3.Goety.common.network.server.SPlayPlayerSoundPacket;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -21,7 +20,7 @@ import java.util.ArrayList;
 
 public class MiscCapHelper {
     public static IMisc getCapability(LivingEntity livingEntity) {
-        return livingEntity.getCapability(MiscProvider.CAPABILITY).orElseGet(MiscImp::new);
+        return livingEntity.getData(MiscProvider.MISC);
     }
 
     public static boolean isFreezing(LivingEntity livingEntity){
@@ -34,7 +33,7 @@ public class MiscCapHelper {
 
     public static void setFreezing(LivingEntity livingEntity, int freeze){
         getCapability(livingEntity).setFreezeLevel(freeze);
-        if (!livingEntity.level.isClientSide){
+        if (!livingEntity.level().isClientSide()){
             sendMiscUpdatePacket(livingEntity);
         }
     }
@@ -56,11 +55,11 @@ public class MiscCapHelper {
     public static void decreaseShields(LivingEntity livingEntity){
         getCapability(livingEntity).breakShield();
         MiscCapHelper.sendMiscUpdatePacket(livingEntity);
-        if (!livingEntity.level.isClientSide){
+        if (!livingEntity.level().isClientSide()){
             if (livingEntity instanceof Player player) {
-                ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.SHIELD_BREAK, 1.0F, 1.0F));
+                ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.SHIELD_BREAK.value(), 1.0F, 1.0F));
             } else {
-                livingEntity.playSound(SoundEvents.SHIELD_BREAK, 1.0F, 1.0F);
+                livingEntity.playSound(SoundEvents.SHIELD_BREAK.value(), 1.0F, 1.0F);
             }
         }
     }
@@ -124,7 +123,7 @@ public class MiscCapHelper {
 
     @Nullable
     public static Entity getClientTarget(LivingEntity livingEntity){
-        return livingEntity.level.getEntity(getClientTargetID(livingEntity));
+        return livingEntity.level().getEntity(getClientTargetID(livingEntity));
     }
 
     public static void setClientTarget(LivingEntity livingEntity, @Nullable Entity entity){
@@ -149,7 +148,7 @@ public class MiscCapHelper {
 
     @Nullable
     public static Entity getMobTarget(LivingEntity livingEntity){
-        return livingEntity.level.getEntity(getMobTargetID(livingEntity));
+        return livingEntity.level().getEntity(getMobTargetID(livingEntity));
     }
 
     public static void setMobTarget(LivingEntity livingEntity, @Nullable Entity entity){
@@ -161,7 +160,7 @@ public class MiscCapHelper {
     }
 
     public static void updateMobTarget(Mob mob){
-        if (!mob.level.isClientSide) {
+        if (!mob.level().isClientSide()) {
             if (getMobTarget(mob) != mob.getTarget()) {
                 setMobTarget(mob, mob.getTarget());
             }
@@ -182,7 +181,7 @@ public class MiscCapHelper {
 
     @Nullable
     public static Entity getEnchanter(LivingEntity livingEntity){
-        Entity entity = livingEntity.level.getEntity(getEnchanterID(livingEntity));
+        Entity entity = livingEntity.level().getEntity(getEnchanterID(livingEntity));
         return entity != null && entity.isAlive() ? entity : null;
     }
 
@@ -257,12 +256,12 @@ public class MiscCapHelper {
     }
 
     @Nullable
-    public static ResourceLocation getCustomSpinTexture(LivingEntity livingEntity){
+    public static Identifier getCustomSpinTexture(LivingEntity livingEntity){
         String string = getCapability(livingEntity).customSpinTexture();
         if (string.isEmpty()){
             return null;
         }
-        return new ResourceLocation(getCapability(livingEntity).customSpinTexture());
+        return Identifier.parse(getCapability(livingEntity).customSpinTexture());
     }
 
     public static void setCustomSpinTexture(LivingEntity livingEntity, @Nullable String string){
@@ -307,53 +306,25 @@ public class MiscCapHelper {
     }
 
     public static IMisc load(CompoundTag tag, IMisc misc) {
-        if (tag.contains("freezeLevel")) {
-            misc.setFreezeLevel(tag.getInt("freezeLevel"));
-        }
-        if (tag.contains("shields")) {
-            misc.setShields(tag.getInt("shields"));
-        }
-        if (tag.contains("shieldTime")) {
-            misc.setShieldTime(tag.getInt("shieldTime"));
-        }
-        if (tag.contains("shieldCool")) {
-            misc.setShieldCool(tag.getInt("shieldCool"));
-        }
-        if (tag.contains("ambientSoundTime")) {
-            misc.setAmbientSoundTime(tag.getInt("ambientSoundTime"));
-        }
-        if (tag.contains("clientTargetID")){
-            misc.setClientTargetID(tag.getInt("clientTargetID"));
-        }
-        if (tag.contains("mobTargetID")){
-            misc.setMobTargetID(tag.getInt("mobTargetID"));
-        }
-        if (tag.contains("enchanterID")){
-            misc.setEnchanterID(tag.getInt("enchanterID"));
-        }
-        if (tag.contains("enchanterTime")){
-            misc.setEnchanterTime(tag.getInt("enchanterTime"));
-        }
-        if (tag.contains("noHealTime")){
-            misc.setNoHealTime(tag.getInt("noHealTime"));
-        }
-        if (tag.contains("shakeTime")){
-            misc.setShakeTime(tag.getInt("shakeTime"));
-        }
-        if (tag.contains("customFoodLevel")){
-            misc.setCustomFoodLevel(tag.getInt("customFoodLevel"));
-        }
-        if (tag.contains("sunscreenTime")){
-            misc.setSunscreen(tag.getInt("sunscreenTime"));
-        }
-        if (tag.contains("customSpinTexture")) {
-            misc.setCustomSpinTexture(tag.getString("customSpinTexture"));
-        }
+        tag.getInt("freezeLevel").ifPresent(misc::setFreezeLevel);
+        tag.getInt("shields").ifPresent(misc::setShields);
+        tag.getInt("shieldTime").ifPresent(misc::setShieldTime);
+        tag.getInt("shieldCool").ifPresent(misc::setShieldCool);
+        tag.getInt("ambientSoundTime").ifPresent(misc::setAmbientSoundTime);
+        tag.getInt("clientTargetID").ifPresent(misc::setClientTargetID);
+        tag.getInt("mobTargetID").ifPresent(misc::setMobTargetID);
+        tag.getInt("enchanterID").ifPresent(misc::setEnchanterID);
+        tag.getInt("enchanterTime").ifPresent(misc::setEnchanterTime);
+        tag.getInt("noHealTime").ifPresent(misc::setNoHealTime);
+        tag.getInt("shakeTime").ifPresent(misc::setShakeTime);
+        tag.getInt("customFoodLevel").ifPresent(misc::setCustomFoodLevel);
+        tag.getInt("sunscreenTime").ifPresent(misc::setSunscreen);
+        tag.getString("customSpinTexture").ifPresent(misc::setCustomSpinTexture);
         return misc;
     }
 
     public static void sendMiscUpdatePacket(LivingEntity livingEntity) {
-        if (!livingEntity.level.isClientSide) {
+        if (!livingEntity.level().isClientSide()) {
             ModNetwork.sentToTrackingEntityAndPlayer(livingEntity, new MiscCapUpdatePacket(livingEntity));
         }
     }

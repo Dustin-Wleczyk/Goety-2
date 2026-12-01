@@ -3,27 +3,28 @@ package com.Polarice3.Goety.client.particles;
 import com.Polarice3.Goety.utils.Easing;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-public class GatherTrailParticle extends TextureSheetParticle {
+public class GatherTrailParticle extends SingleQuadParticle implements GoetyGeometryParticleGroup.Drawable {
     private final float red, green, blue;
     public final Vec3 fromPos;
     public final Vec3 toPos;
 
     protected GatherTrailParticle(ClientLevel world, double x, double y, double z, double xd, double yd, double zd, float red, float green, float blue, Vec3 end, SpriteSet spriteSet) {
-        super(world, x, y, z, 0.0D, 0.0D, 0.0D);
+        super(world, x, y, z, 0.0D, 0.0D, 0.0D, spriteSet.first());
         this.fromPos = new Vec3(x, y, z);
         this.toPos = end;
         this.red = red;
         this.green = green;
         this.blue = blue;
         this.lifetime = Math.round(this.random.nextFloat() * 3.0F) + 5;
-        this.pickSprite(spriteSet);
+        this.setSprite(spriteSet.get(this.random));
     }
 
     public void tick() {
@@ -33,13 +34,23 @@ public class GatherTrailParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_LIT;
+    protected Layer getLayer() {
+        return Layer.OPAQUE;
+    }
+
+    @Override
+    public ParticleRenderType getGroup() {
+        return GoetyGeometryParticleGroup.SPRITE_MESH;
+    }
+
+    @Override
+    public boolean shouldCull() {
+        return false;
     }
 
     @Override
     public void render(VertexConsumer consumer, Camera camera, float partialTick) {
-        Vec3 camPos = camera.getPosition();
+        Vec3 camPos = camera.position();
         PoseStack stack = new PoseStack();
         stack.pushPose();
         stack.translate(-camPos.x, -camPos.y, -camPos.z);
@@ -60,15 +71,15 @@ public class GatherTrailParticle extends TextureSheetParticle {
         float u1 = Easing.IN_OUT_QUAD.interpolate(Mth.abs(Math.min(age + partialTick, lifetime) / lifetime - 0.5f) * 2, this.getU1(), this.getU0());
         float v0 = this.getV0();
         float v1 = this.getV1();
-        vertex(consumer, pose, start.add(sideOffset), u0, v0, LightTexture.FULL_BRIGHT);
-        vertex(consumer, pose, start.add(sideOffset.scale(-1)), u0, v1, LightTexture.FULL_BRIGHT);
-        vertex(consumer, pose, end.add(sideOffset.scale(-1)), u1, v1, LightTexture.FULL_BRIGHT);
-        vertex(consumer, pose, end.add(sideOffset), u1, v0, LightTexture.FULL_BRIGHT);
+        vertex(consumer, pose, start.add(sideOffset), u0, v0, LightCoordsUtil.FULL_BRIGHT);
+        vertex(consumer, pose, start.add(sideOffset.scale(-1)), u0, v1, LightCoordsUtil.FULL_BRIGHT);
+        vertex(consumer, pose, end.add(sideOffset.scale(-1)), u1, v1, LightCoordsUtil.FULL_BRIGHT);
+        vertex(consumer, pose, end.add(sideOffset), u1, v0, LightCoordsUtil.FULL_BRIGHT);
         stack.popPose();
     }
 
     private void vertex(VertexConsumer consumer, PoseStack.Pose pose, Vec3 vec3, float u, float v, int light) {
-        consumer.vertex(pose.pose(), (float) vec3.x(), (float) vec3.y(), (float) vec3.z()).uv(u, v).color(red, green, blue, alpha).uv2(light).endVertex();
+        consumer.addVertex(pose.pose(), (float) vec3.x(), (float) vec3.y(), (float) vec3.z()).setUv(u, v).setColor(red, green, blue, alpha).setLight(light);
     }
 
     public static class Provider implements ParticleProvider<GatherTrailParticleOption> {
@@ -78,7 +89,7 @@ public class GatherTrailParticle extends TextureSheetParticle {
             this.sprites = spriteSet;
         }
 
-        public Particle createParticle(GatherTrailParticleOption pType, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed) {
+        public Particle createParticle(GatherTrailParticleOption pType, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed, RandomSource providerRandom) {
             return new GatherTrailParticle(pLevel, pX, pY, pZ, pXSpeed, pYSpeed, pZSpeed, pType.getRed(), pType.getGreen(), pType.getBlue(), new Vec3(pType.getEndX(), pType.getEndY(), pType.getEndZ()), sprites);
         }
     }

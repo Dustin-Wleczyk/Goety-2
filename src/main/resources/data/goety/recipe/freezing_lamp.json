@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "eie",
+    "iri",
+    "eie"
+  ],
+  "key": {
+    "i": "minecraft:packed_ice",
+    "r": "minecraft:redstone_lamp",
+    "e": "goety:ectoplasm"
+  },
+  "result": {
+    "id": "goety:freezing_lamp",
+    "count": 1
+  }
+}

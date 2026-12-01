@@ -3,14 +3,18 @@ package com.Polarice3.Goety.common.inventory;
 import com.Polarice3.Goety.common.network.ModNetwork;
 import com.Polarice3.Goety.common.network.server.SPlayPlayerSoundPacket;
 import com.Polarice3.Goety.utils.CuriosFinder;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.ItemStackWithSlot;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.LivingEntity;
@@ -22,16 +26,23 @@ import net.minecraft.world.inventory.BrewingStandMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.alchemy.PotionBrewing;
-import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.crafting.BrewingInput;
+import net.minecraft.world.item.crafting.BrewingRecipe;
+import net.minecraft.world.item.crafting.PotionIngredient;
+import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.RecipePropertySet;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.event.EventHooks;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.Arrays;
-
-import static net.minecraftforge.common.brewing.BrewingRecipeRegistry.canBrew;
+import java.util.List;
 
 /**
  * Code based from @cnlimiter's Portable-Craft mod
@@ -42,17 +53,24 @@ public class WitchRobeInventory extends SimpleContainer implements MenuProvider 
      * item.get(3) = Catalyst
      * item.get(4) = Fuel
      */
+    private static final int BREW_DURATION = 400;
+    private static final int FUEL_PER_CHARGE = 20;
     private static final int[] SLOTS_FOR_SIDES = new int[]{0, 1, 2, 4};
-    private NonNullList<ItemStack> items = NonNullList.withSize(5, ItemStack.EMPTY);
+    private final NonNullList<ItemStack> items = NonNullList.withSize(5, ItemStack.EMPTY);
+    private final Runnable markDirty;
     private int brewTime;
     private boolean[] lastPotionCount;
     private Item ingredient;
     private int fuel;
+    private final RecipeManager.CachedCheck<BrewingInput, BrewingRecipe> recipes =
+            RecipeManager.createCheck(RecipeType.BREWING);
     protected final ContainerData dataAccess = new ContainerData() {
         public int get(int pIndex) {
             return switch (pIndex) {
                 case 0 -> brewTime;
                 case 1 -> fuel;
+                case 2 -> BREW_DURATION;
+                case 3 -> FUEL_PER_CHARGE;
                 default -> 0;
             };
         }
@@ -66,7 +84,7 @@ public class WitchRobeInventory extends SimpleContainer implements MenuProvider 
         }
 
         public int getCount() {
-            return 2;
+            return 4;
         }
     };
     private int inventoryNum;
@@ -75,11 +93,48 @@ public class WitchRobeInventory extends SimpleContainer implements MenuProvider 
     private LivingEntity livingEntity;
 
 
-    public WitchRobeInventory(CompoundTag nbt) {
-        this.load(nbt);
+    WitchRobeInventory(Runnable markDirty) {
+        this.markDirty = markDirty;
     }
 
-    public WitchRobeInventory() {
+    WitchRobeInventory(Runnable markDirty, State state) {
+        this(markDirty);
+        this.inventoryNum = state.inventoryId();
+        this.brewTime = state.brewTime();
+        this.fuel = state.fuel();
+        this.increaseSpeed = state.increaseSpeed();
+        this.rest = state.rest();
+        for (ItemStackWithSlot item : state.items()) {
+            if (item.isValidInContainer(this.items.size())) {
+                this.items.set(item.slot(), item.stack());
+            }
+        }
+        if (this.brewTime > 0) {
+            this.ingredient = this.items.get(3).getItem();
+        }
+    }
+
+    record State(List<ItemStackWithSlot> items, int inventoryId, int brewTime, int fuel,
+                 int increaseSpeed, double rest) {
+        static final Codec<State> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                ItemStackWithSlot.CODEC.listOf().optionalFieldOf("Items", List.of()).forGetter(State::items),
+                Codec.INT.optionalFieldOf("InventoryNum", 0).forGetter(State::inventoryId),
+                Codec.INT.optionalFieldOf("BrewTime", 0).forGetter(State::brewTime),
+                Codec.INT.optionalFieldOf("Fuel", 0).forGetter(State::fuel),
+                Codec.INT.optionalFieldOf("increaseSpeed", 0).forGetter(State::increaseSpeed),
+                Codec.DOUBLE.optionalFieldOf("rest", 0.0D).forGetter(State::rest)
+        ).apply(instance, State::new));
+    }
+
+    State snapshot() {
+        List<ItemStackWithSlot> stacks = new ArrayList<>();
+        for (int slot = 0; slot < this.items.size(); slot++) {
+            ItemStack stack = this.items.get(slot);
+            if (!stack.isEmpty()) {
+                stacks.add(new ItemStackWithSlot(slot, stack.copy()));
+            }
+        }
+        return new State(stacks, this.inventoryNum, this.brewTime, this.fuel, this.increaseSpeed, this.rest);
     }
 
     public int getInventoryNum() {
@@ -115,7 +170,6 @@ public class WitchRobeInventory extends SimpleContainer implements MenuProvider 
 
     public void setLivingEntity(LivingEntity livingEntity){
         this.livingEntity = livingEntity;
-        this.setChanged();
     }
 
     public void tick() {
@@ -125,10 +179,10 @@ public class WitchRobeInventory extends SimpleContainer implements MenuProvider 
 
         if (this.getLivingEntity() != null){
             if (CuriosFinder.hasWitchHat(this.getLivingEntity())) {
-                if (this.fuel < 20) {
-                    Level level = this.getLivingEntity().level;
-                    if (level.isNight() && !level.isRaining() && level.canSeeSky(this.getLivingEntity().blockPosition())) {
-                        if (this.getLivingEntity().tickCount % 100 == 0 && level.random.nextFloat() <= 0.25F) {
+                if (this.fuel < FUEL_PER_CHARGE) {
+                    Level level = this.getLivingEntity().level();
+                    if (level.isDarkOutside() && !level.isRaining() && level.canSeeSky(this.getLivingEntity().blockPosition())) {
+                        if (this.getLivingEntity().tickCount % 100 == 0 && level.getRandom().nextFloat() <= 0.25F) {
                             ++this.fuel;
                             this.setChanged();
                         }
@@ -140,7 +194,7 @@ public class WitchRobeInventory extends SimpleContainer implements MenuProvider 
         for (int a = 0; a < time; ++a) {
             ItemStack itemstack = this.items.get(4);
             if (this.fuel <= 0 && itemstack.isStackable() && !itemstack.isEmpty()) {
-                this.fuel = 20;
+                this.fuel = FUEL_PER_CHARGE;
                 itemstack.shrink(1);
                 this.setChanged();
             }
@@ -163,7 +217,7 @@ public class WitchRobeInventory extends SimpleContainer implements MenuProvider 
                 }
             } else if (flag && this.fuel > 0) {
                 --this.fuel;
-                this.brewTime = 400;
+                this.brewTime = BREW_DURATION;
                 this.ingredient = itemstack1.getItem();
                 this.setChanged();
             }
@@ -203,42 +257,39 @@ public class WitchRobeInventory extends SimpleContainer implements MenuProvider 
     }
 
     public boolean isBrewable() {
-        ItemStack itemstack = this.items.get(3);
-        if (!itemstack.isEmpty())
-            return canBrew(items, itemstack, SLOTS_FOR_SIDES);
-        if (itemstack.isEmpty()) {
-            return false;
-        } else if (!PotionBrewing.isIngredient(itemstack)) {
-            return false;
-        } else {
-            for (int i = 0; i < 3; ++i) {
-                ItemStack itemstack1 = this.items.get(i);
-                if (!itemstack1.isEmpty() && PotionBrewing.hasMix(itemstack1, itemstack)) {
-                    return true;
-                }
-            }
-
+        ItemStack reagent = this.items.get(3);
+        if (reagent.isEmpty() || this.livingEntity == null
+                || !(this.livingEntity.level() instanceof ServerLevel level)) {
             return false;
         }
+        for (int slot : SLOTS_FOR_SIDES) {
+            ItemStack stack = this.items.get(slot);
+            if (stack.getCount() == 1 && this.recipes.getRecipeFor(new BrewingInput(stack, reagent), level).isPresent()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void doBrew() {
-        if (net.minecraftforge.event.ForgeEventFactory.onPotionAttemptBrew(items)) {
+        if (this.livingEntity == null || !(this.livingEntity.level() instanceof ServerLevel level)
+                || EventHooks.onPotionAttemptBrew(this.items)) {
             return;
         }
         ItemStack itemstack = this.items.get(3);
-
-        net.minecraftforge.common.brewing.BrewingRecipeRegistry.brewPotions(items, itemstack, SLOTS_FOR_SIDES);
-        net.minecraftforge.event.ForgeEventFactory.onPotionBrewed(items);
-        if (itemstack.hasCraftingRemainingItem()) {
-            ItemStack itemstack1 = itemstack.getCraftingRemainingItem();
-            itemstack.shrink(1);
-            if (itemstack.isEmpty()) {
-                itemstack = itemstack1;
+        for (int slot : SLOTS_FOR_SIDES) {
+            ItemStack stack = this.items.get(slot);
+            if (stack.getCount() == 1) {
+                BrewingInput input = new BrewingInput(stack, itemstack);
+                this.recipes.getRecipeFor(input, level)
+                        .ifPresent(recipe -> this.items.set(slot, recipe.value().assemble(input)));
             }
-
-        } else {
-            itemstack.shrink(1);
+        }
+        EventHooks.onPotionBrewed(this.items);
+        ItemStackTemplate remainder = itemstack.getItem().getCraftingRemainder(itemstack);
+        itemstack.shrink(1);
+        if (itemstack.isEmpty() && remainder != null) {
+            itemstack = remainder.create();
         }
 
         this.playSound(SoundEvents.BREWING_STAND_BREW);
@@ -257,9 +308,9 @@ public class WitchRobeInventory extends SimpleContainer implements MenuProvider 
     public boolean isWaterOrEmpty(){
         boolean[] flag = {false, false, false};
         if (!inputEmpty()) {
-            flag[0] = PotionUtils.getPotion(this.items.get(0)) == Potions.WATER || isAirOrEmpty(this.items.get(0));
-            flag[1] = PotionUtils.getPotion(this.items.get(1)) == Potions.WATER || isAirOrEmpty(this.items.get(1));
-            flag[2] = PotionUtils.getPotion(this.items.get(2)) == Potions.WATER || isAirOrEmpty(this.items.get(2));
+            flag[0] = this.items.get(0).getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).potion().filter(Potions.WATER::equals).isPresent() || isAirOrEmpty(this.items.get(0));
+            flag[1] = this.items.get(1).getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).potion().filter(Potions.WATER::equals).isPresent() || isAirOrEmpty(this.items.get(1));
+            flag[2] = this.items.get(2).getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).potion().filter(Potions.WATER::equals).isPresent() || isAirOrEmpty(this.items.get(2));
         }
 
         return flag[0] && flag[1] && flag[2];
@@ -289,7 +340,7 @@ public class WitchRobeInventory extends SimpleContainer implements MenuProvider 
     public void autoAddWaterBottles(ItemStack itemStack){
         if (itemStack.is(Items.GLASS_BOTTLE)){
             if (this.inputEmpty()){
-                this.addBottles(itemStack, PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.WATER));
+                this.addBottles(itemStack, PotionContents.createItemStack(Items.POTION, Potions.WATER));
                 this.playSound(SoundEvents.BOTTLE_FILL);
             }
         }
@@ -303,7 +354,7 @@ public class WitchRobeInventory extends SimpleContainer implements MenuProvider 
         if (canPlaceItem(3, itemStack) && (isAirOrEmpty(this.items.get(3)) || sameItem(itemStack, this.items.get(3)) && this.items.get(3).getCount() < 64)){
             this.items.set(3, itemStack.copy());
             itemStack.shrink(1);
-            this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC);
+            this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value());
             this.setChanged();
         } else if (canPlaceItem(0, itemStack) || canPlaceItem(1, itemStack) || canPlaceItem(2, itemStack)){
             this.addBottles(itemStack, itemStack.copy());
@@ -315,7 +366,7 @@ public class WitchRobeInventory extends SimpleContainer implements MenuProvider 
             if (isAirOrEmpty(this.items.get(i)) && input.getCount() > 0){
                 this.items.set(i, newStack);
                 input.shrink(1);
-                this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC);
+                this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value());
                 this.setChanged();
             }
         }
@@ -329,8 +380,8 @@ public class WitchRobeInventory extends SimpleContainer implements MenuProvider 
                         this.playSound(SoundEvents.ITEM_PICKUP);
                     } else {
                         BlockPos blockPos = this.getLivingEntity().blockPosition();
-                        ItemEntity itemEntity = new ItemEntity(this.getLivingEntity().level, blockPos.getX(), blockPos.getY(), blockPos.getZ(), this.items.get(i));
-                        this.getLivingEntity().level.addFreshEntity(itemEntity);
+                        ItemEntity itemEntity = new ItemEntity(this.getLivingEntity().level(), blockPos.getX(), blockPos.getY(), blockPos.getZ(), this.items.get(i));
+                        this.getLivingEntity().level().addFreshEntity(itemEntity);
                         this.playSound(SoundEvents.ITEM_FRAME_REMOVE_ITEM);
                     }
                     this.items.get(i).shrink(1);
@@ -343,7 +394,7 @@ public class WitchRobeInventory extends SimpleContainer implements MenuProvider 
     public void playSound(SoundEvent soundEvent){
         if (this.getLivingEntity() != null) {
             this.getLivingEntity().playSound(soundEvent);
-            if (!this.getLivingEntity().level.isClientSide) {
+            if (!this.getLivingEntity().level().isClientSide()) {
                 if (this.getLivingEntity() instanceof ServerPlayer serverPlayer) {
                     ModNetwork.sendTo(serverPlayer, new SPlayPlayerSoundPacket(soundEvent, 1.0F, 1.0F));
                 }
@@ -351,29 +402,9 @@ public class WitchRobeInventory extends SimpleContainer implements MenuProvider 
         }
     }
 
-    public void load(CompoundTag p_230337_2_) {
-        this.items = NonNullList.withSize(this.getContainerSize(), ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(p_230337_2_, this.items);
-        this.brewTime = p_230337_2_.getShort("BrewTime");
-        this.fuel = p_230337_2_.getByte("Fuel");
-        this.inventoryNum = p_230337_2_.getInt("InventoryNum");
-        this.increaseSpeed = p_230337_2_.getInt("increaseSpeed");
-        this.rest = p_230337_2_.getDouble("rest");
-    }
-
-    public CompoundTag save(CompoundTag pCompound) {
-        pCompound.putShort("BrewTime", (short) this.brewTime);
-        ContainerHelper.saveAllItems(pCompound, this.items);
-        pCompound.putByte("Fuel", (byte) this.fuel);
-        pCompound.putInt("InventoryNum", this.inventoryNum);
-        pCompound.putInt("increaseSpeed", this.increaseSpeed);
-        pCompound.putDouble("rest", this.rest);
-        return pCompound;
-    }
-
     @Override
     public void setChanged() {
-        ModSaveInventory.getInstance().setDirty();
+        this.markDirty.run();
     }
 
     @Override
@@ -406,16 +437,17 @@ public class WitchRobeInventory extends SimpleContainer implements MenuProvider 
 
     @Override
     public boolean canPlaceItem(int pIndex, ItemStack pStack) {
-        if (pIndex == 3) {
-            return net.minecraftforge.common.brewing.BrewingRecipeRegistry.isValidIngredient(pStack);
-        } else {
-            Item item = pStack.getItem();
-            if (pIndex == 4) {
-                return item == Items.BLAZE_POWDER;
-            } else {
-                return net.minecraftforge.common.brewing.BrewingRecipeRegistry.isValidInput(pStack) && this.getItem(pIndex).isEmpty();
-            }
+        if (pIndex == 4) {
+            return pStack.is(Items.BLAZE_POWDER);
         }
+        if (this.livingEntity == null) {
+            return false;
+        }
+        var recipeAccess = this.livingEntity.level().recipeAccess();
+        if (pIndex == 3) {
+            return recipeAccess.propertySet(RecipePropertySet.BREWING_REAGENTS).test(pStack);
+        }
+        return PotionIngredient.isPotionInput(pStack, recipeAccess) && this.getItem(pIndex).isEmpty();
     }
 
     @Override

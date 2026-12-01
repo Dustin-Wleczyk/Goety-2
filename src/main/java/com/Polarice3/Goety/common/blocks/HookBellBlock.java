@@ -1,8 +1,12 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.redstone.Orientation;
 import com.Polarice3.Goety.client.particles.ShockwaveParticleOption;
 import com.Polarice3.Goety.common.blocks.entities.HookBellBlockEntity;
 import com.Polarice3.Goety.common.blocks.entities.ModBlockEntities;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -17,7 +21,6 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -41,7 +44,7 @@ import javax.annotation.Nullable;
  * Copy of Vanilla's Bell block codes.
  */
 public class HookBellBlock extends BaseEntityBlock {
-    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final EnumProperty<BellAttachType> ATTACHMENT = BlockStateProperties.BELL_ATTACHMENT;
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
     private static final VoxelShape NORTH_SOUTH_FLOOR_SHAPE = Block.box(0.0D, 0.0D, 4.0D, 16.0D, 16.0D, 12.0D);
@@ -58,17 +61,17 @@ public class HookBellBlock extends BaseEntityBlock {
     private static final VoxelShape CEILING_SHAPE = Shapes.or(BELL_SHAPE, Block.box(7.0D, 13.0D, 7.0D, 9.0D, 16.0D, 9.0D));
 
     public HookBellBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .forceSolidOn()
                 .mapColor(MapColor.COLOR_GREEN)
                 .requiresCorrectToolForDrops()
                 .strength(5.0F)
-                .pushReaction(PushReaction.DESTROY)
+                .pushReaction(PushReaction.POPPED)
                 .sound(SoundType.ANVIL));
         this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(ATTACHMENT, BellAttachType.FLOOR).setValue(POWERED, Boolean.valueOf(false)));
     }
 
-    public void neighborChanged(BlockState p_49729_, Level p_49730_, BlockPos p_49731_, Block p_49732_, BlockPos p_49733_, boolean p_49734_) {
+    public void neighborChanged(BlockState p_49729_, Level p_49730_, BlockPos p_49731_, Block p_49732_, @Nullable Orientation orientation, boolean p_49734_) {
         boolean flag = p_49730_.hasNeighborSignal(p_49731_);
         if (flag != p_49729_.getValue(POWERED)) {
             p_49730_.setBlock(p_49731_, p_49729_.setValue(POWERED, Boolean.valueOf(flag)), 3);
@@ -82,8 +85,8 @@ public class HookBellBlock extends BaseEntityBlock {
         this.onHit(p_49708_, p_49709_, p_49710_, player, true);
     }
 
-    public InteractionResult use(BlockState p_49722_, Level p_49723_, BlockPos p_49724_, Player p_49725_, InteractionHand p_49726_, BlockHitResult p_49727_) {
-        return this.onHit(p_49723_, p_49722_, p_49727_, p_49725_, true) ? InteractionResult.sidedSuccess(p_49723_.isClientSide) : InteractionResult.PASS;
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState p_49722_, Level p_49723_, BlockPos p_49724_, Player p_49725_, InteractionHand p_49726_, BlockHitResult p_49727_) {
+        return this.onHit(p_49723_, p_49722_, p_49727_, p_49725_, true) ? (p_49723_.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME) : InteractionResult.PASS;
     }
 
     public boolean onHit(Level p_49702_, BlockState p_49703_, BlockHitResult p_49704_, @Nullable Player p_49705_, boolean p_49706_) {
@@ -128,7 +131,7 @@ public class HookBellBlock extends BaseEntityBlock {
 
     public boolean attemptToRing(@Nullable Entity p_152189_, Level p_152190_, BlockPos p_152191_, @Nullable Direction p_152192_) {
         BlockEntity blockentity = p_152190_.getBlockEntity(p_152191_);
-        if (!p_152190_.isClientSide && blockentity instanceof HookBellBlockEntity) {
+        if (!p_152190_.isClientSide() && blockentity instanceof HookBellBlockEntity) {
             if (p_152192_ == null) {
                 p_152192_ = p_152190_.getBlockState(p_152191_).getValue(FACING);
             }
@@ -203,7 +206,8 @@ public class HookBellBlock extends BaseEntityBlock {
         return null;
     }
 
-    public BlockState updateShape(BlockState p_49744_, Direction p_49745_, BlockState p_49746_, LevelAccessor p_49747_, BlockPos p_49748_, BlockPos p_49749_) {
+    public BlockState updateShape(BlockState p_49744_, LevelReader p_49747_, ScheduledTickAccess scheduledTicks, BlockPos p_49748_,
+            Direction p_49745_, BlockPos p_49749_, BlockState p_49746_, RandomSource shapeRandom) {
         BellAttachType bellattachtype = p_49744_.getValue(ATTACHMENT);
         Direction direction = getConnectedDirection(p_49744_).getOpposite();
         if (direction == p_49745_ && !p_49744_.canSurvive(p_49747_, p_49748_) && bellattachtype != BellAttachType.DOUBLE_WALL) {
@@ -219,7 +223,7 @@ public class HookBellBlock extends BaseEntityBlock {
                 }
             }
 
-            return super.updateShape(p_49744_, p_49745_, p_49746_, p_49747_, p_49748_, p_49749_);
+            return super.updateShape(p_49744_, p_49747_, scheduledTicks, p_49748_, p_49745_, p_49749_, p_49746_, shapeRandom);
         }
     }
 
@@ -240,7 +244,7 @@ public class HookBellBlock extends BaseEntityBlock {
     }
 
     public PushReaction getPistonPushReaction(BlockState p_49765_) {
-        return PushReaction.DESTROY;
+        return PushReaction.POPPED;
     }
 
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> p_49751_) {
@@ -254,10 +258,10 @@ public class HookBellBlock extends BaseEntityBlock {
 
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level p_152194_, BlockState p_152195_, BlockEntityType<T> p_152196_) {
-        return createTickerHelper(p_152196_, ModBlockEntities.HOOK_BELL.get(), p_152194_.isClientSide ? HookBellBlockEntity::clientTick : HookBellBlockEntity::serverTick);
+        return createTickerHelper(p_152196_, ModBlockEntities.HOOK_BELL.get(), p_152194_.isClientSide() ? HookBellBlockEntity::clientTick : HookBellBlockEntity::serverTick);
     }
 
-    public boolean isPathfindable(BlockState p_49717_, BlockGetter p_49718_, BlockPos p_49719_, PathComputationType p_49720_) {
+    public boolean isPathfindable(BlockState p_49717_, PathComputationType p_49720_) {
         return false;
     }
 }

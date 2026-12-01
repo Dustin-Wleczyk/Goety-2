@@ -43,7 +43,7 @@ public class ModAvoidGoal<T extends LivingEntity> extends Goal {
         this.predicateOnAvoidEntity = p_25046_;
         this.pathNav = p_25040_.getNavigation();
         this.setFlags(EnumSet.of(Flag.MOVE));
-        this.avoidEntityTargeting = TargetingConditions.forCombat().range(maxDist).selector(p_25046_.and(p_25042_));
+        this.avoidEntityTargeting = TargetingConditions.forCombat().range(maxDist).selector((target, level) -> p_25046_.test(target) && p_25042_.test(target));
     }
 
     public ModAvoidGoal(PathfinderMob p_25027_, Class<T> p_25028_, float avoidStart, int maxDist, int minDist, double p_25030_, double p_25031_) {
@@ -59,7 +59,7 @@ public class ModAvoidGoal<T extends LivingEntity> extends Goal {
     }
 
     public boolean canUse() {
-        this.toAvoid = this.mob.level.getNearestEntity(this.mob.level.getEntitiesOfClass(this.avoidClass, this.mob.getBoundingBox().inflate((double)this.avoidStart, 3.0D, (double)this.avoidStart), (p_148078_) -> {
+        this.toAvoid = getServerLevel(this.mob).getNearestEntity(this.mob.level().getEntitiesOfClass(this.avoidClass, this.mob.getBoundingBox().inflate((double)this.avoidStart, 3.0D, (double)this.avoidStart), (p_148078_) -> {
             return true;
         }), this.avoidEntityTargeting, this.mob, this.mob.getX(), this.mob.getY(), this.mob.getZ());
         if (this.toAvoid == null) {

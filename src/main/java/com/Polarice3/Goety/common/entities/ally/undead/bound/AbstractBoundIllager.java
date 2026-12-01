@@ -1,5 +1,10 @@
 package com.Polarice3.Goety.common.entities.ally.undead.bound;
 
+import net.minecraft.core.particles.ColorParticleOption;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ally.illager.raider.RaiderServant;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
@@ -26,7 +31,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ArmorItem;
+import com.Polarice3.Goety.utils.ItemHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -47,19 +52,22 @@ public abstract class AbstractBoundIllager extends RaiderServant {
         this.moveControl = new FlyingMoveControl(this, 20, true);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_SPELL_CASTING_ID, (byte)0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_SPELL_CASTING_ID, (byte)0);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_33732_) {
-        super.readAdditionalSaveData(p_33732_);
-        this.spellCastingTickCount = p_33732_.getInt("SpellTicks");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_33732_ = EntitySaveData.read(saveInput);
+        this.spellCastingTickCount = p_33732_.getIntOr("SpellTicks", 0);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_33734_) {
-        super.addAdditionalSaveData(p_33734_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_33734_ = new CompoundTag();
         p_33734_.putInt("SpellTicks", this.spellCastingTickCount);
+        saveOutput.store(p_33734_);
     }
 
     @Override
@@ -88,13 +96,13 @@ public abstract class AbstractBoundIllager extends RaiderServant {
         };
         flyingpathnavigation.setCanOpenDoors(false);
         flyingpathnavigation.setCanFloat(true);
-        flyingpathnavigation.setCanPassDoors(true);
+        flyingpathnavigation.getNodeEvaluator().setCanPassDoors(true);
         return flyingpathnavigation;
     }
 
     @Override
     public void travel(Vec3 pTravelVector) {
-        if (this.isEffectiveAi() || this.isControlledByLocalInstance()) {
+        if (this.isEffectiveAi() || this.isLocalInstanceAuthoritative()) {
             if (this.isInWater()) {
                 this.moveRelative(0.02F, pTravelVector);
                 this.move(MoverType.SELF, this.getDeltaMovement());
@@ -130,9 +138,6 @@ public abstract class AbstractBoundIllager extends RaiderServant {
         return false;
     }
 
-    public MobType getMobType() {
-        return MobType.UNDEAD;
-    }
 
     public boolean isNoGravity() {
         return true;
@@ -151,7 +156,7 @@ public abstract class AbstractBoundIllager extends RaiderServant {
     }
 
     public boolean isCastingSpell() {
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             return this.entityData.get(DATA_SPELL_CASTING_ID) > 0;
         } else {
             return this.spellCastingTickCount > 0;
@@ -164,11 +169,11 @@ public abstract class AbstractBoundIllager extends RaiderServant {
     }
 
     protected BoundSpell getCurrentSpell() {
-        return !this.level.isClientSide ? this.currentSpell : BoundSpell.byId(this.entityData.get(DATA_SPELL_CASTING_ID));
+        return !this.level().isClientSide() ? this.currentSpell : BoundSpell.byId(this.entityData.get(DATA_SPELL_CASTING_ID));
     }
 
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if (this.spellCastingTickCount > 0) {
             --this.spellCastingTickCount;
         }
@@ -177,7 +182,7 @@ public abstract class AbstractBoundIllager extends RaiderServant {
 
     public void tick() {
         super.tick();
-        if (this.level.isClientSide && this.isCastingSpell() && this.getCurrentSpell() != BoundSpell.CLOUDLESS) {
+        if (this.level().isClientSide() && this.isCastingSpell() && this.getCurrentSpell() != BoundSpell.CLOUDLESS) {
             BoundSpell spellcasterillager$illagerspell = this.getCurrentSpell();
             double d0 = spellcasterillager$illagerspell.spellColor[0];
             double d1 = spellcasterillager$illagerspell.spellColor[1];
@@ -185,18 +190,18 @@ public abstract class AbstractBoundIllager extends RaiderServant {
             float f = this.yBodyRot * ((float)Math.PI / 180F) + Mth.cos((float)this.tickCount * 0.6662F) * 0.25F;
             float f1 = Mth.cos(f);
             float f2 = Mth.sin(f);
-            this.level.addParticle(ParticleTypes.ENTITY_EFFECT, this.getX() + (double)f1 * 0.6D, this.getY() + 1.8D, this.getZ() + (double)f2 * 0.6D, d0, d1, d2);
-            this.level.addParticle(ParticleTypes.ENTITY_EFFECT, this.getX() - (double)f1 * 0.6D, this.getY() + 1.8D, this.getZ() - (double)f2 * 0.6D, d0, d1, d2);
+            this.level().addParticle(ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, (float) d0, (float) d1, (float) d2), this.getX() + (double)f1 * 0.6D, this.getY() + 1.8D, this.getZ() + (double)f2 * 0.6D, d0, d1, d2);
+            this.level().addParticle(ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, (float) d0, (float) d1, (float) d2), this.getX() - (double)f1 * 0.6D, this.getY() + 1.8D, this.getZ() - (double)f2 * 0.6D, d0, d1, d2);
         }
         if (this.hasItemInSlot(EquipmentSlot.LEGS)) {
-            if (this.getEquipmentDropChance(EquipmentSlot.LEGS) > 0.0F) {
+            if (this.getDropChances().byEquipment(EquipmentSlot.LEGS) > 0.0F) {
                 this.dropEquipment(EquipmentSlot.LEGS, this.getItemBySlot(EquipmentSlot.LEGS).copyAndClear());
             } else {
                 this.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
             }
         }
         if (this.hasItemInSlot(EquipmentSlot.FEET)) {
-            if (this.getEquipmentDropChance(EquipmentSlot.FEET) > 0.0F) {
+            if (this.getDropChances().byEquipment(EquipmentSlot.FEET) > 0.0F) {
                 this.dropEquipment(EquipmentSlot.FEET, this.getItemBySlot(EquipmentSlot.FEET).copyAndClear());
             } else {
                 this.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
@@ -205,7 +210,7 @@ public abstract class AbstractBoundIllager extends RaiderServant {
     }
 
     @Override
-    public boolean wantsToPickUp(ItemStack p_21546_) {
+    public boolean wantsToPickUp(ServerLevel pickupLevel, ItemStack p_21546_) {
         return false;
     }
 
@@ -232,9 +237,9 @@ public abstract class AbstractBoundIllager extends RaiderServant {
                 if (!pPlayer.getAbilities().instabuild) {
                     itemstack.shrink(1);
                 }
-                this.playSound(SoundEvents.SOUL_ESCAPE, 1.0F, 1.0F);
+                this.playSound(SoundEvents.SOUL_ESCAPE.value(), 1.0F, 1.0F);
                 this.heal(2.0F);
-                if (this.level instanceof ServerLevel serverLevel) {
+                if (this.level() instanceof ServerLevel serverLevel) {
                     for (int i = 0; i < 7; ++i) {
                         double d0 = this.random.nextGaussian() * 0.02D;
                         double d1 = this.random.nextGaussian() * 0.02D;
@@ -242,13 +247,12 @@ public abstract class AbstractBoundIllager extends RaiderServant {
                         serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                     }
                 }
-                pPlayer.swing(pHand);
+                pPlayer.swing(pHand, SwingAnimation.DEFAULT, false);
                 return InteractionResult.SUCCESS;
             }
-            if (itemstack.getItem() instanceof ArmorItem armor) {
-                if (armor.getType() != ArmorItem.Type.LEGGINGS && armor.getType() != ArmorItem.Type.BOOTS) {
-                    return ServantUtil.equipServantArmor(pPlayer, this, itemstack, super.mobInteract(pPlayer, pHand));
-                }
+            EquipmentSlot armorSlot = ItemHelper.armorSlot(itemstack);
+            if (armorSlot == EquipmentSlot.HEAD || armorSlot == EquipmentSlot.CHEST) {
+                return ServantUtil.equipServantArmor(pPlayer, this, itemstack, super.mobInteract(pPlayer, pHand));
             }
         }
         return super.mobInteract(pPlayer, pHand);

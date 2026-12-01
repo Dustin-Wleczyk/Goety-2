@@ -14,10 +14,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.PoiTypeTags;
@@ -39,7 +37,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -57,11 +54,12 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.*;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.common.UsernameCache;
-import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.common.UsernameCache;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 
 import javax.annotation.Nullable;
 import java.util.*;
@@ -86,7 +84,7 @@ public class BlockFinder {
         if (rayTrace.getType() == HitResult.Type.BLOCK) {
             BlockHitResult hitResult = (BlockHitResult) rayTrace;
             if (hitResult.getDirection() == Direction.UP) {
-                BlockState hitBlock = entity.level.getBlockState(hitResult.getBlockPos());
+                BlockState hitBlock = entity.level().getBlockState(hitResult.getBlockPos());
                 if (hitBlock.getBlock() instanceof SlabBlock && hitBlock.getValue(BlockStateProperties.SLAB_TYPE) == SlabType.BOTTOM) {
                     return hitResult.getBlockPos().getY() + 1.0625F - 0.5F;
                 } else {
@@ -99,20 +97,20 @@ public class BlockFinder {
 
     private static HitResult rayTrace(Entity entity) {
         Vec3 startPos = new Vec3(entity.getX(), entity.getY(), entity.getZ());
-        Vec3 endPos = new Vec3(entity.getX(), entity.level.getMinBuildHeight(), entity.getZ());
-        return entity.level.clip(new ClipContext(startPos, endPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
+        Vec3 endPos = new Vec3(entity.getX(), entity.level().getMinY(), entity.getZ());
+        return entity.level().clip(new ClipContext(startPos, endPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
     }
 
     public static boolean canSeeBlock(Vec3 eyePos, Vec3 target, Level level) {
         if (target.distanceTo(eyePos) > 128.0D) {
             return false;
         }
-        return level.clip(new ClipContext(eyePos, target, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null)).getType() == HitResult.Type.MISS;
+        return level.clip(new ClipContext(eyePos, target, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty())).getType() == HitResult.Type.MISS;
     }
 
     public static boolean canSeeBlock(Entity looker, Vec3 vec31) {
         Vec3 vec3 = new Vec3(looker.getX(), looker.getEyeY(), looker.getZ());
-        return canSeeBlock(vec3, vec31, looker.level);
+        return canSeeBlock(vec3, vec31, looker.level());
     }
 
     public static boolean canSeeBlock(Entity looker, BlockPos location) {
@@ -124,7 +122,7 @@ public class BlockFinder {
         if (rayTrace.getType() == HitResult.Type.BLOCK) {
             BlockHitResult hitResult = (BlockHitResult) rayTrace;
             if (hitResult.getDirection() == Direction.UP) {
-                BlockState hitBlock = entity.level.getBlockState(hitResult.getBlockPos());
+                BlockState hitBlock = entity.level().getBlockState(hitResult.getBlockPos());
                 if (hitBlock.getBlock() instanceof SlabBlock && hitBlock.getValue(BlockStateProperties.SLAB_TYPE) == SlabType.BOTTOM) {
                     return entity.getY() - (hitResult.getBlockPos().getY() - 0.5F);
                 } else {
@@ -170,11 +168,11 @@ public class BlockFinder {
     private static HitResult blockRayTrace(Level level, BlockPos blockPos) {
         Vec3 startPos = new Vec3(blockPos.getX(), blockPos.getY(), blockPos.getZ());
         Vec3 endPos = new Vec3(blockPos.getX(), 0, blockPos.getZ());
-        return level.clip(new ClipContext(startPos, endPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
+        return level.clip(new ClipContext(startPos, endPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
     }
 
     public static boolean hasChunksAt(LivingEntity livingEntity){
-        Level world = livingEntity.level;
+        Level world = livingEntity.level();
         BlockPos.MutableBlockPos blockpos$mutable = livingEntity.blockPosition().mutable().move(0, 0, 0);
         return world.hasChunksAt(blockpos$mutable.getX() - 10, blockpos$mutable.getY() - 10, blockpos$mutable.getZ() - 10, blockpos$mutable.getX() + 10, blockpos$mutable.getY() + 10, blockpos$mutable.getZ() + 10);
     }
@@ -204,12 +202,12 @@ public class BlockFinder {
 
         do {
             BlockPos blockpos1 = blockpos.below();
-            FluidState fluidState = livingEntity.level.getFluidState(blockpos);
-            BlockState blockstate = livingEntity.level.getBlockState(blockpos1);
+            FluidState fluidState = livingEntity.level().getFluidState(blockpos);
+            BlockState blockstate = livingEntity.level().getBlockState(blockpos1);
             if (fluidState.is(FluidTags.WATER)) {
-                if (!livingEntity.level.isWaterAt(blockpos)) {
-                    BlockState blockstate1 = livingEntity.level.getBlockState(blockpos);
-                    VoxelShape voxelshape = blockstate1.getCollisionShape(livingEntity.level, blockpos);
+                if (!livingEntity.level().isWaterAt(blockpos)) {
+                    BlockState blockstate1 = livingEntity.level().getBlockState(blockpos);
+                    VoxelShape voxelshape = blockstate1.getCollisionShape(livingEntity.level(), blockpos);
                     if (!voxelshape.isEmpty()) {
                         d0 = voxelshape.max(Direction.Axis.Y);
                     }
@@ -217,10 +215,10 @@ public class BlockFinder {
 
                 flag = true;
                 break;
-            } else if (blockstate.isFaceSturdy(livingEntity.level, blockpos1, Direction.UP)) {
-                if (!livingEntity.level.isEmptyBlock(blockpos)) {
-                    BlockState blockstate1 = livingEntity.level.getBlockState(blockpos);
-                    VoxelShape voxelshape = blockstate1.getCollisionShape(livingEntity.level, blockpos);
+            } else if (blockstate.isFaceSturdy(livingEntity.level(), blockpos1, Direction.UP)) {
+                if (!livingEntity.level().isEmptyBlock(blockpos)) {
+                    BlockState blockstate1 = livingEntity.level().getBlockState(blockpos);
+                    VoxelShape voxelshape = blockstate1.getCollisionShape(livingEntity.level(), blockpos);
                     if (!voxelshape.isEmpty()) {
                         d0 = voxelshape.max(Direction.Axis.Y);
                     }
@@ -245,7 +243,7 @@ public class BlockFinder {
     }
 
     public static BlockPos SummonPosition(Entity entity, BlockPos blockPos){
-        return SummonPosition(entity.level, entity, blockPos.getX(), blockPos.getY(), blockPos.getZ());
+        return SummonPosition(entity.level(), entity, blockPos.getX(), blockPos.getY(), blockPos.getZ());
     }
 
     public static BlockPos SummonPosition(Level level, Entity entity, BlockPos blockPos){
@@ -268,7 +266,7 @@ public class BlockFinder {
     }
 
     public static Vec3 SummonPosition(Entity entity, Vec3 vec3){
-        return SummonPosition(entity.level, entity, vec3);
+        return SummonPosition(entity.level(), entity, vec3);
     }
 
     public static Vec3 SummonPosition(Level level, Entity entity, Vec3 vec3) {
@@ -301,7 +299,7 @@ public class BlockFinder {
     public static double findGroundY(Level level, double x, double y, double z) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z));
         int limit = 8;
-        while (limit-- > 0 && pos.getY() > level.getMinBuildHeight()) {
+        while (limit-- > 0 && pos.getY() > level.getMinY()) {
             BlockState state = level.getBlockState(pos);
             if (!state.getCollisionShape(level, pos).isEmpty()) {
                 return pos.getY() + 1.0D;
@@ -322,12 +320,12 @@ public class BlockFinder {
     public static BlockPos SummonRadius(BlockPos blockPos, Entity entity, Level world, int attempts, int radius){
         for (int i = 0; i < attempts; ++i) {
             BlockPos.MutableBlockPos blockpos$mutable = blockPos.mutable().move(0, 0, 0);
-            blockpos$mutable.setX(blockpos$mutable.getX() + world.random.nextInt(radius) - world.random.nextInt(radius));
+            blockpos$mutable.setX(blockpos$mutable.getX() + world.getRandom().nextInt(radius) - world.getRandom().nextInt(radius));
             blockpos$mutable.setY(blockPos.getY());
-            blockpos$mutable.setZ(blockpos$mutable.getZ() + world.random.nextInt(radius) - world.random.nextInt(radius));
+            blockpos$mutable.setZ(blockpos$mutable.getZ() + world.getRandom().nextInt(radius) - world.getRandom().nextInt(radius));
             if (world.noCollision(entity, entity.getBoundingBox().move(blockpos$mutable))
                     && !world.containsAnyLiquid(entity.getBoundingBox().move(blockpos$mutable))
-            && blockpos$mutable.distToCenterSqr(blockPos.getCenter()) <= Mth.square(radius * 2)) {
+            && blockpos$mutable.distToCenterSqr(Vec3.atCenterOf(blockPos)) <= Mth.square(radius * 2)) {
                 blockPos = SummonPosition(world, entity, blockpos$mutable);
                 break;
             }
@@ -338,14 +336,14 @@ public class BlockFinder {
     public static BlockPos SummonAwayRadius(BlockPos blockPos, LivingEntity livingEntity, Level world, int attempts, int radius){
         BlockPos.MutableBlockPos blockpos$mutable = blockPos.mutable();
         for (int i = 0; i < attempts; ++i) {
-            int xOffset = world.random.nextIntBetweenInclusive(-radius, radius);
-            int zOffset = world.random.nextIntBetweenInclusive(-radius, radius);
+            int xOffset = world.getRandom().nextIntBetweenInclusive(-radius, radius);
+            int zOffset = world.getRandom().nextIntBetweenInclusive(-radius, radius);
             blockpos$mutable.setX(blockpos$mutable.getX() + xOffset);
             blockpos$mutable.setY(blockPos.getY());
             blockpos$mutable.setZ(blockpos$mutable.getZ() + zOffset);
             if (world.noCollision(livingEntity, livingEntity.getBoundingBox().move(blockpos$mutable))
                     && !world.containsAnyLiquid(livingEntity.getBoundingBox().move(blockpos$mutable))
-                    && blockpos$mutable.distToCenterSqr(blockPos.getCenter()) >= Mth.square(radius / 2)) {
+                    && blockpos$mutable.distToCenterSqr(Vec3.atCenterOf(blockPos)) >= Mth.square(radius / 2)) {
                 blockPos = SummonPosition(world, livingEntity, blockpos$mutable);
                 break;
             }
@@ -356,15 +354,15 @@ public class BlockFinder {
     public static BlockPos SummonWaterAwayRadius(BlockPos blockPos, LivingEntity livingEntity, Level world, int attempts, int radius){
         BlockPos.MutableBlockPos blockpos$mutable = blockPos.mutable();
         for (int i = 0; i < attempts; ++i) {
-            int xOffset = world.random.nextIntBetweenInclusive(-radius, radius);
-            int yOffset = world.random.nextIntBetweenInclusive(-radius / 2, radius / 2);
-            int zOffset = world.random.nextIntBetweenInclusive(-radius, radius);
+            int xOffset = world.getRandom().nextIntBetweenInclusive(-radius, radius);
+            int yOffset = world.getRandom().nextIntBetweenInclusive(-radius / 2, radius / 2);
+            int zOffset = world.getRandom().nextIntBetweenInclusive(-radius, radius);
             blockpos$mutable.setX(blockpos$mutable.getX() + xOffset);
             blockpos$mutable.setY(blockpos$mutable.getY() + yOffset);
             blockpos$mutable.setZ(blockpos$mutable.getZ() + zOffset);
             if (world.noCollision(livingEntity, livingEntity.getBoundingBox().move(blockpos$mutable))
                     && canSeeBlock(livingEntity, blockpos$mutable)
-                    && blockpos$mutable.distToCenterSqr(blockPos.getCenter()) >= Mth.square(radius / 2)) {
+                    && blockpos$mutable.distToCenterSqr(Vec3.atCenterOf(blockPos)) >= Mth.square(radius / 2)) {
                 blockPos = blockpos$mutable;
                 break;
             }
@@ -375,12 +373,12 @@ public class BlockFinder {
     public static BlockPos SummonRadiusSight(BlockPos blockPos, LivingEntity looker, LivingEntity summoned, Level world, int radius){
         for (int i = 0; i < 64; ++i) {
             BlockPos.MutableBlockPos blockpos$mutable = blockPos.mutable().move(0, 0, 0);
-            blockpos$mutable.setX(blockpos$mutable.getX() + world.random.nextInt(radius) - world.random.nextInt(radius));
+            blockpos$mutable.setX(blockpos$mutable.getX() + world.getRandom().nextInt(radius) - world.getRandom().nextInt(radius));
             blockpos$mutable.setY(blockPos.getY());
-            blockpos$mutable.setZ(blockpos$mutable.getZ() + world.random.nextInt(radius) - world.random.nextInt(radius));
+            blockpos$mutable.setZ(blockpos$mutable.getZ() + world.getRandom().nextInt(radius) - world.getRandom().nextInt(radius));
             if (world.noCollision(summoned, summoned.getBoundingBox().move(blockpos$mutable))
                     && !world.containsAnyLiquid(summoned.getBoundingBox().move(blockpos$mutable))
-                    && blockpos$mutable.distToCenterSqr(blockPos.getCenter()) <= Mth.square(radius * 2)
+                    && blockpos$mutable.distToCenterSqr(Vec3.atCenterOf(blockPos)) <= Mth.square(radius * 2)
                     && canSeeBlock(looker, blockpos$mutable)) {
                 blockPos = SummonPosition(world, summoned, blockpos$mutable);
                 break;
@@ -392,9 +390,9 @@ public class BlockFinder {
     public static BlockPos SummonFurtherRadius(BlockPos blockPos, LivingEntity livingEntity, Level world){
         BlockPos.MutableBlockPos blockpos$mutable = blockPos.mutable();
         for (int i = 0; i < 64; ++i) {
-            blockpos$mutable.setX((int) (blockpos$mutable.getX() + (world.random.nextDouble() - 0.5D) * 16));
+            blockpos$mutable.setX((int) (blockpos$mutable.getX() + (world.getRandom().nextDouble() - 0.5D) * 16));
             blockpos$mutable.setY(blockPos.getY());
-            blockpos$mutable.setZ((int) (blockpos$mutable.getZ() + (world.random.nextDouble() - 0.5D) * 16));
+            blockpos$mutable.setZ((int) (blockpos$mutable.getZ() + (world.getRandom().nextDouble() - 0.5D) * 16));
             if (world.noCollision(livingEntity, livingEntity.getBoundingBox().move(blockpos$mutable))
                     && !world.containsAnyLiquid(livingEntity.getBoundingBox().move(blockpos$mutable))) {
                 blockPos = SummonPosition(world, livingEntity, blockpos$mutable);
@@ -407,9 +405,9 @@ public class BlockFinder {
     public static BlockPos SummonFlyingRadius(BlockPos blockPos, LivingEntity livingEntity, Level world, int radius){
         for (int i = 0; i < 128; ++i) {
             BlockPos.MutableBlockPos blockpos$mutable = blockPos.mutable().move(0, 0, 0);
-            blockpos$mutable.setX(blockpos$mutable.getX() + world.random.nextInt(radius) - world.random.nextInt(radius));
+            blockpos$mutable.setX(blockpos$mutable.getX() + world.getRandom().nextInt(radius) - world.getRandom().nextInt(radius));
             blockpos$mutable.setY(blockPos.getY());
-            blockpos$mutable.setZ(blockpos$mutable.getZ() + world.random.nextInt(radius) - world.random.nextInt(radius));
+            blockpos$mutable.setZ(blockpos$mutable.getZ() + world.getRandom().nextInt(radius) - world.getRandom().nextInt(radius));
             if (world.noCollision(livingEntity, livingEntity.getBoundingBox().move(blockpos$mutable))
                     && !world.containsAnyLiquid(livingEntity.getBoundingBox().move(blockpos$mutable))
                     && blockpos$mutable.distToCenterSqr(Vec3.atCenterOf(blockPos)) <= Mth.square(radius * 2)) {
@@ -435,9 +433,9 @@ public class BlockFinder {
     public static BlockPos SummonWaterRadius(BlockPos blockPos, LivingEntity livingEntity, Level world, int attempts, int radius){
         BlockPos.MutableBlockPos blockpos$mutable = blockPos.mutable();
         for (int i = 0; i < attempts; ++i) {
-            int xOffset = world.random.nextIntBetweenInclusive(-radius, radius);
-            int yOffset = world.random.nextIntBetweenInclusive(-radius / 2, radius / 2);
-            int zOffset = world.random.nextIntBetweenInclusive(-radius, radius);
+            int xOffset = world.getRandom().nextIntBetweenInclusive(-radius, radius);
+            int yOffset = world.getRandom().nextIntBetweenInclusive(-radius / 2, radius / 2);
+            int zOffset = world.getRandom().nextIntBetweenInclusive(-radius, radius);
             blockpos$mutable.setX(blockpos$mutable.getX() + xOffset);
             blockpos$mutable.setY(blockpos$mutable.getY() + yOffset);
             blockpos$mutable.setZ(blockpos$mutable.getZ() + zOffset);
@@ -468,7 +466,7 @@ public class BlockFinder {
         while (!blockState.isAir()) {
             blockPos = blockPos.above();
             blockState = serverLevel.getBlockState(blockPos);
-            if (blockPos.getY() >= serverLevel.getMaxBuildHeight()) {
+            if (blockPos.getY() >= (serverLevel.getMaxY() + 1)) {
                 break;
             }
         }
@@ -478,12 +476,12 @@ public class BlockFinder {
         while (blockStateDown.isAir()) {
             blockPos = blockPos.below();
             blockStateDown = serverLevel.getBlockState(blockPos.below());
-            if (blockPos.getY() < serverLevel.getMinBuildHeight()) {
+            if (blockPos.getY() < serverLevel.getMinY()) {
                 break;
             }
         }
 
-        return blockPos.getCenter();
+        return Vec3.atCenterOf(blockPos);
     }
 
     public static Vec3 getRandomSpawnBehindDirection(ServerLevel serverLevel, Random random, Vec3 origin, Vec3 direction) {
@@ -503,14 +501,9 @@ public class BlockFinder {
     }
 
     public static boolean findStructure(ServerLevel serverLevel, BlockPos blockPos, ResourceKey<Structure> resourceKey){
-        Structure structure = serverLevel.structureManager().registryAccess().registryOrThrow(Registries.STRUCTURE).get(resourceKey);
-        if (structure != null) {
-            StructureStart structureStart = serverLevel.structureManager().getStructureWithPieceAt(blockPos, structure);
-            if (!structureStart.getPieces().isEmpty()) {
-                return structureStart.getBoundingBox().isInside(blockPos);
-            }
-        }
-        return false;
+        StructureStart start = serverLevel.structureManager().getStructureWithPieceAt(blockPos,
+                structure -> structure.is(resourceKey));
+        return !start.getPieces().isEmpty() && start.getBoundingBox().isInside(blockPos);
     }
 
     public static boolean findStructure(Level level, BlockPos blockPos, TagKey<Structure> structureTagKey){
@@ -637,11 +630,11 @@ public class BlockFinder {
 
     public static void spawnRedstoneParticles(Level pLevel, BlockPos pPos) {
         double d0 = 0.5625D;
-        RandomSource random = pLevel.random;
+        RandomSource random = pLevel.getRandom();
 
         for(Direction direction : Direction.values()) {
             BlockPos blockpos = pPos.relative(direction);
-            if (!pLevel.getBlockState(blockpos).isSolidRender(pLevel, blockpos)) {
+            if (!pLevel.getBlockState(blockpos).isSolidRender()) {
                 Direction.Axis direction$axis = direction.getAxis();
                 double d1 = direction$axis == Direction.Axis.X ? 0.5D + d0 * (double)direction.getStepX() : (double)random.nextFloat();
                 double d2 = direction$axis == Direction.Axis.Y ? 0.5D + d0 * (double)direction.getStepY() : (double)random.nextFloat();
@@ -718,7 +711,7 @@ public class BlockFinder {
 
     public static void copyWalls(Level level, BlockPos blockPos, BlockState newBlock, BlockState oldBlock){
         if (oldBlock.getBlock() instanceof WallBlock && newBlock.getBlock() instanceof WallBlock) {
-            level.setBlockAndUpdate(blockPos, newBlock.setValue(WallBlock.UP, oldBlock.getValue(WallBlock.UP)).setValue(WallBlock.WEST_WALL, oldBlock.getValue(WallBlock.WEST_WALL)).setValue(WallBlock.EAST_WALL, oldBlock.getValue(WallBlock.EAST_WALL)).setValue(WallBlock.NORTH_WALL, oldBlock.getValue(WallBlock.NORTH_WALL)).setValue(WallBlock.SOUTH_WALL, oldBlock.getValue(WallBlock.SOUTH_WALL)));
+            level.setBlockAndUpdate(blockPos, newBlock.setValue(WallBlock.UP, oldBlock.getValue(WallBlock.UP)).setValue(WallBlock.WEST, oldBlock.getValue(WallBlock.WEST)).setValue(WallBlock.EAST, oldBlock.getValue(WallBlock.EAST)).setValue(WallBlock.NORTH, oldBlock.getValue(WallBlock.NORTH)).setValue(WallBlock.SOUTH, oldBlock.getValue(WallBlock.SOUTH)));
         }
     }
 
@@ -853,7 +846,7 @@ public class BlockFinder {
     }
 
     public static boolean hasSunlight(Level level, BlockPos blockPos){
-        return level.canSeeSky(blockPos) && level.isDay();
+        return level.canSeeSky(blockPos) && WorldRules.isDay(level);
     }
 
     public static boolean getNearbyLitCandles(Level pLevel, BlockPos pPos, int range, int totalCount) {
@@ -927,7 +920,7 @@ public class BlockFinder {
 
     //Based from Bosses of Mass Destruction codes: https://github.com/CERBON-MODS/Bosses-of-Mass-Destruction-FORGE/blob/master/Common/src/main/java/com/cerbon/bosses_of_mass_destruction/util/BMDUtils.java#L28
     public static BlockPos findGroundBelow(Level level, BlockPos pos, Function<BlockPos, Boolean> isOpenBlock) {
-        int bottomY = level.getMinBuildHeight();
+        int bottomY = level.getMinY();
         for (int i = pos.getY(); i >= bottomY + 1; i--) {
             BlockPos tempPos = new BlockPos(pos.getX(), i, pos.getZ());
 
@@ -972,6 +965,10 @@ public class BlockFinder {
         }
     }
 
+    public static boolean blocksMotion(BlockState state) {
+        return state.isSolid() && !state.is(Blocks.COBWEB) && !state.is(Blocks.BAMBOO_SAPLING);
+    }
+
     public static boolean isPassableBlock(Level level, BlockPos blockPos){
         return level.getBlockState(blockPos).getCollisionShape(level, blockPos).isEmpty();
     }
@@ -979,8 +976,8 @@ public class BlockFinder {
     public static void voidedEffect(Level pLevel, BlockState pState, Entity pEntity) {
         if (pEntity instanceof LivingEntity livingEntity
                 && !CuriosFinder.hasVoidRobe(livingEntity)
-                && !livingEntity.getType().is(ModTags.EntityTypes.VOID_TOUCHED_IMMUNE)
-                && livingEntity.canBeAffected(new MobEffectInstance(GoetyEffects.VOID_TOUCHED.get()))) {
+                && !livingEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.VOID_TOUCHED_IMMUNE)
+                && livingEntity.canBeAffected(new MobEffectInstance(GoetyEffects.VOID_TOUCHED))) {
             livingEntity.makeStuckInBlock(pState, new Vec3(0.8D, 1.0D, 0.8D));
             voidedEffect(pLevel, livingEntity);
         }
@@ -988,26 +985,26 @@ public class BlockFinder {
 
     public static void voidedEffect(Level pLevel, LivingEntity pEntity) {
         if (!CuriosFinder.hasVoidRobe(pEntity)
-                && !pEntity.getType().is(ModTags.EntityTypes.VOID_TOUCHED_IMMUNE)) {
-            if (pEntity.canBeAffected(new MobEffectInstance(GoetyEffects.VOID_TOUCHED.get()))) {
-                if (!pLevel.isClientSide) {
-                    MobEffectInstance instance = pEntity.getEffect(GoetyEffects.VOID_TOUCHED.get());
+                && !pEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.VOID_TOUCHED_IMMUNE)) {
+            if (pEntity.canBeAffected(new MobEffectInstance(GoetyEffects.VOID_TOUCHED))) {
+                if (!pLevel.isClientSide()) {
+                    MobEffectInstance instance = pEntity.getEffect(GoetyEffects.VOID_TOUCHED);
                     float damage = pEntity.getMaxHealth() * 0.05F;
-                    boolean flag = pEntity.getType().is(Tags.EntityTypes.BOSSES) || pEntity.getType().is(ModTags.EntityTypes.MINI_BOSSES) || pEntity.getMaxHealth() >= 200.0D;
+                    boolean flag = pEntity.getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES) || pEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.MINI_BOSSES) || pEntity.getMaxHealth() >= 200.0D;
                     if (flag) {
                         damage = 1.0F;
                     }
                     if (instance == null) {
-                        if (pEntity.hurt(ModDamageSource.getDamageSource(pLevel, ModDamageSource.VOIDED), damage)) {
-                            pEntity.addEffect(new MobEffectInstance(GoetyEffects.VOID_TOUCHED.get(), MathHelper.secondsToTicks(3), flag ? 0 : 2, false, true));
+                        if (pEntity.hurtOrSimulate(ModDamageSource.getDamageSource(pLevel, ModDamageSource.VOIDED), damage)) {
+                            pEntity.addEffect(new MobEffectInstance(GoetyEffects.VOID_TOUCHED, MathHelper.secondsToTicks(3), flag ? 0 : 2, false, true));
                         }
                     } else {
                         if (pEntity.tickCount % 20 == 0) {
-                            if (pEntity.hurt(ModDamageSource.getDamageSource(pLevel, ModDamageSource.VOIDED), damage)) {
+                            if (pEntity.hurtOrSimulate(ModDamageSource.getDamageSource(pLevel, ModDamageSource.VOIDED), damage)) {
                                 if (!flag) {
-                                    EffectsUtil.increaseEffect(pEntity, GoetyEffects.VOID_TOUCHED.get(), 9, false, true);
+                                    EffectsUtil.increaseEffect(pEntity, GoetyEffects.VOID_TOUCHED, 9, false, true);
                                 } else {
-                                    pEntity.addEffect(new MobEffectInstance(GoetyEffects.VOID_TOUCHED.get(), MathHelper.secondsToTicks(3), 0, false, true));
+                                    pEntity.addEffect(new MobEffectInstance(GoetyEffects.VOID_TOUCHED, MathHelper.secondsToTicks(3), 0, false, true));
                                 }
                             }
                         }
@@ -1022,6 +1019,9 @@ public class BlockFinder {
     }
 
     public static boolean canTeleportTo(LivingEntity entity, double x, double y, double z) {
+        if (entity.level().isClientSide()) {
+            return false;
+        }
         double d3 = y;
         boolean flag = false;
         BlockPos blockpos = BlockPos.containing(x, y, z);
@@ -1029,10 +1029,10 @@ public class BlockFinder {
         if (level.hasChunkAt(blockpos)) {
             boolean flag1 = false;
 
-            while(!flag1 && blockpos.getY() > level.getMinBuildHeight()) {
+            while(!flag1 && blockpos.getY() > level.getMinY()) {
                 BlockPos blockpos1 = blockpos.below();
                 BlockState blockstate = level.getBlockState(blockpos1);
-                if (blockstate.blocksMotion()) {
+                if (blocksMotion(blockstate)) {
                     flag1 = true;
                 } else {
                     --d3;
@@ -1042,7 +1042,7 @@ public class BlockFinder {
 
             if (flag1) {
                 AABB aabb = entity.getBoundingBox().move(x, d3, z);
-                net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(entity, x, d3, z);
+                net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(entity, x, d3, z);
                 if (event.isCanceled()) return false;
                 if (level.noCollision(aabb) && !level.containsAnyLiquid(aabb)) {
                     flag = true;
@@ -1098,7 +1098,8 @@ public class BlockFinder {
         Vec3 lookVec = caster.getViewVector(1.0F);
         Vec3 destVec = srcVec.add(lookVec.x * range, lookVec.y * range, lookVec.z * range);
         AABB axisalignedbb = caster.getBoundingBox().expandTowards(lookVec.scale(range)).inflate(radius, radius, radius);
-        return ProjectileUtil.getEntityHitResult(worldIn, caster, srcVec, destVec, axisalignedbb, entity -> entity instanceof LivingEntity && !entity.isSpectator() && entity.isPickable());
+        return ProjectileUtil.getEntityHitResult(worldIn, caster, srcVec, destVec, axisalignedbb,
+                entity -> entity instanceof LivingEntity && !entity.isSpectator() && entity.isPickable(), 0.3F);
     }
 
     //Based on ChainsawTask by @Shadows-of-Fire: https://github.com/Shadows-of-Fire/Apotheosis/blob/1.20/src/main/java/dev/shadowsoffire/apotheosis/ench/enchantments/masterwork/ChainsawEnchant.java
@@ -1152,68 +1153,32 @@ public class BlockFinder {
             return this.hits.isEmpty();
         }
 
-        public static boolean breakExtraBlock(ServerLevel world, BlockPos pos, ItemStack mainhand, @Nullable UUID source) {
-            BlockState blockstate = world.getBlockState(pos);
+        public static boolean breakExtraBlock(ServerLevel level, BlockPos pos, ItemStack axe, @Nullable UUID source) {
+            BlockState state = level.getBlockState(pos);
+            if (state.isAir() || state.getDestroySpeed(level, pos) < 0.0F || axe.isEmpty()) {
+                return false;
+            }
             FakePlayer player;
-            if (source != null) {
-                player = FakePlayerFactory.get(world, new GameProfile(source, UsernameCache.getLastKnownUsername(source)));
-                Player realPlayer = world.getPlayerByUUID(source);
-                if (realPlayer != null) {
-                    player.setPos(realPlayer.position());
-                }
+            if (source == null) {
+                player = FakePlayerFactory.getMinecraft(level);
             } else {
-                player = FakePlayerFactory.getMinecraft(world);
-            }
-
-            player.getInventory().items.set(player.getInventory().selected, mainhand);
-
-            if (blockstate.getDestroySpeed(world, pos) < 0 || !blockstate.canHarvestBlock(world, pos, player)) {
-                return false;
-            }
-
-            GameType type = player.getAbilities().instabuild ? GameType.CREATIVE : GameType.SURVIVAL;
-            int exp = net.minecraftforge.common.ForgeHooks.onBlockBreakEvent(world, type, player, pos);
-            if (exp == -1) {
-                return false;
-            } else {
-                BlockEntity tileentity = world.getBlockEntity(pos);
-                Block block = blockstate.getBlock();
-                if ((block instanceof CommandBlock || block instanceof StructureBlock || block instanceof JigsawBlock) && !player.canUseGameMasterBlocks()) {
-                    world.sendBlockUpdated(pos, blockstate, blockstate, 3);
-                    return false;
-                } else if (mainhand.onBlockStartBreak(pos, player)) {
-                    return false;
-                } else if (player.blockActionRestricted(world, pos, type)) {
-                    return false;
-                } else {
-                    ItemStack itemstack1 = mainhand.copy();
-                    boolean canHarvest = blockstate.canHarvestBlock(world, pos, player);
-                    mainhand.mineBlock(world, blockstate, pos, player);
-                    if (mainhand.isEmpty() && !itemstack1.isEmpty()) {
-                        net.minecraftforge.event.ForgeEventFactory.onPlayerDestroyItem(player, itemstack1, InteractionHand.MAIN_HAND);
-                    }
-
-                    boolean removed = removeBlock(world, player, pos, canHarvest);
-
-                    if (removed && canHarvest) {
-                        block.playerDestroy(world, player, pos, blockstate, tileentity, itemstack1);
-                    }
-
-                    if (removed && exp > 0) {
-                        blockstate.getBlock().popExperience(world, pos, exp);
-                    }
-                    return true;
+                Player owner = level.getPlayerByUUID(source);
+                String name = owner == null ? UsernameCache.getLastKnownUsername(source) : owner.getScoreboardName();
+                player = FakePlayerFactory.get(level, new GameProfile(source, name == null ? "Goety" : name));
+                if (owner != null) {
+                    player.setPos(owner.position());
                 }
             }
-        }
-
-        public static boolean removeBlock(ServerLevel world, ServerPlayer player, BlockPos pos, boolean canHarvest) {
-            BlockState state = world.getBlockState(pos);
-            boolean removed = state.onDestroyedByPlayer(world, pos, player, canHarvest, world.getFluidState(pos));
-            if (removed) {
-                state.getBlock().destroy(world, pos, state);
+            ItemStack previous = player.getMainHandItem();
+            player.setItemInHand(InteractionHand.MAIN_HAND, axe);
+            try {
+                if (!state.canHarvestBlock(level, pos, player)) {
+                    return false;
+                }
+                return player.gameMode.destroyBlock(pos) && !state.equals(level.getBlockState(pos));
+            } finally {
+                player.setItemInHand(InteractionHand.MAIN_HAND, previous);
             }
-            return removed;
         }
 
     }

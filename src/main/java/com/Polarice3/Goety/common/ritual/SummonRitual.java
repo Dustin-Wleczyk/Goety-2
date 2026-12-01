@@ -3,12 +3,13 @@ package com.Polarice3.Goety.common.ritual;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.common.blocks.entities.DarkAltarBlockEntity;
 import com.Polarice3.Goety.common.crafting.RitualRecipe;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -47,7 +48,7 @@ public class SummonRitual extends Ritual {
                        Player castingPlayer, ItemStack activationItem) {
         super.finish(world, blockPos, tileEntity, castingPlayer, activationItem);
 
-        activationItem.shrink(1);
+        tileEntity.extractItem(1);
 
         ((ServerLevel) world).sendParticles(ParticleTypes.LARGE_SMOKE, blockPos.getX() + 0.5,
                 blockPos.getY() + 0.5, blockPos.getZ() + 0.5, 1, 0, 0, 0, 0);
@@ -70,9 +71,9 @@ public class SummonRitual extends Ritual {
 
                 this.spawnEntity(castingPlayer, living, world);
 
-            } else {
-                entity.absMoveTo(blockPos.getX() + 0.5F, blockPos.getY() + 0.5F, blockPos.getZ() + 0.5F,
-                        world.random.nextInt(360), 0);
+            } else if (entity != null) {
+                entity.snapTo(blockPos.getX() + 0.5F, blockPos.getY() + 0.5F, blockPos.getZ() + 0.5F,
+                        world.getRandom().nextInt(360), 0);
                 this.spawnEntity(castingPlayer, entity, world);
             }
         }
@@ -80,7 +81,7 @@ public class SummonRitual extends Ritual {
 
     public Entity createSummonedEntity(EntityType<?> entityType, Level world, BlockPos goldenBowlPosition, DarkAltarBlockEntity tileEntity,
                                        Player castingPlayer) {
-        return entityType.create(world);
+        return entityType.create(world, EntitySpawnReason.MOB_SUMMONED);
     }
 
     public void initSummoned(LivingEntity living, Level world, BlockPos goldenBowlPosition, DarkAltarBlockEntity tileEntity,

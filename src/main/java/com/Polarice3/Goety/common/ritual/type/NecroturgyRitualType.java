@@ -31,7 +31,7 @@ public class NecroturgyRitualType implements IRitualType {
     public boolean getRequirement(RitualBlockEntity pTileEntity, Player pPlayer, BlockPos pPos, Level pLevel) {
         if (!(pLevel.getSkyDarken() >= 4 && pLevel.dimensionType().hasSkyLight())) {
             if (pPlayer != null) {
-                pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.night"), true);
+                pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.night"));
             }
             return false;
         }

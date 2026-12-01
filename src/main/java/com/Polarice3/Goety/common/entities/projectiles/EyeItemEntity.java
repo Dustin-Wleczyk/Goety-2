@@ -1,13 +1,14 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.commands.arguments.ParticleArgument;
+import com.Polarice3.Goety.utils.LegacySaveData;
+import net.minecraft.world.item.ItemStackTemplate;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -61,10 +62,10 @@ public class EyeItemEntity extends SpellEntity implements ItemSupplier {
       return this.getItem().getHoverName();
    }
 
-   protected void defineSynchedData() {
-      super.defineSynchedData();
-      this.getEntityData().define(DATA_ITEM_STACK, ItemStack.EMPTY);
-      this.getEntityData().define(DATA_PARTICLE, ParticleTypes.PORTAL);
+   protected void defineSynchedData(SynchedEntityData.Builder builder) {
+      super.defineSynchedData(builder);
+      builder.define(DATA_ITEM_STACK, ItemStack.EMPTY);
+      builder.define(DATA_PARTICLE, ParticleTypes.PORTAL);
    }
 
    public ParticleOptions getParticle() {
@@ -131,7 +132,7 @@ public class EyeItemEntity extends SpellEntity implements ItemSupplier {
       double d3 = vec3.horizontalDistance();
       this.setXRot(lerpRotation(this.xRotO, (float)(Mth.atan2(vec3.y, d3) * (double)(180F / (float)Math.PI))));
       this.setYRot(lerpRotation(this.yRotO, (float)(Mth.atan2(vec3.x, vec3.z) * (double)(180F / (float)Math.PI))));
-      if (!this.level.isClientSide) {
+      if (!this.level().isClientSide()) {
          double d4 = this.tx - d0;
          double d5 = this.tz - d2;
          float f = (float)Math.sqrt(d4 * d4 + d5 * d5);
@@ -151,22 +152,22 @@ public class EyeItemEntity extends SpellEntity implements ItemSupplier {
       float f2 = 0.25F;
       if (this.isInWater()) {
          for(int i = 0; i < 4; ++i) {
-            this.level.addParticle(ParticleTypes.BUBBLE, d0 - vec3.x * 0.25D, d1 - vec3.y * 0.25D, d2 - vec3.z * 0.25D, vec3.x, vec3.y, vec3.z);
+            this.level().addParticle(ParticleTypes.BUBBLE, d0 - vec3.x * 0.25D, d1 - vec3.y * 0.25D, d2 - vec3.z * 0.25D, vec3.x, vec3.y, vec3.z);
          }
       } else {
-         this.level.addParticle(this.getParticle(), d0 - vec3.x * 0.25D + this.random.nextDouble() * 0.6D - 0.3D, d1 - vec3.y * 0.25D - 0.5D, d2 - vec3.z * 0.25D + this.random.nextDouble() * 0.6D - 0.3D, vec3.x, vec3.y, vec3.z);
+         this.level().addParticle(this.getParticle(), d0 - vec3.x * 0.25D + this.random.nextDouble() * 0.6D - 0.3D, d1 - vec3.y * 0.25D - 0.5D, d2 - vec3.z * 0.25D + this.random.nextDouble() * 0.6D - 0.3D, vec3.x, vec3.y, vec3.z);
       }
 
-      if (!this.level.isClientSide) {
+      if (!this.level().isClientSide()) {
          this.setPos(d0, d1, d2);
          ++this.life;
-         if (this.life > 80 && !this.level.isClientSide) {
+         if (this.life > 80 && !this.level().isClientSide()) {
             this.playSound(SoundEvents.ENDER_EYE_DEATH, 1.0F, 1.0F);
             this.discard();
             if (this.surviveAfterDeath) {
-               this.level.addFreshEntity(new ItemEntity(this.level, this.getX(), this.getY(), this.getZ(), this.getItem()));
+               this.level().addFreshEntity(new ItemEntity(this.level(), this.getX(), this.getY(), this.getZ(), this.getItem()));
             } else {
-               this.breakParticles((ServerLevel) this.level, this.blockPosition());
+               this.breakParticles((ServerLevel) this.level(), this.blockPosition());
                if (this.getOwner() != null){
                   this.drawParticleBeam(this.getOwner());
                }
@@ -186,8 +187,8 @@ public class EyeItemEntity extends SpellEntity implements ItemSupplier {
       d0 = d0 / d3;
       d1 = d1 / d3;
       d2 = d2 / d3;
-      double d4 = pSource.level.random.nextDouble();
-      if (pSource.level instanceof ServerLevel serverWorld) {
+      double d4 = pSource.level().getRandom().nextDouble();
+      if (pSource.level() instanceof ServerLevel serverWorld) {
          while (d4 < d3) {
             d4 += 1.0D;
             serverWorld.sendParticles(ParticleTypes.ELECTRIC_SPARK, pSource.getX() + d0 * d4, pSource.getY() + d1 * d4 + (double) pSource.getEyeHeight() * 0.5D, pSource.getZ() + d2 * d4, 1, 0.0D, 0.0D, 0.0D, 0.0D);
@@ -201,7 +202,7 @@ public class EyeItemEntity extends SpellEntity implements ItemSupplier {
       double d9 = (double)blockPos.getZ() + 0.5D;
 
       for(int k3 = 0; k3 < 8; ++k3) {
-         serverLevel.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, this.getItem()), d0, d7, d9, 0, serverLevel.random.nextGaussian() * 0.15D, serverLevel.random.nextDouble() * 0.2D, serverLevel.random.nextGaussian() * 0.15D, 0.5F);
+         serverLevel.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, ItemStackTemplate.fromNonEmptyStack(this.getItem())), d0, d7, d9, 0, serverLevel.getRandom().nextGaussian() * 0.15D, serverLevel.getRandom().nextDouble() * 0.2D, serverLevel.getRandom().nextGaussian() * 0.15D, 0.5F);
       }
 
       for(double d12 = 0.0D; d12 < (Math.PI * 2D); d12 += 0.15707963267948966D) {
@@ -210,26 +211,24 @@ public class EyeItemEntity extends SpellEntity implements ItemSupplier {
       }
    }
 
-   public void addAdditionalSaveData(CompoundTag p_36975_) {
-      super.addAdditionalSaveData(p_36975_);
-      p_36975_.putString("Particle", this.getParticle().writeToString());
+   public void addAdditionalSaveData(ValueOutput saveOutput) {
+      super.addAdditionalSaveData(saveOutput);
+       CompoundTag p_36975_ = new CompoundTag();
+      saveOutput.store("Particle", ParticleTypes.CODEC, this.getParticle());
       p_36975_.putBoolean("Survive", this.surviveAfterDeath);
       ItemStack itemstack = this.getItemRaw();
       if (!itemstack.isEmpty()) {
-         p_36975_.put("Item", itemstack.save(new CompoundTag()));
+         saveOutput.store("Item", ItemStack.CODEC, itemstack);
       }
+       saveOutput.store(p_36975_);
    }
 
-   public void readAdditionalSaveData(CompoundTag p_36970_) {
-      super.readAdditionalSaveData(p_36970_);
-      if (p_36970_.contains("Particle", 8)) {
-         try {
-            this.setParticle(ParticleArgument.readParticle(new StringReader(p_36970_.getString("Particle")), BuiltInRegistries.PARTICLE_TYPE.asLookup()));
-         } catch (CommandSyntaxException ignored) {
-         }
-      }
-      this.surviveAfterDeath = p_36970_.getBoolean("Survive");
-      ItemStack itemstack = ItemStack.of(p_36970_.getCompound("Item"));
+   public void readAdditionalSaveData(ValueInput saveInput) {
+      super.readAdditionalSaveData(saveInput);
+       CompoundTag p_36970_ = EntitySaveData.read(saveInput);
+      LegacySaveData.readParticle(saveInput, p_36970_.get("Particle")).ifPresent(this::setParticle);
+      this.surviveAfterDeath = p_36970_.getBooleanOr("Survive", false);
+      ItemStack itemstack = LegacySaveData.readItem(saveInput, "Item");
       this.setItem(itemstack);
    }
 

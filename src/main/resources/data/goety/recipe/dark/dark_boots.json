@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:black_iron_boots",
+  "craftType": "forge",
+  "soulCost": 5,
+  "duration": 30,
+  "ingredients": [
+    "goety:spirit_fabric",
+    "goety:spirit_fabric",
+    "goety:dark_ingot",
+    "goety:dark_ingot"
+  ],
+  "result": {
+    "id": "goety:dark_boots"
+  }
+}

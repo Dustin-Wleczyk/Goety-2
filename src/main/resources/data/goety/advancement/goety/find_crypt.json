@@ -1,0 +1,39 @@
+{
+  "parent": "goety:goety/root",
+  "criteria": {
+    "crypt": {
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "structures": "goety:crypt"
+            }
+          }
+        }
+      },
+      "trigger": "minecraft:location"
+    }
+  },
+  "display": {
+    "announce_to_chat": true,
+    "description": {
+      "translate": "advancements.goety.find_crypt.description"
+    },
+    "frame": "task",
+    "hidden": false,
+    "icon": {
+      "id": "goety:crypt_stone_chiseled"
+    },
+    "show_toast": true,
+    "title": {
+      "translate": "advancements.goety.find_crypt.title"
+    }
+  },
+  "requirements": [
+    [
+      "crypt"
+    ]
+  ]
+}

@@ -1,16 +1,22 @@
 package com.Polarice3.Goety.common.entities.util;
 
+import net.minecraft.core.particles.ColorParticleOption;
+import com.Polarice3.Goety.utils.BrewPotionData;
+import java.util.Optional;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.core.Holder;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import com.Polarice3.Goety.utils.LegacySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.logging.LogUtils;
-import net.minecraft.commands.arguments.ParticleArgument;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
@@ -22,8 +28,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.item.alchemy.Potion;
-import net.minecraft.world.item.alchemy.PotionUtils;
-import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.PushReaction;
 import org.slf4j.Logger;
@@ -34,6 +38,15 @@ import java.util.Map;
 import java.util.UUID;
 
 public class AlliedEffectCloud extends Entity implements TraceableEntity {
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (!this.isInvulnerableToBase(source)) {
+            this.markHurt();
+        }
+        return false;
+    }
+
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int TIME_BETWEEN_APPLICATIONS = 5;
     private static final EntityDataAccessor<Float> DATA_RADIUS = SynchedEntityData.defineId(AlliedEffectCloud.class, EntityDataSerializers.FLOAT);
@@ -45,7 +58,7 @@ public class AlliedEffectCloud extends Entity implements TraceableEntity {
     private static final float DEFAULT_RADIUS = 3.0F;
     public static final float DEFAULT_WIDTH = 6.0F;
     public static final float HEIGHT = 0.5F;
-    private Potion potion = Potions.EMPTY;
+    private Optional<Holder<Potion>> potion = Optional.empty();
     private final List<MobEffectInstance> effects = Lists.newArrayList();
     private final Map<Entity, Integer> victims = Maps.newHashMap();
     private int duration = 600;
@@ -70,19 +83,19 @@ public class AlliedEffectCloud extends Entity implements TraceableEntity {
         this.setPos(p_19708_, p_19709_, p_19710_);
     }
 
-    protected void defineSynchedData() {
-        this.getEntityData().define(DATA_COLOR, 0);
-        this.getEntityData().define(DATA_RADIUS, 3.0F);
-        this.getEntityData().define(DATA_WAITING, false);
-        this.getEntityData().define(DATA_PARTICLE, ParticleTypes.ENTITY_EFFECT);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_COLOR, 0);
+        builder.define(DATA_RADIUS, 3.0F);
+        builder.define(DATA_WAITING, false);
+        builder.define(DATA_PARTICLE, ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, 0xFFFFFFFF));
     }
 
     protected Component getTypeName() {
-        return EntityType.AREA_EFFECT_CLOUD.getDescription();
+        return EntityTypes.AREA_EFFECT_CLOUD.getDescription();
     }
 
     public void setRadius(float p_19713_) {
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide()) {
             this.getEntityData().set(DATA_RADIUS, Mth.clamp(p_19713_, 0.0F, 32.0F));
         }
 
@@ -100,8 +113,12 @@ public class AlliedEffectCloud extends Entity implements TraceableEntity {
         return this.getEntityData().get(DATA_RADIUS);
     }
 
-    public void setPotion(Potion p_19723_) {
-        this.potion = p_19723_;
+    public void setPotion(Holder<Potion> potion) {
+        this.setPotion(Optional.of(potion));
+    }
+
+    private void setPotion(Optional<Holder<Potion>> potion) {
+        this.potion = potion;
         if (!this.fixedColor) {
             this.updateColor();
         }
@@ -109,10 +126,10 @@ public class AlliedEffectCloud extends Entity implements TraceableEntity {
     }
 
     private void updateColor() {
-        if (this.potion == Potions.EMPTY && this.effects.isEmpty()) {
+        if (this.potion.isEmpty() && this.effects.isEmpty()) {
             this.getEntityData().set(DATA_COLOR, 0);
         } else {
-            this.getEntityData().set(DATA_COLOR, PotionUtils.getColor(PotionUtils.getAllEffects(this.potion, this.effects)));
+            this.getEntityData().set(DATA_COLOR, BrewPotionData.effectColor(this.potion, this.effects));
         }
 
     }
@@ -162,7 +179,7 @@ public class AlliedEffectCloud extends Entity implements TraceableEntity {
         super.tick();
         boolean flag = this.isWaiting();
         float f = this.getRadius();
-        if (this.level().isClientSide) {
+        if (this.level().isClientSide()) {
             if (flag && this.random.nextBoolean()) {
                 return;
             }
@@ -235,7 +252,7 @@ public class AlliedEffectCloud extends Entity implements TraceableEntity {
                 });
                 List<MobEffectInstance> list = Lists.newArrayList();
 
-                for(MobEffectInstance mobeffectinstance : this.potion.getEffects()) {
+                for(MobEffectInstance mobeffectinstance : BrewPotionData.baseEffects(this.potion)) {
                     list.add(new MobEffectInstance(mobeffectinstance.getEffect(), mobeffectinstance.mapDuration((p_267926_) -> {
                         return p_267926_ / 4;
                     }), mobeffectinstance.getAmplifier(), mobeffectinstance.isAmbient(), mobeffectinstance.isVisible()));
@@ -257,8 +274,8 @@ public class AlliedEffectCloud extends Entity implements TraceableEntity {
                                         this.victims.put(livingentity, this.tickCount + this.reapplicationDelay);
 
                                         for(MobEffectInstance mobeffectinstance1 : list) {
-                                            if (mobeffectinstance1.getEffect().isInstantenous()) {
-                                                mobeffectinstance1.getEffect().applyInstantenousEffect(this, this.getOwner(), livingentity, mobeffectinstance1.getAmplifier(), 0.5D);
+                                            if (mobeffectinstance1.getEffect().value().isInstantaneous()) {
+                                                BrewPotionData.applyInstant(mobeffectinstance1, this, this.getOwner(), livingentity, 0.5D);
                                             } else {
                                                 livingentity.addEffect(new MobEffectInstance(mobeffectinstance1), this);
                                             }
@@ -341,50 +358,44 @@ public class AlliedEffectCloud extends Entity implements TraceableEntity {
         return this.owner;
     }
 
-    protected void readAdditionalSaveData(CompoundTag p_19727_) {
-        this.tickCount = p_19727_.getInt("Age");
-        this.duration = p_19727_.getInt("Duration");
-        this.waitTime = p_19727_.getInt("WaitTime");
-        this.reapplicationDelay = p_19727_.getInt("ReapplicationDelay");
-        this.durationOnUse = p_19727_.getInt("DurationOnUse");
-        this.radiusOnUse = p_19727_.getFloat("RadiusOnUse");
-        this.radiusPerTick = p_19727_.getFloat("RadiusPerTick");
-        this.setRadius(p_19727_.getFloat("Radius"));
-        if (p_19727_.hasUUID("Owner")) {
-            this.ownerUUID = p_19727_.getUUID("Owner");
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        CompoundTag p_19727_ = EntitySaveData.read(saveInput);
+        this.tickCount = p_19727_.getIntOr("Age", 0);
+        this.duration = p_19727_.getIntOr("Duration", 0);
+        this.waitTime = p_19727_.getIntOr("WaitTime", 0);
+        this.reapplicationDelay = p_19727_.getIntOr("ReapplicationDelay", 0);
+        this.durationOnUse = p_19727_.getIntOr("DurationOnUse", 0);
+        this.radiusOnUse = p_19727_.getFloatOr("RadiusOnUse", 0.0F);
+        this.radiusPerTick = p_19727_.getFloatOr("RadiusPerTick", 0.0F);
+        this.setRadius(p_19727_.getFloatOr("Radius", 0.0F));
+        if (p_19727_.read("Owner", UUIDUtil.CODEC).isPresent()) {
+            this.ownerUUID = p_19727_.read("Owner", UUIDUtil.CODEC).orElseThrow();
         }
 
-        if (p_19727_.contains("Particle", 8)) {
-            try {
-                this.setParticle(ParticleArgument.readParticle(new StringReader(p_19727_.getString("Particle")), BuiltInRegistries.PARTICLE_TYPE.asLookup()));
-            } catch (CommandSyntaxException commandsyntaxexception) {
-                LOGGER.warn("Couldn't load custom particle {}", p_19727_.getString("Particle"), commandsyntaxexception);
-            }
+        if (p_19727_.contains("Particle")) {
+            LegacySaveData.readParticle(saveInput, p_19727_.get("Particle")).ifPresentOrElse(this::setParticle,
+                    () -> LOGGER.warn("Couldn\'t load custom particle {}", p_19727_.get("Particle")));
         }
 
-        if (p_19727_.contains("Color", 99)) {
-            this.setFixedColor(p_19727_.getInt("Color"));
+        if (EntitySaveData.contains(p_19727_, "Color", 99)) {
+            this.setFixedColor(p_19727_.getIntOr("Color", 0));
         }
 
-        if (p_19727_.contains("Potion", 8)) {
-            this.setPotion(PotionUtils.getPotion(p_19727_));
-        }
+        this.setPotion(p_19727_.read("Potion", Potion.CODEC));
 
-        if (p_19727_.contains("Effects", 9)) {
-            ListTag listtag = p_19727_.getList("Effects", 10);
+        if (EntitySaveData.contains(p_19727_, "Effects", 9)) {
+            ListTag listtag = p_19727_.getListOrEmpty("Effects");
             this.effects.clear();
 
-            for(int i = 0; i < listtag.size(); ++i) {
-                MobEffectInstance mobeffectinstance = MobEffectInstance.load(listtag.getCompound(i));
-                if (mobeffectinstance != null) {
-                    this.addEffect(mobeffectinstance);
-                }
+            for (var effect : listtag) {
+                BrewPotionData.decodeEffect(effect).ifPresent(this::addEffect);
             }
         }
 
     }
 
-    protected void addAdditionalSaveData(CompoundTag p_19737_) {
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        CompoundTag p_19737_ = new CompoundTag();
         p_19737_.putInt("Age", this.tickCount);
         p_19737_.putInt("Duration", this.duration);
         p_19737_.putInt("WaitTime", this.waitTime);
@@ -393,29 +404,21 @@ public class AlliedEffectCloud extends Entity implements TraceableEntity {
         p_19737_.putFloat("RadiusOnUse", this.radiusOnUse);
         p_19737_.putFloat("RadiusPerTick", this.radiusPerTick);
         p_19737_.putFloat("Radius", this.getRadius());
-        p_19737_.putString("Particle", this.getParticle().writeToString());
+        saveOutput.store("Particle", ParticleTypes.CODEC, this.getParticle());
         if (this.ownerUUID != null) {
-            p_19737_.putUUID("Owner", this.ownerUUID);
+            p_19737_.store("Owner", UUIDUtil.CODEC, this.ownerUUID);
         }
 
         if (this.fixedColor) {
             p_19737_.putInt("Color", this.getColor());
         }
 
-        if (this.potion != Potions.EMPTY) {
-            p_19737_.putString("Potion", BuiltInRegistries.POTION.getKey(this.potion).toString());
-        }
+        this.potion.ifPresent(potion -> p_19737_.store("Potion", Potion.CODEC, potion));
 
         if (!this.effects.isEmpty()) {
-            ListTag listtag = new ListTag();
-
-            for(MobEffectInstance mobeffectinstance : this.effects) {
-                listtag.add(mobeffectinstance.save(new CompoundTag()));
-            }
-
-            p_19737_.put("Effects", listtag);
+            p_19737_.store("Effects", MobEffectInstance.CODEC.listOf(), this.effects);
         }
-
+        saveOutput.store(p_19737_);
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_19729_) {
@@ -426,12 +429,12 @@ public class AlliedEffectCloud extends Entity implements TraceableEntity {
         super.onSyncedDataUpdated(p_19729_);
     }
 
-    public Potion getPotion() {
+    public Optional<Holder<Potion>> getPotion() {
         return this.potion;
     }
 
     public PushReaction getPistonPushReaction() {
-        return PushReaction.IGNORE;
+        return PushReaction.IGNORE_ENTITY;
     }
 
     public EntityDimensions getDimensions(Pose p_19721_) {

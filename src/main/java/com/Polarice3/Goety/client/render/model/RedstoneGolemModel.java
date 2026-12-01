@@ -1,19 +1,19 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.RedstoneGolemAnimations;
-import com.Polarice3.Goety.common.entities.ally.golem.RedstoneGolem;
-import com.Polarice3.Goety.common.entities.hostile.illagers.HostileRedstoneGolem;
 import com.google.common.collect.ImmutableList;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.AnimationState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.LivingEntity;
 
 import java.util.List;
 
-public class RedstoneGolemModel<T extends LivingEntity> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class RedstoneGolemModel extends EntityModel<RedstoneGolemModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart golem;
 	private final ModelPart head;
 	private final ModelPart body;
@@ -29,7 +29,7 @@ public class RedstoneGolemModel<T extends LivingEntity> extends HierarchicalMode
 	private final List<ModelPart> glowParts;
 
 	public RedstoneGolemModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.golem = root.getChild("golem");
 		this.body = this.golem.getChild("body");
 		this.chest = this.body.getChild("chest");
@@ -92,52 +92,48 @@ public class RedstoneGolemModel<T extends LivingEntity> extends HierarchicalMode
 		return LayerDefinition.create(meshdefinition, 256, 256);
 	}
 
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (entity instanceof RedstoneGolem redstoneGolem) {
-			if (!redstoneGolem.isSummoning() && !redstoneGolem.isDeadOrDying()){
-				this.animateHeadLookTarget(netHeadYaw, headPitch);
-			}
-			this.animate(redstoneGolem.activateAnimationState, RedstoneGolemAnimations.ACTIVATE, ageInTicks);
-			this.animate(redstoneGolem.noveltyAnimationState, RedstoneGolemAnimations.NOVELTY, ageInTicks);
-			if (redstoneGolem.canAnimateMove()) {
-				this.animateWalk(RedstoneGolemAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
-			}
-			this.animate(redstoneGolem.idleAnimationState, RedstoneGolemAnimations.IDLE, ageInTicks);
-			this.animate(redstoneGolem.attackAnimationState, RedstoneGolemAnimations.ATTACK, ageInTicks);
-			this.animate(redstoneGolem.summonAnimationState, RedstoneGolemAnimations.SUMMON, ageInTicks);
-			this.animate(redstoneGolem.sitAnimationState, RedstoneGolemAnimations.SIT, ageInTicks);
-			this.animate(redstoneGolem.toSitAnimationState, RedstoneGolemAnimations.TO_SIT, ageInTicks);
-			this.animate(redstoneGolem.toStandAnimationState, RedstoneGolemAnimations.TO_STAND, ageInTicks);
-			this.animate(redstoneGolem.deathAnimationState, RedstoneGolemAnimations.DEATH, ageInTicks);
-		} else if (entity instanceof HostileRedstoneGolem redstoneGolem){
-			if (!redstoneGolem.isSummoning() && !redstoneGolem.isDeadOrDying()){
-				this.animateHeadLookTarget(netHeadYaw, headPitch);
-			}
-			this.animate(redstoneGolem.idleAnimationState, RedstoneGolemAnimations.IDLE, ageInTicks);
-			this.animate(redstoneGolem.noveltyAnimationState, RedstoneGolemAnimations.NOVELTY, ageInTicks);
-			if (redstoneGolem.canAnimateMove()) {
-				this.animateWalk(RedstoneGolemAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
-			}
-			this.animate(redstoneGolem.idleAnimationState, RedstoneGolemAnimations.IDLE, ageInTicks);
-			this.animate(redstoneGolem.attackAnimationState, RedstoneGolemAnimations.ATTACK, ageInTicks);
-			this.animate(redstoneGolem.summonAnimationState, RedstoneGolemAnimations.SUMMON, ageInTicks);
-			this.animate(redstoneGolem.deathAnimationState, RedstoneGolemAnimations.DEATH, ageInTicks);
+    @Override
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+		if (!state.summoning && !state.dying){
+			this.animateHeadLookTarget(state.yRot, state.xRot);
 		}
-	}
+		if (state.servant) this.keyframes.get(RedstoneGolemAnimations.ACTIVATE).apply(state.activate, state.ageInTicks);
+		if (!state.servant) this.keyframes.get(RedstoneGolemAnimations.IDLE).apply(state.idle, state.ageInTicks);
+		this.keyframes.get(RedstoneGolemAnimations.NOVELTY).apply(state.novelty, state.ageInTicks);
+		if (state.moving) {
+			this.keyframes.get(RedstoneGolemAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.5F, 20.0F);
+		}
+		this.keyframes.get(RedstoneGolemAnimations.IDLE).apply(state.idle, state.ageInTicks);
+		this.keyframes.get(RedstoneGolemAnimations.ATTACK).apply(state.attack, state.ageInTicks);
+		this.keyframes.get(RedstoneGolemAnimations.SUMMON).apply(state.summon, state.ageInTicks);
+		this.keyframes.get(RedstoneGolemAnimations.SIT).apply(state.sit, state.ageInTicks);
+		this.keyframes.get(RedstoneGolemAnimations.TO_SIT).apply(state.toSit, state.ageInTicks);
+		this.keyframes.get(RedstoneGolemAnimations.TO_STAND).apply(state.toStand, state.ageInTicks);
+		this.keyframes.get(RedstoneGolemAnimations.DEATH).apply(state.death, state.ageInTicks);
+    }
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
 		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
 
 	public List<ModelPart> getGlowParts() {
 		return this.glowParts;
 	}
+    public static final class State extends LivingEntityRenderState {
+        public final AnimationState activate = new AnimationState();
+        public final AnimationState novelty = new AnimationState();
+        public final AnimationState idle = new AnimationState();
+        public final AnimationState attack = new AnimationState();
+        public final AnimationState summon = new AnimationState();
+        public final AnimationState sit = new AnimationState();
+        public final AnimationState toSit = new AnimationState();
+        public final AnimationState toStand = new AnimationState();
+        public final AnimationState death = new AnimationState();
+        public boolean summoning, dying, moving, servant, flashes, showSuperGlow, bands;
+        public float glow;
+        public Identifier cracks;
+    }
 }

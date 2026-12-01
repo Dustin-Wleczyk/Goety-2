@@ -1,14 +1,14 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.ally.illager.cultist.CultistServant;
+import com.Polarice3.Goety.utils.ItemHelper;
+import com.Polarice3.Goety.common.entities.hostile.cultists.Cultist;
 import com.Polarice3.Goety.common.entities.ally.illager.cultist.MaverickServant;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Items;
 
-public class MaverickServantModel<T extends MaverickServant> extends CultistServantModel<T> {
+public class MaverickServantModel extends CultistServantModel {
 	private final ModelPart head;
 	private final ModelPart nose;
 	private final ModelPart hat;
@@ -41,25 +41,25 @@ public class MaverickServantModel<T extends MaverickServant> extends CultistServ
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
 		this.nose.setPos(0.0F, -2.0F, 0.0F);
-		float f = 0.01F * (float)(entity.getId() % 10);
-		this.nose.xRot = Mth.sin((float)entity.tickCount * f) * 4.5F * ((float)Math.PI / 180F);
+		float f = 0.01F * (float)(state.entityId % 10);
+		this.nose.xRot = Mth.sin((float)state.tick * f) * 4.5F * ((float)Math.PI / 180F);
 		this.nose.yRot = 0.0F;
-		this.nose.zRot = Mth.cos((float)entity.tickCount * f) * 2.5F * ((float)Math.PI / 180F);
+		this.nose.zRot = Mth.cos((float)state.tick * f) * 2.5F * ((float)Math.PI / 180F);
 
-		CultistServant.CultistServantArmPose cultistArmPose = entity.getArmPose();
-		if (cultistArmPose == CultistServant.CultistServantArmPose.ITEM && entity.getOffhandItem().is(Items.POTION)) {
+		Cultist.CultistArmPose cultistArmPose = state.cultistPose;
+		if (cultistArmPose == Cultist.CultistArmPose.ITEM && state.getUseItemStackForArm(state.mainArm.getOpposite()).is(Items.POTION)) {
 			this.nose.setPos(0.0F, 1.0F, -1.5F);
 			this.nose.xRot = -0.9F;
 		}
-		boolean hasChest = entity.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem;
+		boolean hasChest = ItemHelper.isArmor(state.chestEquipment);
 		this.right_cloth.visible = !hasChest;
 		this.left_cloth.visible = !hasChest;
-		boolean flag2 = hasChest || entity.getItemBySlot(EquipmentSlot.LEGS).getItem() instanceof ArmorItem;
+		boolean flag2 = hasChest || ItemHelper.isArmor(state.legsEquipment);
 		this.robe.visible = !flag2;
-		boolean flag3 = entity.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof ArmorItem;
+		boolean flag3 = ItemHelper.isArmor(state.headEquipment);
 		this.hat.visible = !flag3;
 		this.sickle.visible = false;
 	}

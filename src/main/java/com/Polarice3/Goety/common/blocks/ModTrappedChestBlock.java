@@ -4,7 +4,7 @@ import com.Polarice3.Goety.common.blocks.entities.ModBlockEntities;
 import com.Polarice3.Goety.common.blocks.entities.ModTrappedChestBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.stats.Stat;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.Mth;
@@ -23,7 +23,7 @@ public class ModTrappedChestBlock extends ModChestBlock{
         return new ModTrappedChestBlockEntity(p_153064_, p_153065_);
     }
 
-    protected Stat<ResourceLocation> getOpenChestStat() {
+    protected Stat<Identifier> getOpenChestStat() {
         return Stats.CUSTOM.get(Stats.TRIGGER_TRAPPED_CHEST);
     }
 

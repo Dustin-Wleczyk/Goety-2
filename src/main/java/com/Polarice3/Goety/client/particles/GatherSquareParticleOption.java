@@ -1,20 +1,20 @@
 package com.Polarice3.Goety.client.particles;
 
 import com.Polarice3.Goety.utils.ColorUtil;
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Locale;
 
 public class GatherSquareParticleOption implements ParticleOptions {
-    public static final Codec<GatherSquareParticleOption> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final MapCodec<GatherSquareParticleOption> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.FLOAT.fieldOf("red").forGetter(d -> d.red),
             Codec.FLOAT.fieldOf("green").forGetter(d -> d.green),
             Codec.FLOAT.fieldOf("blue").forGetter(d -> d.blue),
@@ -22,27 +22,14 @@ public class GatherSquareParticleOption implements ParticleOptions {
             Codec.FLOAT.fieldOf("endY").forGetter(d -> d.endY),
             Codec.FLOAT.fieldOf("endZ").forGetter(d -> d.endZ)
     ).apply(instance, GatherSquareParticleOption::new));
-    public static final Deserializer<GatherSquareParticleOption> DESERIALIZER = new Deserializer<GatherSquareParticleOption>() {
-        public GatherSquareParticleOption fromCommand(ParticleType<GatherSquareParticleOption> particleTypeIn, StringReader reader) throws CommandSyntaxException {
-            reader.expect(' ');
-            float red = reader.readFloat();
-            reader.expect(' ');
-            float green = reader.readFloat();
-            reader.expect(' ');
-            float blue = reader.readFloat();
-            reader.expect(' ');
-            float endX = reader.readFloat();
-            reader.expect(' ');
-            float endY = reader.readFloat();
-            reader.expect(' ');
-            float endZ = reader.readFloat();
-            return new GatherSquareParticleOption(red, green, blue, endX, endY, endZ);
-        }
 
-        public GatherSquareParticleOption fromNetwork(ParticleType<GatherSquareParticleOption> particleTypeIn, FriendlyByteBuf buffer) {
-            return new GatherSquareParticleOption(buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat());
-        }
-    };
+
+    static final StreamCodec<RegistryFriendlyByteBuf, GatherSquareParticleOption> STREAM_CODEC =
+            StreamCodec.ofMember(GatherSquareParticleOption::writeToNetwork, GatherSquareParticleOption::readFromNetwork);
+
+    private static GatherSquareParticleOption readFromNetwork(RegistryFriendlyByteBuf buffer) {
+        return new GatherSquareParticleOption(buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat());
+    }
     public final float red;
     public final float green;
     public final float blue;
@@ -77,7 +64,7 @@ public class GatherSquareParticleOption implements ParticleOptions {
         this.endZ = endZ;
     }
 
-    public void writeToNetwork(FriendlyByteBuf buffer) {
+    public void writeToNetwork(RegistryFriendlyByteBuf buffer) {
         buffer.writeFloat(this.red);
         buffer.writeFloat(this.green);
         buffer.writeFloat(this.blue);

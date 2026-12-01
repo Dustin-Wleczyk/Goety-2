@@ -1,39 +1,46 @@
 package com.Polarice3.Goety.common.crafting;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.GsonHelper;
-import net.minecraft.world.Container;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.SuspiciousStewItem;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.FlowerBlock;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class CauldronSusStewRecipe extends CauldronRecipe {
-    public static CauldronSusStewRecipe.Serializer SERIALIZER = new CauldronSusStewRecipe.Serializer();
+    private static final MapCodec<CauldronSusStewRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+            Ingredient.CODEC.listOf(1, Integer.MAX_VALUE).fieldOf("ingredients").forGetter(recipe -> recipe.ingredients),
+            Ingredient.CODEC.fieldOf("take_with").forGetter(CauldronRecipe::getTakeWith),
+            Codec.INT.optionalFieldOf("levelLeft", 3).forGetter(CauldronRecipe::getLevelLeft),
+            Codec.INT.optionalFieldOf("soulCost", 0).forGetter(CauldronRecipe::getSoulCost),
+            Codec.INT.optionalFieldOf("color", 0xC28340).forGetter(CauldronRecipe::getColor)
+    ).apply(instance, CauldronSusStewRecipe::new));
+    public static final RecipeSerializer<CauldronSusStewRecipe> SERIALIZER = new RecipeSerializer<>(
+            CODEC, ByteBufCodecs.fromCodecWithRegistries(CODEC.codec()));
 
-    public CauldronSusStewRecipe(ResourceLocation id, NonNullList<Ingredient> ingredients, Ingredient takeWith, int levelLeft, int soulCost, int color) {
-        super(id, new ItemStack(Items.SUSPICIOUS_STEW), ingredients, takeWith, levelLeft, soulCost, color);
+    private CauldronSusStewRecipe(List<Ingredient> ingredients, Ingredient takeWith, int levelLeft, int soulCost, int color) {
+        super(new ItemStackTemplate(Items.SUSPICIOUS_STEW), ingredients, takeWith, levelLeft, soulCost, color);
     }
 
     private static List<FlowerBlock> flowerCache = null;
 
     public static List<FlowerBlock> getFlowers() {
         if (flowerCache == null) {
-            flowerCache = ForgeRegistries.BLOCKS.getValues().stream()
+            flowerCache = BuiltInRegistries.BLOCK.stream()
                     .filter(b -> b instanceof FlowerBlock)
                     .map(b -> (FlowerBlock) b)
                     .toList();
@@ -54,45 +61,44 @@ public class CauldronSusStewRecipe extends CauldronRecipe {
     }
 
     @Nullable
-    private static FlowerBlock findFlowerIn(Container container) {
-        for (int i = 0; i < container.getContainerSize(); i++) {
-            FlowerBlock flower = findFlower(container.getItem(i));
+    private static FlowerBlock findFlowerIn(CraftingInput input) {
+        for (int i = 0; i < input.size(); i++) {
+            FlowerBlock flower = findFlower(input.getItem(i));
             if (flower != null) return flower;
         }
         return null;
     }
 
-    private static Container withoutFlowers(Container container) {
-        SimpleContainer filtered = new SimpleContainer(container.getContainerSize());
-        int slot = 0;
+    private static CraftingInput withoutFlowers(CraftingInput input) {
+        List<ItemStack> filtered = new ArrayList<>(input.size());
         boolean flowerSkipped = false;
-        for (int i = 0; i < container.getContainerSize(); i++) {
-            ItemStack stack = container.getItem(i);
+        for (int i = 0; i < input.size(); i++) {
+            ItemStack stack = input.getItem(i);
             if (!flowerSkipped && findFlower(stack) != null) {
                 flowerSkipped = true; // consume exactly one flower
                 continue;
             }
-            filtered.setItem(slot++, stack);
+            filtered.add(stack);
         }
-        return filtered;
+        return CraftingInput.of(filtered.size(), 1, filtered);
     }
 
     @Override
-    public boolean matches(Container container, Level level) {
-        return findFlowerIn(container) != null && super.matches(withoutFlowers(container), level);
+    public boolean matches(CraftingInput input, Level level) {
+        return findFlowerIn(input) != null && super.matches(withoutFlowers(input), level);
     }
 
     @Override
-    public boolean couldMatch(Container container, Level level) {
-        return super.couldMatch(withoutFlowers(container), level);
+    public boolean couldMatch(CraftingInput input, Level level) {
+        return super.couldMatch(withoutFlowers(input), level);
     }
 
     @Override
-    public ItemStack assemble(Container container, RegistryAccess access) {
+    public ItemStack assemble(CraftingInput input) {
         ItemStack stew = new ItemStack(Items.SUSPICIOUS_STEW);
-        FlowerBlock flower = findFlowerIn(container);
+        FlowerBlock flower = findFlowerIn(input);
         if (flower != null) {
-            SuspiciousStewItem.saveMobEffect(stew, flower.getSuspiciousEffect(), flower.getEffectDuration());
+            stew.set(DataComponents.SUSPICIOUS_STEW_EFFECTS, flower.getSuspiciousEffects());
         }
         return stew;
     }
@@ -101,66 +107,16 @@ public class CauldronSusStewRecipe extends CauldronRecipe {
     public NonNullList<Ingredient> getIngredients() {
         NonNullList<Ingredient> display = NonNullList.create();
         display.addAll(this.ingredients);
-        ItemStack[] flowerStacks = getFlowers().stream()
-                .map(ItemStack::new)
-                .toArray(ItemStack[]::new);
-        if (flowerStacks.length > 0) {
-            display.add(Ingredient.of(flowerStacks));
+        var flowers = getFlowers();
+        if (!flowers.isEmpty()) {
+            display.add(Ingredient.of(flowers.stream().map(FlowerBlock::asItem)));
         }
         return display;
     }
 
     @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<CauldronSusStewRecipe> getSerializer() {
         return SERIALIZER;
     }
 
-    public static class Serializer implements RecipeSerializer<CauldronSusStewRecipe> {
-        @Override
-        public CauldronSusStewRecipe fromJson(ResourceLocation id, JsonObject json) {
-            NonNullList<Ingredient> ingredients = CauldronRecipe.Serializer.itemsFromJson(GsonHelper.getAsJsonArray(json, "ingredients"));
-            JsonElement el = GsonHelper.isArrayNode(json, "take_with")
-                    ? GsonHelper.getAsJsonArray(json, "take_with")
-                    : GsonHelper.getAsJsonObject(json, "take_with");
-            Ingredient takeWith = Ingredient.fromJson(el);
-            int levelLeft = GsonHelper.getAsInt(json, "levelLeft", 3);
-            int soulCost = GsonHelper.getAsInt(json, "soulCost", 0);
-            int color = GsonHelper.getAsInt(json, "color", 0xC28340);
-            return new CauldronSusStewRecipe(id, ingredients, takeWith, levelLeft, soulCost, color);
-        }
-
-        @Override
-        public CauldronSusStewRecipe fromNetwork(ResourceLocation recipeId, FriendlyByteBuf buffer) {
-            int i = buffer.readVarInt();
-            NonNullList<Ingredient> ingredients1 = NonNullList.withSize(i, Ingredient.EMPTY);
-
-            for(int j = 0; j < ingredients1.size(); ++j) {
-                ingredients1.set(j, Ingredient.fromNetwork(buffer));
-            }
-
-            Ingredient takeWith = Ingredient.fromNetwork(buffer);
-
-            int levelLeft = buffer.readVarInt();
-
-            int soulCost = buffer.readVarInt();
-
-            int color = buffer.readVarInt();
-
-            return new CauldronSusStewRecipe(recipeId, ingredients1, takeWith, levelLeft, soulCost, color);
-        }
-
-        @Override
-        public void toNetwork(FriendlyByteBuf buffer, CauldronSusStewRecipe recipe) {
-            buffer.writeVarInt(recipe.ingredients.size());
-
-            for(Ingredient ingredient : recipe.ingredients) {
-                ingredient.toNetwork(buffer);
-            }
-
-            recipe.takeWith.toNetwork(buffer);
-            buffer.writeVarInt(recipe.levelLeft);
-            buffer.writeVarInt(recipe.soulCost);
-            buffer.writeVarInt(recipe.color);
-        }
-    }
 }

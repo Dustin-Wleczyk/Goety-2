@@ -1,10 +1,12 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.RotatedPillarBlock;
@@ -51,12 +53,13 @@ public class ThinPillarBlock extends RotatedPillarBlock implements SimpleWaterlo
         return super.getStateForPlacement(p_51454_).setValue(WATERLOGGED, Boolean.valueOf(flag));
     }
 
-    public BlockState updateShape(BlockState p_51461_, Direction p_51462_, BlockState p_51463_, LevelAccessor p_51464_, BlockPos p_51465_, BlockPos p_51466_) {
+    public BlockState updateShape(BlockState p_51461_, LevelReader p_51464_, ScheduledTickAccess scheduledTicks, BlockPos p_51465_,
+            Direction p_51462_, BlockPos p_51466_, BlockState p_51463_, RandomSource shapeRandom) {
         if (p_51461_.getValue(WATERLOGGED)) {
-            p_51464_.scheduleTick(p_51465_, Fluids.WATER, Fluids.WATER.getTickDelay(p_51464_));
+            scheduledTicks.scheduleTick(p_51465_, Fluids.WATER, Fluids.WATER.getTickDelay(p_51464_));
         }
 
-        return super.updateShape(p_51461_, p_51462_, p_51463_, p_51464_, p_51465_, p_51466_);
+        return super.updateShape(p_51461_, p_51464_, scheduledTicks, p_51465_, p_51462_, p_51466_, p_51463_, shapeRandom);
     }
 
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> p_51468_) {
@@ -67,7 +70,7 @@ public class ThinPillarBlock extends RotatedPillarBlock implements SimpleWaterlo
         return p_51475_.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(p_51475_);
     }
 
-    public boolean isPathfindable(BlockState p_51456_, BlockGetter p_51457_, BlockPos p_51458_, PathComputationType p_51459_) {
+    public boolean isPathfindable(BlockState p_51456_, PathComputationType p_51459_) {
         return false;
     }
 }

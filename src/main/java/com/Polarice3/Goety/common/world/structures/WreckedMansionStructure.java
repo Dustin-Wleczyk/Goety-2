@@ -1,7 +1,7 @@
 package com.Polarice3.Goety.common.world.structures;
 
+import com.mojang.serialization.MapCodec;
 import com.google.common.collect.Lists;
-import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Optional;
 
 public class WreckedMansionStructure extends Structure {
-    public static final Codec<WreckedMansionStructure> CODEC = simpleCodec(WreckedMansionStructure::new);
+    public static final MapCodec<WreckedMansionStructure> CODEC = simpleCodec(WreckedMansionStructure::new);
 
     public WreckedMansionStructure(Structure.StructureSettings p_230225_) {
         super(p_230225_);
@@ -29,7 +29,7 @@ public class WreckedMansionStructure extends Structure {
 
     public Optional<GenerationStub> findGenerationPoint(Structure.GenerationContext p_230235_) {
         Rotation rotation = Rotation.getRandom(p_230235_.random());
-        BlockPos blockpos = this.getLowestYIn5by5BoxOffset7Blocks(p_230235_, rotation);
+        BlockPos blockpos = this.getLowestYIn5by5Box(p_230235_, p_230235_.chunkPos().getBlockX(7), p_230235_.chunkPos().getBlockZ(7), rotation);
         return blockpos.getY() < 60 ? Optional.empty() : Optional.of(new Structure.GenerationStub(blockpos, (p_230240_) -> {
             this.generatePieces(p_230240_, p_230235_, blockpos, rotation);
         }));
@@ -43,7 +43,7 @@ public class WreckedMansionStructure extends Structure {
 
     public void afterPlace(WorldGenLevel p_230227_, StructureManager p_230228_, ChunkGenerator p_230229_, RandomSource p_230230_, BoundingBox p_230231_, ChunkPos p_230232_, PiecesContainer p_230233_) {
         BlockPos.MutableBlockPos blockpos$mutableblockpos = new BlockPos.MutableBlockPos();
-        int i = p_230227_.getMinBuildHeight();
+        int i = p_230227_.getMinY();
         BoundingBox boundingbox = p_230233_.calculateBoundingBox();
         int j = boundingbox.minY();
 

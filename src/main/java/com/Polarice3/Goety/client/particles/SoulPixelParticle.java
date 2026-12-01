@@ -1,9 +1,8 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.Polarice3.Goety.client.render.ModRenderType;
 import com.Polarice3.Goety.utils.ColorUtil;
-import com.Polarice3.Goety.utils.ParticleUtil;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
@@ -14,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-public class SoulPixelParticle extends Particle {
+public class SoulPixelParticle extends GoetyGeometryParticle {
     private static final float DT = 0.05F;
     private static final float[] FLASH_RGB = {10.0F, 9.82F, 9.43F, 8.75F, 8.02F, 7.08F, 6.09F, 5.26F, 4.39F, 3.67F, 3.24F, 3.01F, 3.0F, 3.0F, 3.0F, 3.0F, 3.0F};
     private static final float[] FLASH_A = {1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.91F, 0.69F, 0.36F, 0.12F, 0.0F};
@@ -47,8 +46,8 @@ public class SoulPixelParticle extends Particle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ModRenderType.PARTICLE_SOUL;
+    public ParticleRenderType getGroup() {
+        return GoetyGeometryParticleGroup.SOUL;
     }
 
     @Override
@@ -89,17 +88,17 @@ public class SoulPixelParticle extends Particle {
         switch (this.mode) {
             case FLASH -> {
                 float v = ColorUtil.sample(FLASH_RGB, p);
-                ParticleUtil.setHdrColor(this, v * this.a, v * this.b, v * this.c);
+                this.setHdrColor(v * this.a, v * this.b, v * this.c);
                 this.alpha = ColorUtil.sample(FLASH_A, p);
             }
             case STREAK -> {
                 float v = ColorUtil.sample(SoulLeaderParticle.SOUL_BLUE_SHADER, p);
-                ParticleUtil.setHdrColor(this, this.hue[0] * v, this.hue[1] * v, this.hue[2] * v);
+                this.setHdrColor(this.hue[0] * v, this.hue[1] * v, this.hue[2] * v);
                 this.alpha = 1.0F;
             }
             default -> {
                 float k = this.b * 100.0F;
-                ParticleUtil.setHdrColor(this, this.hue[0] * k, this.hue[1] * k, this.hue[2] * k);
+                this.setHdrColor(this.hue[0] * k, this.hue[1] * k, this.hue[2] * k);
                 this.alpha = 1.0F - p * p * (3.0F - 2.0F * p);
             }
         }
@@ -107,7 +106,7 @@ public class SoulPixelParticle extends Particle {
 
     @Override
     public void render(VertexConsumer buffer, Camera camera, float partialTicks) {
-        Vec3 cam = camera.getPosition();
+        Vec3 cam = camera.position();
         Vector3f pos = new Vector3f(
                 (float) (Mth.lerp(partialTicks, this.xo, this.x) - cam.x),
                 (float) (Mth.lerp(partialTicks, this.yo, this.y) - cam.y),
@@ -127,7 +126,7 @@ public class SoulPixelParticle extends Particle {
             up = speed < 1.0E-5F ? new Vector3f(0.0F, 1.0F, 0.0F) : vel.div(speed);
             side = up.cross(new Vector3f(pos).negate(), new Vector3f());
             if (side.lengthSquared() < 1.0E-10F) {
-                side.set(camera.getLeftVector());
+                side.set(camera.leftVector());
             }
             side.normalize();
             float uuPerSecond = speed * 2000.0F;
@@ -165,7 +164,7 @@ public class SoulPixelParticle extends Particle {
         }
 
         @Override
-        public Particle createParticle(MCDEffectOption option, ClientLevel level, double x, double y, double z, double xd, double yd, double zd) {
+        public Particle createParticle(MCDEffectOption option, ClientLevel level, double x, double y, double z, double xd, double yd, double zd, RandomSource providerRandom) {
             return new SoulPixelParticle(level, x, y, z, xd, yd, zd, option, this.mode);
         }
     }

@@ -1,12 +1,17 @@
 package com.Polarice3.Goety.common.entities.ally;
 
+import com.Polarice3.Goety.utils.ItemHelper;
+import net.minecraft.core.component.DataComponents;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.ICharger;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ai.ChargeGoal;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
 import com.Polarice3.Goety.config.AttributesConfig;
-import com.Polarice3.Goety.init.ModMobType;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ModDamageSource;
@@ -45,8 +50,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
@@ -69,8 +73,8 @@ public class TwilightGoat extends AnimalSummon implements ICharger {
     public TwilightGoat(EntityType<? extends Owned> type, Level worldIn) {
         super(type, worldIn);
         this.getNavigation().setCanFloat(true);
-        this.setPathfindingMalus(BlockPathTypes.POWDER_SNOW, -1.0F);
-        this.setPathfindingMalus(BlockPathTypes.DANGER_POWDER_SNOW, -1.0F);
+        this.setPathfindingMalus(PathType.POWDER_SNOW, -1.0F);
+        this.setPathfindingMalus(PathType.ON_TOP_OF_POWDER_SNOW, -1.0F);
     }
 
     protected void registerGoals() {
@@ -82,7 +86,7 @@ public class TwilightGoat extends AnimalSummon implements ICharger {
         }, (p_149468_) -> {
             return p_149468_ instanceof TwilightGoat goat && goat.isScreamingGoat() ? SoundEvents.GOAT_SCREAMING_RAM_IMPACT : SoundEvents.GOAT_RAM_IMPACT;
         }, (p_218772_) -> {
-            return p_218772_ instanceof TwilightGoat goat && goat.isScreamingGoat() ? SoundEvents.GOAT_SCREAMING_HORN_BREAK : SoundEvents.GOAT_HORN_BREAK;
+            return SoundEvents.GOAT_HORN_BREAK;
         }));
         this.goalSelector.addGoal(4, new MeleeAttackGoal(this, 1.0D, false));
         this.goalSelector.addGoal(5, new WanderGoal<>(this, 1.0D));
@@ -104,32 +108,31 @@ public class TwilightGoat extends AnimalSummon implements ICharger {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.TwilightGoatDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_IS_SCREAMING_GOAT, false);
-        this.entityData.define(DATA_HAS_LEFT_HORN, true);
-        this.entityData.define(DATA_HAS_RIGHT_HORN, true);
-        this.entityData.define(DATA_CHARGING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_IS_SCREAMING_GOAT, false);
+        builder.define(DATA_HAS_LEFT_HORN, true);
+        builder.define(DATA_HAS_RIGHT_HORN, true);
+        builder.define(DATA_CHARGING, false);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_149385_) {
-        super.addAdditionalSaveData(p_149385_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_149385_ = new CompoundTag();
         p_149385_.putBoolean("IsScreamingGoat", this.isScreamingGoat());
         p_149385_.putBoolean("HasLeftHorn", this.hasLeftHorn());
         p_149385_.putBoolean("HasRightHorn", this.hasRightHorn());
+        saveOutput.store(p_149385_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_149373_) {
-        super.readAdditionalSaveData(p_149373_);
-        this.setScreamingGoat(p_149373_.getBoolean("IsScreamingGoat"));
-        this.entityData.set(DATA_HAS_LEFT_HORN, p_149373_.getBoolean("HasLeftHorn"));
-        this.entityData.set(DATA_HAS_RIGHT_HORN, p_149373_.getBoolean("HasRightHorn"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_149373_ = EntitySaveData.read(saveInput);
+        this.setScreamingGoat(p_149373_.getBooleanOr("IsScreamingGoat", false));
+        this.entityData.set(DATA_HAS_LEFT_HORN, p_149373_.getBooleanOr("HasLeftHorn", false));
+        this.entityData.set(DATA_HAS_RIGHT_HORN, p_149373_.getBooleanOr("HasRightHorn", false));
     }
 
-    @Override
-    public MobType getMobType() {
-        return ModMobType.NATURAL;
-    }
 
     public boolean hasLeftHorn() {
         return this.entityData.get(DATA_HAS_LEFT_HORN);
@@ -214,7 +217,7 @@ public class TwilightGoat extends AnimalSummon implements ICharger {
         return this.isScreamingGoat() ? SoundEvents.GOAT_SCREAMING_EAT : SoundEvents.GOAT_EAT;
     }
 
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_149365_, DifficultyInstance p_149366_, MobSpawnType p_149367_, @Nullable SpawnGroupData p_149368_, @Nullable CompoundTag p_149369_) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_149365_, DifficultyInstance p_149366_, EntitySpawnReason p_149367_, @Nullable SpawnGroupData p_149368_) {
         RandomSource randomsource = p_149365_.getRandom();
         this.setScreamingGoat(randomsource.nextDouble() < 0.02D);
         this.ageBoundaryReached();
@@ -223,15 +226,15 @@ public class TwilightGoat extends AnimalSummon implements ICharger {
             this.entityData.set(entitydataaccessor, false);
         }
 
-        return super.finalizeSpawn(p_149365_, p_149366_, p_149367_, p_149368_, p_149369_);
+        return super.finalizeSpawn(p_149365_, p_149366_, p_149367_, p_149368_);
     }
 
-    public float getScale() {
-        return this.isUpgraded() ? 1.25F : super.getScale();
+    protected float sanitizeScale(float scale) {
+        return this.isUpgraded() ? 1.25F : super.sanitizeScale(scale);
     }
 
-    public EntityDimensions getDimensions(Pose p_149361_) {
-        return p_149361_ == Pose.LONG_JUMPING ? LONG_JUMPING_DIMENSIONS.scale(this.getScale()) : super.getDimensions(p_149361_);
+    protected EntityDimensions getDefaultDimensions(Pose p_149361_) {
+        return p_149361_ == Pose.LONG_JUMPING ? LONG_JUMPING_DIMENSIONS : super.getDefaultDimensions(p_149361_);
     }
 
     public void handleEntityEvent(byte p_149356_) {
@@ -314,15 +317,10 @@ public class TwilightGoat extends AnimalSummon implements ICharger {
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
         ItemStack itemstack = pPlayer.getItemInHand(pHand);
         if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
-            if (itemstack.isEdible() && itemstack.getFoodProperties(this) != null && this.getHealth() < this.getMaxHealth()) {
+            if (itemstack.has(DataComponents.FOOD) && this.getHealth() < this.getMaxHealth()) {
                 this.heal(2.0F);
-                if (!pPlayer.getAbilities().instabuild) {
-                    itemstack.shrink(1);
-                }
-
-                this.gameEvent(GameEvent.EAT, this);
-                this.eat(this.level, itemstack);
-                if (this.level instanceof ServerLevel serverLevel) {
+                ItemHelper.feedMob(this, pPlayer, itemstack);
+                if (this.level() instanceof ServerLevel serverLevel) {
                     for (int i = 0; i < 7; ++i) {
                         double d0 = this.random.nextGaussian() * 0.02D;
                         double d1 = this.random.nextGaussian() * 0.02D;
@@ -330,13 +328,13 @@ public class TwilightGoat extends AnimalSummon implements ICharger {
                         serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                     }
                 }
-                pPlayer.swing(pHand);
-                return InteractionResult.sidedSuccess(this.level().isClientSide);
+                pPlayer.swing(pHand, SwingAnimation.DEFAULT, false);
+                return (this.level().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
             } else if (itemstack.is(Items.BUCKET) && !this.isBaby() && !this.limitedLifespan && this.limitedLifeTicks <= 0) {
                 pPlayer.playSound(this.getMilkingSound(), 1.0F, 1.0F);
                 ItemStack itemstack1 = ItemUtils.createFilledResult(itemstack, pPlayer, Items.MILK_BUCKET.getDefaultInstance());
                 pPlayer.setItemInHand(pHand, itemstack1);
-                return InteractionResult.sidedSuccess(this.level().isClientSide);
+                return (this.level().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
             }
         }
 
@@ -348,8 +346,8 @@ public class TwilightGoat extends AnimalSummon implements ICharger {
         private final ToDoubleFunction<PathfinderMob> getKnockbackForce;
         private final Function<PathfinderMob, SoundEvent> getImpactSound;
         private final Function<PathfinderMob, SoundEvent> getHornBreakSound;
-        private static final TargetingConditions RAM_TARGET_CONDITIONS = TargetingConditions.forCombat().selector((p_289449_) -> {
-            return p_289449_.level.getWorldBorder().isWithinBounds(p_289449_.getBoundingBox());
+        private static final TargetingConditions RAM_TARGET_CONDITIONS = TargetingConditions.forCombat().selector((p_289449_, level) -> {
+            return p_289449_.level().getWorldBorder().isWithinBounds(p_289449_.getBoundingBox());
         });
         private static final UniformInt TIME_BETWEEN_RAMS = UniformInt.of(100, 300);
 
@@ -372,7 +370,7 @@ public class TwilightGoat extends AnimalSummon implements ICharger {
 
         public void start() {
             this.windup = MathHelper.secondsToTicks(1) + this.charger.getRandom().nextInt(MathHelper.secondsToTicks(1));
-            this.charger.level.broadcastEntityEvent(this.charger, (byte)58);
+            this.charger.level().broadcastEntityEvent(this.charger, (byte)58);
             BlockPos blockpos = this.charger.blockPosition();
             if (this.chargePos != null) {
                 this.ramDirection = (new Vec3((double) blockpos.getX() - this.chargePos.x(), 0.0D, (double) blockpos.getZ() - this.chargePos.z())).normalize();
@@ -394,27 +392,27 @@ public class TwilightGoat extends AnimalSummon implements ICharger {
                 }
             }
             if (this.windup <= 0) {
-                List<LivingEntity> list = this.charger.level.getNearbyEntities(LivingEntity.class, RAM_TARGET_CONDITIONS, this.charger, this.charger.getBoundingBox());
+                List<LivingEntity> list = getServerLevel(this.charger).getNearbyEntities(LivingEntity.class, RAM_TARGET_CONDITIONS, this.charger, this.charger.getBoundingBox());
                 list.removeIf(livingEntity -> MobUtil.areAllies(this.charger, livingEntity));
                 if (!list.isEmpty()) {
                     LivingEntity livingentity = list.get(0);
                     DamageSource damageSource = this.charger instanceof IOwned owned && owned.getTrueOwner() != null ? ModDamageSource.summonAttack(this.charger, owned.getTrueOwner()) : this.charger.damageSources().mobAttack(this.charger);
                     livingentity.hurt(damageSource, (float)this.charger.getAttributeValue(Attributes.ATTACK_DAMAGE));
-                    int i = this.charger.hasEffect(MobEffects.MOVEMENT_SPEED) ? this.charger.getEffect(MobEffects.MOVEMENT_SPEED).getAmplifier() + 1 : 0;
-                    int j = this.charger.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) ? this.charger.getEffect(MobEffects.MOVEMENT_SLOWDOWN).getAmplifier() + 1 : 0;
+                    int i = this.charger.hasEffect(MobEffects.SPEED) ? this.charger.getEffect(MobEffects.SPEED).getAmplifier() + 1 : 0;
+                    int j = this.charger.hasEffect(MobEffects.SLOWNESS) ? this.charger.getEffect(MobEffects.SLOWNESS).getAmplifier() + 1 : 0;
                     float f = 0.25F * (float)(i - j);
                     float f1 = Mth.clamp(this.charger.getSpeed() * 1.65F, 0.2F, 3.0F) + f;
-                    float f2 = livingentity.isDamageSourceBlocked(damageSource) ? 0.5F : 1.0F;
+                    float f2 = MobUtil.wouldBlock(livingentity, damageSource) ? 0.5F : 1.0F;
                     if (this.ramDirection != null) {
-                        livingentity.knockback((double) (f2 * f1) * this.getKnockbackForce.applyAsDouble(this.charger), this.ramDirection.x(), this.ramDirection.z());
+                        livingentity.knockback((double) (f2 * f1) * this.getKnockbackForce.applyAsDouble(this.charger), this.ramDirection.x(), this.ramDirection.z(), livingentity.damageSources().generic(), 0.0F);
                     }
                     this.stop();
-                    this.charger.level.playSound((Player)null, this.charger, this.getImpactSound.apply(this.charger), SoundSource.NEUTRAL, 1.0F, 1.0F);
+                    this.charger.level().playSound((Player)null, this.charger, this.getImpactSound.apply(this.charger), SoundSource.NEUTRAL, 1.0F, 1.0F);
                 } else if (this.hasRammedHornBreakingBlock()) {
-                    this.charger.level.playSound((Player)null, this.charger, this.getImpactSound.apply(this.charger), SoundSource.NEUTRAL, 1.0F, 1.0F);
+                    this.charger.level().playSound((Player)null, this.charger, this.getImpactSound.apply(this.charger), SoundSource.NEUTRAL, 1.0F, 1.0F);
                     boolean flag = this.charger instanceof TwilightGoat goat && goat.dropHorn();
                     if (flag) {
-                        this.charger.level.playSound((Player)null, this.charger, this.getHornBreakSound.apply(this.charger), SoundSource.NEUTRAL, 1.0F, 1.0F);
+                        this.charger.level().playSound((Player)null, this.charger, this.getHornBreakSound.apply(this.charger), SoundSource.NEUTRAL, 1.0F, 1.0F);
                     }
 
                     this.stop();
@@ -434,12 +432,12 @@ public class TwilightGoat extends AnimalSummon implements ICharger {
         private boolean hasRammedHornBreakingBlock() {
             Vec3 vec3 = this.charger.getDeltaMovement().multiply(1.0D, 0.0D, 1.0D).normalize();
             BlockPos blockpos = BlockPos.containing(this.charger.position().add(vec3));
-            return this.charger.level.getBlockState(blockpos).is(BlockTags.SNAPS_GOAT_HORN) || this.charger.level.getBlockState(blockpos.above()).is(BlockTags.SNAPS_GOAT_HORN);
+            return this.charger.level().getBlockState(blockpos).is(BlockTags.SNAPS_GOAT_HORN) || this.charger.level().getBlockState(blockpos.above()).is(BlockTags.SNAPS_GOAT_HORN);
         }
 
         @Override
         public void stop() {
-            this.charger.level.broadcastEntityEvent(this.charger, (byte)59);
+            this.charger.level().broadcastEntityEvent(this.charger, (byte)59);
             this.charger.getNavigation().stop();
             this.windup = 0;
             this.chargeTarget = null;

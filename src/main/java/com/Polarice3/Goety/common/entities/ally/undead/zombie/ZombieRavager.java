@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.ally.undead.zombie;
 
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ally.Summoned;
 import com.Polarice3.Goety.common.entities.ally.illager.raider.ModRavager;
@@ -62,25 +66,28 @@ public class ZombieRavager extends ModRavager {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.RavagerDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_CONVERTING_ID, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_CONVERTING_ID, false);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_34397_) {
-        super.addAdditionalSaveData(p_34397_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_34397_ = new CompoundTag();
 
         p_34397_.putInt("ConversionTime", this.isConverting() ? this.villagerConversionTime : -1);
         if (this.conversionStarter != null) {
-            p_34397_.putUUID("ConversionPlayer", this.conversionStarter);
+            p_34397_.store("ConversionPlayer", UUIDUtil.CODEC, this.conversionStarter);
         }
+        saveOutput.store(p_34397_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_34387_) {
-        super.readAdditionalSaveData(p_34387_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_34387_ = EntitySaveData.read(saveInput);
 
-        if (p_34387_.contains("ConversionTime", 99) && p_34387_.getInt("ConversionTime") > -1) {
-            this.startConverting(p_34387_.hasUUID("ConversionPlayer") ? p_34387_.getUUID("ConversionPlayer") : null, p_34387_.getInt("ConversionTime"));
+        if (EntitySaveData.contains(p_34387_, "ConversionTime", 99) && p_34387_.getIntOr("ConversionTime", 0) > -1) {
+            this.startConverting(p_34387_.read("ConversionPlayer", UUIDUtil.CODEC).isPresent() ? p_34387_.read("ConversionPlayer", UUIDUtil.CODEC).orElseThrow() : null, p_34387_.getIntOr("ConversionTime", 0));
         }
 
     }
@@ -95,10 +102,6 @@ public class ZombieRavager extends ModRavager {
         return 0.28D;
     }
 
-    @Override
-    public MobType getMobType() {
-        return MobType.UNDEAD;
-    }
 
     protected boolean isSunSensitive() {
         return this.getArmor().isEmpty();
@@ -138,7 +141,7 @@ public class ZombieRavager extends ModRavager {
 
     @Override
     public void convertNewEquipment(Entity entity){
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (entity instanceof Ravager ravager) {
                 this.equipSaddle(false);
                 this.setHealth(ravager.getHealth());
@@ -154,11 +157,11 @@ public class ZombieRavager extends ModRavager {
     }
 
     public void tick() {
-        if (!this.level.isClientSide && this.isAlive() && this.isConverting()) {
+        if (!this.level().isClientSide() && this.isAlive() && this.isConverting()) {
             int i = this.getConversionProgress();
             this.villagerConversionTime -= i;
-            if (this.villagerConversionTime <= 0 && net.minecraftforge.event.ForgeEventFactory.canLivingConvert(this, EntityType.VILLAGER, (timer) -> this.villagerConversionTime = timer)) {
-                this.finishConversion((ServerLevel)this.level);
+            if (this.villagerConversionTime <= 0 && net.neoforged.neoforge.event.EventHooks.canLivingConvert(this, EntityTypes.VILLAGER, (timer) -> this.villagerConversionTime = timer)) {
+                this.finishConversion((ServerLevel)this.level());
             }
         }
 
@@ -173,7 +176,7 @@ public class ZombieRavager extends ModRavager {
                     itemstack.shrink(1);
                 }
 
-                if (!this.level.isClientSide) {
+                if (!this.level().isClientSide()) {
                     this.startConverting(p_34394_.getUUID(), this.random.nextInt(2401) + 3600);
                 }
 
@@ -195,14 +198,14 @@ public class ZombieRavager extends ModRavager {
         this.villagerConversionTime = p_34385_;
         this.getEntityData().set(DATA_CONVERTING_ID, true);
         this.removeEffect(MobEffects.WEAKNESS);
-        this.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, p_34385_, Math.min(this.level.getDifficulty().getId() - 1, 0)));
-        this.level.broadcastEntityEvent(this, (byte)16);
+        this.addEffect(new MobEffectInstance(MobEffects.STRENGTH, p_34385_, Math.min(this.level().getDifficulty().getId() - 1, 0)));
+        this.level().broadcastEntityEvent(this, (byte)16);
     }
 
     public void handleEntityEvent(byte p_34372_) {
         if (p_34372_ == 16) {
             if (!this.isSilent()) {
-                this.level.playLocalSound(this.getX(), this.getEyeY(), this.getZ(), SoundEvents.ZOMBIE_VILLAGER_CURE, this.getSoundSource(), 1.0F + this.random.nextFloat(), this.random.nextFloat() * 0.7F + 0.3F, false);
+                this.level().playLocalSound(this.getX(), this.getEyeY(), this.getZ(), SoundEvents.ZOMBIE_VILLAGER_CURE, this.getSoundSource(), 1.0F + this.random.nextFloat(), this.random.nextFloat() * 0.7F + 0.3F, false);
             }
 
         } else {
@@ -211,7 +214,7 @@ public class ZombieRavager extends ModRavager {
     }
 
     private void finishConversion(ServerLevel p_34399_) {
-        ModRavager modRavager = this.convertTo(ModEntityType.MOD_RAVAGER.get(), false);
+        ModRavager modRavager = MobUtil.convertMob(this, ModEntityType.MOD_RAVAGER.get(), false);
         if (modRavager != null) {
             if (this.conversionStarter != null) {
                 Player player = p_34399_.getPlayerByUUID(this.conversionStarter);
@@ -219,7 +222,7 @@ public class ZombieRavager extends ModRavager {
                     modRavager.setTrueOwner(player);
                 }
             }
-            modRavager.finalizeSpawn(p_34399_, p_34399_.getCurrentDifficultyAt(modRavager.blockPosition()), MobSpawnType.CONVERSION, (SpawnGroupData) null, (CompoundTag) null);
+            modRavager.finalizeSpawn(p_34399_, p_34399_.getCurrentDifficultyAt(modRavager.blockPosition()), EntitySpawnReason.CONVERSION, (SpawnGroupData) null);
 
             if (this.hasSaddle()) {
                 modRavager.equipSaddle(false);
@@ -227,11 +230,11 @@ public class ZombieRavager extends ModRavager {
             modRavager.setHealth(this.getHealth());
             modRavager.updateArmor();
 
-            modRavager.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 200, 0));
+            modRavager.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 200, 0));
             if (!this.isSilent()) {
                 p_34399_.levelEvent((Player) null, 1027, this.blockPosition(), 0);
             }
-            net.minecraftforge.event.ForgeEventFactory.onLivingConvert(this, modRavager);
+            net.neoforged.neoforge.event.EventHooks.onLivingConvert(this, modRavager);
         }
     }
 
@@ -244,7 +247,7 @@ public class ZombieRavager extends ModRavager {
             for(int k = (int)this.getX() - 4; k < (int)this.getX() + 4 && j < 14; ++k) {
                 for(int l = (int)this.getY() - 4; l < (int)this.getY() + 4 && j < 14; ++l) {
                     for(int i1 = (int)this.getZ() - 4; i1 < (int)this.getZ() + 4 && j < 14; ++i1) {
-                        BlockState blockstate = this.level.getBlockState(blockpos$mutableblockpos.set(k, l, i1));
+                        BlockState blockstate = this.level().getBlockState(blockpos$mutableblockpos.set(k, l, i1));
                         if (blockstate.is(Blocks.IRON_BARS) || blockstate.getBlock() instanceof BedBlock) {
                             if (this.random.nextFloat() < 0.3F) {
                                 ++i;

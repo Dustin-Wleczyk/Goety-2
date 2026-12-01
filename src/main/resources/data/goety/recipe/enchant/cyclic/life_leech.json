@@ -1,0 +1,25 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:enchant",
+  "activation_item": "minecraft:book",
+  "craftType": "magic",
+  "soulCost": 10,
+  "duration": 10,
+  "enchantment": "cyclic:life_leech",
+  "xpLevelCost": 5,
+  "ingredients": [
+    "goety:ectoplasm",
+    "goety:savage_tooth",
+    "#c:gems/lapis",
+    "minecraft:beetroot_soup"
+  ],
+  "result": {
+    "id": "minecraft:enchanted_book"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "cyclic"
+    }
+  ]
+}

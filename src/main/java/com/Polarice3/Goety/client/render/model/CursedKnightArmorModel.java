@@ -1,15 +1,14 @@
 package com.Polarice3.Goety.client.render.model;
 
 
-import com.google.common.collect.ImmutableList;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.LayerDefinitions;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 
-public class CursedKnightArmorModel extends HumanoidModel<LivingEntity> {
+public class CursedKnightArmorModel extends HumanoidModel<HumanoidRenderState> {
 	public final ModelPart head;
 	public final ModelPart body;
 	public final ModelPart right_arm;
@@ -77,21 +76,8 @@ public class CursedKnightArmorModel extends HumanoidModel<LivingEntity> {
 
 		PartDefinition cube_r2 = left_arm.addOrReplaceChild("cube_r2", CubeListBuilder.create().texOffs(29, 15).addBox(-2.5F, -2.5F, -3.0F, 6.0F, 4.0F, 6.0F, new CubeDeformation(0.5F)), PartPose.offsetAndRotation(2.0F, -1.5F, 0.0F, 0.0F, 0.0F, 0.48F));
 
+		head.addOrReplaceChild("hat", CubeListBuilder.create(), PartPose.ZERO);
 		return LayerDefinition.create(meshdefinition, 128, 64);
 	}
 
-	@Override
-	public void setupAnim(LivingEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
-	}
-
-	@Override
-	protected Iterable<ModelPart> headParts() {
-		return ImmutableList.of(this.head);
-	}
-
-	@Override
-	protected Iterable<ModelPart> bodyParts() {
-		return ImmutableList.of(this.body, this.rightArm, this.leftArm, this.rightLeg, this.leftLeg);
-	}
 }

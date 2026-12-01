@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "srs",
+    "ses",
+    "fff"
+  ],
+  "key": {
+    "e": "goety:biting_focus",
+    "f": "goety:magic_emerald",
+    "s": "goety:savage_tooth",
+    "r": "goety:soul_ruby"
+  },
+  "result": {
+    "id": "goety:shredding_focus",
+    "count": 1
+  }
+}

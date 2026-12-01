@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sss",
+    "sts",
+    "sss"
+  ],
+  "key": {
+    "s": "#c:sandstone/blocks",
+    "t": "#goety:totems"
+  },
+  "result": {
+    "id": "goety:siltstone",
+    "count": 8
+  }
+}

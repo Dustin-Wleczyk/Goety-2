@@ -1,19 +1,15 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.hostile.illagers.Tormentor;
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Iterables;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.monster.AbstractIllager;
-import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.entity.monster.illager.AbstractIllager;
 
-public class TormentorModel<T extends Tormentor> extends HumanoidModel<T> {
+public class TormentorModel extends HumanoidModel<TormentorModel.State> {
 	public final ModelPart clothes;
 	private final ModelPart RightWing;
 	private final ModelPart LeftWing;
@@ -53,13 +49,9 @@ public class TormentorModel<T extends Tormentor> extends HumanoidModel<T> {
 	}
 
 	@Override
-	protected Iterable<ModelPart> bodyParts() {
-		return Iterables.concat(super.bodyParts(), ImmutableList.of(this.RightWing, this.LeftWing, this.clothes));
-	}
-
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		float ageInTicks = state.ageInTicks;
 		this.rightArm.y = 2.0F;
 		this.leftArm.y = 2.0F;
 		this.rightLeg.xRot += ((float)Math.PI / 5F);
@@ -74,18 +66,18 @@ public class TormentorModel<T extends Tormentor> extends HumanoidModel<T> {
 		this.RightWing.xRot = 0.47123894F;
 		this.RightWing.zRot = 0.47123894F;
 
-		if (entity.isCharging()) {
-			if (entity.getMainHandItem().isEmpty()) {
+		if (state.charging) {
+			if (state.getMainHandItemStack().isEmpty()) {
 				this.rightArm.xRot = ((float)Math.PI * 1.5F);
 				this.leftArm.xRot = ((float)Math.PI * 1.5F);
-			} else if (entity.getMainArm() == HumanoidArm.RIGHT) {
+			} else if (state.mainArm == HumanoidArm.RIGHT) {
 				this.rightArm.xRot = 3.7699115F;
 			} else {
 				this.leftArm.xRot = 3.7699115F;
 			}
 		}
 
-		AbstractIllager.IllagerArmPose abstractillagerentity$armpose = entity.getArmPose();
+		AbstractIllager.IllagerArmPose abstractillagerentity$armpose = state.armPose;
 		if (abstractillagerentity$armpose == AbstractIllager.IllagerArmPose.CELEBRATING) {
 			this.rightArm.z = 0.0F;
 			this.rightArm.x = -5.0F;
@@ -99,8 +91,12 @@ public class TormentorModel<T extends Tormentor> extends HumanoidModel<T> {
 			this.leftArm.yRot = 0.0F;
 		}
 
-		boolean flag2 = entity.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem
-				|| entity.getItemBySlot(EquipmentSlot.LEGS).getItem() instanceof ArmorItem;
-		this.clothes.visible = !flag2;
+		this.clothes.visible = !state.armored;
+	}
+
+	public static class State extends HumanoidRenderState {
+		public AbstractIllager.IllagerArmPose armPose;
+		public boolean charging;
+		public boolean armored;
 	}
 }

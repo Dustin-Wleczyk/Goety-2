@@ -4,6 +4,7 @@ import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.blocks.ModBlocks;
 import com.Polarice3.Goety.common.items.ModItems;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -22,7 +23,7 @@ import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.fluids.FluidType;
+import net.neoforged.neoforge.fluids.FluidType;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
@@ -76,7 +77,8 @@ public abstract class EndMudFluid extends FlowingFluid {
         return Optional.of(SoundEvents.BUCKET_FILL);
     }
 
-    protected boolean canConvertToSource(Level p_256295_) {
+    @Override
+    protected boolean canConvertToSource(ServerLevel level) {
         return false;
     }
 
@@ -88,9 +90,9 @@ public abstract class EndMudFluid extends FlowingFluid {
 
     public void animateTick(Level p_230567_, BlockPos p_230568_, FluidState p_230569_, RandomSource p_230570_) {
         BlockPos blockpos = p_230568_.above();
-        if (p_230569_.isSource() && p_230567_.getBlockState(blockpos).isAir() && !p_230567_.getBlockState(blockpos).isSolidRender(p_230567_, blockpos)) {
+        if (p_230569_.isSource() && p_230567_.getBlockState(blockpos).isAir() && !p_230567_.getBlockState(blockpos).isSolidRender()) {
             if (p_230570_.nextInt(10) == 0) {
-                Vec3 vec3 = blockpos.getCenter();
+                Vec3 vec3 = Vec3.atCenterOf(blockpos);
                 double d0 = vec3.x() + (p_230570_.nextDouble() * p_230570_.nextInt(-1, 1));
                 double d1 = vec3.y() + (p_230570_.nextDouble() / 2.0D);
                 double d2 = vec3.z() + (p_230570_.nextDouble() * p_230570_.nextInt(-1, 1));

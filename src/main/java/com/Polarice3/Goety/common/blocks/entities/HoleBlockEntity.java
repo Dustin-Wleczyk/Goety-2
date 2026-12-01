@@ -45,12 +45,12 @@ public class HoleBlockEntity extends SaveBlockEntity{
         if (this.level == null){
             return;
         }
-        if (this.level.isClientSide){
+        if (this.level.isClientSide()){
             for (int a = 0; a < 2; ++a) {
                 this.sparkle();
             }
         }
-        if (!this.level.isClientSide) {
+        if (!this.level.isClientSide()) {
             if (this.life == 0 && this.count > 1 && this.direction != null) {
                 int j = this.radius >> 1;
                 switch (this.direction.getAxis()) {
@@ -104,7 +104,7 @@ public class HoleBlockEntity extends SaveBlockEntity{
         BlockState blockState = this.level.getBlockState(blockPos);
         return !blockState.isAir()
                 && !(blockState.getBlock() instanceof HoleBlock)
-                && blockState.isSolidRender(this.level, blockPos);
+                && blockState.isSolidRender();
     }
 
     private void sparkle() {
@@ -114,12 +114,12 @@ public class HoleBlockEntity extends SaveBlockEntity{
         for (Direction direction : Direction.values()) {
             BlockPos blockPos = this.getBlockPos().relative(direction);
             BlockState blockState = this.level.getBlockState(this.getBlockPos().relative(direction));
-            if (blockState.getBlock() != ModBlocks.HOLE.get() && !blockState.isSolidRender(this.level, blockPos)) {
+            if (blockState.getBlock() != ModBlocks.HOLE.get() && !blockState.isSolidRender()) {
                 for (Direction direction1 : Direction.values()) {
                     BlockPos blockPos1 = this.getBlockPos().relative(direction1);
                     if (direction.getAxis() != direction1.getAxis()
-                            && (this.level.getBlockState(blockPos1).isSolidRender(this.level, blockPos1)
-                            || this.level.getBlockState(blockPos.relative(direction1)).isSolidRender(this.level, blockPos.relative(direction1)))) {
+                            && (this.level.getBlockState(blockPos1).isSolidRender()
+                            || this.level.getBlockState(blockPos.relative(direction1)).isSolidRender())) {
                         float x = 0.5F * direction.getStepX();
                         float y = 0.5F * direction.getStepY();
                         float z = 0.5F * direction.getStepZ();
@@ -133,25 +133,25 @@ public class HoleBlockEntity extends SaveBlockEntity{
                             z = 0.5F * direction1.getStepZ();
                         }
                         if (x == 0.0F) {
-                            x = this.level.random.nextFloat();
+                            x = this.level.getRandom().nextFloat();
                         } else {
                             x += 0.5F;
                         }
                         if (y == 0.0F) {
-                            y = this.level.random.nextFloat();
+                            y = this.level.getRandom().nextFloat();
                         } else {
                             y += 0.5F;
                         }
                         if (z == 0.0F) {
-                            z = this.level.random.nextFloat();
+                            z = this.level.getRandom().nextFloat();
                         } else {
                             z += 0.5F;
                         }
-                        if (this.level.random.nextInt(6) == 0){
+                        if (this.level.getRandom().nextInt(6) == 0){
                             float[] color = MathHelper.rgbFloat(0x355b9e);
-                            this.level.addParticle(new SparkleParticleOption(0.6F + this.level.random.nextFloat() * 0.2F,
+                            this.level.addParticle(new SparkleParticleOption(0.6F + this.level.getRandom().nextFloat() * 0.2F,
                                             color[0], color[1], color[2],
-                                    6 + this.level.random.nextInt(4)),
+                                    6 + this.level.getRandom().nextInt(4)),
                                     this.getBlockPos().getX() + x,
                                     this.getBlockPos().getY() + y,
                                     this.getBlockPos().getZ() + z, 0.0D, 0.0D, 0.0D);
@@ -166,25 +166,21 @@ public class HoleBlockEntity extends SaveBlockEntity{
     public void readNetwork(CompoundTag compoundTag) {
         super.readNetwork(compoundTag);
         if (compoundTag.contains("Life")) {
-            this.life = compoundTag.getInt("Life");
+            this.life = compoundTag.getIntOr("Life", 0);
         }
         if (compoundTag.contains("Lifespan")) {
-            this.lifespan = compoundTag.getInt("Lifespan");
+            this.lifespan = compoundTag.getIntOr("Lifespan", 0);
         }
         if (compoundTag.contains("Count")) {
-            this.count = compoundTag.getInt("Count");
+            this.count = compoundTag.getIntOr("Count", 0);
         }
         if (compoundTag.contains("Radius")) {
-            this.radius = compoundTag.getInt("Radius");
+            this.radius = compoundTag.getIntOr("Radius", 0);
         }
-        if (compoundTag.contains("Direction")){
-            int ordinal = compoundTag.getInt("Direction");
-            if (ordinal > 0 && ordinal < Direction.values().length + 1){
-                this.direction = Direction.values()[compoundTag.getInt("Direction")];
-            } else {
-                this.direction = null;
-            }
-        }
+        compoundTag.getInt("Direction").ifPresent(ordinal -> {
+            Direction[] directions = Direction.values();
+            this.direction = ordinal >= 0 && ordinal < directions.length ? directions[ordinal] : null;
+        });
     }
 
     @Override

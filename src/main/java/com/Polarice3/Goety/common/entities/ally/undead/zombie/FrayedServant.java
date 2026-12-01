@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.ally.undead.zombie;
 
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ally.Summoned;
@@ -22,7 +23,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 
-public class FrayedServant extends ZombieServant{
+public class FrayedServant extends ZombieServant implements MagicDamageModifier {
     public FrayedServant(EntityType<? extends Summoned> type, Level worldIn) {
         super(type, worldIn);
     }
@@ -62,35 +63,33 @@ public class FrayedServant extends ZombieServant{
     @Override
     public void tick() {
         super.tick();
-        if (this.level instanceof ServerLevel serverLevel){
-            if (this.tickCount % 5 == 0 && this.level.getRandom().nextBoolean()) {
+        if (this.level() instanceof ServerLevel serverLevel){
+            if (this.tickCount % 5 == 0 && this.level().getRandom().nextBoolean()) {
                 ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, ModParticleTypes.BIG_ELECTRIC.get(), this);
             }
         }
     }
 
-    public boolean doHurtTarget(Entity pEntity) {
-        boolean flag = super.doHurtTarget(pEntity);
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity pEntity) {
+        boolean flag = super.doHurtTarget(attackLevel, pEntity);
         if (flag && pEntity instanceof LivingEntity livingEntity) {
-            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SPASMS.get(), MathHelper.secondsToTicks(5)), this);
+            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SPASMS, MathHelper.secondsToTicks(5)), this);
         }
 
         return flag;
     }
 
-    protected float getDamageAfterMagicAbsorb(DamageSource p_34149_, float p_34150_) {
-        p_34150_ = super.getDamageAfterMagicAbsorb(p_34149_, p_34150_);
-
-        if (ModDamageSource.shockAttacks(p_34149_) || p_34149_.is(DamageTypeTags.IS_LIGHTNING)) {
-            p_34150_ *= 0.5F;
+    public float adjustMagicDamage(DamageSource source, float damage, boolean applyEffects) {
+        if (ModDamageSource.shockAttacks(source) || source.is(DamageTypeTags.IS_LIGHTNING)) {
+            damage *= 0.5F;
         }
 
-        return p_34150_;
+        return damage;
     }
 
     @Override
     public boolean canBeAffected(MobEffectInstance pPotioneffect) {
         return super.canBeAffected(pPotioneffect)
-                && pPotioneffect.getEffect() != GoetyEffects.SPASMS.get();
+                && pPotioneffect.getEffect() != GoetyEffects.SPASMS;
     }
 }

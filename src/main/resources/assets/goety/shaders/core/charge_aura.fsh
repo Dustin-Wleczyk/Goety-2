@@ -1,14 +1,16 @@
-#version 150
+#version 330
+#extension GL_ARB_separate_shader_objects : require
+
+#include <minecraft:dynamictransforms.glsl>
 
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
-uniform vec4 ColorModulator;
 
-in vec4 vertexColor;
-in vec2 texCoord0;
-in vec2 baseUV;
+layout(location = 0) in vec4 vertexColor;
+layout(location = 1) in vec2 texCoord0;
+layout(location = 2) in vec2 baseUV;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 const float TEXTURE_SIZE = 64.0;
 const float STREAK_STRETCH = 0.25;

@@ -6,7 +6,7 @@ import com.Polarice3.Goety.common.entities.ally.undead.zombie.ZombieVillagerServ
 import com.Polarice3.Goety.common.entities.neutral.AbstractZombieVindicator;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import snownee.jade.api.EntityAccessor;
 import snownee.jade.api.IEntityComponentProvider;
 import snownee.jade.api.IServerDataProvider;
@@ -21,12 +21,10 @@ public enum ZConvertServantProvider implements IEntityComponentProvider, IServer
     }
 
     public void appendTooltip(ITooltip tooltip, EntityAccessor accessor, IPluginConfig config) {
-        if (accessor.getServerData().contains("ConversionTime", 3)) {
-            int time = accessor.getServerData().getInt("ConversionTime");
-            if (time > 0) {
-                tooltip.add(Component.translatable("jade.zombieConversion.time", new Object[]{IThemeHelper.get().seconds(time)}));
-            }
-
+        int time = accessor.getServerData().getIntOr("ConversionTime", 0);
+        if (time > 0) {
+            tooltip.add(Component.translatable("jade.zombieConversion.time",
+                    IThemeHelper.get().seconds(time, accessor.getLevel().tickRateManager().tickrate())));
         }
     }
 
@@ -45,7 +43,7 @@ public enum ZConvertServantProvider implements IEntityComponentProvider, IServer
 
     }
 
-    public ResourceLocation getUid() {
+    public Identifier getUid() {
         return Goety.location("zombie_villager");
     }
 }

@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.hostile.cultists;
 
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
+import net.minecraft.resources.Identifier;
+import com.Polarice3.Goety.utils.BrewPotionData;
+import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -21,28 +25,28 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableWitchTargetGoa
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.item.alchemy.Potion;
-import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
-import net.minecraftforge.common.ForgeMod;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.UUID;
 
-public class Iconoclast extends Cultist implements RangedAttackMob {
-    private static final UUID SPEED_MODIFIER_DRINKING_UUID = UUID.fromString("5CD17E52-A79A-43D3-A529-90FDE04B181E");
-    private static final AttributeModifier SPEED_MODIFIER_DRINKING = new AttributeModifier(SPEED_MODIFIER_DRINKING_UUID, "Drinking speed penalty", -0.25D, AttributeModifier.Operation.ADDITION);
+public class Iconoclast extends Cultist implements RangedAttackMob , MagicDamageModifier {
+    private static final Identifier SPEED_MODIFIER_DRINKING_ID = Identifier.withDefaultNamespace("drinking");
+    private static final AttributeModifier SPEED_MODIFIER_DRINKING = new AttributeModifier(SPEED_MODIFIER_DRINKING_ID, -0.25D, AttributeModifier.Operation.ADD_VALUE);
     private static final EntityDataAccessor<Boolean> DATA_USING_ITEM = SynchedEntityData.defineId(Iconoclast.class, EntityDataSerializers.BOOLEAN);
     private int usingTime;
 
@@ -62,9 +66,9 @@ public class Iconoclast extends Cultist implements RangedAttackMob {
                 .add(Attributes.MOVEMENT_SPEED, 0.25D);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.getEntityData().define(DATA_USING_ITEM, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_USING_ITEM, false);
     }
 
     public void setUsingItem(boolean p_34164_) {
@@ -77,8 +81,8 @@ public class Iconoclast extends Cultist implements RangedAttackMob {
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_37856_, DifficultyInstance p_37857_, MobSpawnType p_37858_, @Nullable SpawnGroupData p_37859_, @Nullable CompoundTag p_37860_) {
-        SpawnGroupData spawnGroupData = super.finalizeSpawn(p_37856_, p_37857_, p_37858_, p_37859_, p_37860_);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_37856_, DifficultyInstance p_37857_, EntitySpawnReason p_37858_, @Nullable SpawnGroupData p_37859_) {
+        SpawnGroupData spawnGroupData = super.finalizeSpawn(p_37856_, p_37857_, p_37858_, p_37859_);
         this.populateDefaultEquipmentSlots(p_37856_.getRandom(), p_37857_);
         return spawnGroupData;
     }
@@ -99,14 +103,14 @@ public class Iconoclast extends Cultist implements RangedAttackMob {
     }
 
     public void aiStep() {
-        if (!this.level.isClientSide && this.isAlive()) {
+        if (!this.level().isClientSide() && this.isAlive()) {
             this.setAggressive(this.getTarget() != null);
             AttributeInstance attributeinstance = this.getAttribute(Attributes.MOVEMENT_SPEED);
             if (this.isDrinkingPotion()) {
                 int i = this.usingTime;
                 if (i % 4 == 0) {
                     if (!this.isSilent()) {
-                        this.level.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.GENERIC_DRINK, this.getSoundSource(), 0.5F, this.level.random.nextFloat() * 0.1F + 0.9F);
+                        this.level().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.GENERIC_DRINK, this.getSoundSource(), 0.5F, this.level().getRandom().nextFloat() * 0.1F + 0.9F);
                     }
                 }
                 if (this.usingTime-- <= 0) {
@@ -114,7 +118,7 @@ public class Iconoclast extends Cultist implements RangedAttackMob {
                     ItemStack itemstack = this.getOffhandItem();
                     this.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
                     if (itemstack.is(Items.POTION)) {
-                        List<MobEffectInstance> list = PotionUtils.getMobEffects(itemstack);
+                        List<MobEffectInstance> list = BrewPotionData.effects(itemstack);
                         if (!list.isEmpty()) {
                             for(MobEffectInstance mobeffectinstance : list) {
                                 this.addEffect(new MobEffectInstance(mobeffectinstance));
@@ -127,20 +131,20 @@ public class Iconoclast extends Cultist implements RangedAttackMob {
                     }
                 }
             } else {
-                Potion potion = null;
-                if (this.random.nextFloat() < 0.15F && this.isEyeInFluidType(ForgeMod.WATER_TYPE.get()) && !this.hasEffect(MobEffects.WATER_BREATHING)) {
+                Holder<Potion> potion = null;
+                if (this.random.nextFloat() < 0.15F && this.isEyeInFluidType(NeoForgeMod.WATER_TYPE.value()) && !this.hasEffect(MobEffects.WATER_BREATHING)) {
                     potion = Potions.WATER_BREATHING;
                 } else if (this.random.nextFloat() < 0.15F && (this.isOnFire() || this.getLastDamageSource() != null && this.getLastDamageSource().is(DamageTypeTags.IS_FIRE)) && !this.hasEffect(MobEffects.FIRE_RESISTANCE)) {
                     potion = Potions.FIRE_RESISTANCE;
                 } else if (this.random.nextFloat() < 0.05F && this.getHealth() < this.getMaxHealth() && ((this.getTarget() == null) || (this.getTarget() != null && this.getTarget().distanceTo(this) >= 11.0D))) {
                     potion = Potions.HEALING;
-                } else if (this.random.nextFloat() < 0.5F && this.getTarget() != null && !this.hasEffect(MobEffects.MOVEMENT_SPEED) && this.getTarget().distanceTo(this) >= 11.0D) {
+                } else if (this.random.nextFloat() < 0.5F && this.getTarget() != null && !this.hasEffect(MobEffects.SPEED) && this.getTarget().distanceTo(this) >= 11.0D) {
                     potion = Potions.SWIFTNESS;
                 }
 
                 if (potion != null) {
-                    this.setItemSlot(EquipmentSlot.OFFHAND, PotionUtils.setPotion(new ItemStack(Items.POTION), potion));
-                    this.usingTime = this.getOffhandItem().getUseDuration();
+                    this.setItemSlot(EquipmentSlot.OFFHAND, PotionContents.createItemStack(Items.POTION, potion));
+                    this.usingTime = this.getOffhandItem().getUseDuration(this);
                     this.setUsingItem(true);
 
                     if (attributeinstance != null) {
@@ -154,13 +158,12 @@ public class Iconoclast extends Cultist implements RangedAttackMob {
         super.aiStep();
     }
 
-    protected float getDamageAfterMagicAbsorb(DamageSource damageSource, float damage) {
-        damage = super.getDamageAfterMagicAbsorb(damageSource, damage);
-        if (damageSource.getEntity() == this) {
+    public float adjustMagicDamage(DamageSource source, float damage, boolean applyEffects) {
+        if (source.getEntity() == this) {
             damage = 0.0F;
         }
 
-        if (damageSource.is(DamageTypeTags.WITCH_RESISTANT_TO)) {
+        if (source.is(DamageTypeTags.WITCH_RESISTANT_TO)) {
             damage *= 0.15F;
         }
 
@@ -172,7 +175,7 @@ public class Iconoclast extends Cultist implements RangedAttackMob {
         ItemStack itemstack = this.getProjectile(this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, item -> item instanceof BowItem)));
         AbstractArrow abstractarrow = this.getArrow(target, itemstack, distance);
         if (this.getMainHandItem().getItem() instanceof BowItem bowItem) {
-            abstractarrow = bowItem.customArrow(abstractarrow);
+            abstractarrow = bowItem.customArrow(abstractarrow, itemstack, this.getMainHandItem());
         }
         double d0 = target.getX() - this.getX();
         double d1 = target.getY(0.3333333333333333D) - abstractarrow.getY();
@@ -180,14 +183,14 @@ public class Iconoclast extends Cultist implements RangedAttackMob {
         double d3 = Math.sqrt(d0 * d0 + d2 * d2);
         abstractarrow.shoot(d0, d1 + d3 * (double)0.2F, d2, 1.6F, (float)(14 - this.level().getDifficulty().getId() * 4));
         this.playSound(SoundEvents.SKELETON_SHOOT, 1.0F, 1.0F / (this.getRandom().nextFloat() * 0.4F + 0.8F));
-        this.level.addFreshEntity(abstractarrow);
+        this.level().addFreshEntity(abstractarrow);
     }
 
     protected AbstractArrow getArrow(LivingEntity target, ItemStack itemStack, float distance) {
-        AbstractArrow abstractarrow = ProjectileUtil.getMobArrow(this, itemStack, distance);
+        AbstractArrow abstractarrow = ProjectileUtil.getMobArrow(this, itemStack, distance, this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, item -> item instanceof BowItem)));
         if (abstractarrow instanceof Arrow arrow) {
-            Potion potion = Potions.HARMING;
-            if (!target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)) {
+            Holder<Potion> potion = Potions.HARMING;
+            if (!target.hasEffect(MobEffects.SLOWNESS)) {
                 potion = Potions.SLOWNESS;
             } else if (target.getHealth() >= 8.0F && !target.hasEffect(MobEffects.POISON) && target.canBeAffected(new MobEffectInstance(MobEffects.POISON))) {
                 potion = Potions.POISON;
@@ -197,7 +200,7 @@ public class Iconoclast extends Cultist implements RangedAttackMob {
                 potion = Potions.HEALING;
             }
 
-            for (MobEffectInstance instance : potion.getEffects()){
+            for (MobEffectInstance instance : potion.value().getEffects()){
                 arrow.addEffect(instance);
             }
         }

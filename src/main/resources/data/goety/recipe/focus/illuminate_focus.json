@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "gsg",
+    "efe",
+    "gsg"
+  ],
+  "key": {
+    "f": "goety:glow_light_focus",
+    "e": "#c:ender_pearls",
+    "s": "#c:slime_balls",
+    "g": "minecraft:glowstone"
+  },
+  "result": {
+    "id": "goety:illuminate_focus",
+    "count": 1
+  }
+}

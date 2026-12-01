@@ -25,11 +25,11 @@ public class WebbedBrewEffect extends BrewEffect {
     }
 
     public void applyEntityEffect(LivingEntity pTarget, @Nullable Entity pSource, @Nullable Entity pIndirectSource, int pAmplifier){
-        Level level = pTarget.level;
+        Level level = pTarget.level();
         level.setBlockAndUpdate(pTarget.blockPosition(), Blocks.COBWEB.defaultBlockState());
         for (BlockPos blockPos : this.getSpherePos(pTarget.blockPosition(), pAmplifier + 1)){
             if (level.getBlockState(blockPos).isAir()){
-                if (level.random.nextFloat() <= 0.25F + (pAmplifier / 10.0F)) {
+                if (level.getRandom().nextFloat() <= 0.25F + (pAmplifier / 10.0F)) {
                     level.setBlockAndUpdate(blockPos, Blocks.COBWEB.defaultBlockState());
                 }
             }

@@ -14,6 +14,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -55,19 +56,19 @@ public class VoidRiftSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
-        list.add(ModEnchantments.RANGE.get());
-        list.add(ModEnchantments.RADIUS.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
+        list.add(ModEnchantments.RANGE);
+        list.add(ModEnchantments.RADIUS);
         return list;
     }
 
     @Override
     public void startSpell(ServerLevel worldIn, LivingEntity caster, ItemStack staff, SpellStat spellStat) {
         int warmUp = this.castDuration(caster, staff) - 5;
-        int duration = spellStat.getDuration() * (WandUtil.getLevels(ModEnchantments.DURATION.get(), caster) + 1);
+        int duration = spellStat.getDuration() * (WandUtil.getLevels(ModEnchantments.DURATION, caster) + 1);
         int range = spellStat.getRange() + WandUtil.getRangeLevel(caster);
         Vec3 vec3 = this.rayTrace(worldIn, caster, range, 3).getLocation();
         VoidRift voidRift = new VoidRift(worldIn, vec3.x, vec3.y, vec3.z);
@@ -75,7 +76,7 @@ public class VoidRiftSpell extends Spell {
         voidRift.setDuration(duration);
         voidRift.setWarmUp(warmUp);
         voidRift.setStaff(rightStaff(staff));
-        voidRift.setSize((float) (spellStat.getRadius() + WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster)));
+        voidRift.setSize((float) (spellStat.getRadius() + WandUtil.getLevels(ModEnchantments.RADIUS, caster)));
         voidRift.setExtraDamage(spellStat.getPotency() + WandUtil.getPotencyLevel(caster));
         worldIn.addFreshEntity(voidRift);
     }

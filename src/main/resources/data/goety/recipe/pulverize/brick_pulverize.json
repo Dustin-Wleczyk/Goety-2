@@ -1,0 +1,13 @@
+{
+  "type": "goety:pulverize",
+  "ingredient": {
+    "neoforge:ingredient_type": "neoforge:compound",
+    "children": [
+      "minecraft:bricks"
+    ]
+  },
+  "item_result": {
+    "id": "minecraft:brick",
+    "count": 4
+  }
+}

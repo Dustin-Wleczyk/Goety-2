@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "gg",
+    "gg"
+  ],
+  "key": {
+    "g": "goety:indented_gold"
+  },
+  "result": {
+    "id": "goety:carved_indented_gold",
+    "count": 4
+  }
+}

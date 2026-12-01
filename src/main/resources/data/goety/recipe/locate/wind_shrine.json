@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:locate",
+  "activation_item": "minecraft:map",
+  "craftType": "divination",
+  "structure_to_locate": {
+    "tag": "goety:explorer_maps/wind_shrine",
+    "display_name": "filled_map.goety.wind_shrine"
+  },
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:marble",
+    "goety:indented_gold",
+    "goety:windswept_sapling",
+    "goety:pine_sapling"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

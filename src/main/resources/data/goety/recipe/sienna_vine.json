@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "#$#",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:vine",
+    "$": "goety:red_moss_growth"
+  },
+  "result": {
+    "id": "goety:sienna_vine",
+    "count": 8
+  }
+}

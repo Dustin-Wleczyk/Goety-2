@@ -1,10 +1,6 @@
 package com.Polarice3.Goety.common.effects;
 
 import net.minecraft.world.effect.MobEffectCategory;
-import net.minecraft.world.item.ItemStack;
-
-import java.util.ArrayList;
-import java.util.List;
 
 public class BrewMobEffect extends GoetyBaseEffect {
     public boolean curable;
@@ -19,11 +15,7 @@ public class BrewMobEffect extends GoetyBaseEffect {
     }
 
     @Override
-    public List<ItemStack> getCurativeItems() {
-        if (this.curable) {
-            return super.getCurativeItems();
-        } else {
-            return new ArrayList<>();
-        }
+    public boolean isCurable() {
+        return this.curable;
     }
 }

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SOS",
+    "O$O",
+    "SOS"
+  ],
+  "key": {
+    "S": "#goety:shade_stone",
+    "O": "#c:obsidians/normal",
+    "$": "goety:shadow_essence"
+  },
+  "result": {
+    "id": "goety:crypt_stone",
+    "count": 4
+  }
+}

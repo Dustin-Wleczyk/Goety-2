@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:map",
+    "#c:feathers",
+    "minecraft:ink_sac",
+    "goety:command_focus"
+  ],
+  "result": {
+    "id": "goety:patrol_plan"
+  }
+}

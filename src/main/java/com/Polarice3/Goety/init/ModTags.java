@@ -2,21 +2,20 @@ package com.Polarice3.Goety.init;
 
 import com.Polarice3.Goety.Goety;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.decoration.PaintingVariant;
+import net.minecraft.world.entity.decoration.painting.PaintingVariant;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BannerPattern;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.levelgen.structure.Structure;
-import net.minecraftforge.registries.ForgeRegistries;
 
 public class ModTags {
 
@@ -148,8 +147,8 @@ public class ModTags {
             return create(Goety.location(name));
         }
 
-        private static TagKey<PaintingVariant> create(ResourceLocation p_215874_) {
-            return TagKey.create(ForgeRegistries.PAINTING_VARIANTS.getRegistryKey(), p_215874_);
+        private static TagKey<PaintingVariant> create(Identifier p_215874_) {
+            return TagKey.create(Registries.PAINTING_VARIANT, p_215874_);
         }
     }
 
@@ -164,7 +163,7 @@ public class ModTags {
             return create(Goety.location(name));
         }
 
-        private static TagKey<BannerPattern> create(ResourceLocation p_215874_) {
+        private static TagKey<BannerPattern> create(Identifier p_215874_) {
             return TagKey.create(Registries.BANNER_PATTERN, p_215874_);
         }
     }
@@ -245,8 +244,12 @@ public class ModTags {
             return create(Goety.location(name));
         }
 
-        private static TagKey<EntityType<?>> create(ResourceLocation p_215874_) {
-            return TagKey.create(ForgeRegistries.ENTITY_TYPES.getRegistryKey(), p_215874_);
+        public static final TagKey<EntityType<?>> NATURAL_MOBS = TagKey.create(Registries.ENTITY_TYPE, Goety.location("natural_mobs"));
+        public static final TagKey<EntityType<?>> FROST_MOBS = TagKey.create(Registries.ENTITY_TYPE, Goety.location("frost_mobs"));
+        public static final TagKey<EntityType<?>> NETHER_MOBS = TagKey.create(Registries.ENTITY_TYPE, Goety.location("nether_mobs"));
+
+        private static TagKey<EntityType<?>> create(Identifier p_215874_) {
+            return TagKey.create(Registries.ENTITY_TYPE, p_215874_);
         }
     }
 
@@ -308,8 +311,8 @@ public class ModTags {
             return create(Goety.location(name));
         }
 
-        private static TagKey<Biome> create(ResourceLocation p_215874_) {
-            return TagKey.create(ForgeRegistries.BIOMES.getRegistryKey(), p_215874_);
+        private static TagKey<Biome> create(Identifier p_215874_) {
+            return TagKey.create(Registries.BIOME, p_215874_);
         }
     }
 
@@ -322,7 +325,7 @@ public class ModTags {
             return create(Goety.location(name));
         }
 
-        private static TagKey<GameEvent> create(ResourceLocation p_215874_) {
+        private static TagKey<GameEvent> create(Identifier p_215874_) {
             return TagKey.create(Registries.GAME_EVENT, p_215874_);
         }
     }
@@ -364,7 +367,7 @@ public class ModTags {
             return create(Goety.location(name));
         }
 
-        private static TagKey<Structure> create(ResourceLocation p_215874_) {
+        private static TagKey<Structure> create(Identifier p_215874_) {
             return TagKey.create(Registries.STRUCTURE, p_215874_);
         }
     }
@@ -389,7 +392,7 @@ public class ModTags {
             return create(Goety.location(name));
         }
 
-        private static TagKey<DamageType> create(ResourceLocation p_215874_) {
+        private static TagKey<DamageType> create(Identifier p_215874_) {
             return TagKey.create(Registries.DAMAGE_TYPE, p_215874_);
         }
     }

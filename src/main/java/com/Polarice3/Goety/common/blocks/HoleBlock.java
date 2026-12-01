@@ -1,8 +1,10 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.level.LevelReader;
 import com.Polarice3.Goety.common.blocks.entities.HoleBlockEntity;
 import com.Polarice3.Goety.config.SpellConfig;
 import com.Polarice3.Goety.init.ModTags;
+import net.minecraft.util.TriState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
@@ -25,14 +27,14 @@ import org.jetbrains.annotations.Nullable;
 
 public class HoleBlock extends BaseEntityBlock {
     public HoleBlock() {
-        super(Properties.of()
-                .noCollission()
+        super(ModBlocks.properties()
+                .noCollision()
                 .noLootTable()
                 .lightLevel((p_50892_) -> {
                     return 10;
                 })
                 .noOcclusion()
-                .pushReaction(PushReaction.BLOCK)
+                .pushReaction(PushReaction.IMMOVEABLE)
                 .strength(-1.0F, 3600000.0F)
                 .isValidSpawn(ModBlocks::never));
     }
@@ -45,7 +47,7 @@ public class HoleBlock extends BaseEntityBlock {
         if (SpellConfig.TunnelHaveBlacklist.get()) {
             if (context instanceof EntityCollisionContext context1) {
                 Entity entity = context1.getEntity();
-                if (entity != null && entity.getType().is(ModTags.EntityTypes.HOLE_IMMUNE)) {
+                if (entity != null && entity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.HOLE_IMMUNE)) {
                     return Shapes.block();
                 }
             }
@@ -54,7 +56,7 @@ public class HoleBlock extends BaseEntityBlock {
     }
 
     @Override
-    public VoxelShape getOcclusionShape(BlockState p_60578_, BlockGetter p_60579_, BlockPos p_60580_) {
+    public VoxelShape getOcclusionShape(BlockState p_60578_) {
         return Shapes.block();
     }
 
@@ -63,8 +65,9 @@ public class HoleBlock extends BaseEntityBlock {
         return Shapes.block();
     }
 
-    public boolean canSustainPlant(BlockState state, BlockGetter world, BlockPos pos, Direction facing, net.minecraftforge.common.IPlantable plantable) {
-        return true;
+    @Override
+    public TriState canSustainPlant(BlockState state, BlockGetter world, BlockPos pos, Direction facing, BlockState plant) {
+        return TriState.TRUE;
     }
 
     @Override
@@ -76,7 +79,7 @@ public class HoleBlock extends BaseEntityBlock {
         return false;
     }
 
-    public ItemStack getCloneItemStack(BlockGetter p_53003_, BlockPos p_53004_, BlockState p_53005_) {
+    public ItemStack getCloneItemStack(LevelReader p_53003_, BlockPos p_53004_, BlockState p_53005_, boolean includeData) {
         return ItemStack.EMPTY;
     }
 

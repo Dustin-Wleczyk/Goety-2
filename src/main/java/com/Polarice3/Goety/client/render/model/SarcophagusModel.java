@@ -1,28 +1,20 @@
 package com.Polarice3.Goety.client.render.model;
 
-import net.minecraft.client.animation.AnimationDefinition;
-import net.minecraft.client.model.HierarchicalModel;
+import com.Polarice3.Goety.client.render.animation.SarcophagusAnimations;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.world.entity.AnimationState;
-import net.minecraft.world.entity.Entity;
 
-public class SarcophagusModel<T extends Entity> extends HierarchicalModel<T> {
-	private final ModelPart root;
-	private final ModelPart sarcophagus;
-	private final ModelPart base;
-	private final ModelPart tomb;
-	public ModelPart cushion;
-	private final ModelPart lid;
+public class SarcophagusModel extends Model<SarcophagusModel.Pose> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
+	private final ModelPart cushion;
 
 	public SarcophagusModel(ModelPart root) {
-		this.root = root;
-		this.sarcophagus = root.getChild("sarcophagus");
-		this.base = this.sarcophagus.getChild("base");
-		this.tomb = this.sarcophagus.getChild("tomb");
-		this.cushion = this.sarcophagus.getChild("cushion");
-		this.lid = this.sarcophagus.getChild("lid");
+		super(root, RenderTypes::entityCutout);
+		this.cushion = root.getChild("sarcophagus").getChild("cushion");
 	}
 
 	public static LayerDefinition createBodyLayer() {
@@ -50,16 +42,15 @@ public class SarcophagusModel<T extends Entity> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-
+	public void setupAnim(Pose pose) {
+		super.setupAnim(pose);
+		this.cushion.visible = pose.cushioned();
+		this.keyframes.get(SarcophagusAnimations.OPENING).apply(pose.opening(), pose.gameTime());
+		this.keyframes.get(SarcophagusAnimations.CLOSING).apply(pose.closing(), pose.gameTime());
+		this.keyframes.get(SarcophagusAnimations.CLOSED).apply(pose.closed(), pose.gameTime());
 	}
 
-	public void animate(AnimationState p_233382_, AnimationDefinition p_233383_, float p_233384_) {
-		this.animate(p_233382_, p_233383_, p_233384_, 1.0F);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public record Pose(float gameTime, boolean cushioned, AnimationState opening, AnimationState closing, AnimationState closed) {
+		public static final Pose DISPLAY = new Pose(0, false, new AnimationState(), new AnimationState(), new AnimationState());
 	}
 }

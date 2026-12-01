@@ -1,19 +1,15 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.ally.illager.raider.Ravaged;
 import com.Polarice3.Goety.utils.MathHelper;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 
-public class RavagedModel<T extends Ravaged> extends HierarchicalModel<T> {
-	private final ModelPart ghoul;
+public class RavagedModel extends EntityModel<RavagedModel.State> {
 	private final ModelPart head;
 	private final ModelPart mouth;
 	private final ModelPart rightArm;
@@ -23,14 +19,15 @@ public class RavagedModel<T extends Ravaged> extends HierarchicalModel<T> {
 	private final ModelPart body;
 
 	public RavagedModel(ModelPart root) {
-		this.ghoul = root.getChild("ghoul");
-		this.head = this.ghoul.getChild("head");
+		super(root.getChild("ghoul"));
+		ModelPart ghoul = this.root;
+		this.head = ghoul.getChild("head");
 		this.mouth = this.head.getChild("mouth");
-		this.rightArm = this.ghoul.getChild("rightArm");
-		this.leftArm = this.ghoul.getChild("leftArm");
-		this.rightLeg = this.ghoul.getChild("rightLeg");
-		this.leftLeg = this.ghoul.getChild("leftLeg");
-		this.body = this.ghoul.getChild("body");
+		this.rightArm = ghoul.getChild("rightArm");
+		this.leftArm = ghoul.getChild("leftArm");
+		this.rightLeg = ghoul.getChild("rightLeg");
+		this.leftLeg = ghoul.getChild("leftLeg");
+		this.body = ghoul.getChild("body");
 	}
 
 	public static LayerDefinition createBodyLayer() {
@@ -62,9 +59,12 @@ public class RavagedModel<T extends Ravaged> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.head.xRot = headPitch * ((float)Math.PI / 180F);
-		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		float limbSwing = state.walkAnimationPos;
+		float limbSwingAmount = state.walkAnimationSpeed;
+		this.head.xRot = state.xRot * ((float)Math.PI / 180F);
+		this.head.yRot = state.yRot * ((float)Math.PI / 180F);
 		this.body.yRot = 0.0F;
 		float f = 0.4F * limbSwingAmount;
 		this.rightLeg.xRot = Mth.cos(limbSwing * 0.6662F) * f;
@@ -75,28 +75,27 @@ public class RavagedModel<T extends Ravaged> extends HierarchicalModel<T> {
 		this.leftArm.yRot = 0.0F;
 		this.rightArm.zRot = 0.0F;
 		this.leftArm.zRot = 0.0F;
-		this.setupAttackAnimation(entity);
+		this.setupBiteAnimation(state.bitingTick, state.partialTick);
+		this.setupAttackAnimation(state);
 	}
 
-	public void prepareMobModel(T pEntity, float limbSwing, float limbSwingAmount, float pPartialTick) {
-		super.prepareMobModel(pEntity, limbSwing, limbSwingAmount, pPartialTick);
-		int b = pEntity.getBitingTick();
+	private void setupBiteAnimation(int b, float partialTick) {
 		if (b > 0){
 			if (b > 5) {
-				this.mouth.xRot = Mth.sin(((float)(-4 + b) - pPartialTick) / 4.0F) * (float)Math.PI * 0.4F;
+				this.mouth.xRot = Mth.sin(((float)(-4 + b) - partialTick) / 4.0F) * (float)Math.PI * 0.4F;
 			} else {
-				this.mouth.xRot = 0.15707964F * Mth.sin((float)Math.PI * ((float)b - pPartialTick) / 10.0F);
+				this.mouth.xRot = 0.15707964F * Mth.sin((float)Math.PI * ((float)b - partialTick) / 10.0F);
 			}
 		} else {
 			this.mouth.xRot = (float)Math.PI * 0.01F;
 		}
 	}
 
-	protected void setupAttackAnimation(T pEntity) {
-		if (!(this.attackTime <= 0.0F)) {
-			HumanoidArm handside = this.getAttackArm(pEntity);
+	private void setupAttackAnimation(State state) {
+		if (!(state.attackTime <= 0.0F)) {
+			HumanoidArm handside = state.attackArm;
 			ModelPart modelrenderer = this.getArm(handside);
-			float f = this.attackTime;
+			float f = state.attackTime;
 			this.body.yRot = Mth.sin(Mth.sqrt(f) * ((float)Math.PI * 2F)) * 0.2F;
 			if (handside == HumanoidArm.LEFT) {
 				this.body.yRot *= -1.0F;
@@ -107,34 +106,28 @@ public class RavagedModel<T extends Ravaged> extends HierarchicalModel<T> {
 			this.rightArm.yRot += this.body.yRot;
 			this.leftArm.yRot += this.body.yRot;
 			this.leftArm.xRot += this.body.yRot;
-			f = 1.0F - this.attackTime;
+			f = 1.0F - state.attackTime;
 			f = f * f;
 			f = f * f;
 			f = 1.0F - f;
 			float f1 = Mth.sin(f * (float)Math.PI);
-			float f2 = Mth.sin(this.attackTime * (float)Math.PI) * -(this.head.xRot - 0.7F) * 0.75F;
+			float f2 = Mth.sin(state.attackTime * (float)Math.PI) * -(this.head.xRot - 0.7F) * 0.75F;
 			modelrenderer.xRot = (float)((double)modelrenderer.xRot - ((double)f1 * 1.2D + (double)f2));
 			modelrenderer.yRot += this.body.yRot * 2.0F;
-			modelrenderer.zRot += Mth.sin(this.attackTime * (float)Math.PI) * -0.4F;
+			modelrenderer.zRot += Mth.sin(state.attackTime * (float)Math.PI) * -0.4F;
 		}
-	}
-
-	protected HumanoidArm getAttackArm(T pEntity) {
-		HumanoidArm handside = pEntity.getMainArm();
-		return pEntity.swingingArm == InteractionHand.MAIN_HAND ? handside : handside.getOpposite();
 	}
 
 	protected ModelPart getArm(HumanoidArm pSide) {
 		return pSide == HumanoidArm.LEFT ? this.leftArm : this.rightArm;
 	}
 
-	@Override
-	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-		ghoul.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-	}
-
-	@Override
-	public ModelPart root() {
-		return ghoul;
+	public static class State extends LivingEntityRenderState {
+		public int bitingTick;
+		public float partialTick;
+		public float attackTime;
+		public HumanoidArm attackArm;
+		public float ravagedScale;
+		public boolean shaking;
 	}
 }

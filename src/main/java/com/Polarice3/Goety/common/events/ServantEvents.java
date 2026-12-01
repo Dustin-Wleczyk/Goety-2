@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.events;
 
+import net.minecraft.core.Holder;
+import net.minecraft.tags.ItemTags;
+import com.Polarice3.Goety.utils.WorldRules;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.api.entities.ally.IServant;
@@ -17,8 +20,9 @@ import com.Polarice3.Goety.config.MobsConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.*;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -30,45 +34,46 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.gossip.GossipType;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.npc.AbstractVillager;
-import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.entity.npc.WanderingTrader;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.Snowball;
-import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.MerchantOffer;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.minecraftforge.event.entity.EntityTravelToDimensionEvent;
-import net.minecraftforge.event.entity.ProjectileImpactEvent;
-import net.minecraftforge.event.entity.living.*;
-import net.minecraftforge.event.entity.player.AttackEntityEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.event.level.ExplosionEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
+import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
+import net.neoforged.neoforge.event.entity.living.*;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
-import static net.minecraftforge.event.entity.living.LivingChangeTargetEvent.LivingTargetType.MOB_TARGET;
+import static net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent.LivingTargetType.MOB_TARGET;
 
-@Mod.EventBusSubscriber(modid = Goety.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Goety.MOD_ID)
 public class ServantEvents {
 
     @SubscribeEvent
-    public static void LivingEffects(LivingEvent.LivingTickEvent event){
-        LivingEntity livingEntity = event.getEntity();
+    public static void LivingEffects(EntityTickEvent.Pre event){
+        if (!(event.getEntity() instanceof LivingEntity livingEntity)) {
+            return;
+        }
         if (livingEntity instanceof Mob mob && !StunnedEvents.isStunned(mob)){
             if (mob instanceof OwnableEntity ownable && mob.getTarget() != null) {
                 if (SEHelper.isAlly(ownable.getOwner(), mob.getTarget())) {
@@ -81,7 +86,7 @@ public class ServantEvents {
                 }
             }
             if (mob.getTarget() instanceof IOwned owned) {
-                if (mob.getType().is(ModTags.EntityTypes.IGNORE_SERVANTS)) {
+                if (mob.getType().builtInRegistryHolder().is(ModTags.EntityTypes.IGNORE_SERVANTS)) {
                     if (owned.getTrueOwner() != null) {
                         if (!owned.getTrueOwner().isDeadOrDying() && mob.canAttack(owned.getTrueOwner()) && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(owned.getTrueOwner())) {
                             mob.setLastHurtByMob(owned.getTrueOwner());
@@ -105,28 +110,28 @@ public class ServantEvents {
     @SubscribeEvent
     public static void TargetEvents(LivingChangeTargetEvent event){
         LivingEntity attacker = event.getEntity();
-        LivingEntity target = event.getOriginalTarget();
+        LivingEntity target = event.getOriginalAboutToBeSetTarget();
         if (attacker instanceof Mob mobAttacker && !StunnedEvents.isStunned(mobAttacker)) {
             if (target instanceof Player) {
                 if (mobAttacker.getLastHurtByMob() instanceof IOwned owned
                         && owned.getTrueOwner() == target
                         && !(mobAttacker instanceof Apostle)){
-                    event.setNewTarget(mobAttacker.getLastHurtByMob());
+                    event.setNewAboutToBeSetTarget(mobAttacker.getLastHurtByMob());
                 }
             }
-            if (attacker.getType().is(ModTags.EntityTypes.IGNORE_SERVANTS)) {
+            if (attacker.getType().builtInRegistryHolder().is(ModTags.EntityTypes.IGNORE_SERVANTS)) {
                 if (target instanceof OwnableEntity ownable) {
                     LivingEntity owner = target instanceof IOwned owned ? owned.getTrueOwner() : ownable.getOwner();
                     if (owner != null && !owner.isDeadOrDying() && attacker.canAttack(owner) && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(owner)) {
                         attacker.setLastHurtByMob(owner);
-                        event.setNewTarget(owner);
+                        event.setNewAboutToBeSetTarget(owner);
                     }
                 }
             }
             if (attacker instanceof IOwned owned) {
                 if (ServantUtil.nullifyTarget(owned, target)) {
                     if (event.getTargetType() == MOB_TARGET) {
-                        event.setNewTarget(null);
+                        event.setNewAboutToBeSetTarget(null);
                     } else {
                         event.setCanceled(true);
                     }
@@ -138,7 +143,7 @@ public class ServantEvents {
                     && !(mobAttacker instanceof OwnableEntity ownable && ownable.getOwner() != null && ((ownable.getOwner().getLastHurtByMob() == target) || (ownable.getOwner() instanceof Mob mob1 && mob1.getTarget() == target)))
                     && mobAttacker.getLastHurtByMob() != target){
                 if (event.getTargetType() == MOB_TARGET) {
-                    event.setNewTarget(null);
+                    event.setNewAboutToBeSetTarget(null);
                 } else {
                     event.setCanceled(true);
                 }
@@ -147,9 +152,9 @@ public class ServantEvents {
     }
 
     @SubscribeEvent
-    public static void InteractEntityEvent(PlayerInteractEvent.EntityInteractSpecific event) {
+    public static void InteractEntityEvent(PlayerInteractEvent.EntityInteract event) {
         Player player = event.getEntity();
-        if (!event.getLevel().isClientSide) {
+        if (!event.getLevel().isClientSide()) {
             if (event.getTarget().isVehicle() && player.isCrouching()){
                 Entity entity = event.getTarget().getControllingPassenger();
                 if (entity instanceof IServant summoned){
@@ -161,8 +166,8 @@ public class ServantEvents {
         }
     }
 
-    @SubscribeEvent
-    public static void AttackEvent(LivingAttackEvent event){
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void AttackEvent(LivingIncomingDamageEvent event){
         LivingEntity victim = event.getEntity();
         Entity attacker = event.getSource().getEntity();
         if (attacker instanceof IOwned owned){
@@ -172,36 +177,32 @@ public class ServantEvents {
                 }
             }
             if (attacker instanceof Mob mob) {
-                if (mob.getMainHandItem().getItem() instanceof AxeItem) {
-                    if (victim.getType().is(ModTags.EntityTypes.BIC_SHIELDED_MOBS)) {
-                        MobEffect mobEffect = ForgeRegistries.MOB_EFFECTS.getValue(new ResourceLocation("born_in_chaos_v1", "block_break"));
+                if (mob.getMainHandItem().is(ItemTags.AXES)) {
+                    if (victim.getType().builtInRegistryHolder().is(ModTags.EntityTypes.BIC_SHIELDED_MOBS)) {
+                        Holder<MobEffect> mobEffect = BuiltInRegistries.MOB_EFFECT.get(Identifier.fromNamespaceAndPath("born_in_chaos_v1", "block_break")).orElse(null);
                         if (mobEffect != null) {
                             victim.addEffect(new MobEffectInstance(mobEffect, 120, 0, false, false));
-                            if (!victim.level.isClientSide()) {
-                                victim.level.playSound(null, victim.getX(), victim.getY(), victim.getZ(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.NEUTRAL, 0.2F, 1.0F);
+                            if (!victim.level().isClientSide()) {
+                                victim.level().playSound(null, victim.getX(), victim.getY(), victim.getZ(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.NEUTRAL, 0.2F, 1.0F);
                             } else {
-                                victim.level.playLocalSound(victim.getX(), victim.getY(), victim.getZ(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.NEUTRAL, 0.2F, 1.0F, false);
+                                victim.level().playLocalSound(victim.getX(), victim.getY(), victim.getZ(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.NEUTRAL, 0.2F, 1.0F, false);
                             }
 
-                            if (victim.level instanceof ServerLevel serverLevel) {
+                            if (victim.level() instanceof ServerLevel serverLevel) {
                                 serverLevel.sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY(), victim.getZ(), 9, 0.6, 1.0, 0.6, 0.6);
                             }
 
-                            if (victim.hasEffect(MobEffects.DAMAGE_RESISTANCE)) {
-                                victim.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+                            if (victim.hasEffect(MobEffects.RESISTANCE)) {
+                                victim.removeEffect(MobEffects.RESISTANCE);
                             }
                         }
                     }
                 }
             }
-            if (owned.getMasterOwner() instanceof Player || attacker instanceof Player){
-                if (attacker.level.getServer() != null) {
-                    if (!attacker.level.getServer().isPvpAllowed()) {
-                        if (victim instanceof Player || (victim instanceof IOwned owned1 && owned1.getMasterOwner() instanceof Player)) {
-                            event.setCanceled(true);
-                        }
-                    }
-                }
+            if ((owned.getMasterOwner() instanceof Player || attacker instanceof Player)
+                    && attacker.level() instanceof ServerLevel level && !level.getGameRules().get(GameRules.PVP)
+                    && (victim instanceof Player || (victim instanceof IOwned defender && defender.getMasterOwner() instanceof Player))) {
+                event.setCanceled(true);
             }
         }
         if (MobsConfig.OwnerAttackCancel.get()){
@@ -214,7 +215,7 @@ public class ServantEvents {
             }
         }
         if (attacker instanceof FrozenZombieServant){
-            victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, MathHelper.secondsToTicks(3)));
+            victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, MathHelper.secondsToTicks(3)));
         }
     }
 
@@ -232,11 +233,11 @@ public class ServantEvents {
     }
 
     @SubscribeEvent
-    public static void HurtEvent(LivingHurtEvent event){
+    public static void HurtEvent(LivingIncomingDamageEvent event){
         LivingEntity target = event.getEntity();
         Entity attacker = event.getSource().getEntity();
         if (MobsConfig.CompatMinionHeal.get()) {
-            if (ServantUtil.notServantButOwned(target) && !target.getType().is(ModTags.EntityTypes.NO_HEAL_SERVANTS)) {
+            if (ServantUtil.notServantButOwned(target) && !target.getType().builtInRegistryHolder().is(ModTags.EntityTypes.NO_HEAL_SERVANTS)) {
                 MiscCapHelper.setNoHealTime(target, MathHelper.secondsToTicks(MobsConfig.ServantHealHalt.get()));
             }
         }
@@ -259,7 +260,7 @@ public class ServantEvents {
                             MobEffectInstance instance = target.getEffect(MobEffects.WITHER);
                             if (instance != null) {
                                 if (instance.getAmplifier() >= 2) {
-                                    if (!target.level.isClientSide) {
+                                    if (!target.level().isClientSide()) {
                                         EffectsUtil.deamplifyEffect(target, MobEffects.WITHER, 2, 200);
                                     }
                                 }
@@ -269,16 +270,16 @@ public class ServantEvents {
                             MobEffectInstance instance = mob.getEffect(MobEffects.REGENERATION);
                             if (instance != null) {
                                 if (instance.getAmplifier() >= 2) {
-                                    if (!mob.level.isClientSide) {
+                                    if (!mob.level().isClientSide()) {
                                         EffectsUtil.deamplifyEffect(mob, MobEffects.REGENERATION, 2, 60);
-                                        mob.addEffect(new MobEffectInstance(GoetyEffects.CURSED.get(), 60, 0, false, false));
+                                        mob.addEffect(new MobEffectInstance(GoetyEffects.CURSED, 60, 0, false, false));
                                     }
                                 }
                             }
                         }
-                        if (mob.hasEffect(MobEffects.DAMAGE_BOOST)) {
-                            if (!mob.level.isClientSide) {
-                                mob.removeEffect(MobEffects.DAMAGE_BOOST);
+                        if (mob.hasEffect(MobEffects.STRENGTH)) {
+                            if (!mob.level().isClientSide()) {
+                                mob.removeEffect(MobEffects.STRENGTH);
                             }
                             event.setAmount((float) mob.getAttributeBaseValue(Attributes.ATTACK_DAMAGE));
                         }
@@ -288,13 +289,13 @@ public class ServantEvents {
         }
     }
 
-    @SubscribeEvent
-    public static void DamageEvent(LivingDamageEvent event){
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void DamageEvent(LivingDamageEvent.Pre event){
         LivingEntity target = event.getEntity();
         if (event.getSource().getEntity() instanceof IOwned summonedEntity){
             if (summonedEntity.getTrueOwner() != null){
                 if (summonedEntity.getTrueOwner() == target){
-                    event.setCanceled(true);
+                    event.setNewDamage(0.0F);
                 }
             }
         }
@@ -317,7 +318,7 @@ public class ServantEvents {
                     if (event.getSource() instanceof OwnedDamageSource damageSource) {
                         source = serverPlayer.damageSources().mobAttack(damageSource.getOwner());
                     }
-                    ModCriteriaTriggers.SERVANT_KILLED_ENTITY.trigger(serverPlayer, killed, source);
+                    ModCriteriaTriggers.SERVANT_KILLED_ENTITY.get().trigger(serverPlayer, killed, source);
                 }
                 owned.uncreditedKill(killed);
             }
@@ -335,7 +336,7 @@ public class ServantEvents {
             raider = servant;
         }
         if (raider != null) {
-            if (!raider.level.isClientSide) {
+            if (!raider.level().isClientSide()) {
                 if (raider.isCapturing()) {
                     RaiderServant leader = null;
                     if (raider.getLeader() != null) {
@@ -375,11 +376,11 @@ public class ServantEvents {
                         }
                     }
                 } else if (raider instanceof AbstractIllagerServant illager) {
-                    if (illager.level.getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)) {
+                    if (WorldRules.get(illager.level(), GameRules.MOB_DROPS)) {
                         if (killed instanceof AbstractVillager villager) {
-                            int emeralds = illager.level.getRandom().nextIntBetweenInclusive(1, 3);
+                            int emeralds = illager.level().getRandom().nextIntBetweenInclusive(1, 3);
                             if (villager instanceof Villager villager1 && MobsConfig.IllagerServantLootVillagers.get()) {
-                                emeralds += villager1.getVillagerData().getLevel() - 1;
+                                emeralds += villager1.getVillagerData().level() - 1;
                             } else if (villager instanceof WanderingTrader && MobsConfig.IllagerServantLootTraders.get()) {
                                 emeralds *= 2;
                             } else {
@@ -403,7 +404,7 @@ public class ServantEvents {
                                         if (illager.getInventory().canAddItem(itemStack)) {
                                             illager.getInventory().addItem(itemStack);
                                         } else {
-                                            villager.spawnAtLocation(itemStack);
+                                            MobUtil.dropItem(villager, itemStack);
                                         }
                                     }
                                 }
@@ -411,7 +412,7 @@ public class ServantEvents {
                                 if (illager.getInventory().canAddItem(itemStack)) {
                                     illager.getInventory().addItem(itemStack);
                                 } else {
-                                    villager.spawnAtLocation(itemStack);
+                                    MobUtil.dropItem(villager, itemStack);
                                 }
                             }
                         }
@@ -421,7 +422,7 @@ public class ServantEvents {
         }
 
         if (killed instanceof IOwned owned) {
-            if (!killed.level.isClientSide) {
+            if (!killed.level().isClientSide()) {
                 if (owned.canRevive(event.getSource())) {
                     Entity revivalTarget = ServantUtil.peekReviveTarget(owned);
                     if (revivalTarget != null) {
@@ -478,10 +479,11 @@ public class ServantEvents {
                                         || entity == sourceMob.getTrueOwner()));
                     }
                 }
-                if (event.getExplosion().getExploder() instanceof ThrowableFungus fungus){
+                if (event.getExplosion().getDirectSourceEntity() instanceof ThrowableFungus fungus){
                     event.getAffectedEntities().removeIf(entity ->
                             (MobUtil.getOwner(entity) != null && MobUtil.getOwner(entity) == fungus.getOwner()
-                                    || entity instanceof AbstractHorse && fungus.getOwner() != null &&  ((AbstractHorse) entity).getOwnerUUID() == fungus.getOwner().getUUID()
+                                    || entity instanceof AbstractHorse horse && fungus.getOwner() instanceof LivingEntity owner
+                                    && horse.getOwnerReference() != null && horse.getOwnerReference().matches(owner)
                                     || entity == fungus.getOwner()
                                     || entity instanceof ThrowableFungus));
                 }
@@ -494,7 +496,7 @@ public class ServantEvents {
         Collection<ItemEntity> collection = event.getDrops();
         if (event.getEntity() != null) {
             LivingEntity victim = event.getEntity();
-            if (!victim.level.isClientSide) {
+            if (!victim.level().isClientSide()) {
                 if (victim instanceof Mob) {
                     if (MobsConfig.IllagerServantCollectLoot.get()){
                         AbstractIllagerServant servant = getIllagerServant(event, victim);

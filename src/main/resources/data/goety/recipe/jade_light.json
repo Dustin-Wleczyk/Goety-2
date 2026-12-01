@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "JGJ",
+    " S "
+  ],
+  "key": {
+    "G": "minecraft:glowstone",
+    "S": "goety:steep_wood",
+    "J": "goety:jade"
+  },
+  "result": {
+    "id": "goety:jade_light",
+    "count": 1
+  }
+}

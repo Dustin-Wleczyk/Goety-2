@@ -1,0 +1,20 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:soul_emerald",
+  "craftType": "necroturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:occult_fabric",
+    "goety:occult_fabric",
+    "goety:spirit_fabric",
+    "#c:bones",
+    "goety:ectoplasm",
+    "#c:bones",
+    "goety:ectoplasm"
+  ],
+  "result": {
+    "id": "goety:necro_crown"
+  }
+}

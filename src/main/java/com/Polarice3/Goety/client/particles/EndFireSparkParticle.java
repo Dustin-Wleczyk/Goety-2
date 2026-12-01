@@ -1,12 +1,13 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
 
-public class EndFireSparkParticle extends TextureSheetParticle {
+public class EndFireSparkParticle extends SingleQuadParticle {
     private static final float DRAG = 1.0F - 3.0F / 20.0F;
     private static final float R0 = 0.59F, G0 = 1.0F, B0 = 0.18F;
     private static final float R1 = 0.20F, G1 = 0.81F, B1 = 0.36F;
@@ -20,7 +21,7 @@ public class EndFireSparkParticle extends TextureSheetParticle {
     private double lastOrbitZ;
 
     protected EndFireSparkParticle(ClientLevel level, double x, double y, double z, double xd, double yd, double zd, SpriteSet sprites) {
-        super(level, x, y, z);
+        super(level, x, y, z, sprites.first());
         this.xd = xd;
         this.yd = yd;
         this.zd = zd;
@@ -42,7 +43,7 @@ public class EndFireSparkParticle extends TextureSheetParticle {
         this.xo = this.x;
         this.yo = this.y;
         this.zo = this.z;
-        this.pickSprite(sprites);
+        this.setSprite(sprites.get(this.random));
         this.setColor(R0, G0, B0);
     }
 
@@ -69,13 +70,13 @@ public class EndFireSparkParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+    protected Layer getLayer() {
+        return Layer.OPAQUE;
     }
 
     @Override
-    protected int getLightColor(float partialTick) {
-        return LightTexture.FULL_BRIGHT;
+    protected int getLightCoords(float partialTick) {
+        return LightCoordsUtil.FULL_BRIGHT;
     }
 
     public static class Provider implements ParticleProvider<SimpleParticleType> {
@@ -86,7 +87,7 @@ public class EndFireSparkParticle extends TextureSheetParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xd, double yd, double zd) {
+        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xd, double yd, double zd, RandomSource providerRandom) {
             return new EndFireSparkParticle(level, x, y, z, xd, yd, zd, this.sprites);
         }
     }

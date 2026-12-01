@@ -1,11 +1,12 @@
 package com.Polarice3.Goety.common.entities.ai.zombie_villager;
 
 import com.Polarice3.Goety.common.entities.ally.undead.zombie.ZombieVillagerServant;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.goal.Goal;
-import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.BoneMealItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -35,13 +36,13 @@ public class BonemealGoal extends Goal {
             return false;
         } else if (!(this.servant.getMainHandItem().isEmpty() || this.servant.getMainHandItem().is(Items.BONE_MEAL) || this.servant.getOffhandItem().isEmpty() || this.servant.getOffhandItem().is(Items.BONE_MEAL))){
             return false;
-        } else if (this.servant.getVillagerData().getProfession() != VillagerProfession.FARMER) {
+        } else if (!this.servant.getVillagerData().profession().is(VillagerProfession.FARMER)) {
             return false;
-        } else if ((this.lastBonemealingSession == 0L || this.lastBonemealingSession + 160L <= this.servant.level.getGameTime())) {
+        } else if ((this.lastBonemealingSession == 0L || this.lastBonemealingSession + 160L <= this.servant.level().getGameTime())) {
             if (this.servant.getInventory().countItem(Items.BONE_MEAL) <= 0) {
                 return false;
             } else {
-                this.cropPos = this.pickNextTarget(this.servant.level, this.servant);
+                this.cropPos = this.pickNextTarget(this.servant.level(), this.servant);
                 return this.cropPos.isPresent();
             }
         } else {
@@ -61,7 +62,7 @@ public class BonemealGoal extends Goal {
         } else if (this.servant.getOffhandItem().isEmpty()){
             this.servant.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.BONE_MEAL));
         }
-        this.nextWorkCycleTime = this.servant.level.getGameTime();
+        this.nextWorkCycleTime = this.servant.level().getGameTime();
         this.timeWorkedSoFar = 0;
     }
 
@@ -73,7 +74,7 @@ public class BonemealGoal extends Goal {
         } else if (this.servant.getOffhandItem().is(Items.BONE_MEAL)){
             this.servant.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
         }
-        this.lastBonemealingSession = this.servant.level.getGameTime();
+        this.lastBonemealingSession = this.servant.level().getGameTime();
     }
 
     @Override
@@ -87,7 +88,7 @@ public class BonemealGoal extends Goal {
         if (this.cropPos.isPresent()) {
             BlockPos blockpos = this.cropPos.get();
             if (blockpos.closerToCenterThan(this.servant.position(), 2.0D)){
-                if (this.servant.level.getGameTime() >= this.nextWorkCycleTime) {
+                if (this.servant.level().getGameTime() >= this.nextWorkCycleTime) {
                     ItemStack itemstack = ItemStack.EMPTY;
                     SimpleContainer simplecontainer = this.servant.getInventory();
                     int i = simplecontainer.getContainerSize();
@@ -100,32 +101,32 @@ public class BonemealGoal extends Goal {
                         }
                     }
 
-                    if (!itemstack.isEmpty() && BoneMealItem.growCrop(itemstack, this.servant.level, blockpos)) {
-                        this.servant.level.levelEvent(1505, blockpos, 0);
+                    if (!itemstack.isEmpty() && BoneMealItem.growCrop(itemstack, this.servant.level(), blockpos)) {
+                        this.servant.level().levelEvent(1505, blockpos, 0);
                         itemstack.shrink(1);
                         if (this.servant.getMainHandItem().is(Items.BONE_MEAL)) {
                             this.servant.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
                         } else if (this.servant.getOffhandItem().is(Items.BONE_MEAL)){
                             this.servant.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
                         }
-                        this.cropPos = this.pickNextTarget(this.servant.level, this.servant);
+                        this.cropPos = this.pickNextTarget(this.servant.level(), this.servant);
                         this.setCurrentCropAsTarget(this.servant);
-                        this.nextWorkCycleTime = this.servant.level.getGameTime() + 40L;
+                        this.nextWorkCycleTime = this.servant.level().getGameTime() + 40L;
                     }
 
                     ++this.timeWorkedSoFar;
                 }
             } else {
-                this.servant.getLookControl().setLookAt(blockpos.getCenter());
-                this.servant.getNavigation().moveTo(blockpos.getCenter().x(), blockpos.getCenter().y(), blockpos.getCenter().z(), 1.0F);
+                this.servant.getLookControl().setLookAt(Vec3.atCenterOf(blockpos));
+                this.servant.getNavigation().moveTo(Vec3.atCenterOf(blockpos).x(), Vec3.atCenterOf(blockpos).y(), Vec3.atCenterOf(blockpos).z(), 1.0F);
             }
         }
     }
 
     private void setCurrentCropAsTarget(ZombieVillagerServant p_24481_) {
         this.cropPos.ifPresent((p_24484_) -> {
-            p_24481_.getLookControl().setLookAt(p_24484_.getCenter());
-            p_24481_.getNavigation().moveTo(p_24484_.getCenter().x(), p_24484_.getCenter().y(), p_24484_.getCenter().z(), 1.0F);
+            p_24481_.getLookControl().setLookAt(Vec3.atCenterOf(p_24484_));
+            p_24481_.getNavigation().moveTo(Vec3.atCenterOf(p_24484_).x(), Vec3.atCenterOf(p_24484_).y(), Vec3.atCenterOf(p_24484_).z(), 1.0F);
         });
     }
 
@@ -140,7 +141,7 @@ public class BonemealGoal extends Goal {
                     blockpos$mutableblockpos.setWithOffset(p_24494_.blockPosition(), j, k, l);
                     if (this.validPos(blockpos$mutableblockpos, p_24493_)) {
                         ++i;
-                        if (p_24493_.random.nextInt(i) == 0) {
+                        if (p_24493_.getRandom().nextInt(i) == 0) {
                             optional = Optional.of(blockpos$mutableblockpos.immutable());
                         }
                     }

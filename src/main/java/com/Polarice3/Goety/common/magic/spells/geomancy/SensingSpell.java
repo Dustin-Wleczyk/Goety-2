@@ -14,6 +14,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 
 import java.util.ArrayList;
@@ -52,10 +53,10 @@ public class SensingSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -65,9 +66,9 @@ public class SensingSpell extends Spell {
         int duration = spellStat.getDuration();
         if (WandUtil.enchantedFocus(caster)) {
             potency += WandUtil.getPotencyLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster);
         }
-        caster.addEffect(new MobEffectInstance(GoetyEffects.TREMOR_SENSE.get(), MathHelper.secondsToTicks(duration), potency, false, false, true));
+        caster.addEffect(new MobEffectInstance(GoetyEffects.TREMOR_SENSE, MathHelper.secondsToTicks(duration), potency, false, false, true));
         worldIn.playSound(null, caster.getX(), caster.getY(), caster.getZ(), ModSounds.DIRT_DEBRIS.get(), this.getSoundSource(), 1.0F, 1.0F);
     }
 }

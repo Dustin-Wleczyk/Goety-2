@@ -1,0 +1,10 @@
+{
+  "type": "goety:pulverize",
+  "ingredient": {
+    "neoforge:ingredient_type": "neoforge:compound",
+    "children": [
+      "minecraft:end_stone_bricks"
+    ]
+  },
+  "block_result": "minecraft:end_stone"
+}

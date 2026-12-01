@@ -1,25 +1,27 @@
 package com.Polarice3.Goety.client.render.model;
 
+import com.Polarice3.Goety.utils.ItemHelper;
 import com.Polarice3.Goety.common.entities.neutral.AbstractZombieVindicator;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Iterables;
 import net.minecraft.client.model.AnimationUtils;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ProjectileWeaponItem;
+import com.Polarice3.Goety.client.render.model.VillagerServantModel.State;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.ArmorItem;
 
-public class VillagerServantModel<T extends Owned> extends HumanoidModel<T> {
-    public ModelPart clothes;
-    public ModelPart all;
+public class VillagerServantModel extends HumanoidModel<State> {
+    private final ModelPart clothes;
 
     public VillagerServantModel(ModelPart p_170677_) {
         super(p_170677_);
-        this.all = p_170677_;
         this.clothes = p_170677_.getChild("clothes");
     }
 
@@ -27,7 +29,7 @@ public class VillagerServantModel<T extends Owned> extends HumanoidModel<T> {
         MeshDefinition meshdefinition = HumanoidModel.createMesh(CubeDeformation.NONE, 0.0F);
         PartDefinition partdefinition = meshdefinition.getRoot();
         partdefinition.addOrReplaceChild("head", (new CubeListBuilder()).texOffs(0, 0).addBox(-4.0F, -10.0F, -4.0F, 8.0F, 10.0F, 8.0F).texOffs(24, 0).addBox(-1.0F, -3.0F, -6.0F, 2.0F, 4.0F, 2.0F), PartPose.ZERO);
-        partdefinition.addOrReplaceChild("hat", CubeListBuilder.create().texOffs(32, 0).addBox(-4.0F, -10.0F, -4.0F, 8.0F, 10.0F, 8.0F, new CubeDeformation(0.5F)), PartPose.ZERO);
+        partdefinition.getChild("head").addOrReplaceChild("hat", CubeListBuilder.create().texOffs(32, 0).addBox(-4.0F, -10.0F, -4.0F, 8.0F, 10.0F, 8.0F, new CubeDeformation(0.5F)), PartPose.ZERO);
         partdefinition.addOrReplaceChild("body", CubeListBuilder.create().texOffs(16, 20).addBox(-4.0F, 0.0F, -3.0F, 8.0F, 12.0F, 6.0F).texOffs(0, 38).addBox(-4.0F, 0.0F, -3.0F, 8.0F, 20.0F, 6.0F, new CubeDeformation(0.05F)), PartPose.ZERO);
         partdefinition.addOrReplaceChild("clothes", CubeListBuilder.create().texOffs(0, 38).addBox(-4.0F, 0.0F, -3.0F, 8.0F, 12.0F, 6.0F).texOffs(0, 38).addBox(-4.0F, 0.0F, -3.0F, 8.0F, 20.0F, 6.0F, new CubeDeformation(0.05F)), PartPose.ZERO);
         partdefinition.addOrReplaceChild("right_arm", CubeListBuilder.create().texOffs(40, 46).addBox(-3.0F, -2.0F, -2.0F, 4.0F, 12.0F, 4.0F), PartPose.offset(-5.0F, 2.0F, 0.0F));
@@ -42,16 +44,15 @@ public class VillagerServantModel<T extends Owned> extends HumanoidModel<T> {
     }
 
     @Override
-    protected Iterable<ModelPart> bodyParts() {
-        return Iterables.concat(super.bodyParts(), ImmutableList.of(this.clothes, this.all));
-    }
-
-    public void setupAnim(T entityIn, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+    public void setupAnim(State state) {
+        this.resetPose();
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
+        float netHeadYaw = state.yRot;
+        float headPitch = state.xRot;
         this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
         this.head.xRot = headPitch * ((float)Math.PI / 180F);
-        this.hat.yRot = netHeadYaw * ((float)Math.PI / 180F);
-        this.hat.xRot = headPitch * ((float)Math.PI / 180F);
-        if (this.riding) {
+        if (state.isPassenger) {
             this.rightArm.xRot = (-(float)Math.PI / 5F);
             this.rightArm.yRot = 0.0F;
             this.rightArm.zRot = 0.0F;
@@ -81,17 +82,18 @@ public class VillagerServantModel<T extends Owned> extends HumanoidModel<T> {
             this.leftLeg.zRot = 0.0F;
         }
 
-        if (entityIn instanceof AbstractZombieVindicator){
-            AnimationUtils.animateZombieArms(this.leftArm, this.rightArm, entityIn.isAggressive(), this.attackTime, ageInTicks);
+        if (state.zombie) {
+            float swing = state.swingAnimation;
+            float attackYaw = Mth.sin(swing * Mth.PI);
+            float attackPitch = Mth.sin((1.0F - (1.0F - swing) * (1.0F - swing)) * Mth.PI);
+            float armPitch = -Mth.PI / (state.aggressive ? 1.5F : 2.25F) + attackYaw * 1.2F - attackPitch * 0.4F;
+            this.rightArm.xRot = this.leftArm.xRot = armPitch;
+            this.rightArm.yRot = -0.1F + attackYaw * 0.6F;
+            this.leftArm.yRot = 0.1F - attackYaw * 0.6F;
+            AnimationUtils.bobArms(this.rightArm, this.leftArm, state.ageInTicks);
         }
 
-        boolean flag2 = entityIn.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem
-                || entityIn.getItemBySlot(EquipmentSlot.LEGS).getItem() instanceof ArmorItem;
-        this.clothes.visible = !flag2;
-    }
-
-    public boolean isAggressive(T entityIn) {
-        return entityIn.isAggressive();
+        this.clothes.visible = state.showClothes;
     }
 
     public ModelPart func_205062_a() {
@@ -102,8 +104,8 @@ public class VillagerServantModel<T extends Owned> extends HumanoidModel<T> {
         return this.head;
     }
 
-    public void posingRightArm(T p_241654_1_) {
-        switch(this.rightArmPose) {
+    protected void posingRightArm(State state) {
+        switch (state.servantPose(HumanoidArm.RIGHT)) {
             case EMPTY:
                 this.rightArm.yRot = 0.0F;
                 break;
@@ -115,7 +117,7 @@ public class VillagerServantModel<T extends Owned> extends HumanoidModel<T> {
                 this.rightArm.xRot = this.rightArm.xRot * 0.5F - ((float)Math.PI / 10F);
                 this.rightArm.yRot = 0.0F;
                 break;
-            case THROW_SPEAR:
+            case THROW_TRIDENT:
                 this.rightArm.xRot = this.rightArm.xRot * 0.5F - (float)Math.PI;
                 this.rightArm.yRot = 0.0F;
                 break;
@@ -126,7 +128,7 @@ public class VillagerServantModel<T extends Owned> extends HumanoidModel<T> {
                 this.leftArm.xRot = (-(float)Math.PI / 2F) + this.head.xRot;
                 break;
             case CROSSBOW_CHARGE:
-                AnimationUtils.animateCrossbowCharge(this.rightArm, this.leftArm, p_241654_1_, true);
+                AnimationUtils.animateCrossbowCharge(this.rightArm, this.leftArm, state.maxCrossbowChargeDuration, state.ticksUsingItem, true);
                 break;
             case CROSSBOW_HOLD:
                 AnimationUtils.animateCrossbowHold(this.rightArm, this.leftArm, this.head, true);
@@ -134,8 +136,8 @@ public class VillagerServantModel<T extends Owned> extends HumanoidModel<T> {
 
     }
 
-    public void posingLeftArm(T p_241655_1_) {
-        switch(this.leftArmPose) {
+    protected void posingLeftArm(State state) {
+        switch (state.servantPose(HumanoidArm.LEFT)) {
             case EMPTY:
                 this.leftArm.yRot = 0.0F;
                 break;
@@ -147,7 +149,7 @@ public class VillagerServantModel<T extends Owned> extends HumanoidModel<T> {
                 this.leftArm.xRot = this.leftArm.xRot * 0.5F - ((float)Math.PI / 10F);
                 this.leftArm.yRot = 0.0F;
                 break;
-            case THROW_SPEAR:
+            case THROW_TRIDENT:
                 this.leftArm.xRot = this.leftArm.xRot * 0.5F - (float)Math.PI;
                 this.leftArm.yRot = 0.0F;
                 break;
@@ -158,11 +160,41 @@ public class VillagerServantModel<T extends Owned> extends HumanoidModel<T> {
                 this.leftArm.xRot = (-(float)Math.PI / 2F) + this.head.xRot;
                 break;
             case CROSSBOW_CHARGE:
-                AnimationUtils.animateCrossbowCharge(this.rightArm, this.leftArm, p_241655_1_, false);
+                AnimationUtils.animateCrossbowCharge(this.rightArm, this.leftArm, state.maxCrossbowChargeDuration, state.ticksUsingItem, false);
                 break;
             case CROSSBOW_HOLD:
                 AnimationUtils.animateCrossbowHold(this.rightArm, this.leftArm, this.head, false);
         }
 
+    }
+    public static class State extends HumanoidRenderState {
+        private boolean zombie;
+        private boolean showClothes;
+        boolean aggressive;
+        boolean projectileWeapon;
+        public boolean hostile;
+        public boolean converting;
+        private ArmPose mainHandPose;
+
+        public void extractServant(Owned entity) {
+            this.zombie = entity instanceof AbstractZombieVindicator;
+            this.aggressive = entity.isAggressive();
+            this.hostile = entity.isHostile();
+            this.converting = entity instanceof AbstractZombieVindicator vindicator && vindicator.isConverting();
+            this.showClothes = !ItemHelper.isArmor(entity.getItemBySlot(EquipmentSlot.CHEST))
+                    && !ItemHelper.isArmor(entity.getItemBySlot(EquipmentSlot.LEGS));
+            var item = entity.getMainHandItem().getItem();
+            this.projectileWeapon = item instanceof ProjectileWeaponItem;
+            this.mainHandPose = ArmPose.EMPTY;
+            if (this.aggressive && item instanceof BowItem) {
+                this.mainHandPose = ArmPose.BOW_AND_ARROW;
+            } else if (this.aggressive && item instanceof CrossbowItem) {
+                this.mainHandPose = entity.isChargingCrossbow() ? ArmPose.CROSSBOW_CHARGE : ArmPose.CROSSBOW_HOLD;
+            }
+        }
+
+        ArmPose servantPose(HumanoidArm arm) {
+            return arm == this.mainArm ? this.mainHandPose : ArmPose.EMPTY;
+        }
     }
 }

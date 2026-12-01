@@ -2,39 +2,45 @@ package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.model.HereticModel;
+import com.Polarice3.Goety.client.render.model.HereticModel.State;
 import com.Polarice3.Goety.common.entities.ally.illager.cultist.HereticServant;
 import com.Polarice3.Goety.config.MobsConfig;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.client.renderer.entity.layers.CrossedArmsItemLayer;
 import net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
-public class HereticServantRenderer extends MobRenderer<HereticServant, HereticModel<HereticServant>> {
-   private static final ResourceLocation WITCH_LOCATION = Goety.location("textures/entity/servants/cultist/heretic.png");
-   private static final ResourceLocation ORIGINAL = Goety.location("textures/entity/cultist/heretic.png");
+public class HereticServantRenderer extends MobRenderer<HereticServant, State, HereticModel> {
+   static final Identifier ORIGINAL = Goety.location("textures/entity/cultist/heretic.png");
+   private static final Identifier SERVANT = Goety.location("textures/entity/servants/cultist/heretic.png");
 
-   public HereticServantRenderer(EntityRendererProvider.Context p_174443_) {
-      super(p_174443_, new HereticModel<>(p_174443_.bakeLayer(ModModelLayer.HERETIC)), 0.5F);
-      this.addLayer(new CrossedArmsItemLayer<>(this, p_174443_.getItemInHandRenderer()));
-      this.addLayer(new CustomHeadLayer<>(this, p_174443_.getModelSet(), p_174443_.getItemInHandRenderer()));
+   public HereticServantRenderer(EntityRendererProvider.Context context) {
+      super(context, new HereticModel(context.bakeLayer(ModModelLayer.HERETIC)), 0.5F);
+      this.addLayer(new HereticRenderer.HereticItemLayer(this));
+      this.addLayer(new CustomHeadLayer<>(this, context.getModelSet(), context.getPlayerSkinRenderCache()));
    }
 
-   public void render(HereticServant p_116412_, float p_116413_, float p_116414_, PoseStack p_116415_, MultiBufferSource p_116416_, int p_116417_) {
-      super.render(p_116412_, p_116413_, p_116414_, p_116415_, p_116416_, p_116417_);
+   @Override
+   public State createRenderState() {
+      return new State();
    }
 
-   public ResourceLocation getTextureLocation(HereticServant entity) {
-      if (entity.isHostile() || !MobsConfig.HereticServantTexture.get()) {
-         return ORIGINAL;
-      }
-      return WITCH_LOCATION;
+   @Override
+   public void extractRenderState(HereticServant entity, State state, float partialTick) {
+      super.extractRenderState(entity, state, partialTick);
+      State.extractHoldingEntityRenderState(entity, state, this.itemModelResolver);
+      state.extractPose(entity, partialTick);
+      state.texture = entity.isHostile() || !MobsConfig.HereticServantTexture.get() ? ORIGINAL : SERVANT;
    }
 
-   protected void scale(HereticServant p_116419_, PoseStack p_116420_, float p_116421_) {
-      float f = 0.9375F;
-      p_116420_.scale(f, f, f);
+   @Override
+   public Identifier getTextureLocation(State state) {
+      return state.texture;
+   }
+
+   @Override
+   protected void scale(State state, PoseStack pose) {
+      pose.scale(0.9375F, 0.9375F, 0.9375F);
    }
 }

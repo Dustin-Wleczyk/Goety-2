@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.item.ItemStack;
+import javax.annotation.Nullable;
+import net.minecraft.world.level.redstone.Orientation;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.blocks.entities.SealerHooks;
 import com.Polarice3.Goety.init.ModSounds;
@@ -49,8 +52,8 @@ public class ApparitionDoorBlock extends Block {
     }
 
     @Override
-    public VoxelShape getOcclusionShape(BlockState pState, BlockGetter pLevel, BlockPos pPos) {
-        return pState.getValue(VANISHED) || !pState.getValue(ACTIVE) ? Shapes.empty() : super.getOcclusionShape(pState, pLevel, pPos);
+    public VoxelShape getOcclusionShape(BlockState pState) {
+        return pState.getValue(VANISHED) || !pState.getValue(ACTIVE) ? Shapes.empty() : super.getOcclusionShape(pState);
     }
 
     @Override
@@ -64,12 +67,12 @@ public class ApparitionDoorBlock extends Block {
     }
 
     @Override
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
         return this.onActivation(pLevel, pPos, pState);
     }
 
     @Override
-    public void neighborChanged(BlockState pState, Level pLevel, BlockPos pPos, Block block, BlockPos fromPos, boolean isMoving) {
+    public void neighborChanged(BlockState pState, Level pLevel, BlockPos pPos, Block block, @Nullable Orientation orientation, boolean isMoving) {
         if (!(block instanceof ApparitionDoorBlock) && pLevel.hasNeighborSignal(pPos)) {
             this.onActivation(pLevel, pPos, pState);
         }
@@ -77,7 +80,7 @@ public class ApparitionDoorBlock extends Block {
 
     @Override
     public PushReaction getPistonPushReaction(BlockState pState) {
-        return PushReaction.BLOCK;
+        return PushReaction.IMMOVEABLE;
     }
 
     private InteractionResult onActivation(Level pLevel, BlockPos pPos, BlockState pState) {

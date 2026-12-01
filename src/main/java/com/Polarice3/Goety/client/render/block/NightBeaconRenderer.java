@@ -1,16 +1,20 @@
 package com.Polarice3.Goety.client.render.block;
 
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import com.Polarice3.Goety.utils.RenderBlockUtils;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.blocks.entities.NightBeaconBlockEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
@@ -18,30 +22,45 @@ import org.joml.Matrix4f;
 
 import java.util.List;
 
-public class NightBeaconRenderer implements BlockEntityRenderer<NightBeaconBlockEntity> {
-    public static final ResourceLocation BEAM_LOCATION = Goety.location("textures/entity/night_beacon_beam.png");
+public class NightBeaconRenderer implements BlockEntityRenderer<NightBeaconBlockEntity, NightBeaconRenderer.State> {
+    public static final Identifier BEAM_LOCATION = Goety.location("textures/entity/night_beacon_beam.png");
 
     public NightBeaconRenderer(BlockEntityRendererProvider.Context p_173529_) {
     }
 
-    public void render(NightBeaconBlockEntity p_112140_, float p_112141_, PoseStack p_112142_, MultiBufferSource p_112143_, int p_112144_, int p_112145_) {
-        long i = p_112140_.getLevel().getGameTime();
-        List<NightBeaconBlockEntity.BeaconBeamSection> list = p_112140_.getBeamSections();
-        int j = 0;
+    public static final class State extends BlockEntityRenderState {
+        List<Integer> sectionHeights = List.of();
+        long gameTime;
+        float partialTick;
+    }
 
-        for(int k = 0; k < list.size(); ++k) {
-            NightBeaconBlockEntity.BeaconBeamSection beaconblockentity$beaconbeamsection = list.get(k);
-            renderBeaconBeam(p_112142_, p_112143_, p_112141_, i, j, k == list.size() - 1 ? 1024 : beaconblockentity$beaconbeamsection.getHeight());
-            j += beaconblockentity$beaconbeamsection.getHeight();
+    @Override
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void extractRenderState(NightBeaconBlockEntity block, State state, float partialTick, Vec3 camera,
+                                   ModelFeatureRenderer.CrumblingOverlay crumbling) {
+        BlockEntityRenderer.super.extractRenderState(block, state, partialTick, camera, crumbling);
+        state.sectionHeights = block.getBeamSections().stream().map(NightBeaconBlockEntity.BeaconBeamSection::getHeight).toList();
+        state.gameTime = block.getLevel() == null ? 0 : block.getLevel().getGameTime();
+        state.partialTick = partialTick;
+    }
+
+    @Override
+    public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        int bottom = 0;
+        for (int index = 0; index < state.sectionHeights.size(); index++) {
+            int height = state.sectionHeights.get(index);
+            int visibleHeight = index == state.sectionHeights.size() - 1 ? 1024 : height;
+            renderBeaconBeam(pose, collector, BEAM_LOCATION, state.partialTick, 1.0F, state.gameTime,
+                    bottom, visibleHeight, 0.2F, 0.25F);
+            bottom += height;
         }
-
     }
 
-    private static void renderBeaconBeam(PoseStack p_112177_, MultiBufferSource p_112178_, float p_112179_, long p_112180_, int p_112181_, int p_112182_) {
-        renderBeaconBeam(p_112177_, p_112178_, BEAM_LOCATION, p_112179_, 1.0F, p_112180_, p_112181_, p_112182_, 0.2F, 0.25F);
-    }
-
-    public static void renderBeaconBeam(PoseStack p_112185_, MultiBufferSource p_112186_, ResourceLocation p_112187_, float p_112188_, float p_112189_, long p_112190_, int p_112191_, int p_112192_, float p_112194_, float p_112195_) {
+    public static void renderBeaconBeam(PoseStack p_112185_, SubmitNodeCollector collector, Identifier p_112187_, float p_112188_, float p_112189_, long p_112190_, int p_112191_, int p_112192_, float p_112194_, float p_112195_) {
         int i = p_112191_ + p_112192_;
         p_112185_.pushPose();
         p_112185_.translate(0.5D, 0.0D, 0.5D);
@@ -49,33 +68,24 @@ public class NightBeaconRenderer implements BlockEntityRenderer<NightBeaconBlock
         float f1 = p_112192_ < 0 ? f : -f;
         float f2 = Mth.frac(f1 * 0.2F - (float)Mth.floor(f1 * 0.1F));
         p_112185_.pushPose();
-        p_112185_.mulPose(Axis.YP.rotationDegrees(f * 2.25F - 45.0F));
-        float f6 = 0.0F;
-        float f8 = 0.0F;
-        float f9 = -p_112194_;
-        float f10 = 0.0F;
-        float f11 = 0.0F;
-        float f12 = -p_112194_;
-        float f13 = 0.0F;
-        float f14 = 1.0F;
-        float f15 = -1.0F + f2;
-        float f16 = (float)p_112192_ * p_112189_ * (0.5F / p_112194_) + f15;
-        renderPart(p_112185_, p_112186_.getBuffer(RenderType.beaconBeam(p_112187_, false)), 1.0F, p_112191_, i, 0.0F, p_112194_, p_112194_, 0.0F, f9, 0.0F, 0.0F, f12, 0.0F, 1.0F, f16, f15);
+        p_112185_.rotateDegrees(Axis.YP, f * 2.25F - 45.0F);
+        float coreRadius = p_112194_;
+        float shellRadius = p_112195_;
+        float bottomV = -1.0F + f2;
+        float coreTopV = p_112192_ * p_112189_ * (0.5F / coreRadius) + bottomV;
+        collector.submitCustomGeometry(p_112185_, RenderTypes.beaconBeam(p_112187_, false),
+                (pose, vertices) -> renderPart(pose, vertices, 1.0F, p_112191_, i,
+                        0, coreRadius, coreRadius, 0, -coreRadius, 0, 0, -coreRadius, 0, 1, coreTopV, bottomV));
         p_112185_.popPose();
-        f6 = -p_112195_;
-        float f7 = -p_112195_;
-        f8 = -p_112195_;
-        f9 = -p_112195_;
-        f13 = 0.0F;
-        f14 = 1.0F;
-        f15 = -1.0F + f2;
-        f16 = (float)p_112192_ * p_112189_ + f15;
-        renderPart(p_112185_, p_112186_.getBuffer(RenderType.beaconBeam(p_112187_, true)), 0.125F, p_112191_, i, f6, f7, p_112195_, f8, f9, p_112195_, p_112195_, p_112195_, 0.0F, 1.0F, f16, f15);
+        float shellTopV = p_112192_ * p_112189_ + bottomV;
+        collector.submitCustomGeometry(p_112185_, RenderTypes.beaconBeam(p_112187_, true),
+                (pose, vertices) -> renderPart(pose, vertices, 0.125F, p_112191_, i,
+                        -shellRadius, -shellRadius, shellRadius, -shellRadius,
+                        -shellRadius, shellRadius, shellRadius, shellRadius, 0, 1, shellTopV, bottomV));
         p_112185_.popPose();
     }
 
-    private static void renderPart(PoseStack poseStack, VertexConsumer vertexConsumer, float alpha, int p_112162_, int p_112163_, float p_112164_, float p_112165_, float p_112166_, float p_112167_, float p_112168_, float p_112169_, float p_112170_, float p_112171_, float p_112172_, float p_112173_, float p_112174_, float p_112175_) {
-        PoseStack.Pose posestack$pose = poseStack.last();
+    private static void renderPart(PoseStack.Pose posestack$pose, VertexConsumer vertexConsumer, float alpha, int p_112162_, int p_112163_, float p_112164_, float p_112165_, float p_112166_, float p_112167_, float p_112168_, float p_112169_, float p_112170_, float p_112171_, float p_112172_, float p_112173_, float p_112174_, float p_112175_) {
         Matrix4f matrix4f = posestack$pose.pose();
         Matrix3f matrix3f = posestack$pose.normal();
         renderQuad(matrix4f, matrix3f, vertexConsumer, alpha, p_112162_, p_112163_, p_112164_, p_112165_, p_112166_, p_112167_, p_112172_, p_112173_, p_112174_, p_112175_);
@@ -92,10 +102,11 @@ public class NightBeaconRenderer implements BlockEntityRenderer<NightBeaconBlock
     }
 
     private static void addVertex(Matrix4f p_112107_, Matrix3f p_112108_, VertexConsumer p_112109_, float alpha, int p_112114_, float p_112115_, float p_112116_, float p_112117_, float p_112118_) {
-        p_112109_.vertex(p_112107_, p_112115_, (float)p_112114_, p_112116_).color(1.0F, 1.0F, 1.0F, alpha).uv(p_112117_, p_112118_).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(15728880).normal(p_112108_, 0.0F, 1.0F, 0.0F).endVertex();
+        RenderBlockUtils.setNormal(p_112109_.addVertex(p_112107_, p_112115_, (float)p_112114_, p_112116_).setColor(1.0F, 1.0F, 1.0F, alpha).setUv(p_112117_, p_112118_).setOverlay(OverlayTexture.NO_OVERLAY).setLight(15728880), p_112108_, 0.0F, 1.0F, 0.0F);
     }
 
-    public boolean shouldRenderOffScreen(NightBeaconBlockEntity p_112138_) {
+    @Override
+    public boolean shouldRenderOffScreen() {
         return true;
     }
 

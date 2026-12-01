@@ -1,0 +1,24 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:convert_tamed",
+  "activation_item": "goety:shadow_essence",
+  "craftType": "overgrown",
+  "entity_to_convert": {
+    "tag": "goety:black_wolves",
+    "display_name": "entity.goety.black_wolf"
+  },
+  "entity_to_convert_into": "goety:black_beast",
+  "soulCost": 500,
+  "duration": 30,
+  "research": "haunting",
+  "ingredients": [
+    "goety:spirit_fabric",
+    "goety:savage_tooth",
+    "minecraft:wither_skeleton_skull",
+    "minecraft:ghast_tear",
+    "goety:ectoplasm"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

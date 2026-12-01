@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.init.ModEntityDataSerializers;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.utils.EntityFinder;
 import net.minecraft.core.BlockPos;
@@ -23,8 +29,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public class VampireBat extends Bat implements IOwned {
-    protected static final EntityDataAccessor<Optional<UUID>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(VampireBat.class, EntityDataSerializers.OPTIONAL_UUID);
-    protected static final EntityDataAccessor<Optional<UUID>> TARGET_ID = SynchedEntityData.defineId(VampireBat.class, EntityDataSerializers.OPTIONAL_UUID);
+    protected static final EntityDataAccessor<Optional<UUID>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(VampireBat.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
+    protected static final EntityDataAccessor<Optional<UUID>> TARGET_ID = SynchedEntityData.defineId(VampireBat.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
     @Nullable
     private BlockPos targetPosition;
 
@@ -39,31 +45,34 @@ public class VampireBat extends Bat implements IOwned {
                 .add(Attributes.ATTACK_DAMAGE, 1.0F);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(OWNER_UNIQUE_ID, Optional.empty());
-        this.entityData.define(TARGET_ID, Optional.empty());
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(OWNER_UNIQUE_ID, Optional.empty());
+        builder.define(TARGET_ID, Optional.empty());
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
-        if (compound.hasUUID("Owner")) {
-            this.setOwnerId(compound.getUUID("Owner"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
+        if (compound.read("Owner", UUIDUtil.CODEC).isPresent()) {
+            this.setOwnerId(compound.read("Owner", UUIDUtil.CODEC).orElseThrow());
         }
-        if (compound.hasUUID("Target")) {
-            this.setTargetId(compound.getUUID("Target"));
+        if (compound.read("Target", UUIDUtil.CODEC).isPresent()) {
+            this.setTargetId(compound.read("Target", UUIDUtil.CODEC).orElseThrow());
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         if (this.getOwnerId() != null) {
-            compound.putUUID("Owner", this.getOwnerId());
+            compound.store("Owner", UUIDUtil.CODEC, this.getOwnerId());
         }
 
         if (this.getTargetId() != null) {
-            compound.putUUID("Target", this.getTargetId());
+            compound.store("Target", UUIDUtil.CODEC, this.getTargetId());
         }
+        saveOutput.store(compound);
     }
 
     public LivingEntity getTrueOwner() {
@@ -124,7 +133,7 @@ public class VampireBat extends Bat implements IOwned {
     }
 
     protected void doPush(Entity entity) {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             if (entity instanceof LivingEntity livingEntity){
                 if (!(livingEntity instanceof Bat) && livingEntity != this.getTrueOwner()){
                     livingEntity.hurt(this.damageSources().mobAttack(this), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE));
@@ -135,7 +144,7 @@ public class VampireBat extends Bat implements IOwned {
     }
 
     protected void pushEntities() {
-        List<Entity> list = this.level.getEntities(this, this.getBoundingBox(), EntitySelector.pushableBy(this));
+        List<Entity> list = this.level().getEntities(this, this.getBoundingBox(), EntitySelector.pushableBy(this));
         if (!list.isEmpty()) {
             for (Entity entity : list) {
                 this.doPush(entity);
@@ -144,26 +153,26 @@ public class VampireBat extends Bat implements IOwned {
     }
 
     @Override
-    public boolean hurt(DamageSource p_27424_, float p_27425_) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_27424_, float p_27425_) {
         if (p_27424_.getEntity() instanceof LivingEntity living){
             if (this.getTarget() == null && living != this.getTrueOwner() && !(living instanceof Bat)){
                 this.setTarget(living);
                 this.callBats(living);
             }
         }
-        return super.hurt(p_27424_, p_27425_);
+        return super.hurtServer(damageLevel, p_27424_, p_27425_);
     }
 
     public void callBats(LivingEntity livingEntity){
-        for (VampireBat vampireBat : this.level.getEntitiesOfClass(VampireBat.class, this.getBoundingBox().inflate(10.0D))){
+        for (VampireBat vampireBat : this.level().getEntitiesOfClass(VampireBat.class, this.getBoundingBox().inflate(10.0D))){
             if (vampireBat.getTarget() == null && livingEntity != this.getTrueOwner() && !(livingEntity instanceof Bat)){
                 vampireBat.setTarget(livingEntity);
             }
         }
     }
 
-    protected void customServerAiStep() {
-        if (this.targetPosition != null && (!this.level.isEmptyBlock(this.targetPosition) || this.targetPosition.getY() <= this.level.getMinBuildHeight())) {
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        if (this.targetPosition != null && (!this.level().isEmptyBlock(this.targetPosition) || this.targetPosition.getY() <= this.level().getMinY())) {
             this.targetPosition = null;
         }
 

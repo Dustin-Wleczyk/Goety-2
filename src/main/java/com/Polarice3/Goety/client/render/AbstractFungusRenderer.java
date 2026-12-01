@@ -2,45 +2,75 @@ package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.client.render.model.BlastFungusModel;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
 
-public abstract class AbstractFungusRenderer<T extends Projectile> extends EntityRenderer<T> {
-    public BlastFungusModel<T> model;
+public abstract class AbstractFungusRenderer<T extends Projectile> extends EntityRenderer<T, AbstractFungusRenderer.State> {
+    private static final int COLOR = ARGB.colorFromFloat(0.5F, 1.0F, 1.0F, 1.0F);
+    private final BlastFungusModel model;
 
-    public AbstractFungusRenderer(EntityRendererProvider.Context p_174008_) {
-        super(p_174008_);
-        this.model = new BlastFungusModel<>(p_174008_.bakeLayer(ModModelLayer.BLAST_FUNGUS));
-        this.shadowRadius = 0.5F;
+    public AbstractFungusRenderer(EntityRendererProvider.Context context) {
+        super(context);
+        this.model = new BlastFungusModel(context.bakeLayer(ModModelLayer.BLAST_FUNGUS));
     }
 
-    public void render(T pEntity, float pYaw, float pPartialTicks, PoseStack pPoseStack, MultiBufferSource pBuffer, int pPackedLight) {
-        pPoseStack.pushPose();
-        pPoseStack.translate(0, pEntity.getBoundingBox().getYsize() * 0.5F, 0);
-        this.scale(pEntity, pPoseStack, 1.0F);
-        Vec3 vec3 = pEntity.getDeltaMovement();
-        float xRot = -((float) (Mth.atan2(vec3.horizontalDistance(), vec3.y) * (double) (180F / (float) Math.PI)) - 90.0F);
-        float yRot = -((float) (Mth.atan2(vec3.z, vec3.x) * (double) (180.0F / (float) Math.PI)) + 90.0F);
-        pPoseStack.mulPose(Axis.YP.rotationDegrees(yRot));
-        pPoseStack.mulPose(Axis.XP.rotationDegrees(xRot));
-        VertexConsumer consumer = pBuffer.getBuffer(RenderType.entityCutoutNoCull(getTextureLocation(pEntity)));
-        this.model.renderToBuffer(pPoseStack, consumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 0.5F);
-        pPoseStack.popPose();
-
-        super.render(pEntity, pYaw, pPartialTicks, pPoseStack, pBuffer, pPackedLight);
+    public static final class State extends EntityRenderState {
+        float verticalOffset;
+        float scale;
+        float pitch;
+        float yaw;
+        Identifier texture;
     }
 
-    protected void scale(T p_116294_, PoseStack p_116295_, float p_116296_) {
-        p_116295_.scale(p_116296_, p_116296_, p_116296_);
+    @Override
+    public State createRenderState() {
+        return new State();
     }
 
+    @Override
+    public void extractRenderState(T fungus, State state, float partialTick) {
+        super.extractRenderState(fungus, state, partialTick);
+        Vec3 velocity = fungus.getDeltaMovement();
+        state.verticalOffset = (float) (fungus.getBoundingBox().getYsize() * 0.5D);
+        state.pitch = 90.0F - (float) Math.toDegrees(Mth.atan2(velocity.horizontalDistance(), velocity.y));
+        state.yaw = -90.0F - (float) Math.toDegrees(Mth.atan2(velocity.z, velocity.x));
+        state.texture = this.getTextureLocation(fungus);
+        state.scale = this.scale();
+    }
+
+    @Override
+    protected float getShadowRadius(State state) {
+        return 0.5F;
+    }
+
+    @Override
+    public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        pose.pushPose();
+        pose.translate(0, state.verticalOffset, 0);
+        pose.scale(state.scale, state.scale, state.scale);
+        pose.rotateDegrees(Axis.YP, state.yaw);
+        pose.rotateDegrees(Axis.XP, state.pitch);
+        collector.submitModel(this.model, state, pose, RenderTypes.entityCutout(state.texture),
+                LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, COLOR);
+        pose.popPose();
+        super.submit(state, pose, collector, camera);
+    }
+
+    protected float scale() {
+        return 1.0F;
+    }
+
+    public abstract Identifier getTextureLocation(T fungus);
 }

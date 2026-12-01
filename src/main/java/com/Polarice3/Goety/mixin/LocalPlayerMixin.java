@@ -4,7 +4,7 @@ import com.Polarice3.Goety.common.entities.vehicle.HauntedBroom;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.player.Input;
+import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LocalPlayer.class)
 public class LocalPlayerMixin extends AbstractClientPlayer {
     @Shadow
-    public Input input;
+    public ClientInput input;
 
     @Shadow
     private boolean handsBusy;
@@ -26,10 +26,8 @@ public class LocalPlayerMixin extends AbstractClientPlayer {
 
     @Inject(at = @At("TAIL"), method = "rideTick()V")
     private void rideTick(CallbackInfo callbackInfo) {
-        if (this.getVehicle() instanceof HauntedBroom broomVehicle) {
-            /*broomVehicle.setInputs(this.input.left, this.input.right, this.input.up, this.input.down, this.input.jumping);
-            this.handsBusy |= this.input.left || this.input.right || this.input.up || this.input.down || this.input.jumping;*/
-            this.handsBusy |= this.input.up;
+        if (this.getVehicle() instanceof HauntedBroom) {
+            this.handsBusy |= this.input.keyPresses.forward();
         }
     }
 }

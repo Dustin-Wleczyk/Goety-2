@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.events;
 
+import net.minecraft.resources.Identifier;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.particles.LichShockwaveParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
@@ -23,42 +24,49 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.gossip.GossipType;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
-import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
-import net.minecraftforge.event.entity.living.MobEffectEvent;
-import net.minecraftforge.eventbus.api.Event;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 import java.util.UUID;
 
-import static net.minecraftforge.event.entity.living.LivingChangeTargetEvent.LivingTargetType.MOB_TARGET;
+import static net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent.LivingTargetType.MOB_TARGET;
 
-@Mod.EventBusSubscriber(modid = Goety.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Goety.MOD_ID)
 public class LichEvents {
 
-    public static AttributeModifier BLOOD_RESIST_MOD = new AttributeModifier(UUID.fromString("1d0bd7da-03e8-4b25-be6d-014d73689417"), "Lich Blood Resistance", 0.5F, AttributeModifier.Operation.ADDITION);
-    public static AttributeModifier HOLY_WEAK_MOD = new AttributeModifier(UUID.fromString("5290681e-7020-4de5-bba2-a659242d45a9"), "Lich Holy Weakness", -0.5F, AttributeModifier.Operation.ADDITION);
+    public static AttributeModifier BLOOD_RESIST_MOD = new AttributeModifier(Identifier.withDefaultNamespace("1d0bd7da-03e8-4b25-be6d-014d73689417"), 0.5F, AttributeModifier.Operation.ADD_VALUE);
+    public static AttributeModifier HOLY_WEAK_MOD = new AttributeModifier(Identifier.withDefaultNamespace("5290681e-7020-4de5-bba2-a659242d45a9"), -0.5F, AttributeModifier.Operation.ADD_VALUE);
 
     @SubscribeEvent
-    public static void onPlayerLichdom(TickEvent.PlayerTickEvent event){
-        Player player = event.player;
-        Level world = player.level;
+    public static void onPlayerLichdomPre(PlayerTickEvent.Pre event) {
+        onPlayerLichdom(event.getEntity(), false);
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLichdomPost(PlayerTickEvent.Post event) {
+        onPlayerLichdom(event.getEntity(), true);
+    }
+
+    private static void onPlayerLichdom(Player player, boolean post) {
+        Level world = player.level();
         if (LichdomHelper.isLich(player)){
             player.getFoodData().setFoodLevel(17);
             player.resetStat(Stats.CUSTOM.get(Stats.TIME_SINCE_REST));
             boolean burn = MobUtil.isInSunlightNoRain(player);
 
-            if (!player.level.isClientSide) {
+            if (!player.level().isClientSide()) {
                 if (burn){
                     ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD);
                     if (!helmet.isEmpty()) {
@@ -66,7 +74,7 @@ public class LichEvents {
                             if (!MobUtil.isFireImmune(player)) {
                                 if (MainConfig.LichDamageHelmet.get()) {
                                     if (helmet.isDamageableItem()) {
-                                        ItemHelper.hurtAndBreak(helmet, world.random.nextInt(2), player);
+                                        ItemHelper.hurtAndBreak(helmet, world.getRandom().nextInt(2), player);
                                     }
                                 }
                             }
@@ -75,16 +83,16 @@ public class LichEvents {
                     }
                     if (burn){
                         if (!MobUtil.isFireImmune(player)){
-                            player.setSecondsOnFire(8);
+                            player.igniteForSeconds(8);
                         }
                     }
                 }
             }
 
             player.getActiveEffects().removeIf(effectInstance -> !EffectsUtil.canAffectLich(effectInstance, world));
-            if (player.hasEffect(GoetyEffects.SOUL_HUNGER.get())){
+            if (player.hasEffect(GoetyEffects.SOUL_HUNGER)){
                 if (SEHelper.getSoulsAmount(player, MainConfig.MaxSouls.get())){
-                    player.removeEffect(GoetyEffects.SOUL_HUNGER.get());
+                    player.removeEffect(GoetyEffects.SOUL_HUNGER);
                 }
             }
             if (MainConfig.LichSoulHeal.get()) {
@@ -93,8 +101,8 @@ public class LichEvents {
                         if (player.tickCount % (MathHelper.secondsToTicks(MainConfig.LichHealSeconds.get()) + 1) == 0 && SEHelper.getSoulsAmount(player, MainConfig.LichHealCost.get())) {
                             player.heal(MainConfig.LichHealAmount.get().floatValue());
                             Vec3 vector3d = player.getDeltaMovement();
-                            if (!player.level.isClientSide) {
-                                ServerLevel serverWorld = (ServerLevel) player.level;
+                            if (!player.level().isClientSide()) {
+                                ServerLevel serverWorld = (ServerLevel) player.level();
                                 serverWorld.sendParticles(ParticleTypes.SCULK_SOUL, player.getRandomX(0.5D), player.getRandomY(), player.getRandomZ(0.5D), 0, vector3d.x * -0.2D, 0.1D, vector3d.z * -0.2D, 0.5F);
                             }
                             SEHelper.decreaseSouls(player, MainConfig.LichHealCost.get());
@@ -102,14 +110,14 @@ public class LichEvents {
                     }
                 }
             }
-            if (MainConfig.LichVillagerHate.get() && player.tickCount % 20 == 0) {
-                for (Villager villager : player.level.getEntitiesOfClass(Villager.class, player.getBoundingBox().inflate(16.0D))) {
+            if (player.level() instanceof ServerLevel level && MainConfig.LichVillagerHate.get() && player.tickCount % 20 == 0) {
+                for (Villager villager : player.level().getEntitiesOfClass(Villager.class, player.getBoundingBox().inflate(16.0D))) {
                     if (villager.getPlayerReputation(player) > -200 && villager.getPlayerReputation(player) < 100) {
                         villager.getGossips().add(player.getUUID(), GossipType.MAJOR_NEGATIVE, 25);
                     }
                 }
-                for (IronGolem ironGolem : player.level.getEntitiesOfClass(IronGolem.class, player.getBoundingBox().inflate(16.0D))) {
-                    if (!ironGolem.isPlayerCreated() && ironGolem.getTarget() != player && TargetingConditions.forCombat().range(16.0F).test(ironGolem, player)) {
+                for (IronGolem ironGolem : player.level().getEntitiesOfClass(IronGolem.class, player.getBoundingBox().inflate(16.0D))) {
+                    if (!ironGolem.isPlayerCreated() && ironGolem.getTarget() != player && TargetingConditions.forCombat().range(16.0F).test(level, ironGolem, player)) {
                         ironGolem.setTarget(player);
                     }
                 }
@@ -117,7 +125,7 @@ public class LichEvents {
             if (LichdomHelper.isInLichMode(player)) {
                 if (!LichdomHelper.hasLegs(player)) {
                     if (player.tickCount % 5 == 0) {
-                        if (world.isClientSide) {
+                        if (world.isClientSide()) {
                             int color = LichdomHelper.lichModeColor(player);
                             if (color > -1) {
                                 ColorUtil colorUtil = new ColorUtil(color);
@@ -129,12 +137,12 @@ public class LichEvents {
                     }
                 }
                 if (MainConfig.LichModeSounds.get()) {
-                    if (event.phase == TickEvent.Phase.END) {
+                    if (post) {
                         if (player.isAlive()) {
                             MiscCapHelper.doAmbientSoundTime(player);
                             if (MiscCapHelper.getAmbientSoundTime(player) > player.getRandom().nextInt(1000)) {
                                 MiscCapHelper.setAmbientSoundTime(player, -MathHelper.secondsToTicks(4));
-                                if (!player.level.isClientSide) {
+                                if (!player.level().isClientSide()) {
                                     ModNetwork.sentToTrackingEntityAndPlayer(player, new SPlayFollowSoundPacket(player, ModSounds.LICH_AMBIENT.get(), 1.0F, player.getVoicePitch(), false));
                                 }
                             }
@@ -143,7 +151,7 @@ public class LichEvents {
                 }
             }
             if (player.isAlive()){
-                if (!player.level.isClientSide) {
+                if (!player.level().isClientSide()) {
                     MobEffectInstance instance = player.getEffect(MobEffects.NIGHT_VISION);
                     if (LichdomHelper.nightVision(player) && MainConfig.LichNightVision.get()) {
                         if (instance == null || instance.getDuration() <= 210) {
@@ -171,27 +179,27 @@ public class LichEvents {
         }
 
         if (IronLoaded.IRON_SPELLBOOKS.isLoaded()){
-            AttributeInstance bloodResist = player.getAttribute(IronAttributes.BLOOD_MAGIC_RESIST);
+            AttributeInstance bloodResist = IronAttributes.instance(player, IronAttributes.BLOOD_MAGIC_RESIST);
             if (bloodResist != null){
                 if (LichdomHelper.isLich(player)){
-                    if (!bloodResist.hasModifier(BLOOD_RESIST_MOD)){
+                    if (!bloodResist.hasModifier(BLOOD_RESIST_MOD.id())){
                         bloodResist.addPermanentModifier(BLOOD_RESIST_MOD);
                     }
                 } else {
-                    if (bloodResist.hasModifier(BLOOD_RESIST_MOD)){
+                    if (bloodResist.hasModifier(BLOOD_RESIST_MOD.id())){
                         bloodResist.removeModifier(BLOOD_RESIST_MOD);
                     }
                 }
             }
 
-            AttributeInstance holyResist = player.getAttribute(IronAttributes.HOLY_MAGIC_RESIST);
+            AttributeInstance holyResist = IronAttributes.instance(player, IronAttributes.HOLY_MAGIC_RESIST);
             if (holyResist != null){
                 if (LichdomHelper.isLich(player)){
-                    if (!holyResist.hasModifier(HOLY_WEAK_MOD)){
+                    if (!holyResist.hasModifier(HOLY_WEAK_MOD.id())){
                         holyResist.addPermanentModifier(HOLY_WEAK_MOD);
                     }
                 } else {
-                    if (holyResist.hasModifier(HOLY_WEAK_MOD)){
+                    if (holyResist.hasModifier(HOLY_WEAK_MOD.id())){
                         holyResist.removeModifier(HOLY_WEAK_MOD);
                     }
                 }
@@ -203,8 +211,8 @@ public class LichEvents {
     public static void SpecialPotionEffects(MobEffectEvent.Applicable event){
         if (event.getEntity() instanceof Player player){
             if (LichdomHelper.isLich(player)){
-                if (!EffectsUtil.canAffectLich(event.getEffectInstance(), player.level)) {
-                    event.setResult(Event.Result.DENY);
+                if (!EffectsUtil.canAffectLich(event.getEffectInstance(), player.level())) {
+                    event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
                 }
             }
         }
@@ -214,17 +222,17 @@ public class LichEvents {
     public static void UndeadFriendly(LivingChangeTargetEvent event){
         if (MainConfig.LichUndeadFriends.get()) {
             if (event.getEntity() instanceof Enemy) {
-                if (event.getEntity().getMobType() == MobType.UNDEAD
-                        || event.getEntity().getType().is(ModTags.EntityTypes.LICH_NEUTRAL)) {
-                    if (event.getOriginalTarget() != null) {
-                        if (event.getOriginalTarget() instanceof Player player) {
+                if (MobUtil.isUndead(event.getEntity())
+                        || event.getEntity().getType().builtInRegistryHolder().is(ModTags.EntityTypes.LICH_NEUTRAL)) {
+                    if (event.getOriginalAboutToBeSetTarget() != null) {
+                        if (event.getOriginalAboutToBeSetTarget() instanceof Player player) {
                             if (LichdomHelper.isLich(player)) {
                                 if (MainConfig.LichPowerfulFoes.get()) {
                                     if (event.getEntity().getMaxHealth() <= MainConfig.LichPowerfulFoesHealth.get()) {
                                         if (event.getTargetType() == MOB_TARGET) {
-                                            event.setNewTarget(null);
+                                            event.setNewAboutToBeSetTarget(null);
                                             if (event.getEntity() instanceof NeutralMob){
-                                                event.setNewTarget(null);
+                                                event.setNewAboutToBeSetTarget(null);
                                             }
                                         } else {
                                             event.setCanceled(true);
@@ -232,9 +240,9 @@ public class LichEvents {
                                     }
                                 } else {
                                     if (event.getTargetType() == MOB_TARGET) {
-                                        event.setNewTarget(null);
+                                        event.setNewAboutToBeSetTarget(null);
                                         if (event.getEntity() instanceof NeutralMob){
-                                            event.setNewTarget(null);
+                                            event.setNewAboutToBeSetTarget(null);
                                         }
                                     } else {
                                         event.setCanceled(true);
@@ -249,7 +257,7 @@ public class LichEvents {
     }
 
     @SubscribeEvent
-    public static void HurtEvent(LivingHurtEvent event){
+    public static void HurtEvent(LivingIncomingDamageEvent event){
         LivingEntity victim = event.getEntity();
         Entity source = event.getSource().getEntity();
         if (victim instanceof Player player) {
@@ -268,9 +276,9 @@ public class LichEvents {
                 if (MainConfig.LichUndeadFriends.get()) {
                     if (CuriosFinder.hasUndeadSet(player) && source != null) {
                         if (source instanceof LivingEntity attacker && attacker.isAlive()) {
-                            for (Mob undead : player.level.getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(16))) {
+                            for (Mob undead : player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(16))) {
                                 if (!MobUtil.areAllies(attacker, player)) {
-                                    if (undead.getMobType() == MobType.UNDEAD) {
+                                    if (MobUtil.isUndead(undead)) {
                                         if (undead.getTarget() != player) {
                                             if (MainConfig.LichPowerfulFoes.get()) {
                                                 if (undead.getMaxHealth() <= MainConfig.LichPowerfulFoesHealth.get()) {
@@ -292,8 +300,8 @@ public class LichEvents {
                     if (MainConfig.LichModeSounds.get()) {
                         if (player.isAlive()) {
                             if (event.getAmount() > 0.0F) {
-                                if (!player.level.isClientSide) {
-                                    player.level.playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.LICH_HURT.get(), player.getSoundSource(), 1.0F, player.getVoicePitch());
+                                if (!player.level().isClientSide()) {
+                                    player.level().playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.LICH_HURT.get(), player.getSoundSource(), 1.0F, player.getVoicePitch());
                                     MiscCapHelper.setAmbientSoundTime(player, -MathHelper.secondsToTicks(4));
                                 }
                             }
@@ -306,9 +314,9 @@ public class LichEvents {
             if (LichdomHelper.isLich(player) && MainConfig.LichTouch.get()){
                 if (ModDamageSource.physicalAttacks(event.getSource()) && victim != player){
                     if (player.getMainHandItem().isEmpty()) {
-                        victim.addEffect(new MobEffectInstance(GoetyEffects.FREEZING.get(), 900));
+                        victim.addEffect(new MobEffectInstance(GoetyEffects.FREEZING, 900));
                     }
-                    if (victim.getMobType() != MobType.UNDEAD && player.getMainHandItem().is(ModTags.Items.LICH_WITHER_ITEMS)){
+                    if (!MobUtil.isUndead(victim) && player.getMainHandItem().is(ModTags.Items.LICH_WITHER_ITEMS)){
                         victim.addEffect(new MobEffectInstance(MobEffects.WITHER, MathHelper.secondsToTicks(5)));
                     }
                 }
@@ -324,9 +332,9 @@ public class LichEvents {
                 if (!event.isCanceled()){
                     if (MainConfig.LichModeSounds.get()) {
                         Vec3 vec3 = livingEntity.position();
-                        livingEntity.level.playSound(null, vec3.x, vec3.y, vec3.z, ModSounds.LICH_DEATH.get(), livingEntity.getSoundSource(), 1.0F, livingEntity.getVoicePitch());
+                        livingEntity.level().playSound(null, vec3.x, vec3.y, vec3.z, ModSounds.LICH_DEATH.get(), livingEntity.getSoundSource(), 1.0F, livingEntity.getVoicePitch());
                     }
-                    if (livingEntity.level instanceof ServerLevel serverLevel){
+                    if (livingEntity.level() instanceof ServerLevel serverLevel){
                         ColorUtil colorUtil = new ColorUtil(0x36e416);
                         if (livingEntity instanceof Player player) {
                             int color = LichdomHelper.lichModeColor(player);

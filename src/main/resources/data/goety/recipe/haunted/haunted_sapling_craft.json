@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " s ",
+    "sts",
+    " s "
+  ],
+  "key": {
+    "s": "#minecraft:saplings",
+    "t": "#goety:totems"
+  },
+  "result": {
+    "id": "goety:haunted_sapling",
+    "count": 1
+  }
+}

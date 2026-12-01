@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S#S",
+    "#S#",
+    "S#S"
+  ],
+  "key": {
+    "#": "goety:ominous_stone",
+    "S": "goety:pale_steel_ingot"
+  },
+  "result": {
+    "id": "goety:mandala",
+    "count": 1
+  }
+}

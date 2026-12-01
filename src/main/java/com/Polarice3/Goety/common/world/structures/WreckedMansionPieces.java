@@ -6,17 +6,17 @@ import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ally.undead.zombie.ZombieServant;
 import com.google.common.collect.Lists;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
-import net.minecraft.util.Tuple;
+import com.mojang.datafixers.util.Pair;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.goal.RestrictSunGoal;
-import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.StructureManager;
@@ -35,7 +35,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.neoforged.neoforge.event.EventHooks;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -245,7 +245,7 @@ public class WreckedMansionPieces {
         }
 
         private void setupThirdFloor() {
-            List<Tuple<Integer, Integer>> list = Lists.newArrayList();
+            List<Pair<Integer, Integer>> list = Lists.newArrayList();
             WreckedMansionPieces.SimpleGrid woodlandmansionpieces$simplegrid = this.floorRooms[1];
 
             for(int i = 0; i < this.thirdFloorGrid.height; ++i) {
@@ -253,7 +253,7 @@ public class WreckedMansionPieces {
                     int k = woodlandmansionpieces$simplegrid.get(j, i);
                     int l = k & 983040;
                     if (l == 131072 && (k & 2097152) == 2097152) {
-                        list.add(new Tuple<>(j, i));
+                        list.add(Pair.of(j, i));
                     }
                 }
             }
@@ -261,18 +261,18 @@ public class WreckedMansionPieces {
             if (list.isEmpty()) {
                 this.thirdFloorGrid.set(0, 0, this.thirdFloorGrid.width, this.thirdFloorGrid.height, 5);
             } else {
-                Tuple<Integer, Integer> tuple = list.get(this.random.nextInt(list.size()));
-                int l1 = woodlandmansionpieces$simplegrid.get(tuple.getA(), tuple.getB());
-                woodlandmansionpieces$simplegrid.set(tuple.getA(), tuple.getB(), l1 | 4194304);
-                Direction direction1 = this.get1x2RoomDirection(this.baseGrid, tuple.getA(), tuple.getB(), 1, l1 & '\uffff');
-                int i2 = tuple.getA() + direction1.getStepX();
-                int i1 = tuple.getB() + direction1.getStepZ();
+                Pair<Integer, Integer> tuple = list.get(this.random.nextInt(list.size()));
+                int l1 = woodlandmansionpieces$simplegrid.get(tuple.getFirst(), tuple.getSecond());
+                woodlandmansionpieces$simplegrid.set(tuple.getFirst(), tuple.getSecond(), l1 | 4194304);
+                Direction direction1 = this.get1x2RoomDirection(this.baseGrid, tuple.getFirst(), tuple.getSecond(), 1, l1 & '\uffff');
+                int i2 = tuple.getFirst() + direction1.getStepX();
+                int i1 = tuple.getSecond() + direction1.getStepZ();
 
                 for(int j1 = 0; j1 < this.thirdFloorGrid.height; ++j1) {
                     for(int k1 = 0; k1 < this.thirdFloorGrid.width; ++k1) {
                         if (!isHouse(this.baseGrid, k1, j1)) {
                             this.thirdFloorGrid.set(k1, j1, 5);
-                        } else if (k1 == tuple.getA() && j1 == tuple.getB()) {
+                        } else if (k1 == tuple.getFirst() && j1 == tuple.getSecond()) {
                             this.thirdFloorGrid.set(k1, j1, 3);
                         } else if (k1 == i2 && j1 == i1) {
                             this.thirdFloorGrid.set(k1, j1, 3);
@@ -291,7 +291,7 @@ public class WreckedMansionPieces {
 
                 if (list1.isEmpty()) {
                     this.thirdFloorGrid.set(0, 0, this.thirdFloorGrid.width, this.thirdFloorGrid.height, 5);
-                    woodlandmansionpieces$simplegrid.set(tuple.getA(), tuple.getB(), l1);
+                    woodlandmansionpieces$simplegrid.set(tuple.getFirst(), tuple.getSecond(), l1);
                 } else {
                     Direction direction2 = list1.get(this.random.nextInt(list1.size()));
                     this.recursiveCorridor(this.thirdFloorGrid, i2 + direction2.getStepX(), i1 + direction2.getStepZ(), direction2, 4);
@@ -304,12 +304,12 @@ public class WreckedMansionPieces {
         }
 
         private void identifyRooms(WreckedMansionPieces.SimpleGrid p_230064_, WreckedMansionPieces.SimpleGrid p_230065_) {
-            ObjectArrayList<Tuple<Integer, Integer>> objectarraylist = new ObjectArrayList<>();
+            ObjectArrayList<Pair<Integer, Integer>> objectarraylist = new ObjectArrayList<>();
 
             for(int i = 0; i < p_230064_.height; ++i) {
                 for(int j = 0; j < p_230064_.width; ++j) {
                     if (p_230064_.get(j, i) == 2) {
-                        objectarraylist.add(new Tuple<>(j, i));
+                        objectarraylist.add(Pair.of(j, i));
                     }
                 }
             }
@@ -317,9 +317,9 @@ public class WreckedMansionPieces {
             Util.shuffle(objectarraylist, this.random);
             int k3 = 10;
 
-            for(Tuple<Integer, Integer> tuple : objectarraylist) {
-                int k = tuple.getA();
-                int l = tuple.getB();
+            for(Pair<Integer, Integer> tuple : objectarraylist) {
+                int k = tuple.getFirst();
+                int l = tuple.getSecond();
                 if (p_230065_.get(k, l) == 0) {
                     int i1 = k;
                     int j1 = k;
@@ -991,7 +991,7 @@ public class WreckedMansionPieces {
     }
 
     public static class MansionPiece extends TemplateStructurePiece {
-        private static final ResourceLocation PROCESSOR = Goety.location("wrecked_mansion");
+        private static final Identifier PROCESSOR = Goety.location("wrecked_mansion");
         private boolean processorsApplied = false;
 
         public MansionPiece(StructureTemplateManager p_230191_, String p_230192_, BlockPos p_230193_, Rotation p_230194_) {
@@ -1004,16 +1004,16 @@ public class WreckedMansionPieces {
 
         public MansionPiece(StructureTemplateManager p_230202_, CompoundTag p_230203_) {
             super(ModStructurePieces.WRECKED_MANSION_PIECE.get(), p_230203_, p_230202_, (p_230220_) -> {
-                return makeSettings(Mirror.valueOf(p_230203_.getString("Mi")), Rotation.valueOf(p_230203_.getString("Rot")));
+                return makeSettings(Mirror.valueOf(p_230203_.getStringOr("Mi", Mirror.NONE.name())), Rotation.valueOf(p_230203_.getStringOr("Rot", Rotation.NONE.name())));
             });
         }
 
-        protected ResourceLocation makeTemplateLocation() {
+        protected Identifier makeTemplateLocation() {
             return makeLocation(this.templateName);
         }
 
-        private static ResourceLocation makeLocation(String p_230211_) {
-            return new ResourceLocation("woodland_mansion/" + p_230211_);
+        private static Identifier makeLocation(String p_230211_) {
+            return Identifier.parse("woodland_mansion/" + p_230211_);
         }
 
         private static StructurePlaceSettings makeSettings(Mirror p_230205_, Rotation p_230206_) {
@@ -1047,16 +1047,16 @@ public class WreckedMansionPieces {
                         if (p_230216_.nextFloat() <= 0.25F) {
                             entityType = ModEntityType.NECROMANCER.get();
                         }
-                        list.add(entityType.create(p_230215_.getLevel()));
+                        list.add(entityType.create(p_230215_.getLevel(), EntitySpawnReason.STRUCTURE));
                         break;
                     case "Warrior":
-                        list.add(ModEntityType.ZOMBIE_VINDICATOR.get().create(p_230215_.getLevel()));
+                        list.add(ModEntityType.ZOMBIE_VINDICATOR.get().create(p_230215_.getLevel(), EntitySpawnReason.STRUCTURE));
                         break;
                     case "Group of Allays":
                         int i = p_230215_.getRandom().nextInt(3) + 1;
 
                         for(int j = 0; j < i; ++j) {
-                            list.add(EntityType.ZOMBIE_VILLAGER.create(p_230215_.getLevel()));
+                            list.add(EntityTypes.ZOMBIE_VILLAGER.create(p_230215_.getLevel(), EntitySpawnReason.STRUCTURE));
                         }
                         break;
                     default:
@@ -1066,8 +1066,8 @@ public class WreckedMansionPieces {
                 for(Mob mob : list) {
                     if (mob != null) {
                         mob.setPersistenceRequired();
-                        mob.moveTo(p_230214_, 0.0F, 0.0F);
-                        ForgeEventFactory.onFinalizeSpawn(mob, p_230215_, p_230215_.getCurrentDifficultyAt(mob.blockPosition()), MobSpawnType.STRUCTURE, (SpawnGroupData)null, (CompoundTag)null);
+                        mob.snapTo(p_230214_, 0.0F, 0.0F);
+                        EventHooks.finalizeMobSpawn(mob, p_230215_, p_230215_.getCurrentDifficultyAt(mob.blockPosition()), EntitySpawnReason.STRUCTURE, (SpawnGroupData)null);
                         if (mob instanceof IOwned owned) {
                             if (!owned.isNatural()) {
                                 owned.setNatural(true);
@@ -1093,9 +1093,9 @@ public class WreckedMansionPieces {
         public void postProcess(WorldGenLevel level, StructureManager manager, ChunkGenerator generator, RandomSource random, BoundingBox box, ChunkPos chunkPos, BlockPos pos) {
             if (!this.processorsApplied) {
                 this.processorsApplied = true;
-                level.registryAccess().registry(Registries.PROCESSOR_LIST)
-                        .flatMap(reg -> reg.getOptional(PROCESSOR))
-                        .ifPresent(list -> list.list().forEach(this.placeSettings::addProcessor));
+                level.registryAccess().lookup(Registries.PROCESSOR_LIST)
+                        .flatMap(reg -> reg.get(PROCESSOR))
+                        .ifPresent(list -> list.value().list().forEach(this.placeSettings::addProcessor));
             }
             super.postProcess(level, manager, generator, random, box, chunkPos, pos);
         }

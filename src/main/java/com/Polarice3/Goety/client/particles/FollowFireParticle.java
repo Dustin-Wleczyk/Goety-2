@@ -1,18 +1,19 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
-public class FollowFireParticle extends TextureSheetParticle {
+public class FollowFireParticle extends SingleQuadParticle {
    public final int ownerId;
    public final boolean isEntity;
    private final SpriteSet sprites;
 
    protected FollowFireParticle(ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed, SpriteSet pSprites, int ownerId) {
-      super(pLevel, pX, pY, pZ, pXSpeed, pYSpeed, pZSpeed);
+      super(pLevel, pX, pY, pZ, pXSpeed, pYSpeed, pZSpeed, pSprites.first());
       this.ownerId = ownerId;
       this.isEntity = ownerId > 0;
       this.sprites = pSprites;
@@ -47,12 +48,12 @@ public class FollowFireParticle extends TextureSheetParticle {
       }
    }
 
-   public ParticleRenderType getRenderType() {
-      return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+   protected Layer getLayer() {
+      return Layer.OPAQUE;
    }
 
-   public int getLightColor(float p_106821_) {
-      return LightTexture.FULL_BRIGHT;
+   public int getLightCoords(float p_106821_) {
+      return LightCoordsUtil.FULL_BRIGHT;
    }
 
    public static class Provider implements ParticleProvider<FollowFireParticleOption> {
@@ -62,7 +63,7 @@ public class FollowFireParticle extends TextureSheetParticle {
          this.sprite = p_106827_;
       }
 
-      public Particle createParticle(FollowFireParticleOption p_106838_, ClientLevel p_106839_, double p_106840_, double p_106841_, double p_106842_, double p_106843_, double p_106844_, double p_106845_) {
+      public Particle createParticle(FollowFireParticleOption p_106838_, ClientLevel p_106839_, double p_106840_, double p_106841_, double p_106842_, double p_106843_, double p_106844_, double p_106845_, RandomSource providerRandom) {
          FollowFireParticle fireParticle = new FollowFireParticle(p_106839_, p_106840_, p_106841_, p_106842_, 0.0D, 0.0D, 0.0D, this.sprite, p_106838_.getOwnerId());
          fireParticle.setColor((float) p_106843_, (float) p_106844_, (float) p_106845_);
          return fireParticle;

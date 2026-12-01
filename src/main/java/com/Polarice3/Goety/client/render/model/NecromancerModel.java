@@ -1,16 +1,17 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.NecromancerAnimations;
-import com.Polarice3.Goety.common.entities.neutral.AbstractNecromancer;
 import com.Polarice3.Goety.utils.MathHelper;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.AnimationState;
 
-public class NecromancerModel<T extends AbstractNecromancer> extends HierarchicalModel<T> {
-	public final ModelPart root;
+public class NecromancerModel extends EntityModel<NecromancerModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	public final ModelPart skeleton;
 	public final ModelPart body;
 	public final ModelPart head;
@@ -21,7 +22,7 @@ public class NecromancerModel<T extends AbstractNecromancer> extends Hierarchica
 	public final ModelPart leftLeg;
 
 	public NecromancerModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.skeleton = root.getChild("skeleton");
 		this.body = this.skeleton.getChild("body");
 		this.head = this.body.getChild("head");
@@ -83,18 +84,21 @@ public class NecromancerModel<T extends AbstractNecromancer> extends Hierarchica
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()){
-			if (entity.cantDo > 0){
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		float ageInTicks = state.ageInTicks;
+		float limbSwing = state.walkAnimationPos;
+		float limbSwingAmount = state.walkAnimationSpeed;
+		if (!state.dead){
+			if (state.shaking){
 				this.head.zRot = 0.3F * Mth.sin(0.45F * ageInTicks);
 				this.head.xRot = 0.4F;
 			} else {
-				this.animateHeadLookTarget(netHeadYaw, headPitch);
+				this.animateHeadLookTarget(state.yRot, state.xRot);
 			}
 		}
-		this.animate(entity.idleAnimationState, NecromancerAnimations.ALERT, ageInTicks);
-		if (this.riding){
+		this.keyframes.get(NecromancerAnimations.ALERT).apply(state.idleAnimationState, ageInTicks);
+		if (state.riding){
 			this.rightLeg.xRot = -1.4137167F;
 			this.rightLeg.yRot = ((float)Math.PI / 10F);
 			this.rightLeg.zRot = 0.07853982F;
@@ -102,28 +106,19 @@ public class NecromancerModel<T extends AbstractNecromancer> extends Hierarchica
 			this.leftLeg.yRot = (-(float)Math.PI / 10F);
 			this.leftLeg.zRot = -0.07853982F;
 		} else {
-			if (!entity.isIdleOrNoAnimation()){
-				this.animateWalk(entity, limbSwing, limbSwingAmount);
+			if (!state.normalWalk){
+				this.animateWalk(state.capeSpeed, limbSwing, limbSwingAmount);
 			} else {
-				this.animateWalk(NecromancerAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
+				this.keyframes.get(NecromancerAnimations.WALK).applyWalk(limbSwing, limbSwingAmount, 2.5F, 20.0F);
 			}
 		}
-		this.animate(entity.attackAnimationState, NecromancerAnimations.ATTACK, ageInTicks, entity.getAttackSpeed());
-		this.animate(entity.summonAnimationState, NecromancerAnimations.SUMMON, ageInTicks);
-		this.animate(entity.spellAnimationState, NecromancerAnimations.SPELL, ageInTicks);
+		this.keyframes.get(NecromancerAnimations.ATTACK).apply(state.attackAnimationState, ageInTicks, state.attackSpeed);
+		this.keyframes.get(NecromancerAnimations.SUMMON).apply(state.summonAnimationState, ageInTicks);
+		this.keyframes.get(NecromancerAnimations.SPELL).apply(state.spellAnimationState, ageInTicks);
 	}
 
-	private void animateWalk(T entity, float limbSwing, float limbSwingAmount){
-		float f = 1.0F;
-		if (entity.getFallFlyingTicks() > 4) {
-			f = (float)entity.getDeltaMovement().lengthSqr();
-			f = f / 0.2F;
-			f = f * f * f;
-		}
-		if (f < 1.0F) {
-			f = 1.0F;
-		}
-		this.cape.xRot = MathHelper.modelDegrees(10.0F) + Mth.abs(Mth.cos(limbSwing * 0.6662F) * 0.7F * limbSwingAmount / f);
+	private void animateWalk(float speed, float limbSwing, float limbSwingAmount){
+		this.cape.xRot = MathHelper.modelDegrees(10.0F) + Mth.abs(Mth.cos(limbSwing * 0.6662F) * 0.7F * limbSwingAmount / speed);
 		this.rightLeg.xRot = Mth.cos(limbSwing * 0.6662F) * 1.4F * limbSwingAmount * 0.5F;
 		this.leftLeg.xRot = Mth.cos(limbSwing * 0.6662F + (float)Math.PI) * 1.4F * limbSwingAmount * 0.5F;
 	}
@@ -133,8 +128,22 @@ public class NecromancerModel<T extends AbstractNecromancer> extends Hierarchica
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
+    public static final class State extends LivingEntityRenderState {
+        public boolean dead;
+        public boolean shaking;
+        public boolean riding;
+        public boolean normalWalk;
+        public boolean inWater;
+        public boolean servant;
+        public float attackSpeed;
+        public float capeSpeed;
+        public float necroLevel;
+        public float swim;
+        public final AnimationState idleAnimationState = new AnimationState();
+        public final AnimationState attackAnimationState = new AnimationState();
+        public final AnimationState summonAnimationState = new AnimationState();
+        public final AnimationState spellAnimationState = new AnimationState();
+        public final AnimationState stormAnimationState = new AnimationState();
+        public final AnimationState rapidAnimationState = new AnimationState();
+    }
 }

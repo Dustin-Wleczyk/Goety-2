@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.ally.undead.zombie;
 
+import net.minecraft.server.level.ServerLevel;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ally.Summoned;
 import com.Polarice3.Goety.config.AttributesConfig;
@@ -58,10 +59,10 @@ public class HuskServant extends ZombieServant{
         return SoundEvents.HUSK_STEP;
     }
 
-    public boolean doHurtTarget(Entity pEntity) {
-        boolean flag = super.doHurtTarget(pEntity);
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity pEntity) {
+        boolean flag = super.doHurtTarget(attackLevel, pEntity);
         if (flag && this.getMainHandItem().isEmpty() && pEntity instanceof LivingEntity) {
-            float f = this.level.getCurrentDifficultyAt(this.blockPosition()).getEffectiveDifficulty();
+            float f = MobUtil.localDifficulty(this.level(), this.blockPosition()).getEffectiveDifficulty();
             ((LivingEntity)pEntity).addEffect(new MobEffectInstance(MobEffects.HUNGER, 140 * (int)f));
         }
 
@@ -75,7 +76,7 @@ public class HuskServant extends ZombieServant{
     protected void doUnderWaterConversion() {
         this.convertToZombieType(ModEntityType.ZOMBIE_SERVANT.get());
         if (!this.isSilent()) {
-            this.level.levelEvent((Player) null, 1041, this.blockPosition(), 0);
+            this.level().levelEvent((Player) null, 1041, this.blockPosition(), 0);
         }
 
     }

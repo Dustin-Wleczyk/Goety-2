@@ -1,12 +1,13 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
 import net.minecraft.core.particles.SimpleParticleType;
 
-public class SoulExplodeParticle extends TextureSheetParticle {
-    SoulExplodeParticle(ClientLevel p_105733_, double p_105734_, double p_105735_, double p_105736_, double p_105737_, double p_105738_, double p_105739_) {
-        super(p_105733_, p_105734_, p_105735_, p_105736_);
+public class SoulExplodeParticle extends SingleQuadParticle {
+    SoulExplodeParticle(ClientLevel p_105733_, double p_105734_, double p_105735_, double p_105736_, double p_105737_, double p_105738_, double p_105739_, SpriteSet sprites) {
+        super(p_105733_, p_105734_, p_105735_, p_105736_, sprites.first());
         this.gravity = -0.25F;
         this.friction = 0.85F;
         this.setSize(0.02F, 0.02F);
@@ -21,11 +22,11 @@ public class SoulExplodeParticle extends TextureSheetParticle {
         super.tick();
     }
 
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+    protected Layer getLayer() {
+        return Layer.OPAQUE;
     }
 
-    public int getLightColor(float p_106821_) {
+    public int getLightCoords(float p_106821_) {
         return 255;
     }
 
@@ -36,9 +37,9 @@ public class SoulExplodeParticle extends TextureSheetParticle {
             this.sprite = p_105753_;
         }
 
-        public Particle createParticle(SimpleParticleType p_105764_, ClientLevel p_105765_, double p_105766_, double p_105767_, double p_105768_, double p_105769_, double p_105770_, double p_105771_) {
-            SoulExplodeParticle bubblecolumnupparticle = new SoulExplodeParticle(p_105765_, p_105766_, p_105767_, p_105768_, p_105769_, p_105770_, p_105771_);
-            bubblecolumnupparticle.pickSprite(this.sprite);
+        public Particle createParticle(SimpleParticleType p_105764_, ClientLevel p_105765_, double p_105766_, double p_105767_, double p_105768_, double p_105769_, double p_105770_, double p_105771_, RandomSource providerRandom) {
+            SoulExplodeParticle bubblecolumnupparticle = new SoulExplodeParticle(p_105765_, p_105766_, p_105767_, p_105768_, p_105769_, p_105770_, p_105771_, this.sprite);
+            bubblecolumnupparticle.setSprite(this.sprite.get(bubblecolumnupparticle.random));
             return bubblecolumnupparticle;
         }
     }
@@ -50,9 +51,9 @@ public class SoulExplodeParticle extends TextureSheetParticle {
             this.sprite = p_105753_;
         }
 
-        public Particle createParticle(SimpleParticleType p_105764_, ClientLevel p_105765_, double p_105766_, double p_105767_, double p_105768_, double p_105769_, double p_105770_, double p_105771_) {
-            SoulExplodeParticle bubblecolumnupparticle = new SoulExplodeParticle(p_105765_, p_105766_, p_105767_, p_105768_, p_105769_, p_105770_, p_105771_);
-            bubblecolumnupparticle.pickSprite(this.sprite);
+        public Particle createParticle(SimpleParticleType p_105764_, ClientLevel p_105765_, double p_105766_, double p_105767_, double p_105768_, double p_105769_, double p_105770_, double p_105771_, RandomSource providerRandom) {
+            SoulExplodeParticle bubblecolumnupparticle = new SoulExplodeParticle(p_105765_, p_105766_, p_105767_, p_105768_, p_105769_, p_105770_, p_105771_, this.sprite);
+            bubblecolumnupparticle.setSprite(this.sprite.get(bubblecolumnupparticle.random));
             bubblecolumnupparticle.scale(0.5F);
             bubblecolumnupparticle.lifetime = (int)(8.0D / (Math.random() * 0.8D + 0.2D));
             return bubblecolumnupparticle;

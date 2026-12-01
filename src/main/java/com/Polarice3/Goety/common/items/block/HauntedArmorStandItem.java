@@ -13,7 +13,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -25,11 +25,11 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.function.Consumer;
+import net.minecraft.world.entity.PostSpawnProcessor;
 
 public class HauntedArmorStandItem extends Item {
-   public HauntedArmorStandItem() {
-      super(new Properties()
+   public HauntedArmorStandItem(Properties properties) {
+      super(properties
               .stacksTo(16));
    }
 
@@ -46,22 +46,22 @@ public class HauntedArmorStandItem extends Item {
          AABB aabb = ModEntityType.HAUNTED_ARMOR_STAND.get().getDimensions().makeBoundingBox(vec3.x(), vec3.y(), vec3.z());
          if (level.noCollision((Entity)null, aabb) && level.getEntities((Entity)null, aabb).isEmpty()) {
             if (level instanceof ServerLevel serverlevel) {
-               Consumer<HauntedArmorStand> consumer = EntityType.createDefaultStackConfig(serverlevel, itemstack, p_40510_.getPlayer());
-               HauntedArmorStand armorStand = ModEntityType.HAUNTED_ARMOR_STAND.get().create(serverlevel, itemstack.getTag(), consumer, blockpos, MobSpawnType.SPAWN_EGG, true, true);
+               PostSpawnProcessor<HauntedArmorStand> consumer = EntityType.createDefaultStackConfig(serverlevel, itemstack, p_40510_.getPlayer());
+               HauntedArmorStand armorStand = ModEntityType.HAUNTED_ARMOR_STAND.get().create(serverlevel, consumer, blockpos, EntitySpawnReason.SPAWN_ITEM_USE, true, true);
                if (armorStand == null) {
                   return InteractionResult.FAIL;
                }
 
                float f = (float)Mth.floor((Mth.wrapDegrees(p_40510_.getRotation() - 180.0F) + 22.5F) / 45.0F) * 45.0F;
-               armorStand.moveTo(armorStand.getX(), armorStand.getY(), armorStand.getZ(), f, 0.0F);
-               this.randomizePose(armorStand, level.random);
+               armorStand.snapTo(armorStand.getX(), armorStand.getY(), armorStand.getZ(), f, 0.0F);
+               this.randomizePose(armorStand, level.getRandom());
                serverlevel.addFreshEntityWithPassengers(armorStand);
                level.playSound((Player)null, armorStand.getX(), armorStand.getY(), armorStand.getZ(), SoundEvents.ARMOR_STAND_PLACE, SoundSource.BLOCKS, 0.75F, 0.8F);
                armorStand.gameEvent(GameEvent.ENTITY_PLACE, p_40510_.getPlayer());
             }
 
             itemstack.shrink(1);
-            return InteractionResult.sidedSuccess(level.isClientSide);
+            return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
          } else {
             return InteractionResult.FAIL;
          }
@@ -72,11 +72,11 @@ public class HauntedArmorStandItem extends Item {
       Rotations rotations = p_219999_.getHeadPose();
       float f = p_220000_.nextFloat() * 5.0F;
       float f1 = p_220000_.nextFloat() * 20.0F - 10.0F;
-      Rotations rotations1 = new Rotations(rotations.getX() + f, rotations.getY() + f1, rotations.getZ());
+      Rotations rotations1 = new Rotations(rotations.x() + f, rotations.y() + f1, rotations.z());
       p_219999_.setHeadPose(rotations1);
       rotations = p_219999_.getBodyPose();
       f = p_220000_.nextFloat() * 10.0F - 5.0F;
-      rotations1 = new Rotations(rotations.getX(), rotations.getY() + f, rotations.getZ());
+      rotations1 = new Rotations(rotations.x(), rotations.y() + f, rotations.z());
       p_219999_.setBodyPose(rotations1);
    }
 }

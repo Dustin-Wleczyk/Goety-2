@@ -11,7 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.server.ServerLifecycleHooks;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
@@ -57,7 +57,7 @@ public class EntityFinder {
 
     @Nullable
     public static Entity getEntityByUuiD(Level level, UUID uuid) {
-        return getEntityByUuiD(level.getServer(), uuid);
+        return level instanceof ServerLevel serverLevel ? getEntityByUuiD(serverLevel.getServer(), uuid) : null;
     }
 
     @Nullable
@@ -79,7 +79,7 @@ public class EntityFinder {
     }
 
     public static LivingEntity getLivingEntityByUuiD(Level level, UUID uuid) {
-        return getLivingEntityByUuiD(level.getServer(), uuid);
+        return level instanceof ServerLevel serverLevel ? getLivingEntityByUuiD(serverLevel.getServer(), uuid) : null;
     }
 
     public static LivingEntity getLivingEntityByUuiD(UUID uuid) {

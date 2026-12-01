@@ -9,7 +9,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.Level;
@@ -24,7 +24,6 @@ public class ObsidianMonolith extends AbstractObsidianMonolith implements Enemy 
 
     public ObsidianMonolith(EntityType<? extends AbstractObsidianMonolith> type, Level worldIn) {
         super(type, worldIn);
-        this.noCulling = true;
     }
 
     @Override
@@ -33,11 +32,11 @@ public class ObsidianMonolith extends AbstractObsidianMonolith implements Enemy 
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
-        if (pReason != MobSpawnType.STRUCTURE) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
+        if (pReason != EntitySpawnReason.STRUCTURE) {
             if (this.canSpawn(pLevel.getLevel())) {
-                if (pReason != MobSpawnType.MOB_SUMMONED && pReason != MobSpawnType.SPAWN_EGG){
+                if (pReason != EntitySpawnReason.MOB_SUMMONED && pReason != EntitySpawnReason.SPAWN_ITEM_USE){
                     this.shouldSpawnHeretics = this.getTrueOwner() == null;
                 }
                 this.playSound(ModSounds.RUMBLE.get(), 10.0F, 1.0F);
@@ -49,7 +48,7 @@ public class ObsidianMonolith extends AbstractObsidianMonolith implements Enemy 
         return pSpawnData;
     }
 
-    public static boolean checkOMSpawnRules(EntityType<? extends Owned> p_217058_, LevelAccessor p_217059_, MobSpawnType p_217060_, BlockPos p_217061_, RandomSource p_217062_) {
+    public static boolean checkOMSpawnRules(EntityType<? extends Owned> p_217058_, LevelAccessor p_217059_, EntitySpawnReason p_217060_, BlockPos p_217061_, RandomSource p_217062_) {
         List<AbstractObsidianMonolith> monoliths = p_217059_.getEntitiesOfClass(AbstractObsidianMonolith.class, new AABB(p_217061_).inflate(32.0D, 16.0D, 32.0D));
         if (!monoliths.isEmpty()){
             return false;

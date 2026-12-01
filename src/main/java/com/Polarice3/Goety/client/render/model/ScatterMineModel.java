@@ -1,17 +1,17 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.HierarchicalModel;
+import com.Polarice3.Goety.client.render.ProjectileRotationState;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.util.Mth;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.Entity;
 
-public class ScatterMineModel<T extends Entity> extends HierarchicalModel<T> {
+public class ScatterMineModel extends EntityModel<ProjectileRotationState> {
 	private final ModelPart mine;
 
 	public ScatterMineModel(ModelPart root) {
+        super(root);
 		this.mine = root.getChild("mine");
 	}
 
@@ -24,23 +24,10 @@ public class ScatterMineModel<T extends Entity> extends HierarchicalModel<T> {
 		return LayerDefinition.create(meshdefinition, 32, 16);
 	}
 
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-
-	}
-
-	public void setupAnim(float p_103812_, float p_103813_) {
-		this.mine.yRot = p_103812_ * ((float)Math.PI / 180F);
-		this.mine.xRot = p_103813_ * ((float)Math.PI / 180F);
-	}
-
-	@Override
-	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-		mine.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.mine;
-	}
+    @Override
+    public void setupAnim(ProjectileRotationState state) {
+        super.setupAnim(state);
+        this.mine.yRot = state.yaw * Mth.DEG_TO_RAD;
+        this.mine.xRot = state.pitch * Mth.DEG_TO_RAD;
+    }
 }

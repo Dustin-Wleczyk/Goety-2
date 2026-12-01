@@ -1,5 +1,14 @@
 package com.Polarice3.Goety.common.entities.ally.illager;
 
+import net.minecraft.world.item.enchantment.Repairable;
+import net.minecraft.core.component.DataComponents;
+import com.Polarice3.Goety.common.items.ModTiers;
+import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.api.entities.GoetyMobLoot;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.*;
 import com.Polarice3.Goety.api.entities.ally.IServant;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
@@ -27,7 +36,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -51,8 +60,6 @@ import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AnvilBlock;
@@ -62,14 +69,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Predicate;
 
-public class CrusherServant extends AbstractIllagerServant implements IMobCrafter {
+public class CrusherServant extends AbstractIllagerServant implements IMobCrafter, GoetyMobLoot {
     protected static final EntityDataAccessor<Byte> DATA_FLAGS_ID = SynchedEntityData.defineId(CrusherServant.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Integer> ANIM_STATE = SynchedEntityData.defineId(CrusherServant.class, EntityDataSerializers.INT);
     protected static final EntityDataAccessor<Boolean> STORM = SynchedEntityData.defineId(CrusherServant.class, EntityDataSerializers.BOOLEAN);
@@ -80,6 +87,9 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
     private static List<CraftingRecipe> ALL_CRAFTING_CACHE = null;
     private static CraftingRecipe OMINOUS_SADDLE_RECIPE = null;
     private static CraftingRecipe PUTTY_RECIPE = null;
+    private static final List<ToolMaterial> TOOL_TIERS = List.of(ToolMaterial.WOOD, ToolMaterial.STONE, ToolMaterial.COPPER,
+            ToolMaterial.IRON, ToolMaterial.GOLD, ToolMaterial.DIAMOND, ToolMaterial.NETHERITE,
+            ModTiers.SPECIAL.material(), ModTiers.DARK.material(), ModTiers.VOID.material(), ModTiers.DEATH.material());
     public static String IDLE = "idle";
     public static String ATTACK = "attack";
     public static String SMITH = "smith";
@@ -143,27 +153,30 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.CrusherDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
-        this.entityData.define(ANIM_STATE, 0);
-        this.entityData.define(STORM, false);
-        this.entityData.define(FURNACE_POS, Optional.empty());
-        this.entityData.define(SMELTING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
+        builder.define(ANIM_STATE, 0);
+        builder.define(STORM, false);
+        builder.define(FURNACE_POS, Optional.empty());
+        builder.define(SMELTING, false);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putBoolean("Storm", this.isStorm());
         this.saveCrafterData(pCompound);
+        saveOutput.store(pCompound);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("Storm")){
-            this.setStorm(pCompound.getBoolean("Storm"));
+            this.setStorm(pCompound.getBooleanOr("Storm", false));
         }
         this.readCrafterData(pCompound);
     }
@@ -190,11 +203,11 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
     }
 
     @Override
-    protected ResourceLocation getDefaultLootTable() {
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
         if (this.isNatural()){
             return ModEntityType.CRUSHER.get().getDefaultLootTable();
         } else {
-            return super.getDefaultLootTable();
+            return this.getType().getDefaultLootTable();
         }
     }
 
@@ -283,7 +296,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         break;
@@ -309,14 +322,14 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         if (!this.isStorm()) {
             this.setStorm(true);
         } else {
-            this.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 600));
-            this.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 600));
+            this.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 600));
+            this.addEffect(new MobEffectInstance(MobEffects.SPEED, 600));
         }
     }
 
     public void tick() {
         super.tick();
-        if (this.level.isClientSide){
+        if (this.level().isClientSide()){
             if (this.isAlive()){
                 if (this.getCurrentAnimation() != this.getAnimationState(ATTACK)) {
                     this.setAnimationState(IDLE);
@@ -352,7 +365,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
     public void setMeleeAttacking(boolean attacking) {
         this.setFlag(1, attacking);
         this.attackTick = 0;
-        this.level.broadcastEntityEvent(this, (byte) 5);
+        this.level().broadcastEntityEvent(this, (byte) 5);
     }
 
     public boolean isStorm(){
@@ -428,10 +441,9 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
 
     private static List<CraftingRecipe> getArmorRecipes(ServerLevel level) {
         if (ARMOR_RECIPE_CACHE == null) {
-            ARMOR_RECIPE_CACHE = level.getRecipeManager()
-                    .getAllRecipesFor(RecipeType.CRAFTING).stream()
-                    .filter(r -> validCraft(r.getResultItem(level.registryAccess()))
-                            && r.getResultItem(level.registryAccess()).getItem() instanceof ArmorItem)
+            ARMOR_RECIPE_CACHE = ServantCrafting.recipes(level)
+                    .filter(r -> validCraft(ServantCrafting.preview(r))
+                            && ItemHelper.isArmor(ServantCrafting.preview(r)))
                     .toList();
         }
         return ARMOR_RECIPE_CACHE;
@@ -439,9 +451,8 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
 
     private static List<CraftingRecipe> getWeaponRecipes(ServerLevel level) {
         if (WEAPON_RECIPE_CACHE == null) {
-            WEAPON_RECIPE_CACHE = level.getRecipeManager()
-                    .getAllRecipesFor(RecipeType.CRAFTING).stream()
-                    .filter(r -> validWeapon(r.getResultItem(level.registryAccess())))
+            WEAPON_RECIPE_CACHE = ServantCrafting.recipes(level)
+                    .filter(r -> validWeapon(ServantCrafting.preview(r)))
                     .toList();
         }
         return WEAPON_RECIPE_CACHE;
@@ -449,9 +460,8 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
 
     private static List<CraftingRecipe> getAllCraftingRecipes(ServerLevel level) {
         if (ALL_CRAFTING_CACHE == null) {
-            ALL_CRAFTING_CACHE = level.getRecipeManager()
-                    .getAllRecipesFor(RecipeType.CRAFTING).stream()
-                    .filter(r -> validCraft(r.getResultItem(level.registryAccess())))
+            ALL_CRAFTING_CACHE = ServantCrafting.recipes(level)
+                    .filter(r -> validCraft(ServantCrafting.preview(r)))
                     .toList();
         }
         return ALL_CRAFTING_CACHE;
@@ -460,8 +470,8 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
     @Nullable
     private static CraftingRecipe getOminousSaddleRecipe(ServerLevel level) {
         if (OMINOUS_SADDLE_RECIPE == null) {
-            for (CraftingRecipe recipe : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
-                if (recipe.getResultItem(level.registryAccess()).is(ModItems.OMINOUS_SADDLE.get())) {
+            for (CraftingRecipe recipe : ServantCrafting.recipes(level).toList()) {
+                if (ServantCrafting.preview(recipe).is(ModItems.OMINOUS_SADDLE.get())) {
                     OMINOUS_SADDLE_RECIPE = recipe;
                     break;
                 }
@@ -473,8 +483,8 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
     @Nullable
     private static CraftingRecipe getPuttyRecipe(ServerLevel level) {
         if (PUTTY_RECIPE == null) {
-            for (CraftingRecipe recipe : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
-                if (recipe.getResultItem(level.registryAccess()).is(ModItems.REPAIR_PUTTY.get())) {
+            for (CraftingRecipe recipe : ServantCrafting.recipes(level).toList()) {
+                if (ServantCrafting.preview(recipe).is(ModItems.REPAIR_PUTTY.get())) {
                     PUTTY_RECIPE = recipe;
                     break;
                 }
@@ -484,10 +494,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
     }
 
     public static ItemStack canSmelt(ItemStack stack, ServerLevel level) {
-        return level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, new SimpleContainer(stack), level)
-                .map(smeltingRecipe -> smeltingRecipe.getResultItem(level.registryAccess()))
-                .filter(itemStack -> !itemStack.isEmpty())
-                .orElse(ItemStack.EMPTY);
+        return ServantCrafting.smelt(stack, level);
     }
 
     public static boolean canBeSmelted(ItemStack stack, ServerLevel level) {
@@ -498,7 +505,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
     }
 
     public boolean validLootToStore(ItemStack itemStack) {
-        if (itemStack.getItem() instanceof ArmorItem) {
+        if (ItemHelper.isArmor(itemStack)) {
             return false;
         }
         if (validWeapon(itemStack)) {
@@ -512,7 +519,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         }
         boolean flag = super.validLootToStore(itemStack);
         if (!itemStack.is(Tags.Items.RAW_MATERIALS) && !itemStack.is(Tags.Items.ORES)) {
-            if (this.level instanceof ServerLevel serverLevel) {
+            if (this.level() instanceof ServerLevel serverLevel) {
                 return flag && !isCraftingIngredient(itemStack, serverLevel);
             }
             return flag;
@@ -525,51 +532,18 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         List<CraftingRecipe> recipes = targetSlot != null ? getArmorRecipes(level) : getAllCraftingRecipes(level);
         return recipes.stream()
                 .filter(recipe -> {
-                    ItemStack result = recipe.getResultItem(level.registryAccess());
+                    ItemStack result = ServantCrafting.preview(recipe);
                     if (!validCraft(result)) {
                         return false;
                     }
-                    if (targetSlot != null) {
-                        if (!(result.getItem() instanceof ArmorItem armorItem)) {
-                            return false;
-                        }
-                        if (armorItem.getEquipmentSlot() != targetSlot) {
-                            return false;
-                        }
+                    if (targetSlot != null && ItemHelper.armorSlot(result) != targetSlot) {
+                        return false;
                     }
-                    if (recipe.getIngredients().stream().noneMatch(ing -> ing.test(stack))) {
+                    if (recipe.placementInfo().ingredients().stream().noneMatch(ing -> ing.test(stack))) {
                         return false;
                     }
 
-                    Map<Item, Integer> required = new HashMap<>();
-                    for (Ingredient ingredient : recipe.getIngredients()) {
-                        if (ingredient.isEmpty()) {
-                            continue;
-                        }
-                        boolean matched = false;
-                        for (int i = 0; i < inventory.getContainerSize(); i++) {
-                            ItemStack slot = inventory.getItem(i);
-                            if (!slot.isEmpty() && ingredient.test(slot)) {
-                                required.merge(slot.getItem(), 1, Integer::sum);
-                                matched = true;
-                                break;
-                            }
-                        }
-                        if (!matched) {
-                            return false;
-                        }
-                    }
-                    for (Map.Entry<Item, Integer> entry : required.entrySet()) {
-                        int have = 0;
-                        for (int i = 0; i < inventory.getContainerSize(); i++) {
-                            ItemStack s = inventory.getItem(i);
-                            if (s.getItem() == entry.getKey()) have += s.getCount();
-                        }
-                        if (have < entry.getValue()) {
-                            return false;
-                        }
-                    }
-                    return true;
+                    return ServantCrafting.canCraft(recipe, inventory);
                 })
                 .findFirst()
                 .orElse(null);
@@ -580,14 +554,14 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
             return false;
         }
         return getAllCraftingRecipes(level).stream().anyMatch(recipe ->
-                recipe.getIngredients().stream().anyMatch(ingredient -> ingredient.test(stack)));
+                recipe.placementInfo().ingredients().stream().anyMatch(ingredient -> ingredient.test(stack)));
     }
 
     public static boolean validCraft(ItemStack itemStack) {
         if (itemStack.is(ModTags.Items.CRUSHER_CANNOT_CRAFT)) {
             return false;
         }
-        return validWeapon(itemStack) || itemStack.getItem() instanceof ArmorItem || itemStack.is(Tags.Items.ARMORS) || itemStack.is(ModItems.OMINOUS_SADDLE.get()) || itemStack.is(ModItems.REPAIR_PUTTY.get());
+        return validWeapon(itemStack) || ItemHelper.isArmor(itemStack) || itemStack.is(Tags.Items.ARMORS) || itemStack.is(ModItems.OMINOUS_SADDLE.get()) || itemStack.is(ModItems.REPAIR_PUTTY.get());
     }
 
     @Nullable
@@ -595,48 +569,18 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         List<CraftingRecipe> recipes = getWeaponRecipes(level);
         return recipes.stream()
                 .filter(recipe -> {
-                    ItemStack result = recipe.getResultItem(level.registryAccess());
+                    ItemStack result = ServantCrafting.preview(recipe);
                     if (!validWeapon(result)) {
                         return false;
                     }
                     if (resultFilter != null && !resultFilter.test(result)) {
                         return false;
                     }
-                    if (recipe.getIngredients().stream().noneMatch(ing -> ing.test(stack))) {
+                    if (recipe.placementInfo().ingredients().stream().noneMatch(ing -> ing.test(stack))) {
                         return false;
                     }
 
-                    Map<Item, Integer> required = new HashMap<>();
-                    for (Ingredient ingredient : recipe.getIngredients()) {
-                        if (ingredient.isEmpty()) {
-                            continue;
-                        }
-                        boolean matched = false;
-                        for (int i = 0; i < inventory.getContainerSize(); i++) {
-                            ItemStack slot = inventory.getItem(i);
-                            if (!slot.isEmpty() && ingredient.test(slot)) {
-                                required.merge(slot.getItem(), 1, Integer::sum);
-                                matched = true;
-                                break;
-                            }
-                        }
-                        if (!matched) {
-                            return false;
-                        }
-                    }
-                    for (Map.Entry<Item, Integer> entry : required.entrySet()) {
-                        int have = 0;
-                        for (int i = 0; i < inventory.getContainerSize(); i++) {
-                            ItemStack s = inventory.getItem(i);
-                            if (s.getItem() == entry.getKey()) {
-                                have += s.getCount();
-                            }
-                        }
-                        if (have < entry.getValue()) {
-                            return false;
-                        }
-                    }
-                    return true;
+                    return ServantCrafting.canCraft(recipe, inventory);
                 })
                 .findFirst()
                 .orElse(null);
@@ -646,9 +590,9 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         if (itemStack.is(ModTags.Items.CRUSHER_CANNOT_CRAFT)) {
             return false;
         }
-        return itemStack.getItem() instanceof TieredItem
+        return ItemHelper.isMaterialTool(itemStack)
                 || itemStack.getItem() instanceof CrossbowItem
-                || itemStack.is(Tags.Items.TOOLS_CROSSBOWS)
+                || itemStack.is(Tags.Items.TOOLS_CROSSBOW)
                 || itemStack.is(ModTags.Items.PILLAGER_WEAPONS)
                 || itemStack.is(ItemTags.AXES)
                 || itemStack.is(ModTags.Items.VINDICATOR_WEAPONS)
@@ -656,27 +600,40 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
     }
 
     @Nullable
-    public static Tier getItemTier(ItemStack stack) {
-        if (stack.getItem() instanceof TieredItem tiered) {
-            return tiered.getTier();
+    private static ToolMaterial getItemTier(ItemStack stack) {
+        if (!ItemHelper.isMaterialTool(stack)) {
+            return null;
+        }
+        if (stack.is(ModItems.BONEHEAD_HAMMER.get())) {
+            return ToolMaterial.IRON;
+        }
+        Repairable repair = stack.get(DataComponents.REPAIRABLE);
+        if (repair == null) {
+            return null;
+        }
+        var tag = repair.items().unwrapKey();
+        if (tag.isEmpty()) {
+            return null;
+        }
+        for (ToolMaterial material : TOOL_TIERS) {
+            if (material.repairItems().equals(tag.get())) {
+                return material;
+            }
         }
         return null;
     }
 
     public static boolean isBetterTier(ItemStack currentWeapon, ItemStack newWeapon) {
-        Tier current = getItemTier(currentWeapon);
-        Tier next = getItemTier(newWeapon);
-        if (current == null || next == null) {
-            return false;
-        }
-        return next.getAttackDamageBonus() > current.getAttackDamageBonus();
+        ToolMaterial current = getItemTier(currentWeapon);
+        ToolMaterial next = getItemTier(newWeapon);
+        return current != null && next != null && next.attackDamageBonus() > current.attackDamageBonus();
     }
 
     @Override
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
         if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
             if (pHand == InteractionHand.MAIN_HAND && pPlayer.getMainHandItem().isEmpty() && (pPlayer.isShiftKeyDown() || pPlayer.isCrouching())) {
-                if (this.level instanceof ServerLevel serverLevel) {
+                if (this.level() instanceof ServerLevel serverLevel) {
                     List<ItemStack> craftOrTool = new ArrayList<>();
                     if (!this.itemsInInv(CrusherServant::validCraft).isEmpty()) {
                         craftOrTool = this.itemsInInv(CrusherServant::validCraft);
@@ -690,7 +647,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                         if (this.getAmbientSound() != null) {
                             this.playSound(this.getAmbientSound(), 1.0F, 1.25F);
                         }
-                        this.level.playSound(pPlayer, pPlayer, SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 1.0F, 1.0F);
+                        this.level().playSound(pPlayer, pPlayer, SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 1.0F, 1.0F);
                         return InteractionResult.SUCCESS;
                     }
                 }
@@ -717,7 +674,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         @Override
         public void start() {
             CrusherServant.this.setAggressive(true);
-            CrusherServant.this.level.broadcastEntityEvent(CrusherServant.this, (byte) 6);
+            CrusherServant.this.level().broadcastEntityEvent(CrusherServant.this, (byte) 6);
             this.delayCounter = 0;
         }
 
@@ -725,7 +682,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         public void stop() {
             CrusherServant.this.getNavigation().stop();
             CrusherServant.this.setAggressive(false);
-            CrusherServant.this.level.broadcastEntityEvent(CrusherServant.this, (byte) 7);
+            CrusherServant.this.level().broadcastEntityEvent(CrusherServant.this, (byte) 7);
         }
 
         @Override
@@ -742,15 +699,15 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                 CrusherServant.this.getNavigation().moveTo(livingentity, this.moveSpeed);
             }
 
-            this.checkAndPerformAttack(livingentity, CrusherServant.this.distanceToSqr(livingentity.getX(), livingentity.getY(), livingentity.getZ()));
+            this.checkAndPerformAttack(livingentity);
         }
 
         @Override
-        protected void checkAndPerformAttack(@NotNull LivingEntity enemy, double distToEnemySqr) {
-            if (CrusherServant.this.targetClose(enemy, distToEnemySqr)) {
+        protected void checkAndPerformAttack(@NotNull LivingEntity enemy) {
+            if (CrusherServant.this.targetClose(enemy, CrusherServant.this.distanceToSqr(enemy))) {
                 if (!CrusherServant.this.isMeleeAttacking()) {
                     CrusherServant.this.setMeleeAttacking(true);
-                    CrusherServant.this.level.broadcastEntityEvent(CrusherServant.this, (byte) 8);
+                    CrusherServant.this.level().broadcastEntityEvent(CrusherServant.this, (byte) 8);
                 }
             }
         }
@@ -778,7 +735,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         @Override
         public void start() {
             CrusherServant.this.setMeleeAttacking(true);
-            CrusherServant.this.level.broadcastEntityEvent(CrusherServant.this, (byte) 8);
+            CrusherServant.this.level().broadcastEntityEvent(CrusherServant.this, (byte) 8);
             if (CrusherServant.this.getTarget() != null){
                 MobUtil.instaLook(CrusherServant.this, CrusherServant.this.getTarget());
             }
@@ -789,7 +746,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         public void stop() {
             CrusherServant.this.setAnimationState(IDLE);
             CrusherServant.this.setMeleeAttacking(false);
-            CrusherServant.this.level.broadcastEntityEvent(CrusherServant.this, (byte) 9);
+            CrusherServant.this.level().broadcastEntityEvent(CrusherServant.this, (byte) 9);
         }
 
         @Override
@@ -809,7 +766,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                         CrusherServant.this.getY(),
                         CrusherServant.this.getZ() + CrusherServant.this.getHorizontalLookAngle().z * 2, 3, 3, 3);
                 AABB boundingBox = CrusherServant.this.getBoundingBox();
-                for (LivingEntity target : CrusherServant.this.level.getEntitiesOfClass(LivingEntity.class, aabb.minmax(boundingBox))) {
+                for (LivingEntity target : CrusherServant.this.level().getEntitiesOfClass(LivingEntity.class, aabb.minmax(boundingBox))) {
                     if (target != CrusherServant.this) {
                         AABB box = target.getBoundingBox();
                         if (box.intersects(aabb) || box.intersects(boundingBox)) {
@@ -824,7 +781,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                 if (CrusherServant.this.isStorm()){
                     CrusherServant.this.playSound(ModSounds.THUNDER_STRIKE_FAST.get());
                 }
-                if (CrusherServant.this.level instanceof ServerLevel serverLevel){
+                if (CrusherServant.this.level() instanceof ServerLevel serverLevel){
                     BlockPos blockPos = BlockPos.containing(CrusherServant.this.getX() + CrusherServant.this.getHorizontalLookAngle().x * 2, CrusherServant.this.getY() - 1.0F, CrusherServant.this.getZ() + CrusherServant.this.getHorizontalLookAngle().z * 2);
                     BlockParticleOption option = new BlockParticleOption(ParticleTypes.BLOCK, serverLevel.getBlockState(blockPos));
                     Vec3 vec3 = new Vec3(CrusherServant.this.getX() + CrusherServant.this.getHorizontalLookAngle().x * 2, CrusherServant.this.getY() + 0.25D, CrusherServant.this.getZ() + CrusherServant.this.getHorizontalLookAngle().z * 2);
@@ -839,8 +796,8 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         }
 
         public void hurtTarget(Entity target) {
-            CrusherServant.this.doHurtTarget(target);
-            if (CrusherServant.this.level instanceof ServerLevel serverLevel) {
+            MobUtil.tryMeleeAttack(CrusherServant.this, target);
+            if (CrusherServant.this.level() instanceof ServerLevel serverLevel) {
                 if (CrusherServant.this.isStorm() && target instanceof LivingEntity livingEntity) {
                     BlockHitResult rayTraceResult = this.blockResult(serverLevel, CrusherServant.this, 16);
                     Optional<BlockPos> lightningRod = BlockFinder.findLightningRod(serverLevel, BlockPos.containing(rayTraceResult.getLocation()), 16);
@@ -860,7 +817,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
 
         public void chain(LivingEntity pTarget, LivingEntity pAttacker) {
             double range = 6;
-            Level level = pAttacker.level;
+            Level level = pAttacker.level();
             float oDamage = (float) pAttacker.getAttributeValue(Attributes.ATTACK_DAMAGE);
 
             List<Entity> harmed = new ArrayList<>();
@@ -874,7 +831,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                 List<Entity> entities = level.getEntities(prevTarget, aabb, selector);
                 if (!entities.isEmpty()) {
                     LivingEntity target = (LivingEntity) entities.get(level.getRandom().nextInt(entities.size()));
-                    if (target.hurt(ModDamageSource.directShock(pAttacker), damage)) {
+                    if (target.hurtOrSimulate(ModDamageSource.directShock(pAttacker), damage)) {
                         if (prevTarget != target) {
                             Vec3 vec3 = prevTarget.getEyePosition();
                             Vec3 vec31 = target.getEyePosition();
@@ -917,7 +874,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
 
         @Override
         public boolean canStartFurnaceUsing() {
-            if (this.mob.level instanceof ServerLevel serverLevel) {
+            if (this.mob.level() instanceof ServerLevel serverLevel) {
                 return !this.mob.itemsInInv(itemStack -> canBeSmelted(itemStack, serverLevel)).isEmpty();
             }
             return false;
@@ -935,15 +892,8 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         }
 
         public static ItemStack smelt(ItemStack stack, ServerLevel level) {
-            return level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, new SimpleContainer(stack), level)
-                    .map(smeltingRecipe -> smeltingRecipe.getResultItem(level.registryAccess()))
-                    .filter(itemStack -> !itemStack.isEmpty())
-                    .map(itemStack -> {
-                        ItemStack copy = itemStack.copy();
-                        copy.setCount(stack.getCount() * itemStack.getCount());
-                        return copy;
-                    })
-                    .orElse(stack);
+            ItemStack result = ServantCrafting.smelt(stack, level);
+            return result.isEmpty() ? stack : result.copyWithCount(stack.getCount() * result.getCount());
         }
     }
 
@@ -971,9 +921,9 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         }
 
         private List<RaiderServant> getAllies() {
-            long now = this.mob.level.getGameTime();
+            long now = this.mob.level().getGameTime();
             if (now < this.nextAllyScan) {
-                this.cachedAllies = this.mob.level.getEntitiesOfClass(
+                this.cachedAllies = this.mob.level().getEntitiesOfClass(
                         RaiderServant.class,
                         this.mob.getBoundingBox().inflate(16),
                         ally -> ally != this.mob
@@ -993,7 +943,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         }
 
         public boolean canStartCrafting() {
-            if (this.mob.level instanceof ServerLevel serverLevel) {
+            if (this.mob.level() instanceof ServerLevel serverLevel) {
                 return this.findCraftableStack(serverLevel) != null;
             }
             return false;
@@ -1011,8 +961,8 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
             SimpleContainer inv = this.mob.getInventory();
 
             for (EquipmentSlot slot : armorSlots()) {
-                boolean crusherNeeds = this.mob.getItemBySlot(slot).isEmpty() && this.mob.itemsInInv(s -> s.getItem() instanceof ArmorItem a && a.getEquipmentSlot() == slot).isEmpty();
-                boolean allyNeeds = this.getAllies().stream().anyMatch(ally -> ally.getItemBySlot(slot).isEmpty() && this.mob.itemsInInv(s -> s.getItem() instanceof ArmorItem a && a.getEquipmentSlot() == slot).isEmpty());
+                boolean crusherNeeds = this.mob.getItemBySlot(slot).isEmpty() && this.mob.itemsInInv(s -> ItemHelper.armorSlot(s) == slot).isEmpty();
+                boolean allyNeeds = this.getAllies().stream().anyMatch(ally -> ally.getItemBySlot(slot).isEmpty() && this.mob.itemsInInv(s -> ItemHelper.armorSlot(s) == slot).isEmpty());
 
                 if (!crusherNeeds && !allyNeeds) {
                     continue;
@@ -1023,7 +973,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                     if (recipe == null) {
                         continue;
                     }
-                    int needed = (int) recipe.getIngredients().stream().filter(ing -> ing.test(stack)).count();
+                    int needed = (int) recipe.placementInfo().ingredients().stream().filter(ing -> ing.test(stack)).count();
                     if (inv.countItem(stack.getItem()) >= needed) {
                         return stack;
                     }
@@ -1035,14 +985,14 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         @Override
         public void onCraft(ServerLevel serverLevel) {
             SimpleContainer inv = this.mob.getInventory();
-            List<RaiderServant> allies = this.mob.level.getEntitiesOfClass(RaiderServant.class, this.mob.getBoundingBox().inflate(16), ally -> ally != this.mob && this.mob.getTrueOwner() != null && ally.getTrueOwner() == this.mob.getTrueOwner() && ally.canWearArmor());
+            List<RaiderServant> allies = this.mob.level().getEntitiesOfClass(RaiderServant.class, this.mob.getBoundingBox().inflate(16), ally -> ally != this.mob && this.mob.getTrueOwner() != null && ally.getTrueOwner() == this.mob.getTrueOwner() && ally.canWearArmor());
             EquipmentSlot targetSlot = null;
             ItemStack source = null;
 
             outer:
             for (EquipmentSlot slot : armorSlots()) {
-                boolean crusherNeeds = this.mob.getItemBySlot(slot).isEmpty() && this.mob.itemsInInv(s -> s.getItem() instanceof ArmorItem a && a.getEquipmentSlot() == slot).isEmpty();
-                boolean allyNeeds = allies.stream().anyMatch(ally -> ally.getItemBySlot(slot).isEmpty() && this.mob.itemsInInv(s -> s.getItem() instanceof ArmorItem a && a.getEquipmentSlot() == slot).isEmpty());
+                boolean crusherNeeds = this.mob.getItemBySlot(slot).isEmpty() && this.mob.itemsInInv(s -> ItemHelper.armorSlot(s) == slot).isEmpty();
+                boolean allyNeeds = allies.stream().anyMatch(ally -> ally.getItemBySlot(slot).isEmpty() && this.mob.itemsInInv(s -> ItemHelper.armorSlot(s) == slot).isEmpty());
 
                 if (!crusherNeeds && !allyNeeds) {
                     continue;
@@ -1053,7 +1003,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                     if (recipe == null) {
                         continue;
                     }
-                    int needed = (int) recipe.getIngredients().stream().filter(ing -> ing.test(stack)).count();
+                    int needed = (int) recipe.placementInfo().ingredients().stream().filter(ing -> ing.test(stack)).count();
                     if (inv.countItem(stack.getItem()) >= needed) {
                         targetSlot = slot;
                         source = stack;
@@ -1071,29 +1021,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                 return;
             }
 
-            ItemStack result = recipe.getResultItem(serverLevel.registryAccess()).copy();
-            for (Ingredient ingredient : recipe.getIngredients()) {
-                if (ingredient.isEmpty()) {
-                    continue;
-                }
-                for (int i = 0; i < inv.getContainerSize(); i++) {
-                    ItemStack slot = inv.getItem(i);
-                    if (!slot.isEmpty() && ingredient.test(slot)) {
-                        ItemStack remainder = slot.getCraftingRemainingItem() != null ? slot.getCraftingRemainingItem() : ItemStack.EMPTY;
-                        slot.shrink(1);
-                        if (slot.isEmpty()) {
-                            inv.setItem(i, remainder);
-                        } else if (!remainder.isEmpty() && inv.canAddItem(remainder)) {
-                            inv.addItem(remainder);
-                        }
-                        break;
-                    }
-                }
-            }
-            inv.setChanged();
-
-            if (inv.canAddItem(result)) {
-                inv.addItem(result);
+            if (ServantCrafting.craft(recipe, inv, serverLevel)) {
                 serverLevel.playSound(null, this.mob.blockPosition(), SoundEvents.ANVIL_USE, this.mob.getSoundSource(), 0.5F, 1.0F);
             }
         }
@@ -1123,9 +1051,9 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         }
 
         private List<RaiderServant> getAllies() {
-            long now = this.mob.level.getGameTime();
+            long now = this.mob.level().getGameTime();
             if (now < this.nextAllyScan) {
-                this.cachedAllies = this.mob.level.getEntitiesOfClass(
+                this.cachedAllies = this.mob.level().getEntitiesOfClass(
                         RaiderServant.class,
                         this.mob.getBoundingBox().inflate(16),
                         ally -> ally != this.mob
@@ -1146,7 +1074,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
 
         @Override
         public boolean canStartCrafting() {
-            if (this.mob.level instanceof ServerLevel serverLevel) {
+            if (this.mob.level() instanceof ServerLevel serverLevel) {
                 return this.findCraftableStack(serverLevel) != null;
             }
             return false;
@@ -1179,8 +1107,8 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                     continue;
                 }
 
-                ItemStack result = recipe.getResultItem(level.registryAccess()).copy();
-                int needed = (int) recipe.getIngredients().stream().filter(ing -> ing.test(stack)).count();
+                ItemStack result = ServantCrafting.preview(recipe);
+                int needed = (int) recipe.placementInfo().ingredients().stream().filter(ing -> ing.test(stack)).count();
                 if (inv.countItem(stack.getItem()) < needed) {
                     continue;
                 }
@@ -1199,7 +1127,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         public void onCraft(ServerLevel serverLevel) {
             SimpleContainer inv = this.mob.getInventory();
 
-            List<RaiderServant> allies = this.mob.level.getEntitiesOfClass(RaiderServant.class, this.mob.getBoundingBox().inflate(16), ally -> ally != this.mob && this.mob.getTrueOwner() != null && ally.getTrueOwner() == this.mob.getTrueOwner() && ally.canHaveWeapon());
+            List<RaiderServant> allies = this.mob.level().getEntitiesOfClass(RaiderServant.class, this.mob.getBoundingBox().inflate(16), ally -> ally != this.mob && this.mob.getTrueOwner() != null && ally.getTrueOwner() == this.mob.getTrueOwner() && ally.canHaveWeapon());
 
             ItemStack source = null;
             CraftingRecipe recipe = null;
@@ -1215,8 +1143,8 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                 if (candidate == null) {
                     continue;
                 }
-                ItemStack result = candidate.getResultItem(serverLevel.registryAccess()).copy();
-                int needed = (int) candidate.getIngredients().stream().filter(ing -> ing.test(stack)).count();
+                ItemStack result = ServantCrafting.preview(candidate);
+                int needed = (int) candidate.placementInfo().ingredients().stream().filter(ing -> ing.test(stack)).count();
                 if (inv.countItem(stack.getItem()) < needed) {
                     continue;
                 }
@@ -1235,29 +1163,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                 return;
             }
 
-            ItemStack result = recipe.getResultItem(serverLevel.registryAccess()).copy();
-            for (Ingredient ingredient : recipe.getIngredients()) {
-                if (ingredient.isEmpty()) {
-                    continue;
-                }
-                for (int i = 0; i < inv.getContainerSize(); i++) {
-                    ItemStack slot = inv.getItem(i);
-                    if (!slot.isEmpty() && ingredient.test(slot)) {
-                        ItemStack remainder = slot.getCraftingRemainingItem() != null ? slot.getCraftingRemainingItem() : ItemStack.EMPTY;
-                        slot.shrink(1);
-                        if (slot.isEmpty()) {
-                            inv.setItem(i, remainder);
-                        } else if (!remainder.isEmpty() && inv.canAddItem(remainder)) {
-                            inv.addItem(remainder);
-                        }
-                        break;
-                    }
-                }
-            }
-            inv.setChanged();
-
-            if (inv.canAddItem(result)) {
-                inv.addItem(result);
+            if (ServantCrafting.craft(recipe, inv, serverLevel)) {
                 serverLevel.playSound(null, this.mob.blockPosition(), SoundEvents.ANVIL_USE, this.mob.getSoundSource(), 0.5F, 1.0F);
             }
         }
@@ -1325,7 +1231,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
         public static Predicate<LivingEntity> predicate(IOwned owned) {
             return living -> {
                 EntityType<?> entityType = living.getType();
-                if (entityType.is(ModTags.EntityTypes.GARMENT_HEAL)) {
+                if (entityType.builtInRegistryHolder().is(ModTags.EntityTypes.GARMENT_HEAL)) {
                     return false;
                 }
                 if (living instanceof IGolem golem && golem instanceof IServant servant && golem instanceof Mob mob) {
@@ -1354,12 +1260,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
 
         @Nullable
         private ItemStack findArmorForSlot(EquipmentSlot slot) {
-            return this.crusher.itemsInInv(stack -> {
-                if (!(stack.getItem() instanceof ArmorItem armor)) {
-                    return false;
-                }
-                return armor.getEquipmentSlot() == slot;
-            }).stream().findFirst().orElse(null);
+            return this.crusher.itemsInInv(stack -> ItemHelper.armorSlot(stack) == slot).stream().findFirst().orElse(null);
         }
 
         private boolean slotIsEmpty(LivingEntity entity, EquipmentSlot slot) {
@@ -1373,7 +1274,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
 
         @Nullable
         private RaiderServant findUnequippedAlly() {
-            return this.crusher.level.getEntitiesOfClass(
+            return this.crusher.level().getEntitiesOfClass(
                     RaiderServant.class,
                     this.crusher.getBoundingBox().inflate(SEARCH_RADIUS), ally -> ally != this.crusher && ally.getTrueOwner() == this.crusher.getTrueOwner() && ally.canWearArmor() && hasArmorForAlly(ally)
             ).stream().findFirst().orElse(null);
@@ -1412,7 +1313,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
             if (this.crusher.isStaying()) {
                 return false;
             }
-            if (!(this.crusher.level instanceof ServerLevel)) {
+            if (!(this.crusher.level() instanceof ServerLevel)) {
                 return false;
             }
             RaiderServant ally = this.findUnequippedAlly();
@@ -1449,7 +1350,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
 
                     target.setItemSlot(slot, armor.copyAndClear());
                     this.crusher.getInventory().setChanged();
-                    this.crusher.level.playSound(null, target.blockPosition(), SoundEvents.ARMOR_EQUIP_GENERIC, crusher.getSoundSource(), 1.0F, 1.0F);
+                    this.crusher.level().playSound(null, target.blockPosition(), SoundEvents.ARMOR_EQUIP_GENERIC.value(), crusher.getSoundSource(), 1.0F, 1.0F);
                 }
             }
         }
@@ -1483,7 +1384,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
 
         @Nullable
         private RaiderServant findAllyNeedingWeapon() {
-            return this.crusher.level.getEntitiesOfClass(RaiderServant.class, this.crusher.getBoundingBox().inflate(SEARCH_RADIUS), ally -> ally != this.crusher && ally.getTrueOwner() == this.crusher.getTrueOwner() && ally.canHaveWeapon() && this.findWeaponForAlly(ally) != null).stream().findFirst().orElse(null);
+            return this.crusher.level().getEntitiesOfClass(RaiderServant.class, this.crusher.getBoundingBox().inflate(SEARCH_RADIUS), ally -> ally != this.crusher && ally.getTrueOwner() == this.crusher.getTrueOwner() && ally.canHaveWeapon() && this.findWeaponForAlly(ally) != null).stream().findFirst().orElse(null);
         }
 
         @Override
@@ -1494,7 +1395,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
             if (this.crusher.isStaying()) {
                 return false;
             }
-            if (!(this.crusher.level instanceof ServerLevel)) {
+            if (!(this.crusher.level() instanceof ServerLevel)) {
                 return false;
             }
             return this.findAllyNeedingWeapon() != null;
@@ -1524,7 +1425,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                     }
                     ally.setItemInHand(InteractionHand.MAIN_HAND, weapon.copyAndClear());
                     this.crusher.getInventory().setChanged();
-                    this.crusher.level.playSound(null, ally.blockPosition(), SoundEvents.ARMOR_EQUIP_GENERIC, this.crusher.getSoundSource(), 1.0F, 1.0F);
+                    this.crusher.level().playSound(null, ally.blockPosition(), SoundEvents.ARMOR_EQUIP_GENERIC.value(), this.crusher.getSoundSource(), 1.0F, 1.0F);
                 }
             }
         }
@@ -1546,7 +1447,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
 
         @Nullable
         private LivingEntity findUnsaddled() {
-            return this.crusher.level.getEntitiesOfClass(LivingEntity.class, this.crusher.getBoundingBox().inflate(SEARCH_RADIUS), predicate(this.crusher)).stream().findFirst().orElse(null);
+            return this.crusher.level().getEntitiesOfClass(LivingEntity.class, this.crusher.getBoundingBox().inflate(SEARCH_RADIUS), predicate(this.crusher)).stream().findFirst().orElse(null);
         }
 
         public static Predicate<LivingEntity> predicate(IOwned owned) {
@@ -1568,7 +1469,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
             if (this.crusher.isStaying()) {
                 return false;
             }
-            if (!(this.crusher.level instanceof ServerLevel)) {
+            if (!(this.crusher.level() instanceof ServerLevel)) {
                 return false;
             }
             return this.findUnsaddled() != null && this.findSaddle() != null;
@@ -1619,13 +1520,13 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
 
         @Nullable
         private Mob findGolemNeedingRepairs() {
-            return this.crusher.level.getEntitiesOfClass(Mob.class, this.crusher.getBoundingBox().inflate(SEARCH_RADIUS), predicate()).stream().findFirst().orElse(null);
+            return this.crusher.level().getEntitiesOfClass(Mob.class, this.crusher.getBoundingBox().inflate(SEARCH_RADIUS), predicate()).stream().findFirst().orElse(null);
         }
 
         public Predicate<Mob> predicate() {
             return living -> {
                 EntityType<?> entityType = living.getType();
-                if (entityType.is(ModTags.EntityTypes.GARMENT_HEAL)) {
+                if (entityType.builtInRegistryHolder().is(ModTags.EntityTypes.GARMENT_HEAL)) {
                     return false;
                 }
                 if (living instanceof IGolem golem && golem instanceof IServant servant) {
@@ -1645,7 +1546,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
             if (this.crusher.isStaying()) {
                 return false;
             }
-            if (!(this.crusher.level instanceof ServerLevel)) {
+            if (!(this.crusher.level() instanceof ServerLevel)) {
                 return false;
             }
             return this.findGolemNeedingRepairs() != null && this.findPutty() != null;
@@ -1675,7 +1576,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                 float f1 = 1.0F + (ally.getRandom().nextFloat() - ally.getRandom().nextFloat()) * 0.2F;
                 ally.playSound(SoundEvents.IRON_GOLEM_REPAIR, 1.0F, f1);
                 itemStack.shrink(1);
-                if (ally.level instanceof ServerLevel serverLevel) {
+                if (ally.level() instanceof ServerLevel serverLevel) {
                     for (int i = 0; i < 7; ++i) {
                         double d0 = ally.getRandom().nextGaussian() * 0.02D;
                         double d1 = ally.getRandom().nextGaussian() * 0.02D;
@@ -1721,7 +1622,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                                     shielded.repairShield(this.illager, itemStack);
                                 }
                                 this.throwTime = 0;
-                                if (this.target.level instanceof ServerLevel serverLevel) {
+                                if (this.target.level() instanceof ServerLevel serverLevel) {
                                     for (int i = 0; i < 7; ++i) {
                                         double d0 = this.target.getRandom().nextGaussian() * 0.02D;
                                         double d1 = this.target.getRandom().nextGaussian() * 0.02D;
@@ -1753,7 +1654,7 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                 if (itemStack.isEmpty()) {
                     return false;
                 }
-                if (!(illager.level instanceof ServerLevel serverLevel)) {
+                if (!(illager.level() instanceof ServerLevel serverLevel)) {
                     return false;
                 }
                 if (canBeSmelted(itemStack, serverLevel)) {
@@ -1779,13 +1680,13 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                     }
                 }
             }
-            if (this.illager.getChestLevel() != this.illager.level.dimension()) {
+            if (this.illager.getChestLevel() != this.illager.level().dimension()) {
                 return false;
             }
-            if (!this.isChestRaidable(this.illager.level, this.illager.getChestPos())){
+            if (!this.isChestRaidable(this.illager.level(), this.illager.getChestPos())){
                 return false;
             }
-            if (this.illager.level instanceof ServerLevel serverLevel) {
+            if (this.illager.level() instanceof ServerLevel serverLevel) {
                 int craftableCount = this.illager.itemsInInv(stack ->
                         canBeSmelted(stack, serverLevel) || isCraftingIngredient(stack, serverLevel)).size();
                 if (craftableCount >= 24) {
@@ -1829,10 +1730,10 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                     }
                 }
             }
-            if (this.illager.getChestLevel() != this.illager.level.dimension()) {
+            if (this.illager.getChestLevel() != this.illager.level().dimension()) {
                 return false;
             }
-            if (!this.isChestRaidable(this.illager.level, this.illager.getChestPos())){
+            if (!this.isChestRaidable(this.illager.level(), this.illager.getChestPos())){
                 return false;
             }
             if (!this.illager.itemsInInv(stack -> stack.is(ModItems.OMINOUS_SADDLE.get())).isEmpty()) {
@@ -1875,10 +1776,10 @@ public class CrusherServant extends AbstractIllagerServant implements IMobCrafte
                     }
                 }
             }
-            if (this.illager.getChestLevel() != this.illager.level.dimension()) {
+            if (this.illager.getChestLevel() != this.illager.level().dimension()) {
                 return false;
             }
-            if (!this.isChestRaidable(this.illager.level, this.illager.getChestPos())){
+            if (!this.isChestRaidable(this.illager.level(), this.illager.getChestPos())){
                 return false;
             }
             int getPutties = this.illager.itemsInInv(stack -> stack.is(ModItems.REPAIR_PUTTY.get())).size();

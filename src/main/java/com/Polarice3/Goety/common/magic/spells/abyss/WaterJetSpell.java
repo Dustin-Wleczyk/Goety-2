@@ -18,6 +18,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AbstractCandleBlock;
@@ -69,11 +70,11 @@ public class WaterJetSpell extends EverChargeSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
-        list.add(ModEnchantments.BURNING.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
+        list.add(ModEnchantments.BURNING);
         return list;
     }
 
@@ -103,7 +104,7 @@ public class WaterJetSpell extends EverChargeSpell {
         if (WandUtil.enchantedFocus(caster)) {
             potency += WandUtil.getPotencyLevel(caster);
             range += WandUtil.getRangeLevel(caster);
-            burning += WandUtil.getLevels(ModEnchantments.BURNING.get(), caster);
+            burning += WandUtil.getLevels(ModEnchantments.BURNING, caster);
         }
         float damage = SpellConfig.WaterJetDamage.get().floatValue() * WandUtil.damageMultiply();
         damage += potency;
@@ -114,16 +115,16 @@ public class WaterJetSpell extends EverChargeSpell {
                 Entity target = entityHitResult.getEntity();
                 if (!MobUtil.areAllies(caster, target)) {
                     MiscCapHelper.setClientTarget(caster, target);
-                    if (target.hurt(ModDamageSource.directDrench(caster), damage)) {
+                    if (target.hurtOrSimulate(ModDamageSource.directDrench(caster), damage)) {
                         if (this.rightStaff(staff) && target instanceof LivingEntity livingEntity) {
-                            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SAPPED.get(), MathHelper.secondsToTicks(5)));
+                            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SAPPED, MathHelper.secondsToTicks(5)));
                         }
                     }
                 }
                 if (burning <= 0) {
                     target.clearFire();
                 } else if (!MobUtil.areAllies(caster, target)) {
-                    target.setSecondsOnFire(5 * burning);
+                    target.igniteForSeconds(5 * burning);
                 }
                 particleOffset = target.getBbHeight() / 2;
             } else if (result instanceof BlockHitResult blockHitResult) {
@@ -153,7 +154,7 @@ public class WaterJetSpell extends EverChargeSpell {
             AbstractCandleBlock.extinguish(null, blockstate, world, blockPos);
         } else if (CampfireBlock.isLitCampfire(blockstate)) {
             world.levelEvent(null, 1009, blockPos, 0);
-            CampfireBlock.dowse(caster, world, blockPos, blockstate);
+            CampfireBlock.douse(caster, world, blockPos, blockstate);
             world.setBlockAndUpdate(blockPos, blockstate.setValue(CampfireBlock.LIT, Boolean.valueOf(false)));
         }
 

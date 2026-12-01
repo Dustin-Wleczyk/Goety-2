@@ -1,0 +1,23 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:locate",
+  "activation_item": "minecraft:map",
+  "craftType": "divination",
+  "structure_to_locate": {
+    "tag": "goety:explorer_maps/ancient_city",
+    "display_name": "filled_map.goety.ancient_city"
+  },
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:storage_blocks/redstone",
+    "minecraft:chiseled_deepslate",
+    "#minecraft:soul_fire_base_blocks",
+    "minecraft:experience_bottle",
+    "#c:gems/amethyst",
+    "minecraft:gray_wool"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

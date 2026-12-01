@@ -13,8 +13,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -56,13 +57,13 @@ public class EruptionSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
-        list.add(ModEnchantments.RADIUS.get());
-        list.add(ModEnchantments.DURATION.get());
-        list.add(ModEnchantments.BURNING.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
+        list.add(ModEnchantments.RADIUS);
+        list.add(ModEnchantments.DURATION);
+        list.add(ModEnchantments.BURNING);
         return list;
     }
 
@@ -75,10 +76,10 @@ public class EruptionSpell extends Spell {
         int burning = spellStat.getBurning();
         if (WandUtil.enchantedFocus(caster)) {
             range += WandUtil.getRangeLevel(caster);
-            radius += WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster);
+            radius += WandUtil.getLevels(ModEnchantments.RADIUS, caster);
             potency += WandUtil.getPotencyLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
-            burning += WandUtil.getLevels(ModEnchantments.BURNING.get(), caster);
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster);
+            burning += WandUtil.getLevels(ModEnchantments.BURNING, caster);
         }
         HitResult rayTraceResult = this.rayTrace(worldIn, caster, range, 3);
         LivingEntity target = this.getTarget(caster, range);
@@ -88,11 +89,11 @@ public class EruptionSpell extends Spell {
         } else if (rayTraceResult instanceof BlockHitResult blockHitResult){
             blockPos = blockHitResult.getBlockPos().above();
         }
-        Volcano volcano = ModEntityType.VOLCANO.get().create(worldIn);
+        Volcano volcano = ModEntityType.VOLCANO.get().create(worldIn, EntitySpawnReason.MOB_SUMMONED);
         if (volcano != null){
             volcano.setTrueOwner(caster);
             volcano.setPos(blockPos.getX() + 0.5D, blockPos.getY(), blockPos.getZ() + 0.5D);
-            volcano.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(blockPos), MobSpawnType.MOB_SUMMONED, null, null);
+            volcano.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(blockPos), EntitySpawnReason.MOB_SUMMONED, null);
             volcano.setExplosionPower(volcano.getExplosionPower() + (radius / 2.0F));
             volcano.setLifeSpan(6 * duration);
             volcano.setPotency(potency);
@@ -102,12 +103,12 @@ public class EruptionSpell extends Spell {
         }
         if (this.rightStaff(staff)) {
             for (int i = 0; i < 2; ++i) {
-                blockPos = blockPos.offset(-4 + worldIn.random.nextInt(8), 0, -4 + worldIn.random.nextInt(8));
+                blockPos = blockPos.offset(-4 + worldIn.getRandom().nextInt(8), 0, -4 + worldIn.getRandom().nextInt(8));
                 Vec3 vec3 = Vec3.atBottomCenterOf(blockPos);
                 Volcano volcano2 = new Volcano(ModEntityType.VOLCANO.get(), worldIn);
                 volcano2.setTrueOwner(caster);
                 volcano2.setPos(vec3.x(), vec3.y(), vec3.z());
-                volcano2.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(blockPos), MobSpawnType.MOB_SUMMONED, null, null);
+                volcano2.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(blockPos), EntitySpawnReason.MOB_SUMMONED, null);
                 volcano2.setExplosionPower(volcano2.getExplosionPower() + (radius / 2.0F));
                 volcano2.setLifeSpan(6 * duration);
                 volcano2.setPotency(potency);

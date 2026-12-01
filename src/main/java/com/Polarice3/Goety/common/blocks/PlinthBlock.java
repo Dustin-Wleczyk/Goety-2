@@ -14,12 +14,12 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -27,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
 
 //Backported from Goety 3, made by Vivideru: https://github.com/Vivideru/Goety-3/blob/main/src/main/java/com/Vivideru/Goety/common/blocks/PlinthBlock.java
 public class PlinthBlock extends EnchanteableBlock {
-    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty CHARGED = BooleanProperty.create("charged");
     private static final VoxelShape SHAPE = Block.box(2.0D, 0.0D, 2.0D, 14.0D, 2.0D, 14.0D);
 
@@ -70,22 +70,15 @@ public class PlinthBlock extends EnchanteableBlock {
         return RenderShape.MODEL;
     }
 
+
     @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof PlinthBlockEntity plinth) {
-            plinth.release();
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
+    public boolean isPathfindable(BlockState p_51023_, PathComputationType p_51026_) {
+        return p_51026_ == PathComputationType.AIR || super.isPathfindable(p_51023_, p_51026_);
     }
 
     @Override
-    public boolean isPathfindable(BlockState p_51023_, BlockGetter p_51024_, BlockPos p_51025_, PathComputationType p_51026_) {
-        return p_51026_ == PathComputationType.AIR || super.isPathfindable(p_51023_, p_51024_, p_51025_, p_51026_);
-    }
-
-    @Override
-    public BlockPathTypes getBlockPathType(BlockState state, BlockGetter world, BlockPos pos, @javax.annotation.Nullable Mob entity) {
-        return BlockPathTypes.OPEN;
+    public PathType getBlockPathType(BlockState state, BlockGetter world, BlockPos pos, @javax.annotation.Nullable Mob entity) {
+        return PathType.OPEN;
     }
 
     @Nullable
@@ -97,7 +90,7 @@ public class PlinthBlock extends EnchanteableBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : (world, pos, blockState, blockEntity) -> {
+        return level.isClientSide() ? null : (world, pos, blockState, blockEntity) -> {
             if (blockEntity instanceof PlinthBlockEntity plinth) {
                 plinth.tick();
             }

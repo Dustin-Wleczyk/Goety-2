@@ -1,5 +1,12 @@
 package com.Polarice3.Goety.common.entities.ally.illager;
 
+import net.minecraft.world.item.enchantment.Enchantments;
+import com.Polarice3.Goety.common.enchantments.ModEnchantments;
+import net.minecraft.server.level.ServerLevel;
+import java.util.Optional;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.api.entities.GoetyMobLoot;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.neutral.IRavager;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
@@ -10,7 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -31,7 +38,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 
-public class PikerServant extends AbstractIllagerServant{
+public class PikerServant extends AbstractIllagerServant implements GoetyMobLoot {
     protected static final EntityDataAccessor<Byte> DATA_FLAGS_ID = SynchedEntityData.defineId(PikerServant.class, EntityDataSerializers.BYTE);
     public int attackTick;
     public boolean aggressiveMode;
@@ -64,9 +71,9 @@ public class PikerServant extends AbstractIllagerServant{
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ARMOR), AttributesConfig.PikerArmor.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
     }
 
     public List<AnimationState> getAnimations(){
@@ -89,7 +96,7 @@ public class PikerServant extends AbstractIllagerServant{
 
     public void tick() {
         super.tick();
-        if (this.level.isClientSide){
+        if (this.level().isClientSide()){
             if (this.isAlive()){
                 if (!this.isMeleeAttacking()) {
                     this.attackAnimationState.stop();
@@ -108,7 +115,7 @@ public class PikerServant extends AbstractIllagerServant{
         }
         if (this.isMeleeAttacking()) {
             ++this.attackTick;
-            if (!this.level.isClientSide && this.attackTick > 25) {
+            if (!this.level().isClientSide() && this.attackTick > 25) {
                 this.resetMeleeAttack();
             }
         } else {
@@ -119,11 +126,11 @@ public class PikerServant extends AbstractIllagerServant{
         if (this.attackTick > 20){
             this.setMeleeAttacking(false);
         }
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             if (this.getTarget() != null){
-                this.level.broadcastEntityEvent(this, (byte) 6);
+                this.level().broadcastEntityEvent(this, (byte) 6);
             } else {
-                this.level.broadcastEntityEvent(this, (byte) 7);
+                this.level().broadcastEntityEvent(this, (byte) 7);
             }
         }
     }
@@ -151,7 +158,7 @@ public class PikerServant extends AbstractIllagerServant{
     public void setMeleeAttacking(boolean attacking) {
         this.setFlag(1, attacking);
         this.attackTick = 0;
-        this.level.broadcastEntityEvent(this, (byte) 5);
+        this.level().broadcastEntityEvent(this, (byte) 5);
     }
 
     protected SoundEvent getAmbientSound() {
@@ -171,26 +178,26 @@ public class PikerServant extends AbstractIllagerServant{
         this.playSound(ModSounds.PIKER_STEP.get(), 1.0F, 1.0F);
     }
 
-    public boolean doHurtTarget(Entity p_21372_) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity p_21372_) {
         float f = (float)this.getAttributeValue(Attributes.ATTACK_DAMAGE);
         float f1 = (float)this.getAttributeValue(Attributes.ATTACK_KNOCKBACK);
         if (p_21372_ instanceof LivingEntity) {
-            f += EnchantmentHelper.getDamageBonus(this.getMainHandItem(), ((LivingEntity)p_21372_).getMobType());
-            f1 += (float)EnchantmentHelper.getKnockbackBonus(this);
+            f = MobUtil.enchantedDamage(this.getMainHandItem(), p_21372_, p_21372_.damageSources().mobAttack(this), f);
+            f1 = EnchantmentHelper.modifyKnockback(attackLevel, this.getMainHandItem(), p_21372_, this.damageSources().mobAttack(this), f1);
         }
 
-        int i = EnchantmentHelper.getFireAspect(this);
+        int i = ModEnchantments.mainHandLevel(this, Enchantments.FIRE_ASPECT);
         if (i > 0) {
-            p_21372_.setSecondsOnFire(i * 4);
+            p_21372_.igniteForSeconds(i * 4);
         }
 
-        boolean flag = p_21372_.hurt(p_21372_.damageSources().mobAttack(this), f);
+        boolean flag = p_21372_.hurtOrSimulate(p_21372_.damageSources().mobAttack(this), f);
         if (flag) {
             if (f1 > 0.0F && p_21372_ instanceof LivingEntity living) {
-                living.knockback((double)(f1 * 0.5F), (double) Mth.sin(this.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(this.getYRot() * ((float)Math.PI / 180F))));
+                living.knockback((double)(f1 * 0.5F), (double) Mth.sin(this.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(this.getYRot() * ((float)Math.PI / 180F))), living.damageSources().generic(), 0.0F);
             }
 
-            this.doEnchantDamageEffects(this, p_21372_);
+            MobUtil.applyPostAttackEnchantments(this.level(), p_21372_, this.damageSources().mobAttack(this));
             this.setLastHurtMob(p_21372_);
         }
 
@@ -247,15 +254,15 @@ public class PikerServant extends AbstractIllagerServant{
     public void resetMeleeAttack() {
         this.setFlag(1, false);
         this.attackTick = 0;
-        this.level.broadcastEntityEvent(this, (byte) 5);
+        this.level().broadcastEntityEvent(this, (byte) 5);
     }
 
     @Override
-    protected ResourceLocation getDefaultLootTable() {
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
         if (this.isNatural()){
             return ModEntityType.PIKER.get().getDefaultLootTable();
         } else {
-            return super.getDefaultLootTable();
+            return this.getType().getDefaultLootTable();
         }
     }
 
@@ -293,11 +300,10 @@ public class PikerServant extends AbstractIllagerServant{
                 PikerServant.this.getNavigation().moveTo(livingentity, SPEED);
             }
 
-            this.checkAndPerformAttack(livingentity, PikerServant.this.distanceToSqr(livingentity.getX(), livingentity.getBoundingBox().minY, livingentity.getZ()));
+            this.startReachAttack(livingentity, PikerServant.this.distanceToSqr(livingentity.getX(), livingentity.getBoundingBox().minY, livingentity.getZ()));
         }
 
-        @Override
-        protected void checkAndPerformAttack(LivingEntity enemy, double distToEnemySqr) {
+        private void startReachAttack(LivingEntity enemy, double distToEnemySqr) {
             if (PikerServant.this.targetClose(enemy, distToEnemySqr)) {
                 if (!PikerServant.this.isMeleeAttacking()) {
                     PikerServant.this.setMeleeAttacking(true);
@@ -341,7 +347,7 @@ public class PikerServant extends AbstractIllagerServant{
         @Override
         public void start() {
             PikerServant.this.setMeleeAttacking(true);
-            PikerServant.this.level.broadcastEntityEvent(PikerServant.this, (byte) 4);
+            PikerServant.this.level().broadcastEntityEvent(PikerServant.this, (byte) 4);
         }
 
         @Override
@@ -355,12 +361,12 @@ public class PikerServant extends AbstractIllagerServant{
                 }
                 if (PikerServant.this.attackTick == 8) {
                     if (PikerServant.this.targetClose(livingentity, d0)) {
-                        if (PikerServant.this.doHurtTarget(livingentity)){
+                        if (MobUtil.tryMeleeAttack(PikerServant.this, livingentity)){
                             PikerServant.this.playSound(ModSounds.PIKER_PIKE.get(), PikerServant.this.getSoundVolume(), PikerServant.this.getVoicePitch());
-                            for (Entity entity : getTargets(PikerServant.this.level, PikerServant.this, 3)){
+                            for (Entity entity : getTargets(PikerServant.this.level(), PikerServant.this, 3)){
                                 if (entity instanceof LivingEntity living && PikerServant.this.hasLineOfSight(living)){
                                     if (!MobUtil.areAllies(PikerServant.this, living) && living != livingentity && (!(livingentity instanceof ArmorStand) || !((ArmorStand)livingentity).isMarker()) && PikerServant.this.canAttack(livingentity)){
-                                        PikerServant.this.doHurtTarget(living);
+                                        MobUtil.tryMeleeAttack(PikerServant.this, living);
                                     }
                                 }
                             }

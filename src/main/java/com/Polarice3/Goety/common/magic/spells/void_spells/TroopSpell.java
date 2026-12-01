@@ -43,7 +43,7 @@ public class TroopSpell extends Spell {
     public boolean conditionsMet(ServerLevel worldIn, LivingEntity caster){
         if (caster instanceof ServerPlayer player) {
             if (!TroopFocus.hasSummonType(WandUtil.findFocus(player))){
-                player.displayClientMessage(Component.translatable("info.goety.focus.noSummonType"), true);
+                player.sendOverlayMessage(Component.translatable("info.goety.focus.noSummonType"));
             } else {
                 return true;
             }
@@ -55,7 +55,7 @@ public class TroopSpell extends Spell {
     public void SpellResult(ServerLevel worldIn, LivingEntity caster, ItemStack staff, SpellStat spellStat) {
         if (caster instanceof ServerPlayer player) {
             if (!TroopFocus.hasSummonType(WandUtil.findFocus(player))){
-                player.displayClientMessage(Component.translatable("info.goety.focus.noSummonType"), true);
+                player.sendOverlayMessage(Component.translatable("info.goety.focus.noSummonType"));
             } else {
                 TroopFocus.call(player, WandUtil.findFocus(player));
             }

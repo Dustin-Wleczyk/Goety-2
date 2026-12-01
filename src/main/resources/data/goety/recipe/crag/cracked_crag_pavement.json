@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "cookingtime": 200,
+  "experience": 0.35,
+  "ingredient": "goety:crag_pavement",
+  "result": {
+    "id": "goety:cracked_crag_pavement"
+  }
+}

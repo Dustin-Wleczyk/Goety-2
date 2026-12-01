@@ -1,18 +1,20 @@
 package com.Polarice3.Goety.client.render;
 
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import com.Polarice3.Goety.utils.RenderBlockUtils;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.entities.projectiles.NecroBolt;
 import com.Polarice3.Goety.utils.ColorUtil;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Camera;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
@@ -20,13 +22,13 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-public class NecroBoltRenderer<T extends NecroBolt> extends EntityRenderer<T> {
-    public static final ResourceLocation BASE = Goety.location("textures/particle/necro_bolt_base.png");
-    public static final ResourceLocation BASE_COLORLESS = Goety.location("textures/particle/necro_bolt_base_colorless.png");
-    public static final ResourceLocation MID = Goety.location("textures/particle/necro_bolt_mid.png");
-    public static final ResourceLocation TOP = Goety.location("textures/particle/necro_bolt_top.png");
-    public static final ResourceLocation TOP_COLORLESS = Goety.location("textures/particle/necro_bolt_top_colorless.png");
-    private static final ResourceLocation TRAIL = Goety.location("textures/entity/projectiles/trail.png");
+public class NecroBoltRenderer<T extends NecroBolt> extends EntityRenderer<T, NecroBoltRenderer.State> {
+    public static final Identifier BASE = Goety.location("textures/particle/necro_bolt_base.png");
+    public static final Identifier BASE_COLORLESS = Goety.location("textures/particle/necro_bolt_base_colorless.png");
+    public static final Identifier MID = Goety.location("textures/particle/necro_bolt_mid.png");
+    public static final Identifier TOP = Goety.location("textures/particle/necro_bolt_top.png");
+    public static final Identifier TOP_COLORLESS = Goety.location("textures/particle/necro_bolt_top_colorless.png");
+    private static final Identifier TRAIL = Goety.location("textures/entity/projectiles/trail.png");
     private static final ColorUtil TRAIL_COLOR = new ColorUtil(0x9df530);
 
     public NecroBoltRenderer(EntityRendererProvider.Context renderManagerIn) {
@@ -37,106 +39,113 @@ public class NecroBoltRenderer<T extends NecroBolt> extends EntityRenderer<T> {
         return 15;
     }
 
-    public void render(T entityIn, float entityYaw, float partialTicks, PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn) {
-        matrixStackIn.pushPose();
-        int color = entityIn.getColor();
-        PoseStack.Pose matrixstack$entry = matrixStackIn.last();
-        Matrix4f matrix4f = matrixstack$entry.pose();
-        Matrix3f matrix3f = matrixstack$entry.normal();
-        ResourceLocation base = this.getTextureLocation(entityIn);
-        if (color > -1) {
-            base = BASE_COLORLESS;
-        }
-        RenderType renderType = RenderType.entityTranslucent(base);
-        VertexConsumer ivertexbuilder = bufferIn.getBuffer(renderType);
-        matrixStackIn.translate(0, 0.5, 0);
-        this.render(ivertexbuilder, this.entityRenderDispatcher.camera, entityIn, partialTicks, packedLightIn, matrix4f, matrix3f, 0, color);
-        RenderType renderType2 = RenderType.entityTranslucent(MID);
-        VertexConsumer ivertexbuilder2 = bufferIn.getBuffer(renderType2);
-        this.render(ivertexbuilder2, this.entityRenderDispatcher.camera, entityIn, partialTicks, packedLightIn, matrix4f, matrix3f, 0, -1);
-        ResourceLocation top = TOP;
-        if (color > -1) {
-            top = TOP_COLORLESS;
-        }
-        RenderType renderType3 = RenderType.entityTranslucent(top);
-        VertexConsumer ivertexbuilder3 = bufferIn.getBuffer(renderType3);
-        this.render(ivertexbuilder3, this.entityRenderDispatcher.camera, entityIn, partialTicks, packedLightIn, matrix4f, matrix3f, 1, color);
-        matrixStackIn.popPose();
-        if (entityIn.hasTrail()) {
-            double x = Mth.lerp(partialTicks, entityIn.xOld, entityIn.getX());
-            double y = Mth.lerp(partialTicks, entityIn.yOld, entityIn.getY());
-            double z = Mth.lerp(partialTicks, entityIn.zOld, entityIn.getZ());
-            matrixStackIn.pushPose();
-            matrixStackIn.translate(-x, -y, -z);
-            ColorUtil colorUtil = TRAIL_COLOR;
-            if (color > -1) {
-                colorUtil = new ColorUtil(color);
-            }
-            renderTrail(entityIn, partialTicks, matrixStackIn, bufferIn, colorUtil.red, colorUtil.green, colorUtil.blue, 0.6F, packedLightIn);
-            matrixStackIn.popPose();
-        }
-        super.render(entityIn, entityYaw, partialTicks, matrixStackIn, bufferIn, packedLightIn);
+    public static final class State extends EntityRenderState {
+        float roll;
+        float glow;
+        int color;
+        Identifier texture;
+        Vec3 trailStart;
+        Vec3 trailEnd;
+        float trailU;
     }
 
-    public void render(VertexConsumer vertexConsumer, Camera camera, NecroBolt projectile, float partialTicks, int packedLightIn, Matrix4f matrix4f, Matrix3f matrix3f, int mode, int color) {
-        Quaternionf quaternionf = new Quaternionf(camera.rotation());
-        float f3 = Mth.lerp(partialTicks, projectile.oRoll, projectile.roll);
-        float f4 = 0.5F;
-        if (mode == 1){
-            f3 *= 0.5F;
-            f4 *= projectile.getGlow;
+    @Override
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void extractRenderState(T bolt, State state, float partialTick) {
+        super.extractRenderState(bolt, state, partialTick);
+        state.roll = Mth.lerp(partialTick, bolt.oRoll, bolt.roll);
+        state.glow = bolt.getGlow;
+        state.color = bolt.getColor();
+        state.texture = this.getTextureLocation(bolt);
+        state.trailStart = null;
+        state.trailEnd = null;
+        if (bolt.hasTrail()) {
+            state.trailStart = bolt.getTrailPosition(0, partialTick);
+            state.trailEnd = bolt.getTrailPosition(8, partialTick);
+            state.trailU = bolt.tickCount % 8 / 8.0F;
         }
-        quaternionf.rotateZ(f3);
+    }
+
+    @Override
+    public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        int packedLight = state.lightCoords;
+        int color = state.color;
+        float roll = state.roll;
+        float glow = state.glow;
+        Identifier base = color < 0 ? state.texture : BASE_COLORLESS;
+        Identifier top = color < 0 ? TOP : TOP_COLORLESS;
+        Quaternionf facing = new Quaternionf(camera.orientation);
+        pose.pushPose();
+        pose.translate(0, 0.5, 0);
+        collector.submitCustomGeometry(pose, RenderTypes.entityTranslucent(base),
+                (frame, vertices) -> renderLayer(vertices, frame, facing, roll, 0.5F, packedLight, color));
+        collector.submitCustomGeometry(pose, RenderTypes.entityTranslucent(MID),
+                (frame, vertices) -> renderLayer(vertices, frame, facing, roll, 0.5F, packedLight, -1));
+        collector.submitCustomGeometry(pose, RenderTypes.entityTranslucent(top),
+                (frame, vertices) -> renderLayer(vertices, frame, facing, roll * 0.5F, glow * 0.5F, packedLight, color));
+        pose.popPose();
+
+        if (state.trailStart != null && state.trailEnd != null) {
+            ColorUtil tint = color < 0 ? TRAIL_COLOR : new ColorUtil(color);
+            Vec3 start = state.trailStart;
+            Vec3 end = state.trailEnd;
+            float u = state.trailU;
+            pose.pushPose();
+            pose.translate(-state.x, -state.y, -state.z);
+            collector.submitCustomGeometry(pose, RenderTypes.entityTranslucent(TRAIL),
+                    (frame, vertices) -> renderTrail(frame, vertices, start, end, u, tint, packedLight));
+            pose.popPose();
+        }
+        super.submit(state, pose, collector, camera);
+    }
+
+    private void renderLayer(VertexConsumer vertexConsumer, PoseStack.Pose pose, Quaternionf facing,
+                             float roll, float scale, int packedLightIn, int color) {
+        Matrix4f matrix4f = pose.pose();
+        Matrix3f matrix3f = pose.normal();
+        Quaternionf quaternionf = new Quaternionf(facing).rotateZ(roll);
 
         Vector3f[] avector3f = new Vector3f[]{new Vector3f(-1.0F, -1.0F, 0.0F), new Vector3f(-1.0F, 1.0F, 0.0F), new Vector3f(1.0F, 1.0F, 0.0F), new Vector3f(1.0F, -1.0F, 0.0F)};
 
         for(int i = 0; i < 4; ++i) {
             Vector3f vector3f = avector3f[i];
             vector3f.rotate(quaternionf);
-            vector3f.mul(f4);
+            vector3f.mul(scale);
         }
 
         ColorUtil colorUtil = ColorUtil.WHITE;
         if (color > -1) {
             colorUtil = new ColorUtil(color);
         }
-        vertexConsumer.vertex(matrix4f, avector3f[0].x, avector3f[0].y, avector3f[0].z).color(colorUtil.red, colorUtil.green, colorUtil.blue, colorUtil.alpha).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLightIn).normal(matrix3f, 0.0F, 1.0F, 0.0F).endVertex();
-        vertexConsumer.vertex(matrix4f, avector3f[1].x, avector3f[1].y, avector3f[1].z).color(colorUtil.red, colorUtil.green, colorUtil.blue, colorUtil.alpha).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLightIn).normal(matrix3f, 0.0F, 1.0F, 0.0F).endVertex();
-        vertexConsumer.vertex(matrix4f, avector3f[2].x, avector3f[2].y, avector3f[2].z).color(colorUtil.red, colorUtil.green, colorUtil.blue, colorUtil.alpha).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLightIn).normal(matrix3f, 0.0F, 1.0F, 0.0F).endVertex();
-        vertexConsumer.vertex(matrix4f, avector3f[3].x, avector3f[3].y, avector3f[3].z).color(colorUtil.red, colorUtil.green, colorUtil.blue, colorUtil.alpha).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLightIn).normal(matrix3f, 0.0F, 1.0F, 0.0F).endVertex();
+        RenderBlockUtils.setNormal(vertexConsumer.addVertex(matrix4f, avector3f[0].x, avector3f[0].y, avector3f[0].z).setColor(colorUtil.red, colorUtil.green, colorUtil.blue, colorUtil.alpha).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(packedLightIn), matrix3f, 0.0F, 1.0F, 0.0F);
+        RenderBlockUtils.setNormal(vertexConsumer.addVertex(matrix4f, avector3f[1].x, avector3f[1].y, avector3f[1].z).setColor(colorUtil.red, colorUtil.green, colorUtil.blue, colorUtil.alpha).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(packedLightIn), matrix3f, 0.0F, 1.0F, 0.0F);
+        RenderBlockUtils.setNormal(vertexConsumer.addVertex(matrix4f, avector3f[2].x, avector3f[2].y, avector3f[2].z).setColor(colorUtil.red, colorUtil.green, colorUtil.blue, colorUtil.alpha).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(packedLightIn), matrix3f, 0.0F, 1.0F, 0.0F);
+        RenderBlockUtils.setNormal(vertexConsumer.addVertex(matrix4f, avector3f[3].x, avector3f[3].y, avector3f[3].z).setColor(colorUtil.red, colorUtil.green, colorUtil.blue, colorUtil.alpha).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(packedLightIn), matrix3f, 0.0F, 1.0F, 0.0F);
     }
 
     /**
      * Based on codes from @AlexModGuy: <a href="https://github.com/AlexModGuy/AlexsCaves/blob/main/src/main/java/com/github/alexmodguy/alexscaves/client/render/entity/WaterBoltRenderer.java#L49">...</a>
      */
-    private void renderTrail(NecroBolt entityIn, float partialTicks, PoseStack matrixStackIn, MultiBufferSource bufferIn, float red, float green, float blue, float alpha, int packedLightIn) {
-        int samples = 0;
-        int sampleSize = 1;
-        double trailHeight = 0.5D;
-        float trailZRot = 0;
-        Vec3 topAngleVec = new Vec3(0.0D, trailHeight, 0.0D).zRot(trailZRot);
-        Vec3 bottomAngleVec = new Vec3(0.0D, -trailHeight, 0.0D).zRot(trailZRot);
-        Vec3 drawFrom = entityIn.getTrailPosition(0, partialTicks);
-        VertexConsumer vertexconsumer = bufferIn.getBuffer(RenderType.entityTranslucent(TRAIL));
-        while (samples < sampleSize) {
-            Vec3 sample = entityIn.getTrailPosition(samples + 8, partialTicks);
-            Vec3 draw1 = drawFrom;
-
-            PoseStack.Pose posestack$pose = matrixStackIn.last();
-            Matrix4f matrix4f = posestack$pose.pose();
-            Matrix3f matrix3f = posestack$pose.normal();
-            float f2 = entityIn.tickCount % 8 / 8.0F;
-            float f3 = f2 + 0.5F;
-            vertexconsumer.vertex(matrix4f, (float) draw1.x + (float) bottomAngleVec.x, (float) draw1.y + (float) bottomAngleVec.y, (float) draw1.z + (float) bottomAngleVec.z).color(red, green, blue, alpha).uv(f2, 1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLightIn).normal(matrix3f, 0.0F, 1.0F, 0.0F).endVertex();
-            vertexconsumer.vertex(matrix4f, (float) sample.x + (float) bottomAngleVec.x, (float) sample.y + (float) bottomAngleVec.y, (float) sample.z + (float) bottomAngleVec.z).color(red, green, blue, alpha).uv(f3, 1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLightIn).normal(matrix3f, 0.0F, 1.0F, 0.0F).endVertex();
-            vertexconsumer.vertex(matrix4f, (float) sample.x + (float) topAngleVec.x, (float) sample.y + (float) topAngleVec.y, (float) sample.z + (float) topAngleVec.z).color(red, green, blue, alpha).uv(f3, 0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLightIn).normal(matrix3f, 0.0F, 1.0F, 0.0F).endVertex();
-            vertexconsumer.vertex(matrix4f, (float) draw1.x + (float) topAngleVec.x, (float) draw1.y + (float) topAngleVec.y, (float) draw1.z + (float) topAngleVec.z).color(red, green, blue, alpha).uv(f2, 0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(packedLightIn).normal(matrix3f, 0.0F, 1.0F, 0.0F).endVertex();
-            samples++;
-            drawFrom = sample;
-        }
+    private void renderTrail(PoseStack.Pose pose, VertexConsumer vertices, Vec3 start, Vec3 end, float u,
+                             ColorUtil color, int light) {
+        trailVertex(pose, vertices, start, -0.5F, u, 1.0F, color, light);
+        trailVertex(pose, vertices, end, -0.5F, u + 0.5F, 1.0F, color, light);
+        trailVertex(pose, vertices, end, 0.5F, u + 0.5F, 0.0F, color, light);
+        trailVertex(pose, vertices, start, 0.5F, u, 0.0F, color, light);
     }
 
-    public ResourceLocation getTextureLocation(T entity){
+    private void trailVertex(PoseStack.Pose pose, VertexConsumer vertices, Vec3 point, float height,
+                             float u, float v, ColorUtil color, int light) {
+        RenderBlockUtils.setNormal(vertices.addVertex(pose.pose(), (float) point.x, (float) point.y + height, (float) point.z)
+                .setColor(color.red, color.green, color.blue, 0.6F).setUv(u, v)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light), pose.normal(), 0.0F, 1.0F, 0.0F);
+    }
+
+    public Identifier getTextureLocation(T entity){
         return BASE;
     }
 }

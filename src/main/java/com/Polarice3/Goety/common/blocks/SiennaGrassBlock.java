@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.level.block.BonemealSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -20,30 +21,30 @@ public class SiennaGrassBlock extends SiennaPlantBlock implements BonemealableBl
    protected static final VoxelShape SHAPE = Block.box(2.0D, 0.0D, 2.0D, 14.0D, 11.0D, 14.0D);
 
    public SiennaGrassBlock() {
-      super(Properties.of()
+      super(ModBlocks.properties()
               .mapColor(MapColor.COLOR_RED)
               .replaceable()
-              .noCollission()
+              .noCollision()
               .instabreak()
               .sound(SoundType.GRASS)
               .ignitedByLava()
               .offsetType(OffsetType.XYZ)
-              .pushReaction(PushReaction.DESTROY));
+              .pushReaction(PushReaction.POPPED));
    }
 
    public VoxelShape getShape(BlockState p_52419_, BlockGetter p_52420_, BlockPos p_52421_, CollisionContext p_52422_) {
       return SHAPE;
    }
 
-   public boolean isValidBonemealTarget(LevelReader p_255692_, BlockPos p_57326_, BlockState p_57327_, boolean p_57328_) {
+   public boolean isValidBonemealTarget(LevelReader p_255692_, BlockPos p_57326_, BlockState p_57327_, BonemealSource source) {
       return true;
    }
 
-   public boolean isBonemealSuccess(Level p_222583_, RandomSource p_222584_, BlockPos p_222585_, BlockState p_222586_) {
+   public boolean isBonemealSuccess(Level p_222583_, RandomSource p_222584_, BlockPos p_222585_, BlockState p_222586_, BonemealSource source) {
       return true;
    }
 
-   public void performBonemeal(ServerLevel p_222578_, RandomSource p_222579_, BlockPos p_222580_, BlockState p_222581_) {
+   public void performBonemeal(ServerLevel p_222578_, RandomSource p_222579_, BlockPos p_222580_, BlockState p_222581_, BonemealSource source) {
       DoublePlantBlock doubleplantblock = null;
       if (p_222581_.is(ModBlocks.SIENNA_FERN.get())) {
          doubleplantblock = (DoublePlantBlock) ModBlocks.LARGE_SIENNA_FERN.get();

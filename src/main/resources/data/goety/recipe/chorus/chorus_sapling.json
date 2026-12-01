@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " g ",
+    "gbg",
+    " g "
+  ],
+  "key": {
+    "b": "minecraft:chorus_flower",
+    "g": "goety:void_bottle"
+  },
+  "result": {
+    "id": "goety:chorus_sapling",
+    "count": 1
+  }
+}

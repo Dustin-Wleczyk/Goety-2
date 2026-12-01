@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.ally.illager;
 
+import java.util.Optional;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.api.entities.GoetyMobLoot;
 import com.Polarice3.Goety.api.items.magic.IWand;
 import com.Polarice3.Goety.common.entities.ai.ModMeleeAttackGoal;
 import com.Polarice3.Goety.common.entities.ai.path.ModClimberNavigation;
@@ -18,7 +22,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
@@ -40,13 +44,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
 import java.util.EnumSet;
 
-public class MountaineerServant extends AbstractIllagerServant {
+public class MountaineerServant extends AbstractIllagerServant implements GoetyMobLoot {
     private static final EntityDataAccessor<Byte> DATA_FLAGS_ID = SynchedEntityData.defineId(MountaineerServant.class, EntityDataSerializers.BYTE);
 
     public MountaineerServant(EntityType<? extends Owned> type, Level worldIn) {
@@ -74,9 +78,9 @@ public class MountaineerServant extends AbstractIllagerServant {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.MountaineerServantDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte) 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte) 0);
     }
 
     protected PathNavigation createNavigation(Level level) {
@@ -100,11 +104,11 @@ public class MountaineerServant extends AbstractIllagerServant {
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_34088_, DifficultyInstance p_34089_, MobSpawnType p_34090_, @Nullable SpawnGroupData p_34091_, @Nullable CompoundTag p_34092_) {
-        SpawnGroupData spawngroupdata = super.finalizeSpawn(p_34088_, p_34089_, p_34090_, p_34091_, p_34092_);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_34088_, DifficultyInstance p_34089_, EntitySpawnReason p_34090_, @Nullable SpawnGroupData p_34091_) {
+        SpawnGroupData spawngroupdata = super.finalizeSpawn(p_34088_, p_34089_, p_34090_, p_34091_);
         RandomSource randomsource = p_34088_.getRandom();
         this.populateDefaultEquipmentSlots(randomsource, p_34089_);
-        this.populateDefaultEquipmentEnchantments(randomsource, p_34089_);
+        this.populateDefaultEquipmentEnchantments(p_34088_, randomsource, p_34089_);
         return spawngroupdata;
     }
 
@@ -137,11 +141,11 @@ public class MountaineerServant extends AbstractIllagerServant {
     }*/
 
     @Override
-    protected ResourceLocation getDefaultLootTable() {
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
         if (this.isNatural()){
-            return ModLootTables.NATURAL_MOUNTAINEER;
+            return Optional.of(ModLootTables.key(ModLootTables.NATURAL_MOUNTAINEER));
         } else {
-            return super.getDefaultLootTable();
+            return this.getType().getDefaultLootTable();
         }
     }
 
@@ -161,13 +165,13 @@ public class MountaineerServant extends AbstractIllagerServant {
     }
 
     public boolean isClimbableBlock(BlockPos blockPos) {
-        BlockState blockState = this.level.getBlockState(blockPos);
+        BlockState blockState = this.level().getBlockState(blockPos);
         return (blockState.is(BlockTags.ICE)
-                || blockState.is(Tags.Blocks.STONE)
-                || blockState.is(Tags.Blocks.COBBLESTONE)
+                || blockState.is(Tags.BlockItems.STONES.block())
+                || blockState.is(Tags.BlockItems.COBBLESTONES.block())
                 || blockState.is(BlockTags.DIRT)
                 || blockState.is(BlockTags.SNOW))
-                && blockState.isSolidRender(this.level, blockPos);
+                && blockState.isSolidRender();
     }
 
     public boolean onClimbable() {
@@ -180,7 +184,7 @@ public class MountaineerServant extends AbstractIllagerServant {
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             boolean shouldClimb = this.horizontalCollision
                     /*&& this.canClimbAtCurrentPosition()*/
                     && !this.isStuckAtCeiling()
@@ -205,7 +209,7 @@ public class MountaineerServant extends AbstractIllagerServant {
 
     private boolean isStuckAtCeiling() {
         BlockPos above = this.blockPosition().above(2);
-        return this.level.getBlockState(above).isSolidRender(this.level, above) && this.getDeltaMovement().y <= 0.01D;
+        return this.level().getBlockState(above).isSolidRender() && this.getDeltaMovement().y <= 0.01D;
     }
 
     @Override
@@ -220,7 +224,7 @@ public class MountaineerServant extends AbstractIllagerServant {
         if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
             if (!(pPlayer.getOffhandItem().getItem() instanceof IWand)) {
                 if (this.isMainWeapon(itemstack)) {
-                    this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC, 1.0F, 1.0F);
+                    this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), 1.0F, 1.0F);
                     this.setItemSlot(EquipmentSlot.MAINHAND, itemstack.copy());
                     this.dropEquipment(EquipmentSlot.MAINHAND, itemstack2);
                     this.setGuaranteedDrop(EquipmentSlot.MAINHAND);
@@ -228,7 +232,7 @@ public class MountaineerServant extends AbstractIllagerServant {
                         double d0 = this.random.nextGaussian() * 0.02D;
                         double d1 = this.random.nextGaussian() * 0.02D;
                         double d2 = this.random.nextGaussian() * 0.02D;
-                        this.level.addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), d0, d1, d2);
+                        this.level().addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), d0, d1, d2);
                     }
                     if (!pPlayer.getAbilities().instabuild) {
                         itemstack.shrink(1);

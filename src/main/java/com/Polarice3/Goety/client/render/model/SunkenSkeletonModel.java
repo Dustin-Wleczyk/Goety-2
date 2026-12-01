@@ -1,6 +1,7 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.neutral.Owned;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.resources.Identifier;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.AnimationUtils;
 import net.minecraft.client.model.HumanoidModel;
@@ -15,7 +16,7 @@ import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ProjectileWeaponItem;
 
-public class SunkenSkeletonModel<T extends Owned> extends HumanoidModel<T> {
+public class SunkenSkeletonModel extends HumanoidModel<SunkenSkeletonModel.State> {
    public SunkenSkeletonModel(ModelPart p_170941_) {
       super(p_170941_);
    }
@@ -37,42 +38,13 @@ public class SunkenSkeletonModel<T extends Owned> extends HumanoidModel<T> {
       return LayerDefinition.create(meshdefinition, 64, 32);
    }
 
-   public void prepareMobModel(T pEntity, float pLimbSwing, float pLimbSwingAmount, float pPartialTick) {
-      this.rightArmPose = ArmPose.EMPTY;
-      this.leftArmPose = ArmPose.EMPTY;
-      ItemStack itemstack = pEntity.getItemInHand(InteractionHand.MAIN_HAND);
-      if (itemstack.getItem() instanceof BowItem && pEntity.isAggressive()) {
-         if (pEntity.getMainArm() == HumanoidArm.RIGHT) {
-            this.rightArmPose = ArmPose.BOW_AND_ARROW;
-         } else {
-            this.leftArmPose = ArmPose.BOW_AND_ARROW;
-         }
-      }
-      if (pEntity.isAggressive()) {
-         if (itemstack.getItem() instanceof CrossbowItem) {
-            if (pEntity.getMainArm() == HumanoidArm.RIGHT) {
-               this.rightArmPose = ArmPose.CROSSBOW_HOLD;
-               if (pEntity.isChargingCrossbow()) {
-                  this.rightArmPose = ArmPose.CROSSBOW_CHARGE;
-               }
-            } else {
-               this.leftArmPose = ArmPose.CROSSBOW_HOLD;
-               if (pEntity.isChargingCrossbow()) {
-                  this.leftArmPose = ArmPose.CROSSBOW_CHARGE;
-               }
-            }
-         }
-      }
-
-      super.prepareMobModel(pEntity, pLimbSwing, pLimbSwingAmount, pPartialTick);
-   }
-
-   public void setupAnim(T pEntity, float pLimbSwing, float pLimbSwingAmount, float pAgeInTicks, float pNetHeadYaw, float pHeadPitch) {
-      super.setupAnim(pEntity, pLimbSwing, pLimbSwingAmount, pAgeInTicks, pNetHeadYaw, pHeadPitch);
-      ItemStack itemstack = pEntity.getMainHandItem();
-      if (pEntity.isAggressive() && (!(itemstack.getItem() instanceof ProjectileWeaponItem))) {
-         float f = Mth.sin(this.attackTime * (float)Math.PI);
-         float f1 = Mth.sin((1.0F - (1.0F - this.attackTime) * (1.0F - this.attackTime)) * (float)Math.PI);
+   public void setupAnim(State state) {
+      super.setupAnim(state);
+      float pAgeInTicks = state.ageInTicks;
+      ItemStack itemstack = state.getMainHandItemStack();
+      if (state.aggressive && (!(itemstack.getItem() instanceof ProjectileWeaponItem))) {
+         float f = Mth.sin(state.swingAnimation * (float)Math.PI);
+         float f1 = Mth.sin((1.0F - (1.0F - state.swingAnimation) * (1.0F - state.swingAnimation)) * (float)Math.PI);
          this.rightArm.zRot = 0.0F;
          this.leftArm.zRot = 0.0F;
          this.rightArm.yRot = -(0.1F - f * 0.6F);
@@ -83,28 +55,29 @@ public class SunkenSkeletonModel<T extends Owned> extends HumanoidModel<T> {
          this.leftArm.xRot -= f * 1.2F - f1 * 0.4F;
          AnimationUtils.bobArms(this.rightArm, this.leftArm, pAgeInTicks);
       }
-      boolean flag2 = pEntity.getMainArm() == HumanoidArm.RIGHT;
-      boolean flag3 = flag2 ? this.leftArmPose.isTwoHanded() : this.rightArmPose.isTwoHanded();
+      boolean flag2 = state.mainArm == HumanoidArm.RIGHT;
+      boolean flag3 = flag2 ? state.leftArmPose.isTwoHanded() : state.rightArmPose.isTwoHanded();
       if (flag2 != flag3) {
-         this.posingLeftArm(pEntity);
-         this.posingRightArm(pEntity);
+         this.posingLeftArm(state);
+         this.posingRightArm(state);
       } else {
-         this.posingRightArm(pEntity);
-         this.posingLeftArm(pEntity);
+         this.posingRightArm(state);
+         this.posingLeftArm(state);
       }
-      if (this.swimAmount > 0.0F && !pEntity.isAggressive()) {
-         this.rightArm.xRot = this.rotlerpRad(this.swimAmount, this.rightArm.xRot, -2.5132742F) + this.swimAmount * 0.35F * Mth.sin(0.1F * pAgeInTicks);
-         this.leftArm.xRot = this.rotlerpRad(this.swimAmount, this.leftArm.xRot, -2.5132742F) - this.swimAmount * 0.35F * Mth.sin(0.1F * pAgeInTicks);
-         this.rightArm.zRot = this.rotlerpRad(this.swimAmount, this.rightArm.zRot, -0.15F);
-         this.leftArm.zRot = this.rotlerpRad(this.swimAmount, this.leftArm.zRot, 0.15F);
-         this.leftLeg.xRot -= this.swimAmount * 0.55F * Mth.sin(0.1F * pAgeInTicks);
-         this.rightLeg.xRot += this.swimAmount * 0.55F * Mth.sin(0.1F * pAgeInTicks);
+      if (state.swimAmount > 0.0F && !state.aggressive) {
+         this.rightArm.xRot = Mth.rotLerpRad(state.swimAmount, this.rightArm.xRot, -2.5132742F) + state.swimAmount * 0.35F * Mth.sin(0.1F * pAgeInTicks);
+         this.leftArm.xRot = Mth.rotLerpRad(state.swimAmount, this.leftArm.xRot, -2.5132742F) - state.swimAmount * 0.35F * Mth.sin(0.1F * pAgeInTicks);
+         this.rightArm.zRot = Mth.rotLerpRad(state.swimAmount, this.rightArm.zRot, -0.15F);
+         this.leftArm.zRot = Mth.rotLerpRad(state.swimAmount, this.leftArm.zRot, 0.15F);
+         this.leftLeg.xRot -= state.swimAmount * 0.55F * Mth.sin(0.1F * pAgeInTicks);
+         this.rightLeg.xRot += state.swimAmount * 0.55F * Mth.sin(0.1F * pAgeInTicks);
          this.head.xRot = 0.0F;
       }
       this.hat.visible = false;
    }
 
-   public void translateToHand(HumanoidArm pSide, PoseStack pMatrixStack) {
+   public void translateToHand(HumanoidRenderState state, HumanoidArm pSide, PoseStack pMatrixStack) {
+      this.root().translateAndRotate(pMatrixStack);
       float f = pSide == HumanoidArm.RIGHT ? 1.0F : -1.0F;
       ModelPart modelrenderer = this.getArm(pSide);
       modelrenderer.x += f;
@@ -112,8 +85,8 @@ public class SunkenSkeletonModel<T extends Owned> extends HumanoidModel<T> {
       modelrenderer.x -= f;
    }
 
-   public void posingRightArm(T p_241654_1_) {
-      switch (this.rightArmPose) {
+   private void posingRightArm(State state) {
+      switch (state.rightArmPose) {
          case EMPTY -> this.rightArm.yRot = 0.0F;
          case BLOCK -> {
             this.rightArm.xRot = this.rightArm.xRot * 0.5F - 0.9424779F;
@@ -123,7 +96,7 @@ public class SunkenSkeletonModel<T extends Owned> extends HumanoidModel<T> {
             this.rightArm.xRot = this.rightArm.xRot * 0.5F - ((float) Math.PI / 10F);
             this.rightArm.yRot = 0.0F;
          }
-         case THROW_SPEAR -> {
+         case THROW_TRIDENT -> {
             this.rightArm.xRot = this.rightArm.xRot * 0.5F - (float) Math.PI;
             this.rightArm.yRot = 0.0F;
          }
@@ -133,14 +106,14 @@ public class SunkenSkeletonModel<T extends Owned> extends HumanoidModel<T> {
             this.rightArm.xRot = (-(float) Math.PI / 2F) + this.head.xRot;
             this.leftArm.xRot = (-(float) Math.PI / 2F) + this.head.xRot;
          }
-         case CROSSBOW_CHARGE -> AnimationUtils.animateCrossbowCharge(this.rightArm, this.leftArm, p_241654_1_, true);
+         case CROSSBOW_CHARGE -> AnimationUtils.animateCrossbowCharge(this.rightArm, this.leftArm, state.maxCrossbowChargeDuration, state.ticksUsingItem, true);
          case CROSSBOW_HOLD -> AnimationUtils.animateCrossbowHold(this.rightArm, this.leftArm, this.head, true);
       }
 
    }
 
-   public void posingLeftArm(T p_241655_1_) {
-      switch (this.leftArmPose) {
+   private void posingLeftArm(State state) {
+      switch (state.leftArmPose) {
          case EMPTY -> this.leftArm.yRot = 0.0F;
          case BLOCK -> {
             this.leftArm.xRot = this.leftArm.xRot * 0.5F - 0.9424779F;
@@ -150,7 +123,7 @@ public class SunkenSkeletonModel<T extends Owned> extends HumanoidModel<T> {
             this.leftArm.xRot = this.leftArm.xRot * 0.5F - ((float) Math.PI / 10F);
             this.leftArm.yRot = 0.0F;
          }
-         case THROW_SPEAR -> {
+         case THROW_TRIDENT -> {
             this.leftArm.xRot = this.leftArm.xRot * 0.5F - (float) Math.PI;
             this.leftArm.yRot = 0.0F;
          }
@@ -160,9 +133,15 @@ public class SunkenSkeletonModel<T extends Owned> extends HumanoidModel<T> {
             this.rightArm.xRot = (-(float) Math.PI / 2F) + this.head.xRot;
             this.leftArm.xRot = (-(float) Math.PI / 2F) + this.head.xRot;
          }
-         case CROSSBOW_CHARGE -> AnimationUtils.animateCrossbowCharge(this.rightArm, this.leftArm, p_241655_1_, false);
+         case CROSSBOW_CHARGE -> AnimationUtils.animateCrossbowCharge(this.rightArm, this.leftArm, state.maxCrossbowChargeDuration, state.ticksUsingItem, false);
          case CROSSBOW_HOLD -> AnimationUtils.animateCrossbowHold(this.rightArm, this.leftArm, this.head, false);
       }
 
+   }
+   public static final class State extends HumanoidRenderState {
+      public boolean aggressive;
+      public boolean shaking;
+      public boolean overlay;
+      public Identifier texture;
    }
 }

@@ -1,0 +1,10 @@
+{
+  "type": "goety:cauldron_sus",
+  "soulCost": 0,
+  "color": 12952670,
+  "take_with": "minecraft:bowl",
+  "ingredients": [
+    "minecraft:red_mushroom",
+    "minecraft:brown_mushroom"
+  ]
+}

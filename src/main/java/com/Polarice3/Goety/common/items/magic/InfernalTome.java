@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.items.magic;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -10,17 +11,19 @@ import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.utils.CuriosFinder;
 import com.Polarice3.Goety.utils.ItemHelper;
 import com.Polarice3.Goety.utils.MobUtil;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
+import net.minecraft.core.Holder;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
@@ -30,65 +33,44 @@ import net.minecraft.world.phys.Vec3;
 public class InfernalTome extends Item {
     public static String CHANT_TIMES = "Chant Times";
 
-    public InfernalTome() {
-        super(new Properties()
+    public InfernalTome(Properties properties) {
+        super(properties
                 .durability(64)
+                .enchantable(5)
+                .repairable(Items.PAPER)
                 .fireResistant()
                 .rarity(Rarity.UNCOMMON));
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, Level level, Entity entityIn, int p_41407_, boolean p_41408_) {
-        if (stack.getTag() != null) {
-            if (!stack.getTag().contains(CHANT_TIMES)) {
-                stack.getTag().putInt(CHANT_TIMES, 0);
-            }
-        }
-        super.inventoryTick(stack, level, entityIn, p_41407_, p_41408_);
+    public void onCraftedBy(ItemStack stack, Player player) {
+        setChantTimes(stack, 0);
+        super.onCraftedBy(stack, player);
     }
 
-    @Override
-    public void onCraftedBy(ItemStack pStack, Level pLevel, Player pPlayer) {
-        CompoundTag compound = pStack.getOrCreateTag();
-        compound.putInt(CHANT_TIMES, 0);
-        super.onCraftedBy(pStack, pLevel, pPlayer);
+    public static int getChantTimes(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getIntOr(CHANT_TIMES, 0);
     }
 
-    public static int getChantTimes(ItemStack pStack){
-        if (pStack.getTag() != null){
-            if (pStack.getTag().contains(CHANT_TIMES)){
-                return pStack.getTag().getInt(CHANT_TIMES);
-            }
-        }
-        return 0;
+    public static void setChantTimes(ItemStack stack, int time) {
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(CHANT_TIMES, time));
     }
 
-    public static void setChantTimes(ItemStack pStack, int time){
-        if (pStack.getTag() != null){
-            pStack.getTag().putInt(CHANT_TIMES, time);
-        }
+    public static void increaseChantTimes(ItemStack stack) {
+        setChantTimes(stack, getChantTimes(stack) + 1);
     }
 
-    public static void increaseChantTimes(ItemStack pStack){
-        setChantTimes(pStack, getChantTimes(pStack) + 1);
-    }
-
-    public static boolean isChanting(ItemStack pStack){
-        if (pStack.getTag() != null){
-            if (pStack.getTag().contains(CHANT_TIMES)){
-                return pStack.getTag().getInt(CHANT_TIMES) > 0;
-            }
-        }
-        return false;
+    public static boolean isChanting(ItemStack stack) {
+        return getChantTimes(stack) > 0;
     }
 
     @Override
     public void onUseTick(Level worldIn, LivingEntity livingEntityIn, ItemStack stack, int count) {
         super.onUseTick(worldIn, livingEntityIn, stack, count);
         if (stack.getItem() instanceof InfernalTome) {
-            int CastTime = stack.getUseDuration() - count;
+            int CastTime = stack.getUseDuration(livingEntityIn) - count;
             if (ItemHelper.hasMaleficHelm(livingEntityIn)) {
-                if (!worldIn.isClientSide) {
+                if (!worldIn.isClientSide()) {
                     if (CastTime == 10) {
                         Entity target = null;
                         Vec3 vec30;
@@ -129,11 +111,11 @@ public class InfernalTome extends Item {
                             if (i == 0) {
                                 effectBlastTrap.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 1800));
                             } else if (i == 1) {
-                                effectBlastTrap.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 1800));
+                                effectBlastTrap.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 1800));
                             } else if (i == 2) {
-                                effectBlastTrap.addEffect(new MobEffectInstance(GoetyEffects.ACID_VENOM.get(), 900));
+                                effectBlastTrap.addEffect(new MobEffectInstance(GoetyEffects.ACID_VENOM, 900));
                             } else {
-                                effectBlastTrap.addEffect(new MobEffectInstance(GoetyEffects.SAPPED.get(), 1800, 1));
+                                effectBlastTrap.addEffect(new MobEffectInstance(GoetyEffects.SAPPED, 1800, 1));
                             }
                             MobUtil.moveDownToGround(effectBlastTrap);
                             worldIn.addFreshEntity(effectBlastTrap);
@@ -144,16 +126,16 @@ public class InfernalTome extends Item {
                 if (CastTime == 1) {
                     worldIn.playSound(null, livingEntityIn.getX(), livingEntityIn.getY(), livingEntityIn.getZ(), ModSounds.HERETIC_CHANT.get(), SoundSource.PLAYERS, 2.0F, 0.5F);
                 }
-                if (!worldIn.isClientSide) {
+                if (!worldIn.isClientSide()) {
                     boolean nether = CuriosFinder.hasNetherRobe(livingEntityIn);
                     if (!nether){
-                        livingEntityIn.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 60, 0, false, false));
+                        livingEntityIn.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 60, 0, false, false));
                     }
                     if (count % 10 == 0) {
-                        HellChant hellChant = ModEntityType.HELL_CHANT.get().create(worldIn);
+                        HellChant hellChant = ModEntityType.HELL_CHANT.get().create(worldIn, EntitySpawnReason.MOB_SUMMONED);
                         if (hellChant != null) {
-                            hellChant.setExtraDamage(stack.getEnchantmentLevel(ModEnchantments.POTENCY.get()));
-                            hellChant.setBurning(stack.getEnchantmentLevel(ModEnchantments.BURNING.get()));
+                            hellChant.setExtraDamage(ModEnchantments.level(stack, ModEnchantments.POTENCY));
+                            hellChant.setBurning(ModEnchantments.level(stack, ModEnchantments.BURNING));
                             hellChant.chant(livingEntityIn);
                             worldIn.addFreshEntity(hellChant);
                             ItemHelper.hurtAndBreak(stack, 1, livingEntityIn);
@@ -165,68 +147,52 @@ public class InfernalTome extends Item {
     }
 
     @Override
-    public ItemStack finishUsingItem(ItemStack pStack, Level level, LivingEntity livingEntity) {
-        Player player = livingEntity instanceof Player ? (Player)livingEntity : null;
-
-        if (player != null) {
+    public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity user) {
+        if (user instanceof Player player) {
             player.awardStat(Stats.ITEM_USED.get(this));
-            if (pStack.getItem() instanceof InfernalTome) {
-                player.getCooldowns().addCooldown(this, 100);
-                if (pStack.getTag() != null) {
-                    if (pStack.getTag().getInt(CHANT_TIMES) != 0) {
-                        pStack.getTag().putInt(CHANT_TIMES, 0);
-                    }
-                }
-            }
+            endChant(player, stack);
         }
-        return pStack;
+        return stack;
     }
 
     @Override
-    public void releaseUsing(ItemStack stack, Level level, LivingEntity livingEntity, int useTimeRemaining) {
-        if (stack.getItem() instanceof InfernalTome) {
-            if (livingEntity instanceof Player player){
-                player.getCooldowns().addCooldown(this, 100);
-                if (stack.getTag() != null) {
-                    if (stack.getTag().getInt(CHANT_TIMES) != 0) {
-                        stack.getTag().putInt(CHANT_TIMES, 0);
-                    }
-                }
+    public boolean releaseUsing(ItemStack stack, Level level, LivingEntity user, int useTimeRemaining) {
+        if (user instanceof Player player) {
+            endChant(player, stack);
+        }
+        return false;
+    }
+
+    private void endChant(Player player, ItemStack stack) {
+        if (stack.is(this)) {
+            player.getCooldowns().addCooldown(stack, 100);
+            if (getChantTimes(stack) != 0) {
+                setChantTimes(stack, 0);
             }
         }
     }
 
     @Override
-    public int getUseDuration(ItemStack p_41454_) {
+    public int getUseDuration(ItemStack p_41454_, LivingEntity user) {
         return 60;
     }
 
     @Override
-    public UseAnim getUseAnimation(ItemStack p_41452_) {
-        return UseAnim.BOW;
+    public ItemUseAnimation getUseAnimation(ItemStack p_41452_) {
+        return ItemUseAnimation.BOW;
     }
 
-    public InteractionResultHolder<ItemStack> use(Level p_40672_, Player p_40673_, InteractionHand p_40674_) {
+    public InteractionResult use(Level p_40672_, Player p_40673_, InteractionHand p_40674_) {
         ItemStack itemstack = p_40673_.getItemInHand(p_40674_);
         p_40673_.startUsingItem(p_40674_);
-        return InteractionResultHolder.consume(itemstack);
+        return InteractionResult.CONSUME;
     }
 
     @Override
-    public int getEnchantmentValue(ItemStack stack) {
-        return 5;
-    }
-
-    @Override
-    public boolean isEnchantable(ItemStack pStack) {
-        return pStack.getCount() == 1;
-    }
-
-    @Override
-    public boolean canApplyAtEnchantingTable(ItemStack stack, Enchantment enchantment) {
-        return enchantment == ModEnchantments.POTENCY.get()
-                || enchantment == ModEnchantments.BURNING.get()
-                || super.canApplyAtEnchantingTable(stack, enchantment);
+    public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
+        return enchantment.is(ModEnchantments.POTENCY)
+                || enchantment.is(ModEnchantments.BURNING)
+                || super.supportsEnchantment(stack, enchantment);
     }
 
     @Override
@@ -234,7 +200,4 @@ public class InfernalTome extends Item {
         return super.shouldCauseReequipAnimation(oldStack, newStack, slotChanged) && slotChanged;
     }
 
-    public boolean isValidRepairItem(ItemStack pToRepair, ItemStack pRepair) {
-        return pRepair.getItem() == Items.PAPER || super.isValidRepairItem(pToRepair, pRepair);
-    }
 }

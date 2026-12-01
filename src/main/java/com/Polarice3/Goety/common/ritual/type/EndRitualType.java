@@ -27,7 +27,7 @@ public class EndRitualType implements IRitualType {
     public boolean getRequirement(RitualBlockEntity pTileEntity, Player pPlayer, BlockPos pPos, Level pLevel) {
         if (!(pLevel.dimension() == Level.END || pLevel.getBiome(pPos).is(BiomeTags.IS_END))) {
             if (pPlayer != null) {
-                pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.end"), true);
+                pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.end"));
             }
             return false;
         }

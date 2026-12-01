@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:empty_focus",
+  "craftType": "sky",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:feathers",
+    "#c:dusts/glowstone",
+    "minecraft:note_block",
+    "minecraft:sugar_cane",
+    "minecraft:short_grass"
+  ],
+  "result": {
+    "id": "goety:wind_core",
+    "count": 2
+  }
+}

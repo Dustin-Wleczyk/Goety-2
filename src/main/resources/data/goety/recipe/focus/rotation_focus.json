@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " i ",
+    "pep",
+    " i "
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "i": "#c:ingots/iron",
+    "p": "#minecraft:planks"
+  },
+  "result": {
+    "id": "goety:rotation_focus"
+  }
+}

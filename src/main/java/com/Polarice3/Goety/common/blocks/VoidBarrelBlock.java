@@ -1,10 +1,14 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.entity.InsideBlockEffectApplier;
+import net.minecraft.world.level.redstone.Orientation;
 import com.Polarice3.Goety.client.particles.AoEParticleOption;
 import com.Polarice3.Goety.common.blocks.entities.VoidBarrelBlockEntity;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.utils.ColorUtil;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -19,7 +23,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -51,8 +54,8 @@ public class VoidBarrelBlock extends BaseEntityBlock {
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
 
     public VoidBarrelBlock() {
-        super(Properties.of()
-                .emissiveRendering((state, world, pos) -> true)
+        super(ModBlocks.properties()
+                .emissiveRendering(state -> true)
                 .lightLevel((state) -> 1)
                 .mapColor(MapColor.COLOR_PURPLE)
                 .strength(3.0F, 1200.0F)
@@ -65,7 +68,7 @@ public class VoidBarrelBlock extends BaseEntityBlock {
         this.onHit(p_49708_, p_49709_, p_49710_.getBlockPos());
     }
 
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
         if (this.onHit(pLevel, pState, pPos)) {
             return InteractionResult.SUCCESS;
         }
@@ -76,12 +79,12 @@ public class VoidBarrelBlock extends BaseEntityBlock {
         pLevel.setBlock(pPos.above(), pState.setValue(HALF, DoubleBlockHalf.UPPER), 3);
     }
 
-    public void playerWillDestroy(Level p_52755_, BlockPos p_52756_, BlockState p_52757_, Player p_52758_) {
-        if (!p_52755_.isClientSide && p_52758_.isCreative()) {
+    public BlockState playerWillDestroy(Level p_52755_, BlockPos p_52756_, BlockState p_52757_, Player p_52758_) {
+        if (!p_52755_.isClientSide() && p_52758_.isCreative()) {
             BlockFinder.preventCreativeDropFromBottomPart(p_52755_, p_52756_, p_52757_, p_52758_);
         }
 
-        super.playerWillDestroy(p_52755_, p_52756_, p_52757_, p_52758_);
+        return super.playerWillDestroy(p_52755_, p_52756_, p_52757_, p_52758_);
     }
 
     public boolean onHit(Level p_49702_, BlockState p_49703_, BlockPos p_49704_) {
@@ -92,7 +95,7 @@ public class VoidBarrelBlock extends BaseEntityBlock {
             BlockState blockState = p_49702_.getBlockState(p_49704_);
             p_49702_.playSound(null, p_49704_, ModSounds.VOID_BARREL_ACTIVATE.get(), SoundSource.BLOCKS, 2.0F, 1.0F);
             p_49702_.setBlockAndUpdate(p_49704_, blockState.setValue(TRIGGERED, true));
-            Vec3 vec3 = p_49704_.getCenter().subtract(0.0F, 0.4F, 0.0F);
+            Vec3 vec3 = Vec3.atCenterOf(p_49704_).subtract(0.0F, 0.4F, 0.0F);
             ColorUtil colorUtil = ColorUtil.WHITE;
             if (p_49702_ instanceof ServerLevel serverLevel) {
                 serverLevel.sendParticles(new AoEParticleOption(6, 60), vec3.x, vec3.y, vec3.z, 0, colorUtil.red(), colorUtil.green(), colorUtil.blue(), 1.0F);
@@ -122,24 +125,25 @@ public class VoidBarrelBlock extends BaseEntityBlock {
         return blockState.getValue(HALF) == DoubleBlockHalf.LOWER ? super.canSurvive(blockState, level, blockPos) : blockstate.is(this);
     }
 
-    public BlockState updateShape(BlockState pState, Direction pFacing, BlockState pFacingState, LevelAccessor pLevel, BlockPos pCurrentPos, BlockPos pFacingPos) {
+    public BlockState updateShape(BlockState pState, LevelReader pLevel, ScheduledTickAccess scheduledTicks, BlockPos pCurrentPos,
+            Direction pFacing, BlockPos pFacingPos, BlockState pFacingState, RandomSource shapeRandom) {
         DoubleBlockHalf doubleblockhalf = pState.getValue(HALF);
         if (pFacing.getAxis() == Direction.Axis.Y && doubleblockhalf == DoubleBlockHalf.LOWER == (pFacing == Direction.UP)) {
             return pFacingState.is(this) && pFacingState.getValue(HALF) != doubleblockhalf ? pState.setValue(TRIGGERED, pFacingState.getValue(TRIGGERED)).setValue(LIT, pFacingState.getValue(LIT)) : Blocks.AIR.defaultBlockState();
         } else {
-            return doubleblockhalf == DoubleBlockHalf.LOWER && pFacing == Direction.DOWN && !pState.canSurvive(pLevel, pCurrentPos) ? Blocks.AIR.defaultBlockState() : super.updateShape(pState, pFacing, pFacingState, pLevel, pCurrentPos, pFacingPos);
+            return doubleblockhalf == DoubleBlockHalf.LOWER && pFacing == Direction.DOWN && !pState.canSurvive(pLevel, pCurrentPos) ? Blocks.AIR.defaultBlockState() : super.updateShape(pState, pLevel, scheduledTicks, pCurrentPos, pFacing, pFacingPos, pFacingState, shapeRandom);
         }
     }
 
     @Override
-    public void neighborChanged(BlockState pState, Level pLevel, BlockPos pPos, Block block, BlockPos fromPos, boolean isMoving) {
+    public void neighborChanged(BlockState pState, Level pLevel, BlockPos pPos, Block block, @Nullable Orientation orientation, boolean isMoving) {
         if (!(block instanceof VoidBarrelBlock) && pLevel.hasNeighborSignal(pPos)) {
             this.onHit(pLevel, pState, pPos);
         }
     }
 
     @Override
-    public void entityInside(BlockState pState, Level pLevel, BlockPos pPos, Entity pEntity) {
+    public void entityInside(BlockState pState, Level pLevel, BlockPos pPos, Entity pEntity, InsideBlockEffectApplier effectApplier, boolean isPrecise) {
         if (pState.getValue(HALF) == DoubleBlockHalf.UPPER && pState.getValue(LIT)) {
             BlockFinder.voidedEffect(pLevel, pState, pEntity);
         }
@@ -154,7 +158,7 @@ public class VoidBarrelBlock extends BaseEntityBlock {
         return this.defaultBlockState().setValue(HALF, DoubleBlockHalf.LOWER).setValue(TRIGGERED, false).setValue(LIT, false);
     }
 
-    public boolean isPathfindable(BlockState p_49717_, BlockGetter p_49718_, BlockPos p_49719_, PathComputationType p_49720_) {
+    public boolean isPathfindable(BlockState p_49717_, PathComputationType p_49720_) {
         return false;
     }
 

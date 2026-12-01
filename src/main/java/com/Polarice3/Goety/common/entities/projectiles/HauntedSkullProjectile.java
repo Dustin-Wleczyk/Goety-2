@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.client.render.HauntedSkullTextures;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -13,14 +17,14 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
@@ -46,37 +50,40 @@ public class HauntedSkullProjectile extends ExplosiveProjectile{
         super(ModEntityType.HAUNTED_SKULL_SHOT.get(), shooter, xPower, yPower, zPower, level);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_TYPE_ID, 9);
-        this.entityData.define(Y_ROT_VISUAL, 0.0F);
-        this.entityData.define(X_ROT_VISUAL, 0.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_TYPE_ID, 9);
+        builder.define(Y_ROT_VISUAL, 0.0F);
+        builder.define(X_ROT_VISUAL, 0.0F);
     }
 
-    public void defaultExplosionAndDamage(){
-        this.entityData.define(DATA_EXPLOSION, 1.0F);
-        this.entityData.define(DATA_DAMAGE, SpellConfig.HauntedSkullDamage.get().floatValue() * WandUtil.damageMultiply());
+    public void defaultExplosionAndDamage(SynchedEntityData.Builder builder){
+        builder.define(DATA_EXPLOSION, 1.0F);
+        builder.define(DATA_DAMAGE, SpellConfig.HauntedSkullDamage.get().floatValue() * WandUtil.damageMultiply());
     }
 
-    public ResourceLocation getResourceLocation() {
+    public Identifier getResourceLocation() {
         return HauntedSkullTextures.TEXTURES.getOrDefault(this.getAnimation(), HauntedSkullTextures.TEXTURES.get(0));
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putFloat("VisualYRot", this.getYRotVisual());
         compound.putFloat("VisualXRot", this.getXRotVisual());
+        saveOutput.store(compound);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("VisualYRot")) {
-            this.setYRotVisual(compound.getFloat("VisualYRot"));
-            this.setXRotVisual(compound.getFloat("VisualXRot"));
-            this.setYRot(compound.getFloat("VisualYRot"));
-            this.setXRot(compound.getFloat("VisualXRot"));
+            this.setYRotVisual(compound.getFloatOr("VisualYRot", 0.0F));
+            this.setXRotVisual(compound.getFloatOr("VisualXRot", 0.0F));
+            this.setYRot(compound.getFloatOr("VisualYRot", 0.0F));
+            this.setXRot(compound.getFloatOr("VisualXRot", 0.0F));
         }
     }
 
@@ -110,7 +117,7 @@ public class HauntedSkullProjectile extends ExplosiveProjectile{
 
     public void tick() {
         super.tick();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             Vec3 vector3d = this.getDeltaMovement();
             double d0 = this.getX() + vector3d.x;
             double d1 = this.getY() + vector3d.y;
@@ -121,13 +128,13 @@ public class HauntedSkullProjectile extends ExplosiveProjectile{
                 this.setAnimation(9);
             }
             for(int j = 0; j < 2; ++j) {
-                this.level.addParticle(ParticleTypes.SOUL_FIRE_FLAME, d0 + this.random.nextGaussian() * (double)0.3F, d1 + this.random.nextGaussian() * (double)0.3F, d2 + this.random.nextGaussian() * (double)0.3F, 0.0D, 0.0D, 0.0D);
+                this.level().addParticle(ParticleTypes.SOUL_FIRE_FLAME, d0 + this.random.nextGaussian() * (double)0.3F, d1 + this.random.nextGaussian() * (double)0.3F, d2 + this.random.nextGaussian() * (double)0.3F, 0.0D, 0.0D, 0.0D);
             }
         } else {
             if (this.isUpgraded()){
-                this.level.broadcastEntityEvent(this, (byte) 4);
+                this.level().broadcastEntityEvent(this, (byte) 4);
             } else {
-                this.level.broadcastEntityEvent(this, (byte) 5);
+                this.level().broadcastEntityEvent(this, (byte) 5);
             }
         }
     }
@@ -150,14 +157,14 @@ public class HauntedSkullProjectile extends ExplosiveProjectile{
 
     protected void onHitEntity(EntityHitResult pResult) {
         super.onHitEntity(pResult);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             Entity target = pResult.getEntity();
             Entity owner = this.getOwner();
             boolean flag;
             float enchantment = this.getExtraDamage();
             int flaming = this.getFiery();
             if (owner instanceof LivingEntity livingentity) {
-                flag = target.hurt(this.damageSources().indirectMagic(this, livingentity), this.getDamage() + enchantment);
+                flag = target.hurtOrSimulate(this.damageSources().indirectMagic(this, livingentity), this.getDamage() + enchantment);
                 if (livingentity instanceof SkullLord){
                     if (target instanceof BoneLord){
                         flag = false;
@@ -165,9 +172,9 @@ public class HauntedSkullProjectile extends ExplosiveProjectile{
                 }
                 if (flag) {
                     if (target.isAlive()) {
-                        this.doEnchantDamageEffects(livingentity, target);
+                        MobUtil.applyPostAttackEnchantments(this.level(), target, this.damageSources().indirectMagic(this, livingentity));
                         if (flaming != 0) {
-                            target.setSecondsOnFire(5 * flaming);
+                            target.igniteForSeconds(5 * flaming);
                         }
                     } else {
                         livingentity.heal(1.0F);
@@ -213,7 +220,7 @@ public class HauntedSkullProjectile extends ExplosiveProjectile{
             return;
         }
         this.exploding = true;
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             Entity owner = this.getOwner();
             boolean flaming = this.getFiery() > 0;
             Explosion.BlockInteraction explodeMode = Explosion.BlockInteraction.KEEP;
@@ -221,7 +228,7 @@ public class HauntedSkullProjectile extends ExplosiveProjectile{
             if (owner instanceof Player || (owner instanceof IOwned iOwned && iOwned.getMasterOwner() instanceof Player)) {
                 damaging = SpellConfig.HauntedSkullGriefing.get();
             } else {
-                damaging = net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(this.level, this);
+                damaging = MobUtil.canEntityGrief(this.level(), this);
             }
             if (!damaging) {
                 flaming = false;
@@ -234,7 +241,7 @@ public class HauntedSkullProjectile extends ExplosiveProjectile{
                 }
             }
             LootingExplosion.Mode lootMode = CuriosFinder.hasWanting(owner) ? LootingExplosion.Mode.LOOT : LootingExplosion.Mode.REGULAR;
-            ExplosionUtil.lootExplode(this.level, this, this.getX(), this.getY(), this.getZ(), this.getExplosionPower(), flaming, explodeMode, lootMode);
+            ExplosionUtil.lootExplode(this.level(), this, this.getX(), this.getY(), this.getZ(), this.getExplosionPower(), flaming, explodeMode, lootMode);
             this.discard();
         }
     }
@@ -243,7 +250,7 @@ public class HauntedSkullProjectile extends ExplosiveProjectile{
         return false;
     }
 
-    public boolean ignoreExplosion(){
+    public boolean ignoreExplosion(Explosion explosion){
         return true;
     }
 
@@ -251,7 +258,7 @@ public class HauntedSkullProjectile extends ExplosiveProjectile{
         return false;
     }
 
-    public boolean hurt(DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
         if (this.exploding || this.isRemoved()) {
             return false;
         } else if (this.isUpgraded()) {
@@ -259,7 +266,7 @@ public class HauntedSkullProjectile extends ExplosiveProjectile{
         } else {
             this.explode();
             this.markHurt();
-            return !this.isInvulnerableTo(source);
+            return !this.isInvulnerableToBase(source);
         }
     }
 

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": "goety:lined_steep_wood"
+  },
+  "result": {
+    "id": "goety:lined_steep_wall",
+    "count": 6
+  }
+}

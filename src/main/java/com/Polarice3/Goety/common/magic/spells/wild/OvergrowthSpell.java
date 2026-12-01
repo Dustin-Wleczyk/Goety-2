@@ -18,6 +18,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -55,11 +56,11 @@ public class OvergrowthSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -79,7 +80,7 @@ public class OvergrowthSpell extends Spell {
         if (WandUtil.enchantedFocus(caster)) {
             range += WandUtil.getRangeLevel(caster);
             potency += WandUtil.getPotencyLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster);
         }
         HitResult rayTraceResult = this.rayTrace(worldIn, caster, range, 3);
         LivingEntity target = this.getTarget(caster, range);
@@ -89,15 +90,15 @@ public class OvergrowthSpell extends Spell {
                 int z = (int) (this.getHorizontalLeftLookAngle(caster).z * 2);
                 int x1 = (int) (this.getHorizontalRightLookAngle(caster).x * 2);
                 int z1 = (int) (this.getHorizontalRightLookAngle(caster).z * 2);
-                BlockPos left = new BlockPos(caster.blockPosition().offset(x, 0, z));
-                BlockPos right = new BlockPos(caster.blockPosition().offset(x1, 0, z1));
+                BlockPos left = caster.blockPosition().offset(x, 0, z).immutable();
+                BlockPos right = caster.blockPosition().offset(x1, 0, z1).immutable();
                 EntityType<? extends AbstractMonolith> entityType = ModEntityType.POISON_QUILL_VINE.get();
                 WandUtil.summonTurret(caster, BlockFinder.SummonPosition(caster, left), entityType, target, duration, potency);
                 if (rightStaff(staff)) {
                     WandUtil.summonTurret(caster, BlockFinder.SummonPosition(caster, right), entityType, target, duration, potency);
                 }
             } else {
-                int random = worldIn.random.nextInt(5);
+                int random = worldIn.getRandom().nextInt(5);
                 Direction direction = Direction.fromYRot(target.getYHeadRot());
                 EntityType<? extends AbstractMonolith> entityType = ModEntityType.QUICK_GROWING_VINE.get();
                 if (random == 0) {

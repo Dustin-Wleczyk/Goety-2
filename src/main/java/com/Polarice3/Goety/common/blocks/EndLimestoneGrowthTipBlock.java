@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.level.block.BonemealSource;
 import com.Polarice3.Goety.init.ModTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -30,15 +31,15 @@ public class EndLimestoneGrowthTipBlock extends GrowingPlantHeadBlock {
         }
     }
 
-    public boolean isValidBonemealTarget(LevelReader p_255931_, BlockPos p_256046_, BlockState p_256550_, boolean p_256181_) {
+    public boolean isValidBonemealTarget(LevelReader p_255931_, BlockPos p_256046_, BlockState p_256550_, BonemealSource source) {
         return false;
     }
 
-    public boolean isBonemealSuccess(Level p_221343_, RandomSource p_221344_, BlockPos p_221345_, BlockState p_221346_) {
+    public boolean isBonemealSuccess(Level p_221343_, RandomSource p_221344_, BlockPos p_221345_, BlockState p_221346_, BonemealSource source) {
         return false;
     }
 
-    public void performBonemeal(ServerLevel p_221337_, RandomSource p_221338_, BlockPos p_221339_, BlockState p_221340_) {
+    public void performBonemeal(ServerLevel p_221337_, RandomSource p_221338_, BlockPos p_221339_, BlockState p_221340_, BonemealSource source) {
     }
 
     protected int getBlocksToGrowWhenBonemealed(RandomSource p_222649_) {

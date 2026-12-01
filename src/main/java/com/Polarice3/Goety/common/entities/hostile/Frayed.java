@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.entities.hostile;
 
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.config.AttributesConfig;
@@ -9,7 +11,6 @@ import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ModDamageSource;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.DamageTypeTags;
@@ -19,11 +20,11 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 
-public class Frayed extends Zombie {
+public class Frayed extends Zombie  implements MagicDamageModifier {
     public Frayed(EntityType<? extends Zombie> p_34271_, Level p_34272_) {
         super(p_34271_, p_34272_);
     }
@@ -44,8 +45,8 @@ public class Frayed extends Zombie {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.FrayedServantDamage.get());
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
         this.setConfigurableAttributes();
     }
 
@@ -68,27 +69,25 @@ public class Frayed extends Zombie {
     @Override
     public void tick() {
         super.tick();
-        if (this.level instanceof ServerLevel serverLevel){
-            if (this.tickCount % 5 == 0 && this.level.getRandom().nextBoolean()) {
+        if (this.level() instanceof ServerLevel serverLevel){
+            if (this.tickCount % 5 == 0 && this.level().getRandom().nextBoolean()) {
                 ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, ModParticleTypes.BIG_ELECTRIC.get(), this);
             }
         }
     }
 
-    protected float getDamageAfterMagicAbsorb(DamageSource p_34149_, float p_34150_) {
-        p_34150_ = super.getDamageAfterMagicAbsorb(p_34149_, p_34150_);
-
-        if (ModDamageSource.shockAttacks(p_34149_) || p_34149_.is(DamageTypeTags.IS_LIGHTNING)) {
-            p_34150_ *= 0.5F;
+    public float adjustMagicDamage(DamageSource source, float damage, boolean applyEffects) {
+        if (ModDamageSource.shockAttacks(source) || source.is(DamageTypeTags.IS_LIGHTNING)) {
+            damage *= 0.5F;
         }
 
-        return p_34150_;
+        return damage;
     }
 
-    public boolean doHurtTarget(Entity pEntity) {
-        boolean flag = super.doHurtTarget(pEntity);
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity pEntity) {
+        boolean flag = super.doHurtTarget(attackLevel, pEntity);
         if (flag && pEntity instanceof LivingEntity livingEntity) {
-            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SPASMS.get(), MathHelper.secondsToTicks(5)), this);
+            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SPASMS, MathHelper.secondsToTicks(5)), this);
         }
 
         return flag;
@@ -97,10 +96,10 @@ public class Frayed extends Zombie {
     @Override
     public boolean canBeAffected(MobEffectInstance pPotioneffect) {
         return super.canBeAffected(pPotioneffect)
-                && pPotioneffect.getEffect() != GoetyEffects.SPASMS.get();
+                && pPotioneffect.getEffect() != GoetyEffects.SPASMS;
     }
 
-    public static boolean checkFrayedSpawnRules(EntityType<Frayed> p_219113_, ServerLevelAccessor p_219114_, MobSpawnType p_219115_, BlockPos p_219116_, RandomSource p_219117_) {
+    public static boolean checkFrayedSpawnRules(EntityType<Frayed> p_219113_, ServerLevelAccessor p_219114_, EntitySpawnReason p_219115_, BlockPos p_219116_, RandomSource p_219117_) {
         if (MobUtil.stormSpawn(p_219114_, p_219116_)) {
             return checkMonsterSpawnRules(p_219113_, p_219114_, p_219115_, p_219116_, p_219117_);
         }

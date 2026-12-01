@@ -9,32 +9,27 @@
         {
           "type": "goety:wraith",
           "weight": 20,
-          "minCount": 1,
-          "maxCount": 1
+          "count": 1
         },
         {
           "type": "goety:reaper",
           "weight": 20,
-          "minCount": 1,
-          "maxCount": 1
+          "count": 1
         },
         {
           "type": "minecraft:zombie",
           "weight": 10,
-          "minCount": 1,
-          "maxCount": 1
+          "count": 1
         },
         {
           "type": "minecraft:skeleton",
           "weight": 10,
-          "minCount": 1,
-          "maxCount": 1
+          "count": 1
         },
         {
           "type": "goety:border_wraith",
           "weight": 5,
-          "minCount": 1,
-          "maxCount": 1
+          "count": 1
         }
       ]
     }

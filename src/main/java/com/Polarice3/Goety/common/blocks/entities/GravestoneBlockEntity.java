@@ -25,7 +25,7 @@ import net.minecraft.world.level.block.LightningRodBlock;
 import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 
 public class GravestoneBlockEntity extends TrainingBlockEntity {
 
@@ -39,7 +39,7 @@ public class GravestoneBlockEntity extends TrainingBlockEntity {
         if (blockEntity.isTraining()){
             if (blockEntity.trainTime != blockEntity.getMaxTrainTime()){
                 if (blockEntity.trainTime % 20 == 0){
-                    level.playSound(null, blockPos, SoundEvents.SOUL_ESCAPE, SoundSource.BLOCKS, 1.0F, 1.0F);
+                    level.playSound(null, blockPos, SoundEvents.SOUL_ESCAPE.value(), SoundSource.BLOCKS, 1.0F, 1.0F);
                 }
             }
             if (level instanceof ServerLevel serverLevel) {
@@ -49,7 +49,7 @@ public class GravestoneBlockEntity extends TrainingBlockEntity {
                 serverLevel.sendParticles(ModParticleTypes.NECRO_FIRE.get(), d0, d1, d2, 1, 0.0D, 0.0D, 0.0D, 0.0D);
                 if (level.getRandom().nextFloat() < 0.3F) {
                     if (level.getRandom().nextFloat() < 0.17F) {
-                        ModNetwork.sendToALL(new SPlayWorldSoundPacket(blockPos, SoundEvents.FURNACE_FIRE_CRACKLE, 0.5F + level.random.nextFloat(), level.random.nextFloat() * 0.7F + 0.3F));
+                        ModNetwork.sendToALL(new SPlayWorldSoundPacket(blockPos, SoundEvents.FURNACE_FIRE_CRACKLE, 0.5F + level.getRandom().nextFloat(), level.getRandom().nextFloat() * 0.7F + 0.3F));
                     }
                 }
             }
@@ -65,12 +65,12 @@ public class GravestoneBlockEntity extends TrainingBlockEntity {
                     this.setEntityType(ModEntityType.DROWNED_SERVANT.get());
                     this.markUpdated();
                 }
-            } else if (serverLevel.getBiome(blockPos.above()).is(Tags.Biomes.IS_DESERT) || (getBlocks(blockState -> blockState.is(Tags.Blocks.SAND), 15) && getBlocks(blockState -> blockState.is(Tags.Blocks.STORAGE_BLOCKS_GOLD), 1))) {
+            } else if (serverLevel.getBiome(blockPos.above()).is(Tags.Biomes.IS_DESERT) || (getBlocks(blockState -> blockState.is(Tags.BlockItems.SANDS.block()), 15) && getBlocks(blockState -> blockState.is(Tags.Blocks.STORAGE_BLOCKS_GOLD), 1))) {
                 if (this.getTrainMob() != ModEntityType.HUSK_SERVANT.get()) {
                     this.setEntityType(ModEntityType.HUSK_SERVANT.get());
                     this.markUpdated();
                 }
-            } else if (serverLevel.getBiome(blockPos.above()).get().coldEnoughToSnow(blockPos.above()) || (getBlocks(blockState -> blockState.is(BlockTags.SNOW), 20) && getBlocks(blockState -> blockState.is(BlockTags.ICE), 8))) {
+            } else if (serverLevel.getBiome(blockPos.above()).value().coldEnoughToSnow(blockPos.above(), serverLevel.getSeaLevel()) || (getBlocks(blockState -> blockState.is(BlockTags.SNOW), 20) && getBlocks(blockState -> blockState.is(BlockTags.ICE), 8))) {
                 if (this.getTrainMob() != ModEntityType.FROZEN_ZOMBIE_SERVANT.get()) {
                     this.setEntityType(ModEntityType.FROZEN_ZOMBIE_SERVANT.get());
                     this.markUpdated();
@@ -86,7 +86,7 @@ public class GravestoneBlockEntity extends TrainingBlockEntity {
                     this.setEntityType(ModEntityType.FRAYED_SERVANT.get());
                     this.markUpdated();
                 }
-            } else if (BlockFinder.findStructure(serverLevel, blockPos.above(), StructureTags.ON_WOODLAND_EXPLORER_MAPS) || (getBlocks(blockState -> blockState.is(Blocks.DARK_OAK_LOG), 15) && getBlocks(blockState -> blockState.is(Blocks.ANVIL), 1))) {
+            } else if (BlockFinder.findStructure(serverLevel, blockPos.above(), StructureTags.ON_WOODLAND_MANSION_MAPS) || (getBlocks(blockState -> blockState.is(Blocks.DARK_OAK_LOG), 15) && getBlocks(blockState -> blockState.is(Blocks.ANVIL), 1))) {
                 if (this.getTrainMob() != ModEntityType.ZOMBIE_VINDICATOR_SERVANT.get()) {
                     this.setEntityType(ModEntityType.ZOMBIE_VINDICATOR_SERVANT.get());
                     this.markUpdated();
@@ -97,7 +97,7 @@ public class GravestoneBlockEntity extends TrainingBlockEntity {
                     this.setEntityType(ModEntityType.ZPIGLIN_BRUTE_SERVANT.get());
                     this.markUpdated();
                 }
-            } else if (serverLevel.dimension() == Level.NETHER || (getBlocks(blockState -> blockState.is(Tags.Blocks.NETHERRACK), 25) && getBlocks(blockState -> blockState.getBlock() instanceof BaseFireBlock, 2))) {
+            } else if (serverLevel.dimension() == Level.NETHER || (getBlocks(blockState -> blockState.is(Tags.BlockItems.NETHERRACKS.block()), 25) && getBlocks(blockState -> blockState.getBlock() instanceof BaseFireBlock, 2))) {
                 if (this.getTrainMob() != ModEntityType.ZPIGLIN_SERVANT.get()) {
                     this.setEntityType(ModEntityType.ZPIGLIN_SERVANT.get());
                     this.markUpdated();

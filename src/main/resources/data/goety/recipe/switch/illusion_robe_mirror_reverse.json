@@ -1,0 +1,6 @@
+{
+  "type": "goety:cursed_infuser_recipes",
+  "ingredient": "goety:illusion_robe_mirror",
+  "result": "goety:illusion_robe",
+  "cookingTime": 60
+}

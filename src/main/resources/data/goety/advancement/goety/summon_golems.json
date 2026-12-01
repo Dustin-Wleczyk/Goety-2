@@ -1,0 +1,82 @@
+{
+  "parent": "goety:goety/read_warred_scroll",
+  "criteria": {
+    "summoned_ice": {
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "goety:ice_golem"
+          }
+        }
+      },
+      "trigger": "minecraft:summoned_entity"
+    },
+    "summoned_squall": {
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "goety:squall_golem"
+          }
+        }
+      },
+      "trigger": "minecraft:summoned_entity"
+    },
+    "summoned_redstone": {
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "goety:redstone_golem"
+          }
+        }
+      },
+      "trigger": "minecraft:summoned_entity"
+    },
+    "summoned_grave": {
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "goety:grave_golem"
+          }
+        }
+      },
+      "trigger": "minecraft:summoned_entity"
+    }
+  },
+  "display": {
+    "announce_to_chat": true,
+    "description": {
+      "translate": "advancements.goety.summon_golems.description"
+    },
+    "frame": "challenge",
+    "hidden": true,
+    "icon": {
+      "id": "minecraft:diamond_block"
+    },
+    "show_toast": true,
+    "title": {
+      "translate": "advancements.goety.summon_golems.title"
+    }
+  },
+  "requirements": [
+    [
+      "summoned_ice"
+    ],
+    [
+      "summoned_squall"
+    ],
+    [
+      "summoned_redstone"
+    ],
+    [
+      "summoned_grave"
+    ]
+  ]
+}

@@ -1,11 +1,14 @@
 package com.Polarice3.Goety.common.entities.ally;
 
+import com.Polarice3.Goety.utils.ItemHelper;
+import net.minecraft.core.component.DataComponents;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
 import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.utils.ColorUtil;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -22,12 +25,12 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
-import net.minecraft.world.entity.ai.goal.TryFindWaterGoal;
+import com.Polarice3.Goety.common.entities.ai.ModFindWaterGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation;
-import net.minecraft.world.entity.animal.AbstractFish;
-import net.minecraft.world.entity.animal.Turtle;
-import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.animal.fish.AbstractFish;
+import net.minecraft.world.entity.animal.turtle.Turtle;
+import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
@@ -36,12 +39,11 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ServerLevelAccessor;
-import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.fluids.FluidType;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.fluids.FluidType;
 
 import javax.annotation.Nullable;
 
@@ -50,14 +52,14 @@ public class Snapper extends AnimalSummon{
     public Snapper(EntityType<? extends Owned> type, Level worldIn) {
         super(type, worldIn);
         this.moveControl = new SnapperMoveControl(this);
-        this.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
+        this.setPathfindingMalus(PathType.WATER, 0.0F);
     }
 
     protected void registerGoals() {
         super.registerGoals();
         this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.4F, false));
         this.goalSelector.addGoal(3, new WaterWanderGoal<>(this));
-        this.goalSelector.addGoal(4, new TryFindWaterGoal(this));
+        this.goalSelector.addGoal(4, new ModFindWaterGoal(this));
     }
 
     @Override
@@ -76,7 +78,7 @@ public class Snapper extends AnimalSummon{
     public static AttributeSupplier.Builder setCustomAttributes() {
         return Mob.createMobAttributes()
                 .add(Attributes.MOVEMENT_SPEED, 0.5D)
-                .add(ForgeMod.SWIM_SPEED.get(), 0.7D)
+                .add(NeoForgeMod.SWIM_SPEED, 0.7D)
                 .add(Attributes.MAX_HEALTH, AttributesConfig.SnapperHealth.get())
                 .add(Attributes.ARMOR, AttributesConfig.SnapperArmor.get())
                 .add(Attributes.ATTACK_DAMAGE, AttributesConfig.SnapperDamage.get());
@@ -88,9 +90,6 @@ public class Snapper extends AnimalSummon{
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.SnapperDamage.get());
     }
 
-    public MobType getMobType() {
-        return MobType.WATER;
-    }
 
     public boolean canDrownInFluidType(FluidType type){
         return false;
@@ -109,9 +108,9 @@ public class Snapper extends AnimalSummon{
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
-        if (pReason == MobSpawnType.MOB_SUMMONED && this.getTrueOwner() != null){
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
+        if (pReason == EntitySpawnReason.MOB_SUMMONED && this.getTrueOwner() != null){
             ServerParticleUtil.addParticlesAroundMiddleSelf(pLevel.getLevel(), ParticleTypes.LARGE_SMOKE, this);
             ColorUtil color = new ColorUtil(0);
             ServerParticleUtil.windParticle(pLevel.getLevel(), color, 1.0F, 0.0F, this.getId(), this.position());
@@ -136,7 +135,7 @@ public class Snapper extends AnimalSummon{
     }
 
     protected void handleAirSupply(int p_30344_) {
-        if (this.isAlive() && !this.isInWaterOrBubble()) {
+        if (this.isAlive() && !this.isInWater()) {
             this.setAirSupply(p_30344_ - 1);
             if (this.getAirSupply() == -20) {
                 this.setAirSupply(0);
@@ -158,7 +157,7 @@ public class Snapper extends AnimalSummon{
         if (!this.isInWater() && this.onGround() && this.verticalCollision) {
             this.setDeltaMovement(this.getDeltaMovement().add((this.random.nextFloat() * 2.0F - 1.0F) * 0.05F, (double)0.4F, (double)((this.random.nextFloat() * 2.0F - 1.0F) * 0.05F)));
             this.setOnGround(false);
-            this.hasImpulse = true;
+            this.needsSync = true;
             this.playSound(this.getFlopSound(), this.getSoundVolume(), this.getVoicePitch());
         }
 
@@ -172,33 +171,27 @@ public class Snapper extends AnimalSummon{
 
     @Override
     public void dismiss() {
-        if (!this.level.isClientSide){
-            for(int i = 0; i < this.level.random.nextInt(35) + 10; ++i) {
-                ServerParticleUtil.smokeParticles(ParticleTypes.POOF, this.getX(), this.getEyeY(), this.getZ(), this.level);
+        if (!this.level().isClientSide()){
+            for(int i = 0; i < this.level().getRandom().nextInt(35) + 10; ++i) {
+                ServerParticleUtil.smokeParticles(ParticleTypes.POOF, this.getX(), this.getEyeY(), this.getZ(), this.level());
             }
         }
         this.discard();
     }
 
     public boolean isFood(ItemStack p_30440_) {
-        Item item = p_30440_.getItem();
-        return item.isEdible() && p_30440_.getFoodProperties(this).isMeat();
+        return ItemHelper.isMeat(p_30440_);
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
         ItemStack itemstack = pPlayer.getItemInHand(pHand);
         if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
             if (this.isFood(itemstack) && this.getHealth() < this.getMaxHealth()) {
-                FoodProperties foodProperties = itemstack.getFoodProperties(this);
+                FoodProperties foodProperties = itemstack.get(DataComponents.FOOD);
                 if (foodProperties != null){
-                    this.heal((float)foodProperties.getNutrition());
-                    if (!pPlayer.getAbilities().instabuild) {
-                        itemstack.shrink(1);
-                    }
-
-                    this.gameEvent(GameEvent.EAT, this);
-                    this.eat(this.level, itemstack);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    this.heal((float)foodProperties.nutrition());
+                    ItemHelper.feedMob(this, pPlayer, itemstack);
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -206,7 +199,7 @@ public class Snapper extends AnimalSummon{
                             serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                         }
                     }
-                    pPlayer.swing(pHand);
+                    pPlayer.swing(pHand, SwingAnimation.DEFAULT, false);
                     return InteractionResult.SUCCESS;
                 }
             }
@@ -219,9 +212,9 @@ public class Snapper extends AnimalSummon{
     }
 
     @Override
-    public boolean doHurtTarget(Entity entityIn) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
         this.playSound(SoundEvents.FOX_BITE, 1.0F, 1.0F);
-        return super.doHurtTarget(entityIn);
+        return super.doHurtTarget(attackLevel, entityIn);
     }
 
     @Override
@@ -245,30 +238,27 @@ public class Snapper extends AnimalSummon{
     }
 
     public void travel(Vec3 vec3) {
-        if (this.isControlledByLocalInstance()) {
-            double d0 = this.getAttributeValue(ForgeMod.ENTITY_GRAVITY.get());
+        if (this.isLocalInstanceAuthoritative()) {
+            double d0 = this.getAttributeValue(Attributes.GRAVITY);
             boolean flag = this.getDeltaMovement().y <= 0.0D;
 
             FluidState fluidstate = this.level().getFluidState(this.blockPosition());
-            if ((this.isInWater() || (this.isInFluidType(fluidstate) && fluidstate.getFluidType() != ForgeMod.LAVA_TYPE.get())) && this.isAffectedByFluids() && !this.canStandOnFluid(fluidstate)) {
-                if (this.isInWater() || (this.isInFluidType(fluidstate) && !this.moveInFluid(fluidstate, vec3, d0))) {
+            if ((this.isInWater() || (this.isInFluidType(fluidstate) && fluidstate.getFluidType() != NeoForgeMod.LAVA_TYPE.value())) && this.isAffectedByFluids() && !this.canStandOnFluid(fluidstate)) {
+                if (this.isInWater() || (this.isInFluidType(fluidstate) && !this.moveInFluid(fluidstate.getFluidType(), vec3, d0))) {
                     double d9 = this.getY();
                     float f4 = 0.96F;
                     float f5 = 0.02F;
-                    float f6 = (float) EnchantmentHelper.getDepthStrider(this);
-                    if (f6 > 3.0F) {
-                        f6 = 3.0F;
-                    }
+                    float f6 = (float) Math.min(this.getAttributeValue(Attributes.WATER_MOVEMENT_EFFICIENCY), 1.0D);
 
                     if (!this.onGround()) {
                         f6 *= 0.5F;
                     }
 
                     if (f6 > 0.0F) {
-                        f5 += (this.getSpeed() - f5) * f6 / 3.0F;
+                        f5 += (this.getSpeed() - f5) * f6;
                     }
 
-                    f5 *= (float)this.getAttributeValue(ForgeMod.SWIM_SPEED.get());
+                    f5 *= (float)this.getAttributeValue(NeoForgeMod.SWIM_SPEED);
                     this.moveRelative(f5, vec3);
                     this.move(MoverType.SELF, this.getDeltaMovement());
                     Vec3 vec36 = this.getDeltaMovement();

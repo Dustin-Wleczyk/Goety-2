@@ -3,6 +3,7 @@ package com.Polarice3.Goety.common.blocks.fluids;
 import com.Polarice3.Goety.common.blocks.ModBlocks;
 import com.Polarice3.Goety.common.items.ModItems;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -16,11 +17,11 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraftforge.fluids.FluidType;
+import net.neoforged.neoforge.fluids.FluidType;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
@@ -40,7 +41,7 @@ public abstract class VoidFluid extends FlowingFluid {
     }
 
     public int getSlopeFindDistance(LevelReader p_76244_) {
-        return p_76244_.dimensionType().effectsLocation() == BuiltinDimensionTypes.END_EFFECTS ? 4 : 2;
+        return p_76244_.dimensionType().skybox() == DimensionType.Skybox.END ? 4 : 2;
     }
 
     public BlockState createLegacyBlock(FluidState p_76249_) {
@@ -52,7 +53,7 @@ public abstract class VoidFluid extends FlowingFluid {
     }
 
     public int getDropOff(LevelReader p_76252_) {
-        return p_76252_.dimensionType().effectsLocation() == BuiltinDimensionTypes.END_EFFECTS ? 1 : 2;
+        return p_76252_.dimensionType().skybox() == DimensionType.Skybox.END ? 1 : 2;
     }
 
     @Override
@@ -61,7 +62,7 @@ public abstract class VoidFluid extends FlowingFluid {
     }
 
     public int getTickDelay(LevelReader p_76226_) {
-        return p_76226_.dimensionType().effectsLocation() == BuiltinDimensionTypes.END_EFFECTS ? 10 : 30;
+        return p_76226_.dimensionType().skybox() == DimensionType.Skybox.END ? 10 : 30;
     }
 
     public int getSpreadDelay(Level p_76203_, BlockPos p_76204_, FluidState p_76205_, FluidState p_76206_) {
@@ -83,7 +84,8 @@ public abstract class VoidFluid extends FlowingFluid {
         return Optional.of(SoundEvents.BUCKET_FILL_LAVA);
     }
 
-    protected boolean canConvertToSource(Level p_256295_) {
+    @Override
+    protected boolean canConvertToSource(ServerLevel level) {
         return false;
     }
 

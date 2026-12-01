@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:summon_tamed",
+  "activation_item": "goety:shocking_focus",
+  "craftType": "necroturgy",
+  "entity_to_summon": "goety:bound_storm_caster",
+  "soulCost": 5,
+  "duration": 30,
+  "ingredients": [
+    "goety:ectoplasm",
+    "#c:gems/lapis",
+    "#c:ingots/gold"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

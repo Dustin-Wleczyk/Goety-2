@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.ai;
 
+import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.api.entities.ICharger;
 import com.Polarice3.Goety.utils.MathHelper;
 import net.minecraft.util.Mth;
@@ -102,7 +103,7 @@ public class ChargeGoal extends Goal {
         if (this.charger.distanceToSqr(this.chargeTarget.getX(), this.chargeTarget.getY(), this.chargeTarget.getZ()) <= this.getAttackReachSqr(this.chargeTarget)) {
             if (!this.hasAttacked) {
                 this.hasAttacked = true;
-                this.charger.doHurtTarget(this.chargeTarget);
+                MobUtil.tryMeleeAttack(this.charger, this.chargeTarget);
             }
         }
     }

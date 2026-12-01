@@ -1,15 +1,16 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.LegacySaveData;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.util.Prediction;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.network.ModNetwork;
 import com.Polarice3.Goety.common.network.server.SPlayPlayerSoundPacket;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.Polarice3.Goety.utils.SEHelper;
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.commands.arguments.ParticleArgument;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -66,10 +67,10 @@ public class FlyingItem extends SpellEntity implements ItemSupplier {
         return itemstack.isEmpty() ? new ItemStack(Items.ENDER_EYE) : itemstack;
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.getEntityData().define(DATA_ITEM_STACK, ItemStack.EMPTY);
-        this.getEntityData().define(DATA_PARTICLE, ParticleTypes.PORTAL);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_ITEM_STACK, ItemStack.EMPTY);
+        builder.define(DATA_PARTICLE, ParticleTypes.PORTAL);
     }
 
     public ParticleOptions getParticle() {
@@ -116,12 +117,12 @@ public class FlyingItem extends SpellEntity implements ItemSupplier {
             double d5 = this.getOwner().getZ() - this.getZ();
             this.setYRot(-((float) Mth.atan2(d4, d5)) * (180F / (float) Math.PI));
         }
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             ++this.life;
             if (this.life < 80){
                 this.setDeltaMovement(0.0D, 0.05D, 0.0D);
             } else if (this.life > 100) {
-                if (this.getOwner() != null && this.getOwner().level.dimension() == this.level.dimension()) {
+                if (this.getOwner() != null && this.getOwner().level().dimension() == this.level().dimension()) {
                     if (this.getOwner().distanceTo(this) >= 64){
                         this.teleportTowards(this.getOwner());
                     } else {
@@ -140,14 +141,14 @@ public class FlyingItem extends SpellEntity implements ItemSupplier {
                                     SEHelper.addSpecificCooldown(player, this.getItem(), MathHelper.secondsToTicks(this.getSecondsCool()));
                                 }
                                 if (!player.getInventory().add(this.getItem())) {
-                                    player.drop(this.getItem(), false, true);
+                                    player.drop(this.getItem(), true, Prediction.SERVER_ONLY);
                                 } else {
-                                    if (!this.level.isClientSide){
+                                    if (!this.level().isClientSide()){
                                         ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.ITEM_PICKUP, 0.2F, (this.random.nextFloat() - this.random.nextFloat()) * 1.4F + 2.0F));
                                     }
                                 }
                             } else {
-                                this.level.addFreshEntity(new ItemEntity(this.level, this.getX(), this.getY(), this.getZ(), this.getItem()));
+                                this.level().addFreshEntity(new ItemEntity(this.level(), this.getX(), this.getY(), this.getZ(), this.getItem()));
                             }
                             this.discard();
                         }
@@ -158,14 +159,14 @@ public class FlyingItem extends SpellEntity implements ItemSupplier {
                             SEHelper.addSpecificCooldown(player, this.getItem(), MathHelper.secondsToTicks(this.getSecondsCool()));
                         }
                         if (!player.getInventory().add(this.getItem())) {
-                            player.drop(this.getItem(), false, true);
+                            player.drop(this.getItem(), true, Prediction.SERVER_ONLY);
                         } else {
-                            if (!this.level.isClientSide){
+                            if (!this.level().isClientSide()){
                                 ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.ITEM_PICKUP, 0.2F, (this.random.nextFloat() - this.random.nextFloat()) * 1.4F + 2.0F));
                             }
                         }
                     } else {
-                        this.level.addFreshEntity(new ItemEntity(this.level, this.getX(), this.getY(), this.getZ(), this.getItem()));
+                        this.level().addFreshEntity(new ItemEntity(this.level(), this.getX(), this.getY(), this.getZ(), this.getItem()));
                     }
                     this.discard();
                 }
@@ -174,13 +175,13 @@ public class FlyingItem extends SpellEntity implements ItemSupplier {
 
         if (this.isInWater()) {
             for(int i = 0; i < 4; ++i) {
-                this.level.addParticle(ParticleTypes.BUBBLE, d0 - vec3.x * 0.25D, d1 - vec3.y * 0.25D, d2 - vec3.z * 0.25D, vec3.x, vec3.y, vec3.z);
+                this.level().addParticle(ParticleTypes.BUBBLE, d0 - vec3.x * 0.25D, d1 - vec3.y * 0.25D, d2 - vec3.z * 0.25D, vec3.x, vec3.y, vec3.z);
             }
         } else {
-            this.level.addParticle(this.getParticle(), d0 - vec3.x * 0.25D + this.random.nextDouble() * 0.6D - 0.3D, d1 - vec3.y * 0.25D, d2 - vec3.z * 0.25D + this.random.nextDouble() * 0.6D - 0.3D, vec3.x, vec3.y, vec3.z);
+            this.level().addParticle(this.getParticle(), d0 - vec3.x * 0.25D + this.random.nextDouble() * 0.6D - 0.3D, d1 - vec3.y * 0.25D, d2 - vec3.z * 0.25D + this.random.nextDouble() * 0.6D - 0.3D, vec3.x, vec3.y, vec3.z);
         }
 
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.setPos(d0, d1, d2);
         } else {
             this.setPosRaw(d0, d1, d2);
@@ -206,8 +207,8 @@ public class FlyingItem extends SpellEntity implements ItemSupplier {
         d0 = d0 / d3;
         d1 = d1 / d3;
         d2 = d2 / d3;
-        double d4 = pSource.level.random.nextDouble();
-        if (pSource.level instanceof ServerLevel serverWorld) {
+        double d4 = pSource.level().getRandom().nextDouble();
+        if (pSource.level() instanceof ServerLevel serverWorld) {
             while (d4 < d3) {
                 d4 += 1.0D;
                 serverWorld.sendParticles(ParticleTypes.ELECTRIC_SPARK, pSource.getX() + d0 * d4, pSource.getY() + d1 * d4 + (double) pSource.getEyeHeight() * 0.5D, pSource.getZ() + d2 * d4, 1, 0.0D, 0.0D, 0.0D, 0.0D);
@@ -227,32 +228,30 @@ public class FlyingItem extends SpellEntity implements ItemSupplier {
 
     }
 
-    public void addAdditionalSaveData(CompoundTag p_36975_) {
-        super.addAdditionalSaveData(p_36975_);
-        p_36975_.putString("Particle", this.getParticle().writeToString());
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_36975_ = new CompoundTag();
+        saveOutput.store("Particle", ParticleTypes.CODEC, this.getParticle());
         ItemStack itemstack = this.getItemRaw();
         if (!itemstack.isEmpty()) {
-            p_36975_.put("Item", itemstack.save(new CompoundTag()));
+            saveOutput.store("Item", ItemStack.CODEC, itemstack);
         }
         p_36975_.putInt("Life", this.life);
         p_36975_.putInt("Cool", this.secondsCool);
+        saveOutput.store(p_36975_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_36970_) {
-        super.readAdditionalSaveData(p_36970_);
-        if (p_36970_.contains("Particle", 8)) {
-            try {
-                this.setParticle(ParticleArgument.readParticle(new StringReader(p_36970_.getString("Particle")), BuiltInRegistries.PARTICLE_TYPE.asLookup()));
-            } catch (CommandSyntaxException ignored) {
-            }
-        }
-        ItemStack itemstack = ItemStack.of(p_36970_.getCompound("Item"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_36970_ = EntitySaveData.read(saveInput);
+        LegacySaveData.readParticle(saveInput, p_36970_.get("Particle")).ifPresent(this::setParticle);
+        ItemStack itemstack = LegacySaveData.readItem(saveInput, "Item");
         this.setItem(itemstack);
         if (p_36970_.contains("Life")){
-            this.life = p_36970_.getInt("Life");
+            this.life = p_36970_.getIntOr("Life", 0);
         }
         if (p_36970_.contains("Cool")){
-            this.secondsCool = p_36970_.getInt("Cool");
+            this.secondsCool = p_36970_.getIntOr("Cool", 0);
         }
     }
 

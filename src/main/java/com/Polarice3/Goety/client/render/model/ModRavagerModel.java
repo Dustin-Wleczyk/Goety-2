@@ -1,16 +1,15 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.ally.illager.raider.ModRavager;
-import com.Polarice3.Goety.common.entities.hostile.ArmoredRavager;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.LivingEntity;
+import org.jspecify.annotations.Nullable;
 
-public class ModRavagerModel<T extends LivingEntity> extends HierarchicalModel<T> {
-   private final ModelPart root;
+public class ModRavagerModel extends EntityModel<ModRavagerModel.State> {
    private final ModelPart head;
    private final ModelPart mouth;
    private final ModelPart rightHindLeg;
@@ -20,7 +19,7 @@ public class ModRavagerModel<T extends LivingEntity> extends HierarchicalModel<T
    private final ModelPart neck;
 
    public ModRavagerModel(ModelPart p_170889_) {
-      this.root = p_170889_;
+      super(p_170889_);
       this.neck = p_170889_.getChild("neck");
       this.head = this.neck.getChild("head");
       this.mouth = this.head.getChild("mouth");
@@ -56,64 +55,62 @@ public class ModRavagerModel<T extends LivingEntity> extends HierarchicalModel<T
       return LayerDefinition.create(meshdefinition, 128, 128);
    }
 
-   public ModelPart root() {
-      return this.root;
+   @Override
+   public void setupAnim(State state) {
+      super.setupAnim(state);
+      this.animateHead(state);
+      float walk = state.walkAnimationPos;
+      this.head.xRot = state.xRot * ((float)Math.PI / 180F);
+      this.head.yRot = state.yRot * ((float)Math.PI / 180F);
+      float f = 0.4F * state.walkAnimationSpeed;
+      this.rightHindLeg.xRot = Mth.cos(walk * 0.6662F) * f;
+      this.leftHindLeg.xRot = Mth.cos(walk * 0.6662F + (float)Math.PI) * f;
+      this.rightFrontLeg.xRot = Mth.cos(walk * 0.6662F + (float)Math.PI) * f;
+      this.leftFrontLeg.xRot = Mth.cos(walk * 0.6662F) * f;
    }
 
-   public void setupAnim(T p_103626_, float p_103627_, float p_103628_, float p_103629_, float p_103630_, float p_103631_) {
-      this.head.xRot = p_103631_ * ((float)Math.PI / 180F);
-      this.head.yRot = p_103630_ * ((float)Math.PI / 180F);
-      float f = 0.4F * p_103628_;
-      this.rightHindLeg.xRot = Mth.cos(p_103627_ * 0.6662F) * f;
-      this.leftHindLeg.xRot = Mth.cos(p_103627_ * 0.6662F + (float)Math.PI) * f;
-      this.rightFrontLeg.xRot = Mth.cos(p_103627_ * 0.6662F + (float)Math.PI) * f;
-      this.leftFrontLeg.xRot = Mth.cos(p_103627_ * 0.6662F) * f;
-   }
-
-   public void prepareMobModel(T p_103621_, float p_103622_, float p_103623_, float p_103624_) {
-      super.prepareMobModel(p_103621_, p_103622_, p_103623_, p_103624_);
-      int i = 0;
-      int j = 0;
-      int l = 0;
-      if (p_103621_ instanceof ArmoredRavager ravager){
-         i = ravager.getStunnedTick();
-         j = ravager.getRoarTick();
-         l = ravager.getAttackTick();
-      } else if (p_103621_ instanceof ModRavager ravager){
-         i = ravager.getStunnedTick();
-         j = ravager.getRoarTick();
-         l = ravager.getAttackTick();
-      }
-      if (l > 0) {
-         float f = Mth.triangleWave((float)l - p_103624_, 10.0F);
+   private void animateHead(State state) {
+      int stunTicks = state.stunTicks;
+      int roarTicks = state.roarTicks;
+      int attackTicks = state.attackTicks;
+      float partialTick = state.partialTick;
+      if (attackTicks > 0) {
+         float f = Mth.triangleWave((float)attackTicks - partialTick, 10.0F);
          float f1 = (1.0F + f) * 0.5F;
          float f2 = f1 * f1 * f1 * 12.0F;
          float f3 = f2 * Mth.sin(this.neck.xRot);
          this.neck.z = -6.5F + f2;
          this.neck.y = -7.0F - f3;
-         float f4 = Mth.sin(((float)l - p_103624_) / 10.0F * (float)Math.PI * 0.25F);
-         this.mouth.xRot = ((float)Math.PI / 2F) * f4;
-         if (l > 5) {
-            this.mouth.xRot = Mth.sin(((float)(-4 + l) - p_103624_) / 4.0F) * (float)Math.PI * 0.4F;
+         if (attackTicks > 5) {
+            this.mouth.xRot = Mth.sin(((float)(-4 + attackTicks) - partialTick) / 4.0F) * (float)Math.PI * 0.4F;
          } else {
-            this.mouth.xRot = 0.15707964F * Mth.sin((float)Math.PI * ((float)l - p_103624_) / 10.0F);
+            this.mouth.xRot = 0.15707964F * Mth.sin((float)Math.PI * ((float)attackTicks - partialTick) / 10.0F);
          }
       } else {
          float f6 = -1.0F * Mth.sin(this.neck.xRot);
          this.neck.x = 0.0F;
          this.neck.y = -7.0F - f6;
          this.neck.z = 5.5F;
-         boolean flag = i > 0;
+         boolean flag = stunTicks > 0;
          this.neck.xRot = flag ? 0.21991149F : 0.0F;
          this.mouth.xRot = (float)Math.PI * (flag ? 0.05F : 0.01F);
          if (flag) {
-            double d0 = (double)i / 40.0D;
+            double d0 = (double)stunTicks / 40.0D;
             this.neck.x = (float)Math.sin(d0 * 10.0D) * 3.0F;
-         } else if (j > 0) {
-            float f7 = Mth.sin(((float)(20 - j) - p_103624_) / 20.0F * (float)Math.PI * 0.25F);
+         } else if (roarTicks > 0) {
+            float f7 = Mth.sin(((float)(20 - roarTicks) - partialTick) / 20.0F * (float)Math.PI * 0.25F);
             this.mouth.xRot = ((float)Math.PI / 2F) * f7;
          }
       }
 
+   }
+   public static class State extends LivingEntityRenderState {
+      public int stunTicks;
+      public int roarTicks;
+      public int attackTicks;
+      public float partialTick;
+      public Identifier texture;
+      public @Nullable Identifier armorTexture;
+      public boolean converting;
    }
 }

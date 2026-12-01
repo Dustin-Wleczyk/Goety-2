@@ -1,10 +1,12 @@
 package com.Polarice3.Goety.utils;
 
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
+import com.Polarice3.Goety.common.effects.GoetyBaseEffect;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ally.illager.raider.RaiderServant;
 import com.Polarice3.Goety.config.MobsConfig;
 import com.Polarice3.Goety.init.ModTags;
+import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.TagKey;
@@ -15,13 +17,11 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.monster.PatrollingMonster;
-import net.minecraft.world.entity.monster.Skeleton;
+import net.minecraft.world.entity.monster.skeleton.Skeleton;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.tags.ITagManager;
 
 import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
@@ -29,11 +29,11 @@ import java.util.List;
 
 public class EffectsUtil {
 
-    public static void amplifyEffect (LivingEntity infected, MobEffect effect, int duration){
+    public static void amplifyEffect (LivingEntity infected, Holder<MobEffect> effect, int duration){
         amplifyEffect(infected, effect, duration, 4, false, true);
     }
 
-    public static void amplifyEffect(LivingEntity infected, MobEffect effect, int duration, int maxAmp, boolean pAmbient, boolean pVisible){
+    public static void amplifyEffect(LivingEntity infected, Holder<MobEffect> effect, int duration, int maxAmp, boolean pAmbient, boolean pVisible){
         MobEffectInstance MobEffectInstance1 = infected.getEffect(effect);
         int i = 1;
         if (MobEffectInstance1 != null) {
@@ -48,11 +48,11 @@ public class EffectsUtil {
         infected.addEffect(MobEffectInstance);
     }
 
-    public static void resetDuration(LivingEntity infected, MobEffect effect, int duration){
+    public static void resetDuration(LivingEntity infected, Holder<MobEffect> effect, int duration){
         resetDuration(infected, effect, duration, false, true);
     }
 
-    public static void resetDuration(LivingEntity infected, MobEffect effect, int duration, boolean pAmbient, boolean pVisible){
+    public static void resetDuration(LivingEntity infected, Holder<MobEffect> effect, int duration, boolean pAmbient, boolean pVisible){
         MobEffectInstance MobEffectInstance1 = infected.getEffect(effect);
         int a = 0;
         if (MobEffectInstance1 != null) {
@@ -63,7 +63,7 @@ public class EffectsUtil {
         infected.addEffect(MobEffectInstance);
     }
 
-    public static void increaseDuration(LivingEntity infected, MobEffect effect, int duration){
+    public static void increaseDuration(LivingEntity infected, Holder<MobEffect> effect, int duration){
         MobEffectInstance MobEffectInstance1 = infected.getEffect(effect);
         int i = duration;
         int a = 0;
@@ -76,7 +76,7 @@ public class EffectsUtil {
         infected.addEffect(MobEffectInstance);
     }
 
-    public static void decreaseDuration(LivingEntity infected, MobEffect effect, float duration, boolean pAmbient, boolean pVisible){
+    public static void decreaseDuration(LivingEntity infected, Holder<MobEffect> effect, float duration, boolean pAmbient, boolean pVisible){
         MobEffectInstance MobEffectInstance1 = infected.getEffect(effect);
         float i = duration;
         int a = 0;
@@ -89,15 +89,15 @@ public class EffectsUtil {
         infected.addEffect(MobEffectInstance);
     }
 
-    public static void deamplifyEffect(LivingEntity infected, MobEffect effect, int duration){
+    public static void deamplifyEffect(LivingEntity infected, Holder<MobEffect> effect, int duration){
         deamplifyEffect(infected, effect, 1, duration, false, true);
     }
 
-    public static void deamplifyEffect(LivingEntity infected, MobEffect effect, int deamp, int duration){
+    public static void deamplifyEffect(LivingEntity infected, Holder<MobEffect> effect, int deamp, int duration){
         deamplifyEffect(infected, effect, deamp, duration, false, true);
     }
 
-    public static void deamplifyEffect(LivingEntity infected, MobEffect effect, int deamp, int duration, boolean pAmbient, boolean pVisible){
+    public static void deamplifyEffect(LivingEntity infected, Holder<MobEffect> effect, int deamp, int duration, boolean pAmbient, boolean pVisible){
         MobEffectInstance MobEffectInstance1 = infected.getEffect(effect);
         int i = 0;
         if (MobEffectInstance1 != null) {
@@ -111,11 +111,11 @@ public class EffectsUtil {
         infected.addEffect(MobEffectInstance);
     }
 
-    public static void halveDuration(LivingEntity infected, MobEffect effect, int duration){
+    public static void halveDuration(LivingEntity infected, Holder<MobEffect> effect, int duration){
         halveDuration(infected, effect, duration, false, true);
     }
 
-    public static void halveDuration(LivingEntity infected, MobEffect effect, int duration, boolean pAmbient, boolean pVisible){
+    public static void halveDuration(LivingEntity infected, Holder<MobEffect> effect, int duration, boolean pAmbient, boolean pVisible){
         MobEffectInstance MobEffectInstance1 = infected.getEffect(effect);
         int a = 0;
         if (MobEffectInstance1 != null) {
@@ -126,7 +126,7 @@ public class EffectsUtil {
         infected.addEffect(MobEffectInstance);
     }
 
-    public static int getAmplifier(LivingEntity infected, MobEffect effect){
+    public static int getAmplifier(LivingEntity infected, Holder<MobEffect> effect){
         MobEffectInstance MobEffectInstance1 = infected.getEffect(effect);
         if (MobEffectInstance1 != null){
             return MobEffectInstance1.getAmplifier();
@@ -134,7 +134,7 @@ public class EffectsUtil {
         return 0;
     }
 
-    public static int getAmplifierPlus(LivingEntity infected, MobEffect effect){
+    public static int getAmplifierPlus(LivingEntity infected, Holder<MobEffect> effect){
         MobEffectInstance MobEffectInstance1 = infected.getEffect(effect);
         if (MobEffectInstance1 != null){
             return MobEffectInstance1.getAmplifier() + 1;
@@ -142,24 +142,40 @@ public class EffectsUtil {
         return 0;
     }
 
-    //Found out how to use Tags for MobEffect with @mraof's codes:https://github.com/lunar-sway/minestuck/blob/1.20.1/src/main/java/com/mraof/minestuck/effects/SoporSicknessEffect.java
-    public static boolean is(MobEffect effect, TagKey<MobEffect> tagKey) {
-        ITagManager<MobEffect> tags = ForgeRegistries.MOB_EFFECTS.tags();
-        if (tags == null){
-            return false;
+    // The original tag lookup was based on mraof's Minestuck effect implementation.
+    public static boolean isCurable(Holder<MobEffect> effect) {
+        return !(effect.value() instanceof GoetyBaseEffect goetyEffect) || goetyEffect.isCurable();
+    }
+
+    public static boolean cureWithMilk(LivingEntity entity) {
+        boolean removed = false;
+        for (Holder<MobEffect> effect : List.copyOf(entity.getActiveEffectsMap().keySet())) {
+            if (isCurable(effect)) {
+                removed |= entity.removeEffect(effect);
+            }
         }
-        return tags.getTag(tagKey).contains(effect);
+        return removed;
+    }
+
+    public static void purify(LivingEntity entity, boolean removeDebuff) {
+        List<Holder<MobEffect>> effects = List.copyOf(entity.getActiveEffectsMap().keySet());
+        for (Holder<MobEffect> effect : effects) {
+            if (effect.value().isBeneficial() != removeDebuff && !effect.is(ModTags.Effects.UNPURIFIABLE)
+                    && isCurable(effect)) {
+                entity.removeEffect(effect);
+            }
+        }
     }
 
     public static boolean canAffectLich(MobEffectInstance effectInstance, Level world) {
-        return !is(effectInstance.getEffect(), ModTags.Effects.LICH_IMMUNE)
-                && new Skeleton(EntityType.SKELETON, world).canBeAffected(effectInstance);
+        return !effectInstance.getEffect().is(ModTags.Effects.LICH_IMMUNE)
+                && new Skeleton(EntityTypes.SKELETON, world).canBeAffected(effectInstance);
     }
 
     public static int getFortuneEffectLevel(LootContext lootContext) {
-        Entity entity = lootContext.getParamOrNull(LootContextParams.THIS_ENTITY);
+        Entity entity = lootContext.getOptional(LootContextParams.THIS_ENTITY);
         if (entity instanceof LivingEntity livingEntity) {
-            MobEffectInstance mobEffectInstance = livingEntity.getEffect(GoetyEffects.FORTUNATE.get());
+            MobEffectInstance mobEffectInstance = livingEntity.getEffect(GoetyEffects.FORTUNATE);
             if (mobEffectInstance != null){
                 int level = mobEffectInstance.getAmplifier();
                 return level + 1;
@@ -173,7 +189,7 @@ public class EffectsUtil {
     }
 
     public static List<LivingEntity> addEffectToAllAround(ServerLevel p_216947_, @org.jetbrains.annotations.Nullable Entity p_216948_, Vec3 p_216949_, double p_216950_, MobEffectInstance p_216951_, int p_216952_) {
-        MobEffect mobeffect = p_216951_.getEffect();
+        Holder<MobEffect> mobeffect = p_216951_.getEffect();
         List<LivingEntity> list = new ArrayList<>();
         for (Entity entity : p_216947_.getAllEntities()){
             if (entity instanceof LivingEntity livingEntity){
@@ -189,15 +205,15 @@ public class EffectsUtil {
     }
 
     public static void Illague(ServerLevel level, LivingEntity infected){
-        MobEffectInstance illague = infected.getEffect(GoetyEffects.ILLAGUE.get());
+        MobEffectInstance illague = infected.getEffect(GoetyEffects.ILLAGUE);
         if (illague != null) {
             int duration = illague.getDuration() + 1;
             int amplifier = illague.getAmplifier();
             if (MobsConfig.IllagueSpread.get()) {
                 for (LivingEntity livingEntity : level.getEntitiesOfClass(LivingEntity.class, infected.getBoundingBox().inflate(8.0D), EntitySelector.NO_CREATIVE_OR_SPECTATOR)) {
-                    if (livingEntity.isAlive() && !(livingEntity instanceof PatrollingMonster) && !(livingEntity instanceof RaiderServant) && livingEntity.getMobType() != MobType.UNDEAD && !livingEntity.hasEffect(GoetyEffects.ILLAGUE.get())) {
+                    if (livingEntity.isAlive() && !(livingEntity instanceof PatrollingMonster) && !(livingEntity instanceof RaiderServant) && !MobUtil.isUndead(livingEntity) && !livingEntity.hasEffect(GoetyEffects.ILLAGUE)) {
                         if (livingEntity.tickCount % 100 == 0 && livingEntity.getRandom().nextInt(20) == 0) {
-                            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.ILLAGUE.get(), duration / 2, amplifier, false, false));
+                            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.ILLAGUE, duration / 2, amplifier, false, false));
                         }
                     }
                 }
@@ -212,35 +228,35 @@ public class EffectsUtil {
             int k = 600 >> amplifier;
             if (k > 0) {
                 if ((infected.tickCount % k == 0) && level.getDifficulty() != Difficulty.PEACEFUL) {
-                    int r = level.random.nextInt(10);
-                    int r2 = level.random.nextInt(6000 - i1);
-                    int r3 = level.random.nextInt(i2);
+                    int r = level.getRandom().nextInt(10);
+                    int r2 = level.getRandom().nextInt(6000 - i1);
+                    int r3 = level.getRandom().nextInt(i2);
                     int r4 = r3 + 1;
                     if (r2 == 0) {
-                        EffectsUtil.amplifyEffect(infected, GoetyEffects.ILLAGUE.get(), 6000);
+                        EffectsUtil.amplifyEffect(infected, GoetyEffects.ILLAGUE, 6000);
                     }
-                    if (!infected.getType().is(EntityTypeTags.RAIDERS)) {
+                    if (!infected.getType().builtInRegistryHolder().is(EntityTypeTags.RAIDERS)) {
                         switch (r) {
                             case 0 ->
                                     infected.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 400 * r4, r3, false, false));
                             case 1 ->
                                     infected.addEffect(new MobEffectInstance(MobEffects.HUNGER, 400 * r4, r3, false, false));
                             case 2 ->
-                                    infected.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 400 * r4, 0, false, false));
+                                    infected.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 400 * r4, 0, false, false));
                             case 3 ->
-                                    infected.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 400 * r4, r3, false, false));
+                                    infected.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 400 * r4, r3, false, false));
                             case 4 ->
-                                    infected.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 400 * r4, r3, false, false));
+                                    infected.addEffect(new MobEffectInstance(MobEffects.MINING_FATIGUE, 400 * r4, r3, false, false));
                             case 5 ->
                                     infected.addEffect(new MobEffectInstance(MobEffects.POISON, 400 * r4, r3, false, false));
                             case 6 ->
-                                    infected.addEffect(new MobEffectInstance(GoetyEffects.SAPPED.get(), 400 * r4, r3, false, false));
+                                    infected.addEffect(new MobEffectInstance(GoetyEffects.SAPPED, 400 * r4, r3, false, false));
                             case 7 ->
-                                    infected.addEffect(new MobEffectInstance(GoetyEffects.FREEZING.get(), 400 * r4, r3, false, false));
+                                    infected.addEffect(new MobEffectInstance(GoetyEffects.FREEZING, 400 * r4, r3, false, false));
                             case 8 ->
-                                    infected.addEffect(new MobEffectInstance(GoetyEffects.FLAMMABLE.get(), 400 * r4, r3, false, false));
+                                    infected.addEffect(new MobEffectInstance(GoetyEffects.FLAMMABLE, 400 * r4, r3, false, false));
                             case 9 ->
-                                    infected.addEffect(new MobEffectInstance(GoetyEffects.FLIMSY.get(), 400 * r4, r3, false, false));
+                                    infected.addEffect(new MobEffectInstance(GoetyEffects.FLIMSY, 400 * r4, r3, false, false));
                         }
                     }
                 }
@@ -248,7 +264,7 @@ public class EffectsUtil {
         }
     }
 
-    public static void increaseEffect(LivingEntity infected, MobEffect effect, int maxAmp, boolean pAmbient, boolean pVisible){
+    public static void increaseEffect(LivingEntity infected, Holder<MobEffect> effect, int maxAmp, boolean pAmbient, boolean pVisible){
         MobEffectInstance instance = infected.getEffect(effect);
         int i = 1;
         int d = MathHelper.secondsToTicks(1);

@@ -8,6 +8,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.EventHooks;
 
 import javax.annotation.Nullable;
 
@@ -15,36 +17,34 @@ public class ExplosionUtil {
     private static int explosionDepth = 0;
     private static final int MAX_EXPLOSION_DEPTH = 8;
 
-    public static LootingExplosion lootExplode(Level world, @Nullable Entity pExploder, double pX, double pY, double pZ, float pSize, boolean pCausesFire, Explosion.BlockInteraction pMode, LootingExplosion.Mode pLootMode) {
-        LootingExplosion explosion = new LootingExplosion(world, pExploder, pX, pY, pZ, pSize, pCausesFire, pMode, pLootMode);
-        if (net.minecraftforge.event.ForgeEventFactory.onExplosionStart(world, explosion)) return explosion;
-        explosion.explode();
-        if (world instanceof ServerLevel serverLevel) {
-            explosion.finalizeExplosion(false);
-            for (ServerPlayer serverplayer : serverLevel.getPlayers((p_147157_) -> {
-                return p_147157_.distanceToSqr(pX, pY, pZ) < 4096.0D;
-            })) {
-                ModNetwork.sendTo(serverplayer, new SLootingExplosionPacket(pX, pY, pZ, pSize, explosion.getHitPlayers().get(serverplayer)));
+    public static @Nullable LootingExplosion lootExplode(Level world, @Nullable Entity source, double x, double y, double z,
+                                                         float radius, boolean fire, Explosion.BlockInteraction interaction, LootingExplosion.Mode lootMode) {
+        if (!(world instanceof ServerLevel level)) {
+            LootingExplosion.playEffects(world, x, y, z, radius, interaction != Explosion.BlockInteraction.KEEP);
+            return null;
+        }
+        var explosion = new LootingExplosion(level, source, new Vec3(x, y, z), radius, fire, interaction, lootMode);
+        if (!EventHooks.onExplosionStart(level, explosion)) {
+            explosion.explode();
+            for (ServerPlayer player : level.getPlayers(candidate -> candidate.distanceToSqr(x, y, z) < 4096.0)) {
+                ModNetwork.sendTo(player, new SLootingExplosionPacket(x, y, z, radius, explosion.getHitPlayers().get(player)));
             }
-        } else {
-            explosion.finalizeExplosion(true);
         }
         return explosion;
     }
 
-    public static FungusExplosion fungusExplode(Level world, @Nullable Entity pExploder, double pX, double pY, double pZ, float pSize, boolean pCausesFire) {
-        FungusExplosion explosion = new FungusExplosion(world, pExploder, pX, pY, pZ, pSize, pCausesFire);
-        if (net.minecraftforge.event.ForgeEventFactory.onExplosionStart(world, explosion)) return explosion;
-        explosion.explode();
-        if (world instanceof ServerLevel serverLevel) {
-            explosion.finalizeExplosion(false);
-            for (ServerPlayer serverplayer : serverLevel.getPlayers((p_147157_) -> {
-                return p_147157_.distanceToSqr(pX, pY, pZ) < 4096.0D;
-            })) {
-                ModNetwork.sendTo(serverplayer, new SFungusExplosionPacket(pX, pY, pZ, pSize, explosion.getHitPlayers().get(serverplayer)));
+    public static @Nullable FungusExplosion fungusExplode(Level world, @Nullable Entity source, double x, double y, double z,
+                                                          float radius, boolean fire) {
+        if (!(world instanceof ServerLevel level)) {
+            FungusExplosion.playEffects(world, x, y, z, radius);
+            return null;
+        }
+        var explosion = new FungusExplosion(level, source, new Vec3(x, y, z), radius, fire);
+        if (!EventHooks.onExplosionStart(level, explosion)) {
+            explosion.explode();
+            for (ServerPlayer player : level.getPlayers(candidate -> candidate.distanceToSqr(x, y, z) < 4096.0)) {
+                ModNetwork.sendTo(player, new SFungusExplosionPacket(x, y, z, radius, explosion.getHitPlayers().get(player)));
             }
-        } else {
-            explosion.finalizeExplosion(true);
         }
         return explosion;
     }

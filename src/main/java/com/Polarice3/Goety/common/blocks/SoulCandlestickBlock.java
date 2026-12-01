@@ -41,7 +41,7 @@ public class SoulCandlestickBlock extends BaseEntityBlock {
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
 
     public SoulCandlestickBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.METAL)
                 .strength(0.1F)
                 .sound(SoundType.CANDLE)
@@ -66,7 +66,7 @@ public class SoulCandlestickBlock extends BaseEntityBlock {
         pBuilder.add(LIT);
     }
 
-    public boolean isPathfindable(BlockState pState, BlockGetter pLevel, BlockPos pPos, PathComputationType pType) {
+    public boolean isPathfindable(BlockState pState, PathComputationType pType) {
         return false;
     }
 

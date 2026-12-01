@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:animation_core",
+  "craftType": "overgrown",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:sweet_berries",
+    "#c:seeds",
+    "minecraft:bone_meal",
+    "#c:seeds",
+    "goety:venomous_fang",
+    "#c:seeds",
+    "goety:overgrown_roots",
+    "#c:seeds"
+  ],
+  "result": {
+    "id": "goety:entangling_focus"
+  }
+}

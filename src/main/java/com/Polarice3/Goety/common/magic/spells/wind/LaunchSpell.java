@@ -12,6 +12,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
 
@@ -46,9 +47,9 @@ public class LaunchSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
         return list;
     }
 
@@ -58,13 +59,13 @@ public class LaunchSpell extends Spell {
         if (WandUtil.enchantedFocus(caster)){
             potency += rightStaff(staff) ? WandUtil.getPotencyLevel(caster) : Mth.floor(WandUtil.getPotencyLevel(caster) * 0.5F);
         }
-        caster.hurtMarked = true;
+        caster.syncVelocity = true;
         caster.setOnGround(false);
         Vec3 vector3d = caster.getLookAngle();
         double power = rightStaff(staff) ? 2.5D : 1.0D;
         double d0 = power + (potency / 2.0D);
         caster.setDeltaMovement(vector3d.x * d0, vector3d.y * d0, vector3d.z * d0);
-        caster.hasImpulse = true;
+        caster.needsSync = true;
         caster.fallDistance = 0;
         this.playSound(worldIn, caster, ModSounds.WIND.get(), 2.0F, 1.0F);
     }

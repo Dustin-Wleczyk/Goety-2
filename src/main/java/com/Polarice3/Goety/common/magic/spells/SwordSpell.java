@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.magic.spells;
 
+import net.minecraft.tags.ItemTags;
 import com.Polarice3.Goety.api.magic.SpellType;
 import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import com.Polarice3.Goety.common.entities.projectiles.SwordProjectile;
@@ -14,9 +15,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.SwordItem;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 
 import java.util.ArrayList;
@@ -24,7 +25,7 @@ import java.util.List;
 import java.util.function.Predicate;
 
 public class SwordSpell extends Spell {
-    Predicate<ItemStack> predicate = item -> item.getItem() instanceof SwordItem || item.is(ModTags.Items.MAGIC_SWORD_SHOOTABLE);
+    Predicate<ItemStack> predicate = item -> item.is(ItemTags.SWORDS) || item.is(ModTags.Items.MAGIC_SWORD_SHOOTABLE);
 
     @Override
     public SpellStat defaultStats() {
@@ -58,16 +59,16 @@ public class SwordSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.VELOCITY.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.VELOCITY);
         return list;
     }
 
     public void SpellResult(ServerLevel worldIn, LivingEntity caster, ItemStack staff, SpellStat spellStat){
         float velocity = spellStat.getVelocity();
         if (WandUtil.enchantedFocus(caster)) {
-            velocity += WandUtil.getLevels(ModEnchantments.VELOCITY.get(), caster) / 3.0F;
+            velocity += WandUtil.getLevels(ModEnchantments.VELOCITY, caster) / 3.0F;
         }
         if (predicate.test(caster.getMainHandItem()) || predicate.test(caster.getOffhandItem())) {
             ItemStack sword = predicate.test(caster.getMainHandItem()) ? caster.getMainHandItem() : caster.getOffhandItem();

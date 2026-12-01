@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " p ",
+    "rer",
+    " s "
+  ],
+  "key": {
+    "e": "goety:magic_emerald",
+    "p": "#c:ender_pearls",
+    "r": "#c:dusts/redstone",
+    "s": "#minecraft:soul_fire_base_blocks"
+  },
+  "result": {
+    "id": "goety:soul_transfer",
+    "count": 1
+  }
+}

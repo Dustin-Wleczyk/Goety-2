@@ -1,11 +1,15 @@
 package com.Polarice3.Goety.client.inventory.container;
 
+import net.minecraft.core.component.DataComponents;
+import com.Polarice3.Goety.utils.WorldRules;
 import com.Polarice3.Goety.common.blocks.DarkAnvilBlock;
 import com.Polarice3.Goety.common.items.ModItems;
 import com.Polarice3.Goety.config.MainConfig;
 import com.Polarice3.Goety.init.ModTags;
-import net.minecraft.SharedConstants;
-import net.minecraft.Util;
+import com.Polarice3.Goety.mixin.AnvilMenuAccess;
+import net.minecraft.core.Holder;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.minecraft.util.StringUtil;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -13,27 +17,19 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
-import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.block.state.BlockState;
 
-import javax.annotation.Nullable;
-import java.util.Map;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 public class DarkAnvilMenu extends AnvilMenu {
-    public int repairItemCountCost;
-    private String itemName;
-    private final DataSlot cost = DataSlot.standalone();
-
     public DarkAnvilMenu(int p_39008_, Inventory p_39009_, ContainerLevelAccess p_39010_) {
         super(p_39008_, p_39009_, p_39010_);
-        this.addDataSlot(this.cost);
     }
 
     public DarkAnvilMenu(int i, Inventory inventory, FriendlyByteBuf friendlyByteBuf) {
@@ -49,23 +45,23 @@ public class DarkAnvilMenu extends AnvilMenu {
     }
 
     protected boolean mayPickup(Player p_39023_, boolean p_39024_) {
-        return (p_39023_.getAbilities().instabuild || p_39023_.experienceLevel >= this.cost.get()) && this.cost.get() > 0;
+        return (p_39023_.getAbilities().instabuild || p_39023_.experienceLevel >= this.getCost()) && this.getCost() > 0;
     }
 
     protected void onTake(Player p_150474_, ItemStack p_150475_) {
+        ItemStack leftInput = this.inputSlots.getItem(0).copy();
+        ItemStack rightInput = this.inputSlots.getItem(1).copy();
+        if (CommonHooks.fireAnvilCraftPre(this, p_150474_, p_150475_, leftInput, rightInput).isCanceled()) {
+            return;
+        }
         if (!p_150474_.getAbilities().instabuild) {
             if (MainConfig.DarkAnvilTakePoints.get()){
-                p_150474_.giveExperiencePoints(-this.cost.get());
+                p_150474_.giveExperiencePoints(-this.getCost());
             } else {
-                p_150474_.giveExperienceLevels(-this.cost.get());
+                p_150474_.giveExperienceLevels(-this.getCost());
             }
         }
 
-        float breakChance = net.minecraftforge.common.ForgeHooks.onAnvilRepair(p_150474_, p_150475_, DarkAnvilMenu.this.inputSlots.getItem(0), DarkAnvilMenu.this.inputSlots.getItem(1));
-
-        if (breakChance > 0.05F) {
-            breakChance = 0.05F;
-        }
         this.inputSlots.setItem(0, ItemStack.EMPTY);
         if (this.repairItemCountCost > 0) {
             ItemStack itemstack = this.inputSlots.getItem(1);
@@ -79,23 +75,22 @@ public class DarkAnvilMenu extends AnvilMenu {
             this.inputSlots.setItem(1, ItemStack.EMPTY);
         }
 
-        this.cost.set(0);
-        float finalBreakChance = breakChance;
+        this.setCost(0);
         this.access.execute((p_150479_, p_150480_) -> {
             BlockState blockstate = p_150479_.getBlockState(p_150480_);
-            if (!p_150474_.getAbilities().instabuild && blockstate.is(ModTags.Blocks.DARK_ANVILS) && p_150474_.getRandom().nextFloat() < finalBreakChance) {
+            if (!p_150474_.getAbilities().instabuild && blockstate.is(ModTags.Blocks.DARK_ANVILS) && p_150474_.getRandom().nextFloat() < 0.05F) {
                 BlockState blockstate1 = DarkAnvilBlock.damage(blockstate);
                 if (blockstate1 == null) {
                     p_150479_.removeBlock(p_150480_, false);
                     for (int i = 0; i < 12; ++i) {
-                        if (player.level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS) && !player.level.restoringBlockSnapshots) {
+                        if (WorldRules.get(player.level(), GameRules.BLOCK_DROPS) && !player.level().restoringBlockSnapshots) {
                             ItemStack itemStack = new ItemStack(ModItems.DARK_ALLOY_INGOT.get());
-                            double d0 = (double) (player.level.random.nextFloat() * 0.5F) + 0.25D;
-                            double d1 = (double) (player.level.random.nextFloat() * 0.5F) + 0.25D;
-                            double d2 = (double) (player.level.random.nextFloat() * 0.5F) + 0.25D;
-                            ItemEntity itementity = new ItemEntity(player.level, (double) p_150480_.getX() + d0, (double) p_150480_.getY() + d1, (double) p_150480_.getZ() + d2, itemStack);
+                            double d0 = (double) (player.level().getRandom().nextFloat() * 0.5F) + 0.25D;
+                            double d1 = (double) (player.level().getRandom().nextFloat() * 0.5F) + 0.25D;
+                            double d2 = (double) (player.level().getRandom().nextFloat() * 0.5F) + 0.25D;
+                            ItemEntity itementity = new ItemEntity(player.level(), (double) p_150480_.getX() + d0, (double) p_150480_.getY() + d1, (double) p_150480_.getZ() + d2, itemStack);
                             itementity.setDefaultPickUpDelay();
-                            player.level.addFreshEntity(itementity);
+                            player.level().addFreshEntity(itementity);
                         }
                     }
                     p_150479_.levelEvent(1029, p_150480_, 0);
@@ -108,33 +103,35 @@ public class DarkAnvilMenu extends AnvilMenu {
             }
 
         });
+        CommonHooks.fireAnvilCraftPost(this, p_150474_, p_150475_, leftInput, rightInput);
     }
 
-    public void createResult() {
+    @Override
+    protected void createResultInternal() {
+        String itemName = ((AnvilMenuAccess) this).goety$getItemName();
         ItemStack itemstack = this.inputSlots.getItem(0);
-        this.cost.set(1);
+        this.setCost(1);
         int i = 0;
-        int j = 0;
+        long j = 0;
         int k = 0;
+        this.repairItemCountCost = 0;
         if (itemstack.isEmpty()) {
             this.resultSlots.setItem(0, ItemStack.EMPTY);
-            this.cost.set(0);
+            this.setCost(0);
         } else {
             ItemStack itemstack1 = itemstack.copy();
             ItemStack itemstack2 = this.inputSlots.getItem(1);
-            Map<Enchantment, Integer> map = EnchantmentHelper.getEnchantments(itemstack1);
-            j += itemstack.getBaseRepairCost() + (itemstack2.isEmpty() ? 0 : itemstack2.getBaseRepairCost());
-            this.repairItemCountCost = 0;
+            ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(EnchantmentHelper.getEnchantmentsForCrafting(itemstack1));
+            j += (long) itemstack.getOrDefault(DataComponents.REPAIR_COST, 0) + itemstack2.getOrDefault(DataComponents.REPAIR_COST, 0);
             boolean flag = false;
 
-            if (!net.minecraftforge.common.ForgeHooks.onAnvilChange(this, itemstack, itemstack2, resultSlots, itemName, j, this.player)) return;
             if (!itemstack2.isEmpty()) {
-                flag = itemstack2.getItem() == Items.ENCHANTED_BOOK && !EnchantedBookItem.getEnchantments(itemstack2).isEmpty();
-                if (itemstack1.isDamageableItem() && itemstack1.getItem().isValidRepairItem(itemstack, itemstack2)) {
+                flag = !itemstack2.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty();
+                if (itemstack1.isDamageableItem() && itemstack.isValidRepairItem(itemstack2)) {
                     int l2 = Math.min(itemstack1.getDamageValue(), itemstack1.getMaxDamage() / 4);
                     if (l2 <= 0) {
                         this.resultSlots.setItem(0, ItemStack.EMPTY);
-                        this.cost.set(0);
+                        this.setCost(0);
                         return;
                     }
 
@@ -150,7 +147,7 @@ public class DarkAnvilMenu extends AnvilMenu {
                 } else {
                     if (!flag && (!itemstack1.is(itemstack2.getItem()) || !itemstack1.isDamageableItem())) {
                         this.resultSlots.setItem(0, ItemStack.EMPTY);
-                        this.cost.set(0);
+                        this.setCost(0);
                         return;
                     }
 
@@ -170,113 +167,95 @@ public class DarkAnvilMenu extends AnvilMenu {
                         }
                     }
 
-                    Map<Enchantment, Integer> map1 = EnchantmentHelper.getEnchantments(itemstack2);
+                    ItemEnchantments added = EnchantmentHelper.getEnchantmentsForCrafting(itemstack2);
                     boolean flag2 = false;
                     boolean flag3 = false;
 
-                    for(Enchantment enchantment1 : map1.keySet()) {
-                        if (enchantment1 != null) {
-                            int i2 = map.getOrDefault(enchantment1, 0);
-                            int j2 = map1.get(enchantment1);
-                            j2 = i2 == j2 ? j2 + 1 : Math.max(j2, i2);
-                            boolean flag1 = enchantment1.canEnchant(itemstack);
-                            if (this.player.getAbilities().instabuild || itemstack.is(Items.ENCHANTED_BOOK)) {
-                                flag1 = true;
+                    for (var entry : added.entrySet()) {
+                        Holder<Enchantment> key = entry.getKey();
+                        Enchantment enchantment = key.value();
+                        int current = enchantments.getLevel(key);
+                        int incoming = entry.getIntValue();
+                        int resultLevel = incoming == current ? incoming + 1 : Math.max(incoming, current);
+                        boolean compatible = itemstack.supportsEnchantment(key) || this.player.hasInfiniteMaterials()
+                                || itemstack.is(Items.ENCHANTED_BOOK);
+                        for (Holder<Enchantment> existing : enchantments.keySet()) {
+                            if (!key.equals(existing) && !Enchantment.areCompatible(key, existing)) {
+                                compatible = false;
+                                ++i;
                             }
+                        }
 
-                            for(Enchantment enchantment : map.keySet()) {
-                                if (enchantment != enchantment1 && !enchantment1.isCompatibleWith(enchantment)) {
-                                    flag1 = false;
-                                    ++i;
-                                }
-                            }
+                        if (!compatible) {
+                            flag3 = true;
+                            continue;
+                        }
 
-                            if (!flag1) {
-                                flag3 = true;
-                            } else {
-                                flag2 = true;
-                                if (!MainConfig.DarkAnvilIgnoreMaxLevels.get() && j2 > enchantment1.getMaxLevel()) {
-                                    j2 = enchantment1.getMaxLevel();
-                                }
-
-                                int maxLevel = Math.max(map.getOrDefault(enchantment1, 0), map1.get(enchantment1));
-                                maxLevel = Math.max(maxLevel, j2);
-                                if (maxLevel != j2) {
-                                    j2 = maxLevel;
-                                }
-
-                                map.put(enchantment1, j2);
-                                int k3 = switch (enchantment1.getRarity()) {
-                                    case COMMON -> 1;
-                                    case UNCOMMON -> 2;
-                                    case RARE -> 4;
-                                    case VERY_RARE -> 8;
-                                };
-
-                                if (flag) {
-                                    k3 = Math.max(1, k3 / 2);
-                                }
-
-                                i += k3 * j2;
-                                if (itemstack.getCount() > 1) {
-                                    i = MainConfig.DarkAnvilRepairCost.get();
-                                }
-                            }
+                        flag2 = true;
+                        if (!MainConfig.DarkAnvilIgnoreMaxLevels.get()) {
+                            resultLevel = Math.min(resultLevel, enchantment.getMaxLevel());
+                        }
+                        resultLevel = Math.max(resultLevel, Math.max(current, incoming));
+                        enchantments.set(key, resultLevel);
+                        int fee = enchantment.getAnvilCost();
+                        if (flag) {
+                            fee = Math.max(1, fee / 2);
+                        }
+                        i += fee * resultLevel;
+                        if (itemstack.getCount() > 1) {
+                            i = MainConfig.DarkAnvilRepairCost.get();
                         }
                     }
 
                     if (flag3 && !flag2) {
                         this.resultSlots.setItem(0, ItemStack.EMPTY);
-                        this.cost.set(0);
+                        this.setCost(0);
                         return;
                     }
                 }
             }
 
-            if (this.itemName != null && !Util.isBlank(this.itemName)) {
-                if (!this.itemName.equals(itemstack.getHoverName().getString())) {
+            if (itemName != null && !StringUtil.isBlank(itemName)) {
+                if (!itemName.equals(itemstack.getHoverName().getString())) {
                     k = 1;
                     i += k;
-                    itemstack1.setHoverName(Component.literal(this.itemName));
+                    itemstack1.set(DataComponents.CUSTOM_NAME, Component.literal(itemName));
                 }
-            } else if (itemstack.hasCustomHoverName()) {
+            } else if (itemstack.has(DataComponents.CUSTOM_NAME)) {
                 k = 1;
                 i += k;
-                itemstack1.resetHoverName();
-            }
-            if (flag && !itemstack1.isBookEnchantable(itemstack2)) {
-                itemstack1 = ItemStack.EMPTY;
+                itemstack1.remove(DataComponents.CUSTOM_NAME);
             }
 
-            this.cost.set(j + i);
+            this.setCost((int) Math.min(Integer.MAX_VALUE, j + i));
             if (i <= 0) {
                 itemstack1 = ItemStack.EMPTY;
             }
 
-            if (this.cost.get() > MainConfig.DarkAnvilRepairCost.get()){
-                this.cost.set(MainConfig.DarkAnvilRepairCost.get());
+            if (this.getCost() > MainConfig.DarkAnvilRepairCost.get()){
+                this.setCost(MainConfig.DarkAnvilRepairCost.get());
             }
 
             if (k == i && k > 0) {
-                this.cost.set(1);
+                this.setCost(1);
             }
 
-            if (MainConfig.DarkAnvilCap.get() && this.cost.get() >= MainConfig.DarkAnvilRepairCost.get() && !this.player.getAbilities().instabuild) {
+            if (MainConfig.DarkAnvilCap.get() && this.getCost() >= MainConfig.DarkAnvilRepairCost.get() && !this.player.getAbilities().instabuild) {
                 itemstack1 = ItemStack.EMPTY;
             }
 
             if (!itemstack1.isEmpty()) {
-                int k2 = itemstack1.getBaseRepairCost();
-                if (!itemstack2.isEmpty() && k2 < itemstack2.getBaseRepairCost()) {
-                    k2 = itemstack2.getBaseRepairCost();
+                int k2 = itemstack1.getOrDefault(DataComponents.REPAIR_COST, 0);
+                if (!itemstack2.isEmpty() && k2 < itemstack2.getOrDefault(DataComponents.REPAIR_COST, 0)) {
+                    k2 = itemstack2.getOrDefault(DataComponents.REPAIR_COST, 0);
                 }
 
                 if (k != i || k == 0) {
                     k2 = calculateIncreasedRepairCost(k2);
                 }
 
-                itemstack1.setRepairCost(k2);
-                EnchantmentHelper.setEnchantments(map, itemstack1);
+                itemstack1.set(DataComponents.REPAIR_COST, k2);
+                EnchantmentHelper.setEnchantments(itemstack1, enchantments.toImmutable());
             }
 
             this.resultSlots.setItem(0, itemstack1);
@@ -285,41 +264,10 @@ public class DarkAnvilMenu extends AnvilMenu {
     }
 
     public static int calculateIncreasedRepairCost(int repairCost) {
-        return repairCost + 1;
-    }
-
-    public boolean setItemName(String p_288970_) {
-        String s = validateName(p_288970_);
-        if (s != null && !s.equals(this.itemName)) {
-            this.itemName = s;
-            if (this.getSlot(2).hasItem()) {
-                ItemStack itemstack = this.getSlot(2).getItem();
-                if (Util.isBlank(s)) {
-                    itemstack.resetHoverName();
-                } else {
-                    itemstack.setHoverName(Component.literal(s));
-                }
-            }
-
-            this.createResult();
-            return true;
-        } else {
-            return false;
-        }
-    }
-
-    @Nullable
-    private static String validateName(String p_288995_) {
-        String s = SharedConstants.filterText(p_288995_);
-        return s.length() <= 50 ? s : null;
-    }
-
-    public int getCost() {
-        return this.cost.get();
+        return repairCost == Integer.MAX_VALUE ? repairCost : repairCost + 1;
     }
 
     public void setMaximumCost(int value) {
-        this.cost.set(value);
+        this.setCost(value);
     }
-
 }

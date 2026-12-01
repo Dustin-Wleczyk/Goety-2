@@ -1,0 +1,25 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:empty_focus",
+  "craftType": "magic",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:storage_blocks/lapis",
+    "goety:cursed_ingot",
+    "goety:cursed_ingot",
+    {
+      "neoforge:ingredient_type": "neoforge:components",
+      "items": "minecraft:potion",
+      "components": {
+        "minecraft:potion_contents": {
+          "potion": "minecraft:healing"
+        }
+      }
+    }
+  ],
+  "result": {
+    "id": "goety:soul_heal_focus"
+  }
+}

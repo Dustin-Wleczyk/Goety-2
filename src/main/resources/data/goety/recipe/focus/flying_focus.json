@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:launch_focus",
+  "craftType": "sky",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:elytra",
+    "minecraft:dragon_breath",
+    "minecraft:dragon_breath",
+    "minecraft:shulker_shell",
+    "minecraft:shulker_shell",
+    "minecraft:phantom_membrane"
+  ],
+  "result": {
+    "id": "goety:flying_focus"
+  }
+}

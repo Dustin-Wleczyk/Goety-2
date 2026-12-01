@@ -1,5 +1,14 @@
 package com.Polarice3.Goety.common.entities.ally.illager;
 
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
+import net.minecraft.server.level.ServerLevel;
+import java.util.Optional;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.api.entities.GoetyMobLoot;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IBreathing;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -16,14 +25,14 @@ import com.Polarice3.Goety.utils.MathHelper;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ModDamageSource;
 import com.Polarice3.Goety.utils.WandUtil;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
@@ -45,12 +54,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-public class CryologerServant extends SpellcasterIllagerServant implements IBreathing {
+public class CryologerServant extends SpellcasterIllagerServant implements IBreathing, GoetyMobLoot , MagicDamageModifier {
     private static final EntityDataAccessor<Byte> IS_CASTING_SPELL = SynchedEntityData.defineId(CryologerServant.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Integer> ANIM_STATE = SynchedEntityData.defineId(CryologerServant.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> BREATHING = SynchedEntityData.defineId(CryologerServant.class, EntityDataSerializers.BOOLEAN);
     protected int castingTime;
-    public static ItemStack STAFF = new ItemStack(ModItems.FROST_STAFF.get());
     public AnimationState idleAnimationState = new AnimationState();
     public AnimationState breathAnimationState = new AnimationState();
     public AnimationState cloudAnimationState = new AnimationState();
@@ -91,21 +99,24 @@ public class CryologerServant extends SpellcasterIllagerServant implements IBrea
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.CryologerDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(IS_CASTING_SPELL, (byte)0);
-        this.entityData.define(ANIM_STATE, 0);
-        this.entityData.define(BREATHING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(IS_CASTING_SPELL, (byte)0);
+        builder.define(ANIM_STATE, 0);
+        builder.define(BREATHING, false);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_33732_) {
-        super.readAdditionalSaveData(p_33732_);
-        this.castingTime = p_33732_.getInt("FrostSpellTicks");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_33732_ = EntitySaveData.read(saveInput);
+        this.castingTime = p_33732_.getIntOr("FrostSpellTicks", 0);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_33734_) {
-        super.addAdditionalSaveData(p_33734_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_33734_ = new CompoundTag();
         p_33734_.putInt("FrostSpellTicks", this.castingTime);
+        saveOutput.store(p_33734_);
     }
 
     @Override
@@ -120,11 +131,11 @@ public class CryologerServant extends SpellcasterIllagerServant implements IBrea
     }
 
     @Override
-    protected ResourceLocation getDefaultLootTable() {
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
         if (this.isNatural()){
             return ModEntityType.CRYOLOGER.get().getDefaultLootTable();
         } else {
-            return super.getDefaultLootTable();
+            return this.getType().getDefaultLootTable();
         }
     }
 
@@ -176,7 +187,7 @@ public class CryologerServant extends SpellcasterIllagerServant implements IBrea
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         break;
@@ -206,7 +217,7 @@ public class CryologerServant extends SpellcasterIllagerServant implements IBrea
     }
 
     public boolean isCastingSpell() {
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             return this.entityData.get(IS_CASTING_SPELL) > 0;
         } else {
             return this.castingTime > 0;
@@ -217,8 +228,8 @@ public class CryologerServant extends SpellcasterIllagerServant implements IBrea
         this.entityData.set(IS_CASTING_SPELL, (byte)id);
     }
 
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if (this.castingTime > 0) {
             --this.castingTime;
         }
@@ -245,17 +256,16 @@ public class CryologerServant extends SpellcasterIllagerServant implements IBrea
         return this.getDeltaMovement().horizontalDistanceSqr() > 1.0E-6D;
     }
 
-    protected float getDamageAfterMagicAbsorb(DamageSource p_34149_, float p_34150_) {
-        p_34150_ = super.getDamageAfterMagicAbsorb(p_34149_, p_34150_);
-        if (p_34149_.getEntity() == this) {
-            p_34150_ = 0.0F;
+    public float adjustMagicDamage(DamageSource source, float damage, boolean applyEffects) {
+        if (source.getEntity() == this) {
+            damage = 0.0F;
         }
 
-        if (ModDamageSource.freezeAttacks(p_34149_) || p_34149_.is(DamageTypeTags.IS_FREEZING)) {
-            p_34150_ *= 0.15F;
+        if (ModDamageSource.freezeAttacks(source) || source.is(DamageTypeTags.IS_FREEZING)) {
+            damage *= 0.15F;
         }
 
-        return p_34150_;
+        return damage;
     }
 
     public void makeStuckInBlock(BlockState p_33796_, Vec3 p_33797_) {
@@ -268,7 +278,7 @@ public class CryologerServant extends SpellcasterIllagerServant implements IBrea
     @Override
     public void tick() {
         super.tick();
-        if (this.level.isClientSide){
+        if (this.level().isClientSide()){
             if (this.isAlive()){
                 if (this.getCurrentAnimation() < 2 && this.getCurrentAnimation() != 1){
                     this.setAnimationState("idle");
@@ -292,7 +302,7 @@ public class CryologerServant extends SpellcasterIllagerServant implements IBrea
                                 this.getRandom().nextGaussian() * 0.0075D * spread);
                         Vec3 vec3 = look.add(vecSpread).multiply(velocity, velocity, velocity);
 
-                        this.level.addAlwaysVisibleParticle(ParticleTypes.CLOUD, px, py, pz, vec3.x, vec3.y, vec3.z);
+                        this.level().addAlwaysVisibleParticle(ParticleTypes.CLOUD, px, py, pz, vec3.x, vec3.y, vec3.z);
                     }
                 }
             }
@@ -323,9 +333,9 @@ public class CryologerServant extends SpellcasterIllagerServant implements IBrea
     public void doBreathing(Entity target) {
         this.playSound(SoundEvents.PLAYER_BREATH, this.random.nextFloat() * 0.5F, this.random.nextFloat() * 0.5F);
         float damage = 1.0F;
-        if (target.hurt(ModDamageSource.frostBreath(this, this), damage)) {
+        if (target.hurtOrSimulate(ModDamageSource.frostBreath(this, this), damage)) {
             if (target instanceof LivingEntity living) {
-                living.addEffect(new MobEffectInstance(GoetyEffects.FREEZING.get(), MathHelper.secondsToTicks(1)));
+                living.addEffect(new MobEffectInstance(GoetyEffects.FREEZING, MathHelper.secondsToTicks(1)));
             }
         }
     }
@@ -339,7 +349,7 @@ public class CryologerServant extends SpellcasterIllagerServant implements IBrea
         }
 
         public boolean noWall(){
-            return MobUtil.getTargets(CryologerServant.this.level, CryologerServant.this, 16, 3, EntitySelector.NO_CREATIVE_OR_SPECTATOR).stream().noneMatch(entity -> entity instanceof AbstractMonolith);
+            return MobUtil.getTargets(CryologerServant.this.level(), CryologerServant.this, 16, 3, EntitySelector.NO_CREATIVE_OR_SPECTATOR).stream().noneMatch(entity -> entity instanceof AbstractMonolith);
         }
 
         @Override
@@ -575,7 +585,7 @@ public class CryologerServant extends SpellcasterIllagerServant implements IBrea
         @Override
         public boolean canUse() {
             return super.canUse()
-                    && CryologerServant.this.level.getDifficulty() == Difficulty.HARD
+                    && CryologerServant.this.level().getDifficulty() == Difficulty.HARD
                     && MobsConfig.CryologerIceChunk.get();
         }
 
@@ -583,7 +593,7 @@ public class CryologerServant extends SpellcasterIllagerServant implements IBrea
             super.start();
             CryologerServant.this.setAnimationState("chunk");
             if (CryologerServant.this.getTarget() != null){
-                new IceChunkSpell().mobSpellResult(CryologerServant.this, STAFF);
+                new IceChunkSpell().mobSpellResult(CryologerServant.this, new ItemStack(ModItems.FROST_STAFF.get()));
             }
         }
 

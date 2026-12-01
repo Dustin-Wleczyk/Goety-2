@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " i ",
+    "dtd",
+    " g "
+  ],
+  "key": {
+    "i": "#c:ingots/iron",
+    "g": "#c:ingots/gold",
+    "d": "#goety:cursed_ingot_craft",
+    "t": "#goety:totems"
+  },
+  "result": {
+    "id": "goety:cursed_ingot",
+    "count": 2
+  }
+}

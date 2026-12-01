@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.research.ResearchList;
@@ -7,8 +10,6 @@ import com.Polarice3.Goety.config.SpellConfig;
 import com.Polarice3.Goety.utils.*;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -20,14 +21,13 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.AbstractSkeleton;
-import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
@@ -60,21 +60,24 @@ public class NecroBolt extends SpellHurtingProjectile {
         this.roll = (float)Math.random() * ((float)Math.PI * 2F);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_COLOR, -1);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_COLOR, -1);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("CustomColor")) {
-            this.setColor(compound.getInt("CustomColor"));
+            this.setColor(compound.getIntOr("CustomColor", 0));
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putInt("CustomColor", this.getColor());
+        saveOutput.store(compound);
     }
 
     public int getColor() {
@@ -96,7 +99,7 @@ public class NecroBolt extends SpellHurtingProjectile {
 
     protected void onHitEntity(EntityHitResult p_37626_) {
         super.onHitEntity(p_37626_);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             float baseDamage = SpellConfig.NecroBoltDamage.get().floatValue() * WandUtil.damageMultiply();
             Entity entity = p_37626_.getEntity();
             Entity entity1 = this.getOwner();
@@ -108,10 +111,10 @@ public class NecroBolt extends SpellHurtingProjectile {
                     }
                 }
                 baseDamage += this.getExtraDamage();
-                flag = entity.hurt(ModDamageSource.indirectSoul(this, livingentity), baseDamage);
+                flag = entity.hurtOrSimulate(ModDamageSource.indirectSoul(this, livingentity), baseDamage);
                 if (flag) {
                     if (entity.isAlive()) {
-                        this.doEnchantDamageEffects(livingentity, entity);
+                        MobUtil.applyPostAttackEnchantments(this.level(), entity, ModDamageSource.indirectSoul(this, livingentity));
                     } else {
                         if (entity instanceof Zombie) {
                             ServantUtil.convertZombies(entity, livingentity, true);
@@ -130,7 +133,7 @@ public class NecroBolt extends SpellHurtingProjectile {
                     }
                 }
             } else {
-                flag = entity.hurt(entity.damageSources().magic(), baseDamage);
+                flag = entity.hurtOrSimulate(entity.damageSources().magic(), baseDamage);
             }
 
             if (flag && entity instanceof LivingEntity) {
@@ -140,7 +143,7 @@ public class NecroBolt extends SpellHurtingProjectile {
                     x = entity1.getX();
                     z = entity1.getZ();
                 }
-                ((LivingEntity) entity).knockback(1.0F, x - entity.getX(), z - entity.getZ());
+                ((LivingEntity) entity).knockback(1.0F, x - entity.getX(), z - entity.getZ(), ((LivingEntity) entity).damageSources().generic(), 0.0F);
             }
 
         }
@@ -148,12 +151,12 @@ public class NecroBolt extends SpellHurtingProjectile {
 
     protected void onHitBlock(BlockHitResult p_230299_1_) {
         super.onHitBlock(p_230299_1_);
-        if (!this.level.isClientSide) {
-            ServerLevel serverLevel = (ServerLevel) this.level;
+        if (!this.level().isClientSide()) {
+            ServerLevel serverLevel = (ServerLevel) this.level();
             for (int p = 0; p < 8; ++p) {
-                double d0 = this.getX() + this.level.getRandom().nextDouble();
-                double d1 = this.getY() + this.level.getRandom().nextDouble();
-                double d2 = this.getZ() + this.level.getRandom().nextDouble();
+                double d0 = this.getX() + this.level().getRandom().nextDouble();
+                double d1 = this.getY() + this.level().getRandom().nextDouble();
+                double d2 = this.getZ() + this.level().getRandom().nextDouble();
                 if (this.getColor() > -1) {
                     ColorUtil colorUtil = new ColorUtil(this.getColor());
                     serverLevel.sendParticles(ModParticleTypes.ADDITIVE_EFFECT.get(), d0, d1, d2, 0, colorUtil.red, colorUtil.green, colorUtil.blue, 1.0F);
@@ -175,15 +178,15 @@ public class NecroBolt extends SpellHurtingProjectile {
             this.discard();
         }
         Entity entity = this.getOwner();
-        if (this.level.isClientSide || (entity == null || !entity.isRemoved()) && this.level.isLoaded(this.blockPosition())) {
+        if (this.level().isClientSide() || (entity == null || !entity.isRemoved()) && this.level().isLoaded(this.blockPosition())) {
             Vec3 vec3 = this.getDeltaMovement();
             double d0 = this.getX() - vec3.x;
             double d1 = this.getY() - vec3.y;
             double d2 = this.getZ() - vec3.z;
-            this.level.addParticle(ModParticleTypes.SUMMON_TRAIL.get(),
-                    d0 + ((this.level.random.nextDouble() / 2) * (this.level.random.nextIntBetweenInclusive(-1, 1))),
+            this.level().addParticle(ModParticleTypes.SUMMON_TRAIL.get(),
+                    d0 + ((this.level().getRandom().nextDouble() / 2) * (this.level().getRandom().nextIntBetweenInclusive(-1, 1))),
                     d1 + 0.5D,
-                    d2 + ((this.level.random.nextDouble() / 2) * (this.level.random.nextIntBetweenInclusive(-1, 1))),
+                    d2 + ((this.level().getRandom().nextDouble() / 2) * (this.level().getRandom().nextIntBetweenInclusive(-1, 1))),
                     0.0D, 0.0D, 0.0D);
         }
         Vec3 trailAt = this.position().add(0, this.getBbHeight() / 2F, 0);
@@ -229,16 +232,11 @@ public class NecroBolt extends SpellHurtingProjectile {
         return false;
     }
 
-    public boolean hurt(DamageSource p_37616_, float p_37617_) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_37616_, float p_37617_) {
         return false;
     }
 
     protected boolean shouldBurn() {
         return false;
-    }
-
-    @Override
-    public @NotNull Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

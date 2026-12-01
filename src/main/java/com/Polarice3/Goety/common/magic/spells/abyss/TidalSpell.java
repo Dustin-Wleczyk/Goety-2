@@ -16,6 +16,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -54,11 +55,11 @@ public class TidalSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -70,7 +71,7 @@ public class TidalSpell extends Spell {
         if (WandUtil.enchantedFocus(caster)) {
             potency += WandUtil.getPotencyLevel(caster) / 2.0F;
             range += WandUtil.getRangeLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster);
         }
         HitResult hitResult = this.rayTrace(worldIn, caster, range, 3);
         Entity target = this.getTarget(caster, range);

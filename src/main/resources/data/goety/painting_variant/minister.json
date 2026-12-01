@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:minister",
+  "width": 3,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.minister.title"
+  },
+  "author": {
+    "translate": "painting.goety.minister.author"
+  }
+}

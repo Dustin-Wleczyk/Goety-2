@@ -34,16 +34,16 @@ public abstract class EnchanterGoal<T extends PathfinderMob & IEnchanter> extend
     }
 
     public List<LivingEntity> getAllies() {
-        long now = this.enchanter.level.getGameTime();
+        long now = this.enchanter.level().getGameTime();
         if (now < this.nextAllyScan) {
-            this.cachedAllies = this.enchanter.level.getEntitiesOfClass(
+            this.cachedAllies = this.enchanter.level().getEntitiesOfClass(
                     LivingEntity.class,
                     this.enchanter.getBoundingBox().inflate(13),
                     ally -> !(ally instanceof IEnchanter)
-                            && !ally.getType().is(ModTags.EntityTypes.UNENCHANTABLE)
+                            && !ally.getType().builtInRegistryHolder().is(ModTags.EntityTypes.UNENCHANTABLE)
                             && !ally.isDeadOrDying()
                             && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(ally)
-                            && !ally.hasEffect(GoetyEffects.ENCHANTED.get())
+                            && !ally.hasEffect(GoetyEffects.ENCHANTED)
                             && ally.getAttribute(Attributes.ATTACK_DAMAGE) != null
                             && this.isAlliedTarget(ally));
         }

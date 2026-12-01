@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.magic.spells;
 
+import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.api.magic.SpellType;
 import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -18,6 +19,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.*;
 
@@ -49,10 +51,10 @@ public class TeethSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
         return list;
     }
 
@@ -80,7 +82,7 @@ public class TeethSpell extends Spell {
                     blockPos = blockPos.offset(caster.getRandom().nextIntBetweenInclusive(-4, 4), 0, caster.getRandom().nextIntBetweenInclusive(-4, 4));
                     BlockPos.MutableBlockPos blockpos$mutable = new BlockPos.MutableBlockPos(blockPos.getX(), blockPos.getY(), blockPos.getZ());
 
-                    while (blockpos$mutable.getY() < blockPos.getY() + 8.0D && !worldIn.getBlockState(blockpos$mutable).blocksMotion()) {
+                    while (blockpos$mutable.getY() < blockPos.getY() + 8.0D && !BlockFinder.blocksMotion(worldIn.getBlockState(blockpos$mutable))) {
                         blockpos$mutable.move(Direction.UP);
                     }
 
@@ -106,7 +108,7 @@ public class TeethSpell extends Spell {
             }
             BlockPos.MutableBlockPos blockpos$mutable = new BlockPos.MutableBlockPos(blockPos.getX(), blockPos.getY(), blockPos.getZ());
 
-            while(blockpos$mutable.getY() < blockPos.getY() + 8.0D && !worldIn.getBlockState(blockpos$mutable).blocksMotion()) {
+            while(blockpos$mutable.getY() < blockPos.getY() + 8.0D && !BlockFinder.blocksMotion(worldIn.getBlockState(blockpos$mutable))) {
                 blockpos$mutable.move(Direction.UP);
             }
             if (worldIn.noCollision(new AABB(blockpos$mutable))){
@@ -125,27 +127,27 @@ public class TeethSpell extends Spell {
     public void surroundTeeth(LivingEntity livingEntity, BlockPos blockPos, float damage, boolean isStaff){
         BlockPos.MutableBlockPos blockpos$mutable = new BlockPos.MutableBlockPos(blockPos.getX(), blockPos.getY(), blockPos.getZ());
 
-        while (blockpos$mutable.getY() < blockPos.getY() + 8.0D && !livingEntity.level.getBlockState(blockpos$mutable).blocksMotion()) {
+        while (blockpos$mutable.getY() < blockPos.getY() + 8.0D && !BlockFinder.blocksMotion(livingEntity.level().getBlockState(blockpos$mutable))) {
             blockpos$mutable.move(Direction.UP);
         }
 
         if (isStaff) {
             for (int i = 0; i < 5; ++i) {
                 float f1 = (float) i * (float) Math.PI * 0.4F;
-                ViciousTooth viciousTooth = new ViciousTooth(ModEntityType.VICIOUS_TOOTH.get(), livingEntity.level);
+                ViciousTooth viciousTooth = new ViciousTooth(ModEntityType.VICIOUS_TOOTH.get(), livingEntity.level());
                 viciousTooth.setPos(blockPos.getX() + (double) Mth.cos(f1) * 1.5D, blockpos$mutable.getY(), blockPos.getZ() + (double) Mth.cos(f1) * 1.5D);
                 viciousTooth.setOwner(livingEntity);
-                if (livingEntity.level.addFreshEntity(viciousTooth)) {
+                if (livingEntity.level().addFreshEntity(viciousTooth)) {
                     viciousTooth.playSound(ModSounds.TOOTH_SPAWN.get());
                 }
             }
             for (int k = 0; k < 8; ++k) {
                 float f2 = (float) k * (float) Math.PI * 2.0F / 8.0F + 1.2566371F;
-                ViciousTooth viciousTooth = new ViciousTooth(ModEntityType.VICIOUS_TOOTH.get(), livingEntity.level);
+                ViciousTooth viciousTooth = new ViciousTooth(ModEntityType.VICIOUS_TOOTH.get(), livingEntity.level());
                 viciousTooth.setPos(blockPos.getX() + (double) Mth.cos(f2) * 2.5D, blockpos$mutable.getY(), blockPos.getZ() + (double) Mth.sin(f2) * 2.5D);
                 viciousTooth.setOwner(livingEntity);
                 viciousTooth.setExtraDamage(damage);
-                if (livingEntity.level.addFreshEntity(viciousTooth)) {
+                if (livingEntity.level().addFreshEntity(viciousTooth)) {
                     viciousTooth.playSound(ModSounds.TOOTH_SPAWN.get());
                 }
             }

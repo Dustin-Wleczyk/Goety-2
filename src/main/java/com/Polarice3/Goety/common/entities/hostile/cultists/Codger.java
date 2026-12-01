@@ -1,5 +1,10 @@
 package com.Polarice3.Goety.common.entities.hostile.cultists;
 
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.utils.EffectsUtil;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ai.WitchBarterGoal;
@@ -46,7 +51,7 @@ import net.minecraft.world.phys.Vec3;
 import javax.annotation.Nullable;
 import java.util.function.Predicate;
 
-public class Codger extends Cultist implements RangedAttackMob {
+public class Codger extends Cultist implements RangedAttackMob , MagicDamageModifier {
     private int coolDown;
     private int totalCool;
     private int hitTimes;
@@ -65,10 +70,10 @@ public class Codger extends Cultist implements RangedAttackMob {
 
     protected void registerGoals() {
         super.registerGoals();
-        this.healRaidersGoal = new NearestHealableRaiderTargetGoal<>(this, Raider.class, true, (target) -> {
-            return target != null && this.hasActiveRaid() && target.getType() != EntityType.WITCH && target.getType() != ModEntityType.WARLOCK.get();
+        this.healRaidersGoal = new NearestHealableRaiderTargetGoal<>(this, Raider.class, true, (target, level) -> {
+            return target != null && this.hasActiveRaid() && target.getType() != EntityTypes.WITCH && target.getType() != ModEntityType.WARLOCK.get();
         });
-        this.attackPlayersGoal = new NearestAttackableWitchTargetGoal<>(this, Player.class, 10, true, false, (Predicate<LivingEntity>)null);
+        this.attackPlayersGoal = new NearestAttackableWitchTargetGoal<>(this, Player.class, 10, true, false, null);
         this.goalSelector.addGoal(2, new RangedAttackGoal(this, 1.0D, 20, 40, 10.0F));
         this.goalSelector.addGoal(1, new WitchBarterGoal(this));
         this.goalSelector.addGoal(1, new CodgerTeleportGoal(this));
@@ -88,18 +93,21 @@ public class Codger extends Cultist implements RangedAttackMob {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.MAX_HEALTH), AttributesConfig.CroneHealth.get());
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("hitTimes", this.hitTimes);
         pCompound.putInt("lastHitTime", this.lastHitTime);
         pCompound.putInt("overwhelmed", this.overwhelmed);
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        this.hitTimes = pCompound.getInt("hitTimes");
-        this.lastHitTime = pCompound.getInt("lastHitTime");
-        this.overwhelmed = pCompound.getInt("overwhelmed");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        this.hitTimes = pCompound.getIntOr("hitTimes", 0);
+        this.lastHitTime = pCompound.getIntOr("lastHitTime", 0);
+        this.overwhelmed = pCompound.getIntOr("overwhelmed", 0);
         if (this.hasCustomName()) {
             this.bossInfo.setName(this.getDisplayName());
         }
@@ -155,13 +163,13 @@ public class Codger extends Cultist implements RangedAttackMob {
             --this.coolDown;
         }
 
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             if (this.isAlive()){
                 this.healRaidersGoal.decrementCooldown();
                 this.attackPlayersGoal.setCanAttack(this.healRaidersGoal.getCooldown() <= 0);
             }
             if (this.random.nextFloat() < 7.5E-4F) {
-                this.level.broadcastEntityEvent(this, (byte)15);
+                this.level().broadcastEntityEvent(this, (byte)15);
             }
             if (this.getTarget() != null) {
                 if (!(this.getTarget() instanceof Raider)) {
@@ -171,7 +179,7 @@ public class Codger extends Cultist implements RangedAttackMob {
                         this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
                     }
                     if (this.getHealth() <= this.getMaxHealth() / 4 && this.tickCount % 10 == 0 && this.random.nextBoolean()){
-                        MobUtil.throwBlastFungus(this, level);
+                        MobUtil.throwBlastFungus(this, level());
                     }
                 } else {
                     this.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(ModItems.BERSERK_FUNGUS.get()));
@@ -186,14 +194,14 @@ public class Codger extends Cultist implements RangedAttackMob {
                         flag = true;
                     }
                     if (!this.getActiveEffects().isEmpty()) {
-                        if (this.getActiveEffects().stream().anyMatch((mobEffectInstance -> mobEffectInstance.getEffect().getCategory() == MobEffectCategory.HARMFUL))){
+                        if (this.getActiveEffects().stream().anyMatch((mobEffectInstance -> mobEffectInstance.getEffect().value().getCategory() == MobEffectCategory.HARMFUL))){
                             flag = true;
                         }
                     }
                     if (flag){
                         if (this.tickCount % 60 == 0){
-                            Wartling wartling = new Wartling(ModEntityType.WARTLING.get(), this.level);
-                            wartling.moveTo(this.blockPosition(), this.getYRot(), this.getXRot());
+                            Wartling wartling = new Wartling(ModEntityType.WARTLING.get(), this.level());
+                            wartling.snapTo(this.blockPosition(), this.getYRot(), this.getXRot());
                             this.summonWartlings(wartling);
                         }
                     }
@@ -206,7 +214,7 @@ public class Codger extends Cultist implements RangedAttackMob {
     public void handleEntityEvent(byte p_34138_) {
         if (p_34138_ == 15) {
             for(int i = 0; i < this.random.nextInt(35) + 10; ++i) {
-                this.level.addParticle(ModParticleTypes.WARLOCK.get(), this.getX() + this.random.nextGaussian() * (double)0.13F, this.getBoundingBox().maxY + this.random.nextGaussian() * (double)0.13F, this.getZ() + this.random.nextGaussian() * (double)0.13F, 0.0D, 0.0D, 0.0D);
+                this.level().addParticle(ModParticleTypes.WARLOCK.get(), this.getX() + this.random.nextGaussian() * (double)0.13F, this.getBoundingBox().maxY + this.random.nextGaussian() * (double)0.13F, this.getZ() + this.random.nextGaussian() * (double)0.13F, 0.0D, 0.0D, 0.0D);
             }
         } else {
             super.handleEntityEvent(p_34138_);
@@ -214,20 +222,19 @@ public class Codger extends Cultist implements RangedAttackMob {
 
     }
 
-    protected float getDamageAfterMagicAbsorb(DamageSource damageSource, float damage) {
-        damage = super.getDamageAfterMagicAbsorb(damageSource, damage);
-        if (damageSource.getEntity() == this) {
+    public float adjustMagicDamage(DamageSource source, float damage, boolean applyEffects) {
+        if (source.getEntity() == this) {
             damage = 0.0F;
         }
 
-        if (damageSource.is(DamageTypeTags.IS_EXPLOSION)) {
+        if (source.is(DamageTypeTags.IS_EXPLOSION)) {
             damage *= 0.15F;
         }
 
         return damage;
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         this.lastHitTime = MathHelper.secondsToTicks(15);
 
         if (pAmount >= 15){
@@ -242,21 +249,21 @@ public class Codger extends Cultist implements RangedAttackMob {
 
         if (!pSource.is(DamageTypeTags.AVOIDS_GUARDIAN_THORNS) && !pSource.is(DamageTypes.THORNS) && pSource.getEntity() instanceof LivingEntity livingentity && livingentity != this) {
             float thorn = 2.0F;
-            if (this.level.getDifficulty() == Difficulty.HARD){
+            if (this.level().getDifficulty() == Difficulty.HARD){
                 thorn *= 2.0F;
             }
             livingentity.hurt(this.damageSources().thorns(this), thorn);
         }
 
-        return super.hurt(pSource, pAmount);
+        return super.hurtServer(damageLevel, pSource, pAmount);
     }
 
     @Override
     public void performRangedAttack(LivingEntity p_33317_, float p_33318_) {
-        if (p_33317_.distanceTo(this) < 6.0F && this.coolDown <= 0 && this.level.getBlockState(this.blockPosition().above(2)).isAir() && !(this.getTarget() instanceof Raider)) {
+        if (p_33317_.distanceTo(this) < 6.0F && this.coolDown <= 0 && this.level().getBlockState(this.blockPosition().above(2)).isAir() && !(this.getTarget() instanceof Raider)) {
             this.totalCool = Mth.nextInt(this.random, 6, 10);
             for (int i = 0; i < this.totalCool; ++i) {
-                MobUtil.throwBlastFungus(this, level);
+                MobUtil.throwBlastFungus(this, level());
             }
             if (this.getHealth() <= this.getMaxHealth() / 2){
                 this.coolDown = MathHelper.secondsToTicks(this.totalCool / 2);
@@ -264,27 +271,27 @@ public class Codger extends Cultist implements RangedAttackMob {
                 this.coolDown = MathHelper.secondsToTicks(this.totalCool);
             }
             if (!this.isSilent()) {
-                this.level.playSound((Player) null, this.getX(), this.getY(), this.getZ(), ModSounds.BLAST_FUNGUS_THROW.get(), this.getSoundSource(), 2.0F, 0.8F + this.random.nextFloat() * 0.4F);
+                this.level().playSound((Player) null, this.getX(), this.getY(), this.getZ(), ModSounds.BLAST_FUNGUS_THROW.get(), this.getSoundSource(), 2.0F, 0.8F + this.random.nextFloat() * 0.4F);
             }
         } else {
             if (this.getTarget() instanceof Raider){
                 if (!this.isSilent()) {
-                    this.level.playSound((Player) null, this.getX(), this.getY(), this.getZ(), ModSounds.BLAST_FUNGUS_THROW.get(), this.getSoundSource(), 2.0F, 0.8F + this.random.nextFloat() * 0.4F);
+                    this.level().playSound((Player) null, this.getX(), this.getY(), this.getZ(), ModSounds.BLAST_FUNGUS_THROW.get(), this.getSoundSource(), 2.0F, 0.8F + this.random.nextFloat() * 0.4F);
                 }
             }
-            if (this.level instanceof ServerLevel) {
+            if (this.level() instanceof ServerLevel) {
                 if (this.getTarget() instanceof Raider raider){
                     Vec3 vec3 = raider.getDeltaMovement();
                     double d0 = raider.getX() + vec3.x - this.getX();
                     double d1 = raider.getEyeY() - (double)1.1F - this.getY();
                     double d2 = raider.getZ() + vec3.z - this.getZ();
                     double d3 = Math.sqrt(d0 * d0 + d2 * d2);
-                    BerserkFungus berserkFungus = new BerserkFungus(this, this.level);
+                    BerserkFungus berserkFungus = new BerserkFungus(this, this.level());
                     berserkFungus.setXRot(berserkFungus.getXRot() - 20.0F);
                     berserkFungus.shoot(d0, d1 + d3 * 0.2D, d2, 0.75F, 8.0F);
-                    this.level.addFreshEntity(berserkFungus);
+                    this.level().addFreshEntity(berserkFungus);
                 } else {
-                    Wartling wartling = new Wartling(ModEntityType.WARTLING.get(), this.level);
+                    Wartling wartling = new Wartling(ModEntityType.WARTLING.get(), this.level());
                     wartling.setTarget(p_33317_);
                     if (this.isInFluidType()){
                         wartling.setPos(this.getX(), this.getY(0.5F), this.getZ());
@@ -296,7 +303,7 @@ public class Codger extends Cultist implements RangedAttackMob {
                         double d3 = Mth.sqrt((float) (d0 * d0 + d2 * d2));
                         MobUtil.shoot(wartling, d0, d1 + d3 * (double)0.2F, d2, 1.6F, 1.0F);
                     } else {
-                        wartling.moveTo(this.blockPosition(), this.getYRot(), this.getXRot());
+                        wartling.snapTo(this.blockPosition(), this.getYRot(), this.getXRot());
                     }
                     this.summonWartlings(wartling);
                 }
@@ -305,21 +312,21 @@ public class Codger extends Cultist implements RangedAttackMob {
     }
 
     private void summonWartlings(Wartling wartling){
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             wartling.setTrueOwner(this);
             wartling.setLimitedLife(MathHelper.secondsToTicks(9));
-            this.getActiveEffects().stream().filter(mobEffect -> mobEffect.getEffect().getCategory() == MobEffectCategory.HARMFUL && !mobEffect.getEffect().getCurativeItems().isEmpty()).findFirst().ifPresent(effect -> {
+            this.getActiveEffects().stream().filter(mobEffect -> mobEffect.getEffect().value().getCategory() == MobEffectCategory.HARMFUL && EffectsUtil.isCurable(mobEffect.getEffect())).findFirst().ifPresent(effect -> {
                 wartling.setStoredEffect(effect);
                 this.removeEffect(effect.getEffect());
             });
-            wartling.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(this.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+            wartling.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(this.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
             wartling.setMega();
-            this.level.addFreshEntity(wartling);
+            this.level().addFreshEntity(wartling);
         }
     }
 
     private boolean teleportTowards(Entity entity) {
-        if (!this.level.isClientSide() && this.isAlive()) {
+        if (!this.level().isClientSide() && this.isAlive()) {
             for(int i = 0; i < 128; ++i) {
                 Vec3 vector3d = new Vec3(this.getX() - entity.getX(), this.getY(0.5D) - entity.getEyeY(), this.getZ() - entity.getZ());
                 vector3d = vector3d.normalize();
@@ -330,11 +337,11 @@ public class Codger extends Cultist implements RangedAttackMob {
                 if (this.getHealth() <= 0.0F){
                     return false;
                 }
-                net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(this, d1, d2, d3);
+                net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(this, d1, d2, d3);
                 if (event.isCanceled()) {
                     return false;
                 }
-                if (this.randomTeleport(event.getTargetX(), event.getTargetY(), event.getTargetZ(), true)) {
+                if (this.randomTeleport(event.getTargetX(), event.getTargetY(), event.getTargetZ(), true, state -> false)) {
                     this.teleportHits();
                     return true;
                 }
@@ -344,10 +351,10 @@ public class Codger extends Cultist implements RangedAttackMob {
     }
 
     public void teleportHits(){
-        this.level.broadcastEntityEvent(this, (byte) 46);
-        this.level.gameEvent(GameEvent.TELEPORT, this.position(), GameEvent.Context.of(this));
+        this.level().broadcastEntityEvent(this, (byte) 46);
+        this.level().gameEvent(GameEvent.TELEPORT, this.position(), GameEvent.Context.of(this));
         if (!this.isSilent()) {
-            this.level.playSound((Player) null, this.xo, this.yo, this.zo, SoundEvents.ENDERMAN_TELEPORT, this.getSoundSource(), 1.0F, 0.75F);
+            this.level().playSound((Player) null, this.xo, this.yo, this.zo, SoundEvents.ENDERMAN_TELEPORT, this.getSoundSource(), 1.0F, 0.75F);
             this.playSound(SoundEvents.ENDERMAN_TELEPORT, 1.0F, 0.75F);
         }
     }

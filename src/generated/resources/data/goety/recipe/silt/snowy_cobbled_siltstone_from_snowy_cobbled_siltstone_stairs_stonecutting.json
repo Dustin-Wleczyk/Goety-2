@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "goety:snowy_cobbled_siltstone",
+  "result": {
+    "id": "goety:snowy_cobbled_siltstone_stairs"
+  }
+}

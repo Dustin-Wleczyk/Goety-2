@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:glacial_flower",
+  "width": 2,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.glacial_flower.title"
+  },
+  "author": {
+    "translate": "painting.goety.glacial_flower.author"
+  }
+}

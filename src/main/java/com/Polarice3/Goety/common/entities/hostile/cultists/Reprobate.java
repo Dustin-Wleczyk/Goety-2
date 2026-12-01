@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.hostile.cultists;
 
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ai.AvoidTargetGoal;
 import com.Polarice3.Goety.common.entities.ai.WitchBarterGoal;
 import com.Polarice3.Goety.common.entities.projectiles.ReprobateCarry;
@@ -37,7 +41,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 
-public class Reprobate extends Cultist {
+public class Reprobate extends Cultist  implements MagicDamageModifier {
     private static final EntityDataAccessor<Integer> ANIM_STATE = SynchedEntityData.defineId(Reprobate.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> BARREL = SynchedEntityData.defineId(Reprobate.class, EntityDataSerializers.BOOLEAN);
     public static String IDLE = "idle";
@@ -92,28 +96,31 @@ public class Reprobate extends Cultist {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ARMOR), AttributesConfig.ReprobateArmor.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ANIM_STATE, 0);
-        this.entityData.define(BARREL, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ANIM_STATE, 0);
+        builder.define(BARREL, false);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("CarryBarrel")){
-            this.setBarrel(compound.getBoolean("CarryBarrel"));
+            this.setBarrel(compound.getBooleanOr("CarryBarrel", false));
         }
         if (compound.contains("InciteCool")){
-            this.inciteCool = compound.getInt("InciteCool");
+            this.inciteCool = compound.getIntOr("InciteCool", 0);
         }
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putBoolean("CarryBarrel", this.isBarrel());
         compound.putInt("InciteCool", this.inciteCool);
+        saveOutput.store(compound);
     }
 
     public void setAnimationState(String input) {
@@ -163,7 +170,7 @@ public class Reprobate extends Cultist {
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                     case 3:
@@ -185,7 +192,7 @@ public class Reprobate extends Cultist {
     @Override
     public void setItemSlot(EquipmentSlot p_21416_, ItemStack p_21417_) {
         if (p_21416_ == EquipmentSlot.OFFHAND) {
-            this.spawnAtLocation(p_21417_);
+            MobUtil.dropItem(this, p_21417_);
         } else {
             super.setItemSlot(p_21416_, p_21417_);
         }
@@ -235,8 +242,8 @@ public class Reprobate extends Cultist {
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_37856_, DifficultyInstance p_37857_, MobSpawnType p_37858_, @Nullable SpawnGroupData p_37859_, @Nullable CompoundTag p_37860_) {
-        SpawnGroupData data = super.finalizeSpawn(p_37856_, p_37857_, p_37858_, p_37859_, p_37860_);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_37856_, DifficultyInstance p_37857_, EntitySpawnReason p_37858_, @Nullable SpawnGroupData p_37859_) {
+        SpawnGroupData data = super.finalizeSpawn(p_37856_, p_37857_, p_37858_, p_37859_);
         this.setBarrel(p_37856_.getRandom().nextBoolean());
         return data;
     }
@@ -244,7 +251,7 @@ public class Reprobate extends Cultist {
     @Override
     public void tick() {
         super.tick();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             this.idleAnimationState.animateWhen((this.isCurrentAnimation(IDLE) || this.isCurrentAnimation(INSPECT)) && !this.walkAnimation.isMoving(), this.tickCount);
         } else {
             if (this.fleeTime > 0) {
@@ -253,21 +260,20 @@ public class Reprobate extends Cultist {
             double d0 = this.getMoveControl().getSpeedModifier();
             if (d0 >= 1.2D) {
                 this.setSprinting(true);
-                this.level.broadcastEntityEvent(this, (byte) 4);
+                this.level().broadcastEntityEvent(this, (byte) 4);
             } else {
                 this.setSprinting(false);
-                this.level.broadcastEntityEvent(this, (byte) 5);
+                this.level().broadcastEntityEvent(this, (byte) 5);
             }
         }
     }
 
-    protected float getDamageAfterMagicAbsorb(DamageSource damageSource, float damage) {
-        damage = super.getDamageAfterMagicAbsorb(damageSource, damage);
-        if (damageSource.getEntity() == this) {
+    public float adjustMagicDamage(DamageSource source, float damage, boolean applyEffects) {
+        if (source.getEntity() == this) {
             damage = 0.0F;
         }
 
-        if (damageSource.is(DamageTypeTags.WITCH_RESISTANT_TO)) {
+        if (source.is(DamageTypeTags.WITCH_RESISTANT_TO)) {
             damage *= 0.15F;
         }
 
@@ -276,9 +282,9 @@ public class Reprobate extends Cultist {
 
     public void throwCase(@Nullable LivingEntity target) {
         if (!this.isSilent()) {
-            this.level.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.WITCH_THROW, this.getSoundSource(), 1.0F, 0.8F + this.random.nextFloat() * 0.4F);
+            this.level().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.WITCH_THROW, this.getSoundSource(), 1.0F, 0.8F + this.random.nextFloat() * 0.4F);
         }
-        ReprobateCarry reprobateCarry = new ReprobateCarry(this, this.level);
+        ReprobateCarry reprobateCarry = new ReprobateCarry(this, this.level());
         reprobateCarry.setBarrel(this.isBarrel());
         reprobateCarry.setYRot(this.getYRot());
         if (target != null) {
@@ -292,7 +298,7 @@ public class Reprobate extends Cultist {
         } else {
             reprobateCarry.shootFromRotation(this, this.getXRot(), this.getYRot(), -20.0F, 0.75F, 8.0F);
         }
-        this.level.addFreshEntity(reprobateCarry);
+        this.level().addFreshEntity(reprobateCarry);
     }
 
     @Override
@@ -417,7 +423,7 @@ public class Reprobate extends Cultist {
         }
 
         public List<Raider> getList() {
-            List<Raider> list = this.reprobate.level.getEntitiesOfClass(Raider.class, this.reprobate.getBoundingBox().inflate(8.0D));
+            List<Raider> list = this.reprobate.level().getEntitiesOfClass(Raider.class, this.reprobate.getBoundingBox().inflate(8.0D));
             list.removeIf(raider -> raider.getType() == this.reprobate.getType());
             list.removeIf(raider -> !raider.hasActiveRaid());
             list.removeIf(raider -> !raider.hasLineOfSight(this.reprobate) && MobUtil.areAllies(raider, this.reprobate.getTarget()));
@@ -452,7 +458,7 @@ public class Reprobate extends Cultist {
                         int i = this.reprobate.getRandom().nextInt(3);
                         MobEffectInstance instance = getInstance(i);
                         raider.addEffect(instance);
-                        raider.playSound(SoundEvents.GENERIC_DRINK, 1.0F, 1.0F);
+                        raider.playSound(SoundEvents.GENERIC_DRINK.value(), 1.0F, 1.0F);
                     }
                 }
             }
@@ -460,7 +466,7 @@ public class Reprobate extends Cultist {
 
         @NotNull
         private static MobEffectInstance getInstance(int i) {
-            MobEffectInstance instance = new MobEffectInstance(MobEffects.MOVEMENT_SPEED, MathHelper.secondsToTicks(10));
+            MobEffectInstance instance = new MobEffectInstance(MobEffects.SPEED, MathHelper.secondsToTicks(10));
             if (i == 0) {
                 instance = new MobEffectInstance(MobEffects.ABSORPTION, MathHelper.secondsToTicks(10));
             } else if (i == 1) {

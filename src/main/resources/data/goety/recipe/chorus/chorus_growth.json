@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "LB",
+    "BL"
+  ],
+  "key": {
+    "L": "goety:chorus_leaves",
+    "B": "minecraft:bone_meal"
+  },
+  "result": {
+    "id": "goety:chorus_growth",
+    "count": 4
+  }
+}

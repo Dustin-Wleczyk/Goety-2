@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:dark_wand",
+  "craftType": "frost",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:snow_block",
+    "#c:stones",
+    "goety:chill_fabric",
+    "minecraft:blue_ice",
+    "goety:cursed_ingot",
+    "minecraft:blue_ice",
+    "#c:storage_blocks/lapis",
+    "goety:chill_fabric"
+  ],
+  "result": {
+    "id": "goety:frost_staff"
+  }
+}

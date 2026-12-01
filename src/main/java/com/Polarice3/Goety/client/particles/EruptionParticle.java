@@ -1,9 +1,8 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.Polarice3.Goety.client.render.ModRenderType;
 import com.Polarice3.Goety.utils.ColorUtil;
-import com.Polarice3.Goety.utils.ParticleUtil;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
@@ -13,7 +12,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
-public class EruptionParticle extends Particle {
+public class EruptionParticle extends GoetyGeometryParticle {
     private static final float DT = 0.05F;
     public static final float[] ERUPTION_SHADER = {1200.0F, 1125.09F, 935.5F, 683.96F, 423.19F, 205.92F, 84.88F, 65.17F, 50.06F, 36.83F, 21.71F, 6.59F, 3.0F, 3.0F, 3.0F, 3.0F, 3.0F};
     private static final float[] LAVA_SCALE_Y = {0.0F, 3.85F, 5.84F, 5.52F, 5.15F, 4.78F, 4.4F, 4.03F, 3.72F, 3.34F, 2.97F, 2.6F, 2.23F, 1.86F, 1.54F, 1.17F, 0.8F};
@@ -48,8 +47,8 @@ public class EruptionParticle extends Particle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ModRenderType.PARTICLE_SOUL;
+    public ParticleRenderType getGroup() {
+        return GoetyGeometryParticleGroup.SOUL;
     }
 
     @Override
@@ -74,13 +73,13 @@ public class EruptionParticle extends Particle {
 
     private void updateColor(float p) {
         float v = ColorUtil.sample(ERUPTION_SHADER, p);
-        ParticleUtil.setHdrColor(this, (this.red * v) * this.redAmp, (this.green * v) * this.greenAmp, (this.blue * v) * this.blueAmp);
+        this.setHdrColor((this.red * v) * this.redAmp, (this.green * v) * this.greenAmp, (this.blue * v) * this.blueAmp);
         this.alpha = 1.0F;
     }
 
     @Override
     public void render(VertexConsumer buffer, Camera camera, float partialTicks) {
-        Vec3 cam = camera.getPosition();
+        Vec3 cam = camera.position();
         Vector3f pos = new Vector3f(
                 (float) (Mth.lerp(partialTicks, this.xo, this.x) - cam.x),
                 (float) (Mth.lerp(partialTicks, this.yo, this.y) - cam.y),
@@ -91,7 +90,7 @@ public class EruptionParticle extends Particle {
         Vector3f up = speed < 1.0E-5F ? new Vector3f(0.0F, 1.0F, 0.0F) : vel.div(speed);
         Vector3f side = up.cross(new Vector3f(pos).negate(), new Vector3f());
         if (side.lengthSquared() < 1.0E-10F) {
-            side.set(camera.getLeftVector());
+            side.set(camera.leftVector());
         }
         side.normalize();
         float uuPerSecond = speed * 2000.0F;
@@ -117,7 +116,7 @@ public class EruptionParticle extends Particle {
         }
 
         @Override
-        public Particle createParticle(EruptionParticleOption option, ClientLevel level, double x, double y, double z, double xd, double yd, double zd) {
+        public Particle createParticle(EruptionParticleOption option, ClientLevel level, double x, double y, double z, double xd, double yd, double zd, RandomSource providerRandom) {
             return new EruptionParticle(level, x, y, z, xd, yd, zd, option);
         }
     }

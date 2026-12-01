@@ -1,21 +1,21 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.projectiles.EarthFist;
+import com.Polarice3.Goety.client.render.EarthFistRenderer;
 import net.minecraft.client.animation.AnimationChannel;
 import net.minecraft.client.animation.AnimationDefinition;
 import net.minecraft.client.animation.Keyframe;
 import net.minecraft.client.animation.KeyframeAnimations;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class EarthFistModel<T extends EarthFist> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class EarthFistModel extends EntityModel<EarthFistRenderer.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart fist;
 
 	public EarthFistModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.fist = root.getChild("fist");
 	}
 
@@ -31,15 +31,10 @@ public class EarthFistModel<T extends EarthFist> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		this.animate(entity.attackAnimationState, ATTACK, ageInTicks);
-		this.animate(entity.retreatAnimationState, REMOVE, ageInTicks);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public void setupAnim(EarthFistRenderer.State state) {
+		super.setupAnim(state);
+		this.keyframes.get(ATTACK).apply(state.attack, state.ageInTicks);
+		this.keyframes.get(REMOVE).apply(state.retreat, state.ageInTicks);
 	}
 
 	public static final AnimationDefinition ATTACK = AnimationDefinition.Builder.withLength(0.4F)

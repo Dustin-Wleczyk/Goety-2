@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
@@ -12,8 +16,6 @@ import com.Polarice3.Goety.utils.WandUtil;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -28,7 +30,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
 public class MagicBolt extends SpellHurtingProjectile {
     public static final EntityDataAccessor<Integer> DATA_EXTRA_DURATION = SynchedEntityData.defineId(MagicBolt.class, EntityDataSerializers.INT);
@@ -45,21 +46,24 @@ public class MagicBolt extends SpellHurtingProjectile {
         super(ModEntityType.MAGIC_BOLT.get(), p_i1795_2_, p_i1795_4_, p_i1795_6_, p_i1795_8_, p_i1795_10_, p_i1795_12_, p_i1795_1_);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_EXTRA_DURATION, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_EXTRA_DURATION, 0);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("ExtraDuration")) {
-            this.setExtraDuration(compound.getInt("ExtraDuration"));
+            this.setExtraDuration(compound.getIntOr("ExtraDuration", 0));
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putInt("ExtraDuration", this.getExtraDuration());
+        saveOutput.store(compound);
     }
 
     public int getExtraDuration() {
@@ -77,12 +81,12 @@ public class MagicBolt extends SpellHurtingProjectile {
             this.discard();
         }
 
-        if (this.level.isClientSide && this.level.isLoaded(this.blockPosition())) {
+        if (this.level().isClientSide() && this.level().isLoaded(this.blockPosition())) {
             Vec3 vector3d = this.getDeltaMovement();
             double d0 = this.getX() + vector3d.x;
             double d1 = this.getY() + vector3d.y;
             double d2 = this.getZ() + vector3d.z;
-            this.level.addParticle(ParticleTypes.WITCH, d0 + level.random.nextDouble()/2, d1 + 0.5D, d2 + level.random.nextDouble()/2, 0.0D, 0.0D, 0.0D);
+            this.level().addParticle(ParticleTypes.WITCH, d0 + this.random.nextDouble()/2, d1 + 0.5D, d2 + this.random.nextDouble()/2, 0.0D, 0.0D, 0.0D);
         }
     }
 
@@ -98,12 +102,12 @@ public class MagicBolt extends SpellHurtingProjectile {
                 damage = (float) mob.getAttributeValue(Attributes.ATTACK_DAMAGE);
             }
             damage += this.getExtraDamage();
-            flag = target.hurt(ModDamageSource.magicBolt(this, livingentity), damage);
+            flag = target.hurtOrSimulate(ModDamageSource.magicBolt(this, livingentity), damage);
             if (flag) {
-                this.doEnchantDamageEffects(livingentity, target);
+                MobUtil.applyPostAttackEnchantments(this.level(), target, ModDamageSource.magicBolt(this, livingentity));
             }
         } else {
-            flag = target.hurt(ModDamageSource.magicBolt(this, this), 4.0F);
+            flag = target.hurtOrSimulate(ModDamageSource.magicBolt(this, this), 4.0F);
         }
 
         int duration = 100;
@@ -112,7 +116,7 @@ public class MagicBolt extends SpellHurtingProjectile {
                 if (livingentity != null) {
                     duration *= this.getExtraDuration() + 1;
                 }
-                livingTarget.addEffect(new MobEffectInstance(GoetyEffects.CURSED.get(), duration));
+                livingTarget.addEffect(new MobEffectInstance(GoetyEffects.CURSED, duration));
             }
         }
     }
@@ -120,7 +124,7 @@ public class MagicBolt extends SpellHurtingProjectile {
     @Override
     protected void onHit(HitResult p_37260_) {
         super.onHit(p_37260_);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             boolean flag = true;
             if (p_37260_ instanceof EntityHitResult hitResult) {
                 if (!this.canHitEntity(hitResult.getEntity())) {
@@ -155,7 +159,7 @@ public class MagicBolt extends SpellHurtingProjectile {
 
     protected void magicGround(HitResult pResult){
         int duration = 100;
-        MagicGround magicGround = new MagicGround(this.level, this.getX(), this.getY(), this.getZ());
+        MagicGround magicGround = new MagicGround(this.level(), this.getX(), this.getY(), this.getZ());
         if (pResult instanceof EntityHitResult entityHitResult){
             Entity entity = entityHitResult.getEntity();
             magicGround.setPos(entity.position());
@@ -166,7 +170,7 @@ public class MagicBolt extends SpellHurtingProjectile {
         }
         magicGround.setDuration(duration);
         MobUtil.moveDownToGround(magicGround);
-        this.level.addFreshEntity(magicGround);
+        this.level().addFreshEntity(magicGround);
     }
 
     public boolean isOnFire() {
@@ -177,7 +181,7 @@ public class MagicBolt extends SpellHurtingProjectile {
         return false;
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         return false;
     }
 
@@ -187,10 +191,5 @@ public class MagicBolt extends SpellHurtingProjectile {
 
     protected ParticleOptions getTrailParticle() {
         return ModParticleTypes.MAGIC_BOLT.get();
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

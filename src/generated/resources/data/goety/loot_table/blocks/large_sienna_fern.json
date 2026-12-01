@@ -1,0 +1,146 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "goety:sienna_fern",
+              "condition": {
+                "predicate": {
+                  "items": [
+                    "minecraft:shears"
+                  ]
+                },
+                "type": "minecraft:match_tool"
+              },
+              "modifier": {
+                "add": false,
+                "count": 2,
+                "type": "minecraft:set_count"
+              }
+            },
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:wheat_seeds",
+              "condition": {
+                "type": "minecraft:all_of",
+                "terms": [
+                  {
+                    "type": "minecraft:survives_explosion"
+                  },
+                  {
+                    "chance": 0.125,
+                    "type": "minecraft:random_chance"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:match_block",
+            "blocks": "goety:large_sienna_fern",
+            "state": {
+              "half": "lower"
+            }
+          },
+          {
+            "offsetY": 1,
+            "predicate": {
+              "block": {
+                "blocks": [
+                  "goety:large_sienna_fern"
+                ],
+                "state": {
+                  "half": "upper"
+                }
+              }
+            },
+            "type": "minecraft:location_check"
+          }
+        ]
+      }
+    },
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "goety:sienna_fern",
+              "condition": {
+                "predicate": {
+                  "items": [
+                    "minecraft:shears"
+                  ]
+                },
+                "type": "minecraft:match_tool"
+              },
+              "modifier": {
+                "add": false,
+                "count": 2,
+                "type": "minecraft:set_count"
+              }
+            },
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:wheat_seeds",
+              "condition": {
+                "type": "minecraft:all_of",
+                "terms": [
+                  {
+                    "type": "minecraft:survives_explosion"
+                  },
+                  {
+                    "chance": 0.125,
+                    "type": "minecraft:random_chance"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:match_block",
+            "blocks": "goety:large_sienna_fern",
+            "state": {
+              "half": "upper"
+            }
+          },
+          {
+            "offsetY": -1,
+            "predicate": {
+              "block": {
+                "blocks": [
+                  "goety:large_sienna_fern"
+                ],
+                "state": {
+                  "half": "lower"
+                }
+              }
+            },
+            "type": "minecraft:location_check"
+          }
+        ]
+      }
+    }
+  ],
+  "random_sequence": "goety:blocks/large_sienna_fern"
+}

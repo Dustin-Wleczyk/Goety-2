@@ -1,11 +1,16 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import com.Polarice3.Goety.utils.LinkedServantData;
 import com.Polarice3.Goety.common.blocks.entities.ResonanceCrystalBlockEntity;
 import com.Polarice3.Goety.common.entities.ally.golem.SquallGolem;
 import com.Polarice3.Goety.common.items.ModItems;
 import com.Polarice3.Goety.common.items.WaystoneItem;
 import com.Polarice3.Goety.common.items.block.ResonanceBlockItem;
 import com.Polarice3.Goety.init.ModSounds;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -31,7 +36,6 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
@@ -49,7 +53,7 @@ public class ResonanceCrystalBlock extends BaseEntityBlock {
         return RenderShape.MODEL;
     }
 
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
         if (pHand == InteractionHand.MAIN_HAND){
             BlockEntity tileEntity = pLevel.getBlockEntity(pPos);
             if (tileEntity instanceof ResonanceCrystalBlockEntity crystalBlock) {
@@ -57,13 +61,13 @@ public class ResonanceCrystalBlock extends BaseEntityBlock {
                     if (WaystoneItem.hasBlock(pPlayer.getMainHandItem()) && WaystoneItem.isSameDimension(crystalBlock, pPlayer.getMainHandItem())){
                         GlobalPos globalPos = WaystoneItem.getPosition(pPlayer.getMainHandItem());
                         if (globalPos != null){
-                            if (globalPos.pos() != pPos && globalPos.pos().distToCenterSqr(pPos.getCenter()) <= Mth.square(64)){
+                            if (globalPos.pos() != pPos && globalPos.pos().distToCenterSqr(Vec3.atCenterOf(pPos)) <= Mth.square(64)){
                                 crystalBlock.addBlockPos(globalPos.pos());
                                 pPlayer.playSound(SoundEvents.ARROW_HIT_PLAYER, 1.0F, 0.45F);
-                                pPlayer.level.playLocalSound(pPos.getX(), pPos.getY(), pPos.getZ(), SoundEvents.ARROW_HIT_PLAYER, SoundSource.PLAYERS, 1.0F, 0.45F, false);
+                                pPlayer.level().playLocalSound(pPos.getX(), pPos.getY(), pPos.getZ(), SoundEvents.ARROW_HIT_PLAYER, SoundSource.PLAYERS, 1.0F, 0.45F, false);
                             }
                         }
-                        return InteractionResult.sidedSuccess(pLevel.isClientSide);
+                        return (pLevel.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
                     }
                 } else if (pPlayer.getMainHandItem().isEmpty()){
                     if (!crystalBlock.getBlockPosList().isEmpty()){
@@ -75,30 +79,23 @@ public class ResonanceCrystalBlock extends BaseEntityBlock {
                             pLevel.playSound(null, pPos, ModSounds.CAST_SPELL.get(), SoundSource.BLOCKS, 0.25F, 2.0F);
                         }
                     }
-                    return InteractionResult.sidedSuccess(pLevel.isClientSide);
+                    return (pLevel.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
                 }
             }
         }
-        return super.use(pState, pLevel, pPos, pPlayer, pHand, pHit);
+        return super.useItemOn(heldStack, pState, pLevel, pPos, pPlayer, pHand, pHit);
     }
 
     public void setPlacedBy(Level pLevel, BlockPos pPos, BlockState pState, @javax.annotation.Nullable LivingEntity pPlacer, ItemStack pStack) {
         super.setPlacedBy(pLevel, pPos, pState, pPlacer, pStack);
         BlockEntity tileentity = pLevel.getBlockEntity(pPos);
-        if (pPlacer instanceof Player){
-            if (pStack.getItem() instanceof ResonanceBlockItem) {
-                if (tileentity instanceof ResonanceCrystalBlockEntity blockEntity) {
-                    if (!ResonanceBlockItem.getGolems(pStack, pLevel).isEmpty()){
-                        for (SquallGolem squallGolem : ResonanceBlockItem.getGolems(pStack, pLevel)){
-                            blockEntity.addSquallGolem(squallGolem);
-                        }
-                    }
-                }
-            }
+        if (!pLevel.isClientSide() && pPlacer instanceof Player && pStack.getItem() instanceof ResonanceBlockItem
+                && tileentity instanceof ResonanceCrystalBlockEntity blockEntity) {
+            LinkedServantData.read(pStack, ResonanceBlockItem.GOLEM_LIST).forEach(blockEntity::addGolemId);
         }
     }
 
-    public void playerDestroy(Level pLevel, Player pPlayer, BlockPos pPos, BlockState pState, @javax.annotation.Nullable BlockEntity pTe, ItemStack pStack) {
+    public void playerDestroy(ServerLevel pLevel, ServerPlayer pPlayer, BlockPos pPos, BlockState pState, @javax.annotation.Nullable BlockEntity pTe, ItemStack pStack) {
         ItemStack itemStack = new ItemStack(this);
         if (pState.getValue(UNSTABLE)) {
             for (int i = 0; i < 4; ++i) {
@@ -112,7 +109,7 @@ public class ResonanceCrystalBlock extends BaseEntityBlock {
         super.playerDestroy(pLevel, pPlayer, pPos, pState, pTe, pStack);
     }
 
-    public ItemStack getCloneItemStack(BlockState state, HitResult target, BlockGetter world, BlockPos pos, Player player) {
+    public ItemStack getCloneItemStack(LevelReader world, BlockPos pos, BlockState state, boolean includeData, Player player) {
         ItemStack itemStack = new ItemStack(this);
         BlockEntity tileEntity = world.getBlockEntity(pos);
         if (tileEntity instanceof ResonanceCrystalBlockEntity blockEntity) {

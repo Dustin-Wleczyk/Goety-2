@@ -1,22 +1,19 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 
-public class SummonCircleModel<T extends Entity> extends HierarchicalModel<T> {
-    private final ModelPart summon;
+public class SummonCircleModel extends Model<Float> {
     private final ModelPart base;
     private final ModelPart sides;
 
     public SummonCircleModel(ModelPart root) {
-        this.summon = root.getChild("summon");
-        this.base = this.summon.getChild("base");
-        this.sides = this.summon.getChild("sides");
+        super(root.getChild("summon"), RenderTypes::entityTranslucent);
+        this.base = this.root.getChild("base");
+        this.sides = this.root.getChild("sides");
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -38,18 +35,9 @@ public class SummonCircleModel<T extends Entity> extends HierarchicalModel<T> {
     }
 
     @Override
-    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        base.yRot += ageInTicks * 0.5F;
-        sides.yRot -= ageInTicks * 0.5F;
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-        summon.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-    }
-
-    @Override
-    public ModelPart root() {
-        return summon;
+    public void setupAnim(Float rotation) {
+        super.setupAnim(rotation);
+        this.base.yRot += rotation;
+        this.sides.yRot -= rotation;
     }
 }

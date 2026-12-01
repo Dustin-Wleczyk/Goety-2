@@ -3,9 +3,8 @@ package com.Polarice3.Goety.compat.jade;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.api.entities.ally.IServant;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import snownee.jade.api.EntityAccessor;
@@ -19,10 +18,7 @@ public enum ServantModeProvider implements IEntityComponentProvider, IServerData
 
     @Override
     public void appendTooltip(ITooltip tooltip, EntityAccessor accessor, IPluginConfig config) {
-        if (!accessor.getServerData().contains("Movement", Tag.TAG_STRING)) {
-            return;
-        }
-        String mode = accessor.getServerData().getString("Movement");
+        String mode = accessor.getServerData().getStringOr("Movement", "");
         if (!mode.isEmpty()) {
             tooltip.add(Component.translatable("jade.goety.movement").append(Component.translatable("jade.goety.movement." + mode)));
         }
@@ -55,7 +51,7 @@ public enum ServantModeProvider implements IEntityComponentProvider, IServerData
     }
 
     @Override
-    public ResourceLocation getUid() {
+    public Identifier getUid() {
         return Goety.location("servant_mode");
     }
 }

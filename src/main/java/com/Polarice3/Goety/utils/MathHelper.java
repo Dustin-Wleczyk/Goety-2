@@ -57,7 +57,7 @@ public class MathHelper extends Mth {
     }
 
     public static long getNextDaysTime(Level world, long timeOfDay) {
-        long dayTime = world.getDayTime();
+        long dayTime = world.getOverworldClockTime();
         long newTime = (dayTime + 24000);
         newTime -= newTime % 24000;
         return newTime + timeOfDay;

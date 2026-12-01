@@ -13,37 +13,40 @@ import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.utils.CuriosFinder;
 import com.Polarice3.Goety.utils.SEHelper;
-import com.google.common.collect.Maps;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.PatrollingMonster;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.event.ForgeEventFactory;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.event.EventHooks;
 
-import java.util.Map;
 
 public class IllagerSpawner {
     private int nextTick;
@@ -52,7 +55,7 @@ public class IllagerSpawner {
         if (!MobsConfig.IllagerAssault.get()) {
             return 0;
         } else {
-            RandomSource random = pLevel.random;
+            RandomSource random = pLevel.getRandom();
             --this.nextTick;
             if (this.nextTick > 0) {
                 return 0;
@@ -79,11 +82,11 @@ public class IllagerSpawner {
                             BlockPos.MutableBlockPos blockpos$mutable = pPlayer.blockPosition().mutable().move(k, 0, l);
                             if (!pLevel.isLoaded(blockpos$mutable)) {
                                 return 0;
-                            } else if (!pLevel.dimensionType().hasRaids()){
+                            } else if (!pLevel.environmentAttributes().getValue(EnvironmentAttributes.CAN_START_RAID, blockpos$mutable)){
                                 return 0;
                             } else {
                                 Holder<Biome> holder = pLevel.getBiome(blockpos$mutable);
-                                if (holder.is(BiomeTags.WITHOUT_PATROL_SPAWNS) || holder.is(ModTags.Biomes.ILLAGER_ASSAULT_BLACKLIST)) {
+                                if (!pLevel.environmentAttributes().getValue(EnvironmentAttributes.CAN_PILLAGER_PATROL_SPAWN, blockpos$mutable) || holder.is(ModTags.Biomes.ILLAGER_ASSAULT_BLACKLIST)) {
                                     return 0;
                                 } else if (pPlayer.blockPosition().getY() < pLevel.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, blockpos$mutable).getY() - 32 && !pLevel.canSeeSky(pPlayer.blockPosition())){
                                     return 0;
@@ -91,20 +94,20 @@ public class IllagerSpawner {
                                     return 0;
                                 } else if (!pLevel.getEntitiesOfClass(LivingEntity.class,
                                         pPlayer.getBoundingBox().inflate(64.0D),
-                                        entity -> entity.getType().is(Tags.EntityTypes.BOSSES)
-                                                || entity.getType().is(ModTags.EntityTypes.MINI_BOSSES)).isEmpty()) {
+                                        entity -> entity.getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES)
+                                                || entity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.MINI_BOSSES)).isEmpty()) {
                                     return 0;
                                 } else if (!IllagerAssaultListener.ILLAGER_LIST.isEmpty()) {
                                     int i1 = 0;
                                     for (IllagerDataType data : IllagerAssaultListener.ILLAGER_LIST.values()){
                                         if (data != null){
-                                            EntityType<?> entityType = ForgeRegistries.ENTITY_TYPES.getValue(data.raider);
-                                            if (entityType != null && entityType != EntityType.PIG) {
-                                                if (soulEnergy >= MobsConfig.IllagerAssaultSEThreshold.get() * data.thresholdTimes && pLevel.random.nextFloat() <= data.chance) {
+                                            EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.getValue(data.raider);
+                                            if (entityType != null && entityType != EntityTypes.PIG) {
+                                                if (soulEnergy >= MobsConfig.IllagerAssaultSEThreshold.get() * data.thresholdTimes && pLevel.getRandom().nextFloat() <= data.chance) {
                                                     ++i1;
                                                     int cost = (int) (soulEnergy / data.thresholdTimes);
                                                     int total = Mth.clamp(cost / MobsConfig.IllagerAssaultSEThreshold.get(), 1, data.maxExtraAmount) + 1;
-                                                    int randomTotal = pLevel.random.nextInt(total) + data.initExtraAmount;
+                                                    int randomTotal = pLevel.getRandom().nextInt(total) + data.initExtraAmount;
                                                     for (int k1 = 0; k1 < randomTotal; ++k1) {
                                                         blockpos$mutable.setY(pLevel.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, blockpos$mutable).getY());
                                                         if (k1 == 0) {
@@ -131,7 +134,7 @@ public class IllagerSpawner {
                                         }
                                     }
                                     if (CuriosFinder.hasCurio(pPlayer, ModItems.ALARMING_CHARM.get())){
-                                        ModNetwork.sendToClient(pPlayer, new SPlayPlayerSoundPacket(SoundEvents.RAID_HORN.get(), 64.0F, 1.0F));
+                                        ModNetwork.sendToClient(pPlayer, new SPlayPlayerSoundPacket(SoundEvents.RAID_HORN.value(), 64.0F, 1.0F));
                                     }
                                     return i1;
                                 } else {
@@ -152,16 +155,16 @@ public class IllagerSpawner {
         if (entityType == null){
             return false;
         } else {
-            Entity entity = entityType.create(worldIn);
+            Entity entity = entityType.create(worldIn, EntitySpawnReason.PATROL);
             if (!(entity instanceof PathfinderMob illager)){
                 return false;
             } else if (!NaturalSpawner.isValidEmptySpawnBlock(worldIn, pos, blockstate, blockstate.getFluidState(), entityType)) {
                 return false;
-            } else if (!PatrollingMonster.checkPatrollingMonsterSpawnRules(EntityType.RAVAGER, worldIn, MobSpawnType.PATROL, pos, random)) {
+            } else if (!PatrollingMonster.checkPatrollingMonsterSpawnRules(EntityTypes.RAVAGER, worldIn, EntitySpawnReason.PATROL, pos, random)) {
                 return false;
             } else {
                 illager.setPos(pos.getX(), pos.getY(), pos.getZ());
-                ForgeEventFactory.onFinalizeSpawn(illager, worldIn, worldIn.getCurrentDifficultyAt(pos), MobSpawnType.PATROL, null, null);
+                EventHooks.finalizeMobSpawn(illager, worldIn, worldIn.getCurrentDifficultyAt(pos), EntitySpawnReason.PATROL, null);
                 illager.goalSelector.addGoal(0, new HuntDownPlayerGoal<>(illager));
                 if (illager instanceof HuntingIllagerEntity huntingIllager){
                     float rawPercent = (float) SEHelper.getSoulAmountInt(player) / MainConfig.MaxArcaSouls.get();
@@ -176,13 +179,13 @@ public class IllagerSpawner {
                 }
                 this.upgradeIllagers(illager, soulAmount);
                 if (dataType.riding != null){
-                    if (worldIn.random.nextFloat() <= dataType.rideChance){
-                        EntityType<?> entityType1 = ForgeRegistries.ENTITY_TYPES.getValue(dataType.riding);
+                    if (worldIn.getRandom().nextFloat() <= dataType.rideChance){
+                        EntityType<?> entityType1 = BuiltInRegistries.ENTITY_TYPE.getValue(dataType.riding);
                         if (entityType1 != null){
-                            Entity entity1 = entityType1.create(worldIn);
+                            Entity entity1 = entityType1.create(worldIn, EntitySpawnReason.PATROL);
                             if (entity1 instanceof PathfinderMob mount) {
                                 mount.setPos(pos.getX(), pos.getY(), pos.getZ());
-                                ForgeEventFactory.onFinalizeSpawn(mount, worldIn, worldIn.getCurrentDifficultyAt(pos), MobSpawnType.PATROL, null, null);
+                                EventHooks.finalizeMobSpawn(mount, worldIn, worldIn.getCurrentDifficultyAt(pos), EntitySpawnReason.PATROL, null);
                                 illager.startRiding(mount);
                                 if (CuriosFinder.hasCurio(player, ModItems.ALARMING_CHARM.get())){
                                     mount.addEffect(new MobEffectInstance(MobEffects.GLOWING, 60));
@@ -201,52 +204,37 @@ public class IllagerSpawner {
         }
     }
 
-    public void upgradeIllagers(LivingEntity raider, int soulAmount){
-        Level world = raider.level;
-        if (soulAmount >= MobsConfig.IllagerAssaultSEThreshold.get() * 5) {
-            ItemStack itemstack = raider.getMainHandItem().copy();
-            if (itemstack.getItem() instanceof CrossbowItem){
-                Map<Enchantment, Integer> map = Maps.newHashMap();
-                if (world.getDifficulty() == Difficulty.HARD) {
-                    map.put(Enchantments.QUICK_CHARGE, 2);
-                } else {
-                    map.put(Enchantments.QUICK_CHARGE, 1);
-                }
-
-                map.put(Enchantments.MULTISHOT, 1);
-                EnchantmentHelper.setEnchantments(map, itemstack);
-                raider.setItemSlot(EquipmentSlot.MAINHAND, itemstack);
-            }
-            if (itemstack.getItem() instanceof AxeItem){
-                Map<Enchantment, Integer> map = Maps.newHashMap();
-                int i = 1;
-                if (world.getDifficulty() == Difficulty.HARD) {
-                    i = 2;
-                }
-                map.put(Enchantments.SHARPNESS, i);
-                EnchantmentHelper.setEnchantments(map, itemstack);
-                raider.setItemSlot(EquipmentSlot.MAINHAND, itemstack);
-            }
-            if (itemstack.getItem() instanceof SwordItem){
-                if (world.random.nextFloat() <= 0.25F && (!itemstack.is(Items.DIAMOND_SWORD)
-                        || itemstack.getItem() instanceof SwordItem swordItem && swordItem.getDamage() < 7.0F)){
-                    itemstack = new ItemStack(Items.DIAMOND_SWORD);
-                }
-                Map<Enchantment, Integer> map = Maps.newHashMap();
-                int i = 2;
-                if (world.getDifficulty() == Difficulty.HARD) {
-                    i = 4;
-                }
-                map.put(Enchantments.SHARPNESS, i);
-                map.put(Enchantments.FIRE_ASPECT, 2);
-                EnchantmentHelper.setEnchantments(map, itemstack);
-                raider.setItemSlot(EquipmentSlot.MAINHAND, itemstack);
-            }
+    public void upgradeIllagers(LivingEntity raider, int soulAmount) {
+        if (soulAmount < MobsConfig.IllagerAssaultSEThreshold.get() * 5) {
+            return;
         }
+        Level level = raider.level();
+        ItemStack weapon = raider.getMainHandItem().copy();
+        boolean hard = level.getDifficulty() == Difficulty.HARD;
+        var registry = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        var enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        if (weapon.getItem() instanceof CrossbowItem) {
+            enchantments.set(registry.getOrThrow(Enchantments.QUICK_CHARGE), hard ? 2 : 1);
+            enchantments.set(registry.getOrThrow(Enchantments.MULTISHOT), 1);
+        } else if (weapon.is(ItemTags.AXES)) {
+            enchantments.set(registry.getOrThrow(Enchantments.SHARPNESS), hard ? 2 : 1);
+        } else if (weapon.is(ItemTags.SWORDS)) {
+            double damage = weapon.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY)
+                    .compute(Attributes.ATTACK_DAMAGE, 0.0D, EquipmentSlot.MAINHAND);
+            if (level.getRandom().nextFloat() <= 0.25F && (!weapon.is(Items.DIAMOND_SWORD) || damage < 7.0D)) {
+                weapon = new ItemStack(Items.DIAMOND_SWORD);
+            }
+            enchantments.set(registry.getOrThrow(Enchantments.SHARPNESS), hard ? 4 : 2);
+            enchantments.set(registry.getOrThrow(Enchantments.FIRE_ASPECT), 2);
+        } else {
+            return;
+        }
+        EnchantmentHelper.setEnchantments(weapon, enchantments.toImmutable());
+        raider.setItemSlot(EquipmentSlot.MAINHAND, weapon);
     }
 
     public void forceSpawn(ServerLevel pLevel, ServerPlayer pPlayer, CommandSourceStack pSource){
-        RandomSource random = pLevel.random;
+        RandomSource random = pLevel.getRandom();
         int soulEnergy = SEHelper.getSoulAmountInt(pPlayer);
         if (soulEnergy > MobsConfig.IllagerAssaultSEThreshold.get()) {
             int k = (24 + random.nextInt(24)) * (random.nextBoolean() ? -1 : 1);
@@ -262,12 +250,12 @@ public class IllagerSpawner {
                 } else if (!IllagerAssaultListener.ILLAGER_LIST.isEmpty()){
                     for (IllagerDataType data : IllagerAssaultListener.ILLAGER_LIST.values()){
                         if (data != null){
-                            EntityType<?> entityType = ForgeRegistries.ENTITY_TYPES.getValue(data.raider);
-                            if (entityType != null && entityType != EntityType.PIG) {
-                                if (soulEnergy >= MobsConfig.IllagerAssaultSEThreshold.get() * data.thresholdTimes && pLevel.random.nextFloat() <= data.chance) {
+                            EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.getValue(data.raider);
+                            if (entityType != null && entityType != EntityTypes.PIG) {
+                                if (soulEnergy >= MobsConfig.IllagerAssaultSEThreshold.get() * data.thresholdTimes && pLevel.getRandom().nextFloat() <= data.chance) {
                                     int cost = (int) (soulEnergy / data.thresholdTimes);
                                     int total = Mth.clamp(cost / MobsConfig.IllagerAssaultSEThreshold.get(), 1, data.maxExtraAmount) + 1;
-                                    int randomTotal = pLevel.random.nextInt(total) + data.initExtraAmount;
+                                    int randomTotal = pLevel.getRandom().nextInt(total) + data.initExtraAmount;
                                     for (int k1 = 0; k1 < randomTotal; ++k1) {
                                         blockpos$mutable.setY(pLevel.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, blockpos$mutable).getY());
                                         if (k1 == 0) {
@@ -286,7 +274,7 @@ public class IllagerSpawner {
                         }
                     }
                     if (CuriosFinder.hasCurio(pPlayer, ModItems.ALARMING_CHARM.get())){
-                        ModNetwork.sendToClient(pPlayer, new SPlayPlayerSoundPacket(SoundEvents.RAID_HORN.get(), 64.0F, 1.0F));
+                        ModNetwork.sendToClient(pPlayer, new SPlayPlayerSoundPacket(SoundEvents.RAID_HORN.value(), 64.0F, 1.0F));
                     }
                     this.nextTick += MobsConfig.IllagerAssaultSpawnFreq.get();
                     pSource.sendSuccess(() -> Component.translatable("commands.goety.illager.spawn.success", pPlayer.getDisplayName()), false);
@@ -302,15 +290,15 @@ public class IllagerSpawner {
     }
 
     public static class IllagerDataType{
-        public ResourceLocation raider;
+        public Identifier raider;
         public float thresholdTimes;
         public int maxExtraAmount;
         public int initExtraAmount;
         public float chance;
-        public ResourceLocation riding;
+        public Identifier riding;
         public float rideChance;
 
-        public IllagerDataType(ResourceLocation raider, float thresholdTimes, int maxExtraAmount, int initExtraAmount, float chance, ResourceLocation riding, float rideChance) {
+        public IllagerDataType(Identifier raider, float thresholdTimes, int maxExtraAmount, int initExtraAmount, float chance, Identifier riding, float rideChance) {
             this.raider = raider;
             this.thresholdTimes = thresholdTimes;
             this.maxExtraAmount = maxExtraAmount;

@@ -5,18 +5,18 @@ import com.Polarice3.Goety.init.ModSoundTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.BonemealSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
+import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.level.material.MapColor;
 
@@ -39,8 +39,8 @@ public class EndGrowthBlock extends Block implements BonemealableBlock {
         } else if (!blockstate.isCollisionShapeFullBlock(p_56825_, blockpos)) {
             return true;
         } else {
-            int i = LightEngine.getLightBlockInto(p_56825_, p_56824_, p_56826_, blockstate, blockpos, Direction.UP, blockstate.getLightBlock(p_56825_, blockpos));
-            return i < p_56825_.getMaxLightLevel();
+            int i = LightEngine.getLightDampeningInto(p_56824_, blockstate, Direction.UP, blockstate.getLightDampening());
+            return i < LightEngine.MAX_LEVEL;
         }
     }
 
@@ -73,15 +73,15 @@ public class EndGrowthBlock extends Block implements BonemealableBlock {
         }
     }
 
-    public boolean isValidBonemealTarget(LevelReader p_256229_, BlockPos p_256432_, BlockState p_255677_, boolean p_256630_) {
+    public boolean isValidBonemealTarget(LevelReader p_256229_, BlockPos p_256432_, BlockState p_255677_, BonemealSource source) {
         return p_256229_.getBlockState(p_256432_.above()).isAir();
     }
 
-    public boolean isBonemealSuccess(Level p_221275_, RandomSource p_221276_, BlockPos p_221277_, BlockState p_221278_) {
+    public boolean isBonemealSuccess(Level p_221275_, RandomSource p_221276_, BlockPos p_221277_, BlockState p_221278_, BonemealSource source) {
         return true;
     }
 
-    public void performBonemeal(ServerLevel p_221270_, RandomSource p_221271_, BlockPos p_221272_, BlockState p_221273_) {
+    public void performBonemeal(ServerLevel p_221270_, RandomSource p_221271_, BlockPos p_221272_, BlockState p_221273_, BonemealSource source) {
         BlockPos blockpos = p_221272_.above();
         BlockState blockstate = ModBlocks.END_GROWTH_VINES.get().defaultBlockState();
 
@@ -99,13 +99,13 @@ public class EndGrowthBlock extends Block implements BonemealableBlock {
             BlockState blockstate1 = p_221270_.getBlockState(blockpos1);
             BlockState blockstate2 = p_221270_.getBlockState(blockpos1.below());
             if (blockstate1.is(blockstate.getBlock()) && p_221271_.nextInt(10) == 0) {
-                ((BonemealableBlock)blockstate.getBlock()).performBonemeal(p_221270_, p_221271_, blockpos1, blockstate1);
+                ((BonemealableBlock)blockstate.getBlock()).performBonemeal(p_221270_, p_221271_, blockpos1, blockstate1, source);
             }
 
             if (blockstate1.isAir() && blockstate2.is(this)) {
-                ResourceKey<ConfiguredFeature<?, ?>> resourcekey = ConfiguredFeatures.END_GROWTH_BLOCK_BONEMEAL;
+                ResourceKey<Feature> resourcekey = ConfiguredFeatures.END_GROWTH_BLOCK_BONEMEAL;
 
-                Holder<ConfiguredFeature<?, ?>> holder = p_221270_.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE).getHolder(resourcekey).orElse(null);
+                Holder<Feature> holder = p_221270_.registryAccess().get(resourcekey).orElse(null);
                 if (holder != null) {
                     holder.value().place(p_221270_, p_221270_.getChunkSource().getGenerator(), p_221271_, blockpos1);
                 }

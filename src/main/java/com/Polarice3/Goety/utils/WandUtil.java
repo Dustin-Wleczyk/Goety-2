@@ -30,6 +30,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -93,7 +94,7 @@ public class WandUtil {
     public static ItemStack findFocusInInv(@Nullable Player player){
         ItemStack foundStack = ItemStack.EMPTY;
         if (player != null) {
-            for (int i = 0; i < player.getInventory().items.size(); ++i) {
+            for (int i = 0; i < player.getInventory().getNonEquipmentItems().size(); ++i) {
                 ItemStack inSlot = player.getInventory().getItem(i);
                 if (inSlot.getItem() instanceof IFocus) {
                     foundStack = inSlot;
@@ -136,12 +137,8 @@ public class WandUtil {
         return !findFocus(livingEntity).isEmpty() && findFocus(livingEntity).isEnchanted();
     }
 
-    public static int getLevels(Enchantment enchantment, LivingEntity livingEntity){
-        if (enchantedFocus(livingEntity)) {
-            return findFocus(livingEntity).getEnchantmentLevel(enchantment);
-        } else {
-            return 0;
-        }
+    public static int getLevels(ResourceKey<Enchantment> enchantment, LivingEntity livingEntity) {
+        return ModEnchantments.level(findFocus(livingEntity), enchantment);
     }
 
     public static float damageMultiply() {
@@ -149,15 +146,15 @@ public class WandUtil {
     }
 
     public static int getPotencyLevel(LivingEntity livingEntity) {
-        return getLevels(ModEnchantments.POTENCY.get(), livingEntity) * SpellConfig.PotencyPower.get();
+        return getLevels(ModEnchantments.POTENCY, livingEntity) * SpellConfig.PotencyPower.get();
     }
 
     public static int getPotencyItemLevel(ItemStack itemStack) {
-        return itemStack.getEnchantmentLevel(ModEnchantments.POTENCY.get()) * SpellConfig.PotencyPower.get();
+        return ModEnchantments.level(itemStack, ModEnchantments.POTENCY) * SpellConfig.PotencyPower.get();
     }
 
     public static int getRangeLevel(LivingEntity livingEntity) {
-        return getLevels(ModEnchantments.RANGE.get(), livingEntity) * 2;
+        return getLevels(ModEnchantments.RANGE, livingEntity) * 2;
     }
 
     public static SpellStat getStats(LivingEntity livingEntity, ISpell spell) {
@@ -191,7 +188,7 @@ public class WandUtil {
     }
 
     public static void chainLightning(LivingEntity pTarget, @Nullable LivingEntity pAttacker, ColorUtil colorUtil, double range, float damage, boolean small) {
-        Level level = pTarget.level;
+        Level level = pTarget.level();
 
         List<Entity> harmed = new ArrayList<>();
         Predicate<Entity> selector = entity -> entity instanceof LivingEntity livingEntity && !harmed.contains(livingEntity);
@@ -208,11 +205,11 @@ public class WandUtil {
             List<Entity> entities = level.getEntities(prevTarget, aabb, selector.and(entity -> MobUtil.hasLineOfSight(finalPrevTarget, entity)));
             if (!entities.isEmpty()) {
                 Entity target = entities.get(level.getRandom().nextInt(entities.size()));
-                DamageSource damageSource = ModDamageSource.getDamageSource(pTarget.level, ModDamageSource.SHOCK);
+                DamageSource damageSource = ModDamageSource.getDamageSource(pTarget.level(), ModDamageSource.SHOCK);
                 if (pAttacker != null){
                     damageSource = ModDamageSource.directShock(pAttacker);
                 }
-                if (target.hurt(damageSource, damage)) {
+                if (target.hurtOrSimulate(damageSource, damage)) {
                     if (prevTarget != target) {
                         Vec3 vec3 = prevTarget.getEyePosition();
                         Vec3 vec31 = target.getEyePosition();
@@ -240,11 +237,11 @@ public class WandUtil {
         int soulEater = 0;
         if (livingEntity instanceof Player player){
             if (WandUtil.enchantedFocus(player)){
-                if (WandUtil.getLevels(ModEnchantments.ABSORB.get(), player) != 0){
+                if (WandUtil.getLevels(ModEnchantments.ABSORB, player) != 0){
                     absorb = true;
                 }
-                if (WandUtil.getLevels(ModEnchantments.SOUL_EATER.get(), player) > 0){
-                    soulEater = WandUtil.getLevels(ModEnchantments.SOUL_EATER.get(), player);
+                if (WandUtil.getLevels(ModEnchantments.SOUL_EATER, player) > 0){
+                    soulEater = WandUtil.getLevels(ModEnchantments.SOUL_EATER, player);
                 }
             }
         }
@@ -258,11 +255,11 @@ public class WandUtil {
 
         do {
             BlockPos blockpos1 = blockpos.below();
-            BlockState blockstate = livingEntity.level.getBlockState(blockpos1);
-            if (blockstate.isFaceSturdy(livingEntity.level, blockpos1, Direction.UP)) {
-                if (!livingEntity.level.isEmptyBlock(blockpos)) {
-                    BlockState blockstate1 = livingEntity.level.getBlockState(blockpos);
-                    VoxelShape voxelshape = blockstate1.getCollisionShape(livingEntity.level, blockpos);
+            BlockState blockstate = livingEntity.level().getBlockState(blockpos1);
+            if (blockstate.isFaceSturdy(livingEntity.level(), blockpos1, Direction.UP)) {
+                if (!livingEntity.level().isEmptyBlock(blockpos)) {
+                    BlockState blockstate1 = livingEntity.level().getBlockState(blockpos);
+                    VoxelShape voxelshape = blockstate1.getCollisionShape(livingEntity.level(), blockpos);
                     if (!voxelshape.isEmpty()) {
                         d0 = voxelshape.max(Direction.Axis.Y);
                     }
@@ -276,12 +273,12 @@ public class WandUtil {
         } while(blockpos.getY() >= Mth.floor(PPPosY) - 1);
 
         if (flag) {
-            Fangs fangEntity = new Fangs(livingEntity.level, pPosX, (double)blockpos.getY() + d0, pPosZ, pYRot, pWarmUp, livingEntity);
+            Fangs fangEntity = new Fangs(livingEntity.level(), pPosX, (double)blockpos.getY() + d0, pPosZ, pYRot, pWarmUp, livingEntity);
             fangEntity.setDamage(pPotency);
             fangEntity.setBurning(pBurning);
             fangEntity.setAbsorbing(pAbsorb);
             fangEntity.setSoulEater(pSoulEater);
-            livingEntity.level.addFreshEntity(fangEntity);
+            livingEntity.level().addFreshEntity(fangEntity);
         }
 
     }
@@ -293,11 +290,11 @@ public class WandUtil {
 
         do {
             BlockPos blockpos1 = blockpos.below();
-            BlockState blockstate = livingEntity.level.getBlockState(blockpos1);
-            if (blockstate.isFaceSturdy(livingEntity.level, blockpos1, Direction.UP)) {
-                if (!livingEntity.level.isEmptyBlock(blockpos)) {
-                    BlockState blockstate1 = livingEntity.level.getBlockState(blockpos);
-                    VoxelShape voxelshape = blockstate1.getCollisionShape(livingEntity.level, blockpos);
+            BlockState blockstate = livingEntity.level().getBlockState(blockpos1);
+            if (blockstate.isFaceSturdy(livingEntity.level(), blockpos1, Direction.UP)) {
+                if (!livingEntity.level().isEmptyBlock(blockpos)) {
+                    BlockState blockstate1 = livingEntity.level().getBlockState(blockpos);
+                    VoxelShape voxelshape = blockstate1.getCollisionShape(livingEntity.level(), blockpos);
                     if (!voxelshape.isEmpty()) {
                         d0 = voxelshape.max(Direction.Axis.Y);
                     }
@@ -311,19 +308,19 @@ public class WandUtil {
         } while(blockpos.getY() >= Mth.floor(PPPosY) - 1);
 
         if (flag) {
-            Spike spike = new Spike(livingEntity.level, pPosX, (double)blockpos.getY() + d0, pPosZ, pYRot, pWarmUp, livingEntity);
+            Spike spike = new Spike(livingEntity.level(), pPosX, (double)blockpos.getY() + d0, pPosZ, pYRot, pWarmUp, livingEntity);
             float enchantment = spellStat.getPotency();
             int burning = spellStat.getBurning();
             int soulEater = 0;
             if (WandUtil.enchantedFocus(livingEntity)) {
                 enchantment = WandUtil.getPotencyLevel(livingEntity);
-                burning = WandUtil.getLevels(ModEnchantments.BURNING.get(), livingEntity);
-                soulEater = WandUtil.getLevels(ModEnchantments.SOUL_EATER.get(), livingEntity);
+                burning = WandUtil.getLevels(ModEnchantments.BURNING, livingEntity);
+                soulEater = WandUtil.getLevels(ModEnchantments.SOUL_EATER, livingEntity);
             }
             spike.setExtraDamage(enchantment);
             spike.setBurning(burning);
             spike.setSoulEater(soulEater);
-            livingEntity.level.addFreshEntity(spike);
+            livingEntity.level().addFreshEntity(spike);
         }
 
     }
@@ -338,7 +335,7 @@ public class WandUtil {
 
     public static void spawnIceBouquet(Level level, LivingEntity casterEntity, Vec3 targetPos, double xshift, double zshift, float damage, int duration, boolean isCenter) {
         targetPos = targetPos.add(xshift, 0.5F, zshift);
-        IceBouquet iceBouquet = ModEntityType.ICE_BOUQUET.get().create(level);
+        IceBouquet iceBouquet = ModEntityType.ICE_BOUQUET.get().create(level, EntitySpawnReason.MOB_SUMMONED);
         if (iceBouquet != null) {
             iceBouquet.setOwner(casterEntity);
             iceBouquet.setPos(targetPos.x(), targetPos.y(), targetPos.z());
@@ -396,7 +393,7 @@ public class WandUtil {
 
     public static void spawn4x4IceBouquet(Level world, Vec3 pPos, LivingEntity livingEntity, float damage, int duration){
         spawnIceBouquet(world, livingEntity, pPos, 0, 0, damage, duration, true);
-        int random = world.random.nextInt(4);
+        int random = world.getRandom().nextInt(4);
         if (random == 0){
             spawnIceBouquet(world, livingEntity, pPos, 0, 1.5D, damage, duration);
             spawnIceBouquet(world, livingEntity, pPos, 1.5D, 0, damage, duration);
@@ -418,8 +415,8 @@ public class WandUtil {
 
     public static void summonTridentStorm(LivingEntity casterEntity, Vec3 targetPos, double xshift, double zshift, int warmUp, int potency) {
         targetPos = targetPos.add(xshift, 0.5F, zshift);
-        Level level = casterEntity.level;
-        TridentStorm tridentStorm = ModEntityType.TRIDENT_STORM.get().create(level);
+        Level level = casterEntity.level();
+        TridentStorm tridentStorm = ModEntityType.TRIDENT_STORM.get().create(level, EntitySpawnReason.MOB_SUMMONED);
         if (tridentStorm != null) {
             tridentStorm.setOwner(casterEntity);
             tridentStorm.setPos(targetPos.x(), targetPos.y(), targetPos.z());
@@ -574,8 +571,8 @@ public class WandUtil {
     public static void summonMonolith(LivingEntity casterEntity, BlockPos targetPos, EntityType<? extends AbstractMonolith> wallEntityType, double xshift, double zshift, int delay, int extra) {
         targetPos = targetPos.offset((int) xshift, 1, (int) zshift);
         Vec3 vec3 = Vec3.atBottomCenterOf(targetPos);
-        Level level = casterEntity.level;
-        AbstractMonolith monolith = wallEntityType.create(level);
+        Level level = casterEntity.level();
+        AbstractMonolith monolith = wallEntityType.create(level, EntitySpawnReason.MOB_SUMMONED);
         if (monolith != null) {
             Player player = null;
             if (casterEntity instanceof Player player1){
@@ -583,13 +580,13 @@ public class WandUtil {
             }
             EntityType<?> entityType = monolith.getVariant(player, level, targetPos);
             if (entityType != null){
-                monolith = (AbstractMonolith) entityType.create(level);
+                monolith = (AbstractMonolith) entityType.create(level, EntitySpawnReason.MOB_SUMMONED);
             }
             if (monolith != null) {
                 monolith.setTrueOwner(casterEntity);
                 monolith.setPos(vec3.x(), vec3.y(), vec3.z());
                 if (level instanceof ServerLevel serverLevel) {
-                    monolith.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(targetPos), MobSpawnType.MOB_SUMMONED, null, null);
+                    monolith.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(targetPos), EntitySpawnReason.MOB_SUMMONED, null);
                 }
                 if (monolith instanceof AbstractVine vine) {
                     vine.setWarmup(delay);
@@ -616,8 +613,8 @@ public class WandUtil {
     public static void summonTurret(LivingEntity casterEntity, BlockPos targetPos, EntityType<? extends AbstractMonolith> wallEntityType, @Nullable Entity target, int delay, int duration, int potency) {
         targetPos = targetPos.above();
         Vec3 vec3 = Vec3.atBottomCenterOf(targetPos);
-        Level level = casterEntity.level;
-        AbstractMonolith monolith = wallEntityType.create(level);
+        Level level = casterEntity.level();
+        AbstractMonolith monolith = wallEntityType.create(level, EntitySpawnReason.MOB_SUMMONED);
         if (monolith != null) {
             Player player = null;
             if (casterEntity instanceof Player player1){
@@ -625,19 +622,19 @@ public class WandUtil {
             }
             EntityType<?> entityType = monolith.getVariant(player, level, targetPos);
             if (entityType != null){
-                monolith = (AbstractMonolith) entityType.create(level);
+                monolith = (AbstractMonolith) entityType.create(level, EntitySpawnReason.MOB_SUMMONED);
             }
             if (monolith != null) {
                 monolith.setTrueOwner(casterEntity);
                 monolith.setPos(vec3.x(), vec3.y(), vec3.z());
                 if (level instanceof ServerLevel serverLevel) {
-                    monolith.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(targetPos), MobSpawnType.MOB_SUMMONED, null, null);
+                    monolith.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(targetPos), EntitySpawnReason.MOB_SUMMONED, null);
                 }
                 if (monolith instanceof AbstractVine vine) {
                     vine.setWarmup(delay);
                 }
-                if (potency > 0 && !casterEntity.hasEffect(GoetyEffects.SUMMON_DOWN.get())) {
-                    monolith.addEffect(new MobEffectInstance(GoetyEffects.BUFF.get(), EffectsUtil.infiniteEffect(), potency - 1, false, false));
+                if (potency > 0 && !casterEntity.hasEffect(GoetyEffects.SUMMON_DOWN)) {
+                    monolith.addEffect(new MobEffectInstance(GoetyEffects.BUFF, EffectsUtil.infiniteEffect(), potency - 1, false, false));
                 }
                 if (target instanceof LivingEntity living) {
                     monolith.setTarget(living);
@@ -918,11 +915,11 @@ public class WandUtil {
         int soulEater = 0;
         if (caster instanceof Player player){
             if (WandUtil.enchantedFocus(player)){
-                if (WandUtil.getLevels(ModEnchantments.ABSORB.get(), player) != 0){
+                if (WandUtil.getLevels(ModEnchantments.ABSORB, player) != 0){
                     absorb = true;
                 }
-                if (WandUtil.getLevels(ModEnchantments.SOUL_EATER.get(), player) > 0){
-                    soulEater = WandUtil.getLevels(ModEnchantments.SOUL_EATER.get(), player);
+                if (WandUtil.getLevels(ModEnchantments.SOUL_EATER, player) > 0){
+                    soulEater = WandUtil.getLevels(ModEnchantments.SOUL_EATER, player);
                 }
             }
         }
@@ -942,11 +939,11 @@ public class WandUtil {
         int soulEater = 0;
         if (caster instanceof Player player){
             if (WandUtil.enchantedFocus(player)){
-                if (WandUtil.getLevels(ModEnchantments.ABSORB.get(), player) != 0){
+                if (WandUtil.getLevels(ModEnchantments.ABSORB, player) != 0){
                     absorb = true;
                 }
-                if (WandUtil.getLevels(ModEnchantments.SOUL_EATER.get(), player) > 0){
-                    soulEater = WandUtil.getLevels(ModEnchantments.SOUL_EATER.get(), player);
+                if (WandUtil.getLevels(ModEnchantments.SOUL_EATER, player) > 0){
+                    soulEater = WandUtil.getLevels(ModEnchantments.SOUL_EATER, player);
                 }
             }
         }
@@ -985,11 +982,11 @@ public class WandUtil {
         int soulEater = 0;
         if (caster instanceof Player player){
             if (WandUtil.enchantedFocus(player)){
-                if (WandUtil.getLevels(ModEnchantments.ABSORB.get(), player) != 0){
+                if (WandUtil.getLevels(ModEnchantments.ABSORB, player) != 0){
                     absorb = true;
                 }
-                if (WandUtil.getLevels(ModEnchantments.SOUL_EATER.get(), player) > 0){
-                    soulEater = WandUtil.getLevels(ModEnchantments.SOUL_EATER.get(), player);
+                if (WandUtil.getLevels(ModEnchantments.SOUL_EATER, player) > 0){
+                    soulEater = WandUtil.getLevels(ModEnchantments.SOUL_EATER, player);
                 }
             }
         }
@@ -1019,11 +1016,11 @@ public class WandUtil {
 
         do {
             BlockPos blockpos1 = blockpos.below();
-            BlockState blockstate = caster.level.getBlockState(blockpos1);
-            if (blockstate.isFaceSturdy(caster.level, blockpos1, Direction.UP)) {
-                if (!caster.level.isEmptyBlock(blockpos)) {
-                    BlockState blockstate1 = caster.level.getBlockState(blockpos);
-                    VoxelShape voxelshape = blockstate1.getCollisionShape(caster.level, blockpos);
+            BlockState blockstate = caster.level().getBlockState(blockpos1);
+            if (blockstate.isFaceSturdy(caster.level(), blockpos1, Direction.UP)) {
+                if (!caster.level().isEmptyBlock(blockpos)) {
+                    BlockState blockstate1 = caster.level().getBlockState(blockpos);
+                    VoxelShape voxelshape = blockstate1.getCollisionShape(caster.level(), blockpos);
                     if (!voxelshape.isEmpty()) {
                         d0 = voxelshape.max(Direction.Axis.Y);
                     }
@@ -1037,12 +1034,12 @@ public class WandUtil {
         } while(blockpos.getY() >= Mth.floor(minY) - 1);
 
         if (flag) {
-            MasterFangs fangs = new MasterFangs(caster.level, originalX, (double)blockpos.getY() + d0, originalZ, pYRot, pWarmUp, caster);
+            MasterFangs fangs = new MasterFangs(caster.level(), originalX, (double)blockpos.getY() + d0, originalZ, pYRot, pWarmUp, caster);
             fangs.setDamage(pPotency);
             fangs.setBurning(pBurning);
             fangs.setAbsorbing(pAbsorb);
             fangs.setSoulEater(pSoulEater);
-            caster.level.addFreshEntity(fangs);
+            caster.level().addFreshEntity(fangs);
         }
 
     }

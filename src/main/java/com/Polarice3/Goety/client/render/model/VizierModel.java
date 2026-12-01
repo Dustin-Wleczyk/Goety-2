@@ -1,24 +1,24 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.VizierAnimations;
-import com.Polarice3.Goety.common.entities.boss.Vizier;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.ArmedModel;
 import net.minecraft.client.model.HeadedModel;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
 import net.minecraft.util.Mth;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.monster.AbstractIllager;
+import net.minecraft.world.entity.monster.illager.AbstractIllager;
 
-public class VizierModel extends HierarchicalModel<Vizier> implements ArmedModel, HeadedModel {
-    private final ModelPart root;
+public class VizierModel extends EntityModel<VizierModel.State> implements ArmedModel<VizierModel.State>, HeadedModel {
+    private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
     private final ModelPart main;
     private final ModelPart body;
-    private final ModelPart cape;
     private final ModelPart head;
     private final ModelPart arms;
     private final ModelPart leg0;
@@ -27,8 +27,8 @@ public class VizierModel extends HierarchicalModel<Vizier> implements ArmedModel
     private final ModelPart leftArm;
 
     public VizierModel(ModelPart root) {
-        this.root = root;
-        this.cape = root.getChild("cape");
+        super(root);
+        root.getChild("cape").visible = false;
         this.main = root.getChild("main");
         this.head = this.main.getChild("head");
         this.body = this.main.getChild("body");
@@ -126,14 +126,17 @@ public class VizierModel extends HierarchicalModel<Vizier> implements ArmedModel
     }
 
     @Override
-    public void setupAnim(Vizier entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
-        this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
-        this.head.xRot = headPitch * ((float)Math.PI / 180F);
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
+        float ageInTicks = state.ageInTicks;
+        this.head.yRot = state.yRot * ((float)Math.PI / 180F);
+        this.head.xRot = state.xRot * ((float)Math.PI / 180F);
         this.arms.y = 3.0F;
         this.arms.z = -1.0F;
         this.arms.xRot = -0.75F;
-        if (this.riding) {
+        if (state.riding) {
             this.rightArm.xRot = (-(float)Math.PI / 5F);
             this.rightArm.yRot = 0.0F;
             this.rightArm.zRot = 0.0F;
@@ -161,18 +164,18 @@ public class VizierModel extends HierarchicalModel<Vizier> implements ArmedModel
             this.leg1.zRot = 0.0F;
         }
 
-        if (entity.isCharging()) {
-            if (entity.getMainHandItem().isEmpty()) {
+        if (state.charging) {
+            if (state.getMainHandItemStack().isEmpty()) {
                 this.rightArm.xRot = ((float)Math.PI * 1.5F);
                 this.leftArm.xRot = ((float)Math.PI * 1.5F);
-            } else if (entity.getMainArm() == HumanoidArm.RIGHT) {
+            } else if (state.mainArm == HumanoidArm.RIGHT) {
                 this.rightArm.xRot = 3.7699115F;
             } else {
                 this.leftArm.xRot = 3.7699115F;
             }
         }
 
-        AbstractIllager.IllagerArmPose abstractillagerentity$armpose = entity.getArmPose();
+        AbstractIllager.IllagerArmPose abstractillagerentity$armpose = state.armPose;
         if (abstractillagerentity$armpose == AbstractIllager.IllagerArmPose.SPELLCASTING) {
             this.rightArm.z = 0.0F;
             this.rightArm.x = -5.0F;
@@ -197,15 +200,14 @@ public class VizierModel extends HierarchicalModel<Vizier> implements ArmedModel
             this.leftArm.yRot = 0.0F;
         }
 
-        if (entity.deathTime > 0 && entity.isDeadOrDying()){
+        if (state.deathTime > 0){
             this.main.yRot += ageInTicks * 2;
-            this.cape.yRot = this.main.yRot;
         } else {
             this.main.yRot = 0.0F;
         }
 
-        this.animate(entity.introAnimationState, VizierAnimations.INTRO, ageInTicks);
-        this.animate(entity.deathAnimationState, VizierAnimations.DEATH, ageInTicks);
+        this.keyframes.get(VizierAnimations.INTRO).apply(state.intro, ageInTicks);
+        this.keyframes.get(VizierAnimations.DEATH).apply(state.death, ageInTicks);
 
         boolean flag = abstractillagerentity$armpose == AbstractIllager.IllagerArmPose.CROSSED;
         this.arms.visible = flag;
@@ -213,31 +215,31 @@ public class VizierModel extends HierarchicalModel<Vizier> implements ArmedModel
         this.rightArm.visible = !flag;
     }
 
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-        this.main.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-    }
-
-    public void renderCape(PoseStack pMatrixStack, VertexConsumer pBuffer, int pPackedLight, int pPackedOverlay) {
-        this.cape.render(pMatrixStack, pBuffer, pPackedLight, pPackedOverlay);
-    }
-
-    @Override
-    public ModelPart root() {
-        return root;
-    }
-
     private ModelPart getArm(HumanoidArm p_191216_1_) {
         return p_191216_1_ == HumanoidArm.LEFT ? this.leftArm : this.rightArm;
     }
 
     @Override
-    public void translateToHand(HumanoidArm p_102108_, PoseStack p_102109_) {
+    public void translateToHand(State state, HumanoidArm p_102108_, PoseStack p_102109_) {
         this.getArm(p_102108_).translateAndRotate(p_102109_);
     }
 
     @Override
     public ModelPart getHead() {
         return head;
+    }
+
+    public static class State extends ArmedEntityRenderState {
+        public final AnimationState intro = new AnimationState();
+        public final AnimationState death = new AnimationState();
+        public AbstractIllager.IllagerArmPose armPose;
+        public Identifier texture;
+        public boolean riding;
+        public boolean charging;
+        public boolean powered;
+        public boolean showCape;
+        public float capeFlap;
+        public float capeLean;
+        public float capeSide;
     }
 }

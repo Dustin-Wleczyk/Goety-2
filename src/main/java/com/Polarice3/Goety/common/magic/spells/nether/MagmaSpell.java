@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import org.jetbrains.annotations.Nullable;
 
@@ -52,27 +53,27 @@ public class MagmaSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
-        list.add(ModEnchantments.RADIUS.get());
-        list.add(ModEnchantments.VELOCITY.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
+        list.add(ModEnchantments.RADIUS);
+        list.add(ModEnchantments.VELOCITY);
         return list;
     }
 
     @Override
     public void SpellResult(ServerLevel worldIn, LivingEntity caster, ItemStack staff, SpellStat spellStat){
         float radius = (float) spellStat.getRadius();
-        float velocity = spellStat.getVelocity() + WandUtil.getLevels(ModEnchantments.VELOCITY.get(), caster) / 3.0F;
-        float extraBlast = WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster) / 2.0F;
+        float velocity = spellStat.getVelocity() + WandUtil.getLevels(ModEnchantments.VELOCITY, caster) / 3.0F;
+        float extraBlast = WandUtil.getLevels(ModEnchantments.RADIUS, caster) / 2.0F;
         if (this.rightStaff(staff)){
             radius += 1.0F;
         }
         MagmaBomb blast = new MagmaBomb(caster, worldIn);
         blast.setExtraDamage(spellStat.getPotency() + WandUtil.getPotencyLevel(caster));
         blast.setExplosionPower(extraBlast + radius);
-        blast.setDuration(spellStat.getDuration() + WandUtil.getLevels(ModEnchantments.DURATION.get(), caster));
+        blast.setDuration(spellStat.getDuration() + WandUtil.getLevels(ModEnchantments.DURATION, caster));
         blast.setStaff(this.rightStaff(staff));
         blast.shootFromRotation(caster, caster.getXRot(), caster.getYRot(), 0.0F, velocity, 1.0F);
         worldIn.addFreshEntity(blast);

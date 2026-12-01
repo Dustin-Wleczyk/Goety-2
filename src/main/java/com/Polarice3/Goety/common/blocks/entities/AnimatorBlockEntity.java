@@ -1,6 +1,7 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
 import com.Polarice3.Goety.api.blocks.entities.IWaystoneBlock;
+import com.Polarice3.Goety.api.items.IPosHolder;
 import com.Polarice3.Goety.api.magic.GolemType;
 import com.Polarice3.Goety.common.blocks.AnimatorBlock;
 import com.Polarice3.Goety.common.blocks.ModBlocks;
@@ -16,11 +17,15 @@ import com.Polarice3.Goety.config.MobsConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.ItemHelper;
 import com.Polarice3.Goety.utils.SEHelper;
+import com.Polarice3.Goety.utils.ItemSaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
@@ -56,7 +61,7 @@ public class AnimatorBlockEntity extends BlockEntity implements IWaystoneBlock, 
                 if (blockState.is(ModBlocks.MONSTROUS_CORE.get())) {
                     return MobsConfig.MonstrositySoulCost.get();
                 } else {
-                    double distance = this.getBlockPos().distToCenterSqr(this.getPosition().pos().getCenter());
+                    double distance = this.getBlockPos().distToCenterSqr(Vec3.atCenterOf(this.getPosition().pos()));
                     return (int) (MainConfig.AnimatorCost.get() * distance);
                 }
             }
@@ -64,10 +69,6 @@ public class AnimatorBlockEntity extends BlockEntity implements IWaystoneBlock, 
         return 0;
     }
 
-    @Override
-    public AABB getRenderBoundingBox() {
-        return BlockEntity.INFINITE_EXTENT_AABB;
-    }
 
     public void summonGolem(){
         if (this.level != null) {
@@ -89,7 +90,7 @@ public class AnimatorBlockEntity extends BlockEntity implements IWaystoneBlock, 
                                 }
                                 hauntedArmorServant.setPersistenceRequired();
                                 hauntedArmorServant.setTrueOwner(this.getOwner());
-                                hauntedArmorServant.moveTo(hauntedArmorStand.blockPosition(), hauntedArmorStand.getYRot(), hauntedArmorStand.getXRot());
+                                hauntedArmorServant.snapTo(hauntedArmorStand.blockPosition(), hauntedArmorStand.getYRot(), hauntedArmorStand.getXRot());
                                 hauntedArmorServant.setLeftHanded(this.getOwner().getMainArm() == HumanoidArm.LEFT);
                                 if (this.level.addFreshEntity(hauntedArmorServant)) {
                                     hauntedArmorStand.playSound(ModSounds.SUMMON_SPELL.get());
@@ -129,28 +130,18 @@ public class AnimatorBlockEntity extends BlockEntity implements IWaystoneBlock, 
         this.markUpdated();
     }
 
-    public Player getOwner(){
-        if (this.level != null) {
-            if (!this.getItem().isEmpty()) {
-                if (this.getItem().getItem() instanceof WaystoneItem && this.getItem().getTag() != null) {
-                    if (this.getItem().getTag().contains(WaystoneItem.TAG_OWNER)) {
-                        UUID owner = this.getItem().getTag().getUUID(WaystoneItem.TAG_OWNER);
-                        return this.level.getPlayerByUUID(owner);
-                    }
-                }
-            }
+    @Nullable
+    public Player getOwner() {
+        if (this.level != null && this.getItem().getItem() instanceof WaystoneItem) {
+            UUID owner = IPosHolder.getOwner(this.getItem());
+            return owner == null ? null : this.level.getPlayerByUUID(owner);
         }
         return null;
     }
 
     @Nullable
-    public GlobalPos getPosition(){
-        if (!this.getItem().isEmpty()) {
-            if (this.getItem().getTag() != null) {
-                return WaystoneItem.getPosition(this.getItem().getTag());
-            }
-        }
-        return null;
+    public GlobalPos getPosition() {
+        return WaystoneItem.getPosition(this.getItem());
     }
 
     public int getSpinning(){
@@ -169,12 +160,12 @@ public class AnimatorBlockEntity extends BlockEntity implements IWaystoneBlock, 
     public void generateManyParticles(){
         BlockPos blockpos = this.getBlockPos();
         if (this.level != null) {
-            if (!this.level.isClientSide) {
+            if (!this.level.isClientSide()) {
                 ServerLevel serverWorld = (ServerLevel) this.level;
                 for(int k = 0; k < 20; ++k) {
-                    double d9 = (double)blockpos.getX() + 0.5D + (this.level.random.nextDouble() - 0.5D) * 2.0D;
-                    double d13 = (double)blockpos.getY() + 0.5D + (this.level.random.nextDouble() - 0.5D) * 2.0D;
-                    double d19 = (double)blockpos.getZ() + 0.5D + (this.level.random.nextDouble() - 0.5D) * 2.0D;
+                    double d9 = (double)blockpos.getX() + 0.5D + (this.level.getRandom().nextDouble() - 0.5D) * 2.0D;
+                    double d13 = (double)blockpos.getY() + 0.5D + (this.level.getRandom().nextDouble() - 0.5D) * 2.0D;
+                    double d19 = (double)blockpos.getZ() + 0.5D + (this.level.getRandom().nextDouble() - 0.5D) * 2.0D;
                     serverWorld.sendParticles(ParticleTypes.SMOKE, d9, d13, d19, 1, 0.0D, 0.0D, 0.0D, 0);
                     serverWorld.sendParticles(ParticleTypes.FLAME, d9, d13, d19, 1, 0.0D, 0.0D, 0.0D, 0);
                 }
@@ -212,32 +203,8 @@ public class AnimatorBlockEntity extends BlockEntity implements IWaystoneBlock, 
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
-        return this.writeNetwork(super.getUpdateTag());
-    }
-
-    @Override
-    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt) {
-        this.readNetwork(pkt.getTag());
-    }
-
-    @Override
-    public void handleUpdateTag(CompoundTag tag) {
-        super.load(tag);
-        this.readNetwork(tag);
-    }
-
-    public void readNetwork(CompoundTag tag) {
-        this.item = ItemStack.of(tag.getCompound("item"));
-        if (tag.contains("showBlock")) {
-            this.showBlock = tag.getBoolean("showBlock");
-        }
-    }
-
-    public CompoundTag writeNetwork(CompoundTag tag) {
-        tag.put("item", item.save(new CompoundTag()));
-        tag.putBoolean("showBlock", this.showBlock);
-        return tag;
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return this.saveCustomOnly(registries);
     }
 
     public void clearContent() {
@@ -252,19 +219,31 @@ public class AnimatorBlockEntity extends BlockEntity implements IWaystoneBlock, 
     }
 
     @Override
-    public void load(CompoundTag compound) {
-        this.readNetwork(compound);
-        super.load(compound);
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        this.item = ItemSaveData.read(input, "item");
+        this.showBlock = input.getBooleanOr("showBlock", this.showBlock);
     }
 
     @Override
-    public void saveAdditional(CompoundTag compound) {
-        this.writeNetwork(compound);
-        super.saveAdditional(compound);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        if (!this.item.isEmpty()) {
+            output.store("item", ItemStack.CODEC, this.item);
+        }
+        output.putBoolean("showBlock", this.showBlock);
     }
 
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (this.level instanceof ServerLevel serverLevel) {
+            AnimatorBlock.dropItem(serverLevel, pos, this);
+        }
+        super.preRemoveSideEffects(pos, state);
     }
 }

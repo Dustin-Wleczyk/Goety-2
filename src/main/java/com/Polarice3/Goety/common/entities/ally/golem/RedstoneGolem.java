@@ -1,5 +1,10 @@
 package com.Polarice3.Goety.common.entities.ally.golem;
 
+import net.minecraft.server.level.ServerEntity;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import com.Polarice3.Goety.mixin.LivingEntityAccessor;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.blocks.ModBlocks;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -45,11 +50,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -98,9 +102,9 @@ public class RedstoneGolem extends RaiderGolemServant {
 
     public RedstoneGolem(EntityType<? extends Owned> type, Level worldIn) {
         super(type, worldIn);
-        this.setPathfindingMalus(BlockPathTypes.DANGER_FIRE, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.UNPASSABLE_RAIL, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.DAMAGE_FIRE, 0.0F);
+        this.setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, 0.0F);
+        this.setPathfindingMalus(PathType.UNPASSABLE_RAIL, 0.0F);
+        this.setPathfindingMalus(PathType.FIRE, 0.0F);
         this.moveControl = new MobUtil.noSpinControl(this);
     }
 
@@ -125,7 +129,7 @@ public class RedstoneGolem extends RaiderGolemServant {
                 .add(Attributes.MOVEMENT_SPEED, (double)0.3F)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D)
                 .add(Attributes.ATTACK_KNOCKBACK, 3.0D)
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 1.0D)
+                .add(Attributes.STEP_HEIGHT, 1.6D)
                 .add(Attributes.ATTACK_DAMAGE, AttributesConfig.RedstoneGolemDamage.get())
                 .add(Attributes.FOLLOW_RANGE, AttributesConfig.RedstoneGolemFollowRange.get());
     }
@@ -137,14 +141,15 @@ public class RedstoneGolem extends RaiderGolemServant {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.FOLLOW_RANGE), AttributesConfig.RedstoneGolemFollowRange.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
+        builder.define(ANIM_STATE, 0);
     }
 
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return new ClientboundAddEntityPacket(this, this.hasPose(Pose.EMERGING) ? 1 : 0);
+    @Override
+    public Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity tracker) {
+        return new ClientboundAddEntityPacket(this, tracker, this.hasPose(Pose.EMERGING) ? 1 : 0);
     }
 
     public void recreateFromPacket(ClientboundAddEntityPacket p_219420_) {
@@ -205,7 +210,7 @@ public class RedstoneGolem extends RaiderGolemServant {
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_219422_) {
         if (ANIM_STATE.equals(p_219422_)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         break;
@@ -250,37 +255,40 @@ public class RedstoneGolem extends RaiderGolemServant {
         super.onSyncedDataUpdated(p_219422_);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("ActivateTick", this.activateTick);
         pCompound.putInt("SummonTick", this.summonTick);
         pCompound.putInt("CoolDown", this.summonCool);
         pCompound.putInt("MineCount", this.mineCount);
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("ActivateTick")) {
-            this.activateTick = pCompound.getInt("ActivateTick");
+            this.activateTick = pCompound.getIntOr("ActivateTick", 0);
         }
         if (pCompound.contains("SummonTick")) {
-            this.summonTick = pCompound.getInt("SummonTick");
+            this.summonTick = pCompound.getIntOr("SummonTick", 0);
         }
         if (pCompound.contains("CoolDown")){
-            this.summonCool = pCompound.getInt("CoolDown");
+            this.summonCool = pCompound.getIntOr("CoolDown", 0);
         }
         if (pCompound.contains("MineCount")){
-            this.mineCount = pCompound.getInt("MineCount");
+            this.mineCount = pCompound.getIntOr("MineCount", 0);
         }
     }
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        if (pReason == MobSpawnType.MOB_SUMMONED){
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        if (pReason == EntitySpawnReason.MOB_SUMMONED){
             this.setPose(Pose.EMERGING);
         }
-        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
     }
 
     @Override
@@ -303,7 +311,7 @@ public class RedstoneGolem extends RaiderGolemServant {
     @Override
     protected void playStepSound(BlockPos p_20135_, BlockState p_20136_) {
         this.playSound(ModSounds.REDSTONE_GOLEM_STEP.get());
-        CameraShake.cameraShake(this.level, this.position(), 10.0F, 0.01F, 5, 0);
+        CameraShake.cameraShake(this.level(), this.position(), 10.0F, 0.01F, 5, 0);
     }
 
     @Nullable
@@ -335,7 +343,7 @@ public class RedstoneGolem extends RaiderGolemServant {
     public void setMeleeAttacking(boolean attacking) {
         this.setGolemFlags(1, attacking);
         this.attackTick = 0;
-        this.level.broadcastEntityEvent(this, (byte) 5);
+        this.level().broadcastEntityEvent(this, (byte) 5);
     }
 
     protected boolean isImmobile() {
@@ -371,9 +379,9 @@ public class RedstoneGolem extends RaiderGolemServant {
     public void setStaying(boolean staying){
         super.setStaying(staying);
         if (staying){
-            this.level.broadcastEntityEvent(this, (byte) 12);
+            this.level().broadcastEntityEvent(this, (byte) 12);
         } else if (this.isFollowing()) {
-            this.level.broadcastEntityEvent(this, (byte) 13);
+            this.level().broadcastEntityEvent(this, (byte) 13);
         }
     }
 
@@ -387,12 +395,12 @@ public class RedstoneGolem extends RaiderGolemServant {
                 if (this.getCustomName() != null){
                     RedstoneGolemSkullItem.setCustomName(this.getCustomName().getString(), itemStack);
                 }
-                ItemEntity itemEntity = this.spawnAtLocation(itemStack);
+                ItemEntity itemEntity = MobUtil.dropItem(this, itemStack);
                 if (itemEntity != null){
                     itemEntity.setExtendedLifetime();
                 }
-            } else if (this.level.random.nextFloat() <= 0.11F){
-                this.spawnAtLocation(itemStack);
+            } else if (this.level().getRandom().nextFloat() <= 0.11F){
+                MobUtil.dropItem(this, itemStack);
             }
             this.remove(RemovalReason.KILLED);
         }
@@ -412,7 +420,7 @@ public class RedstoneGolem extends RaiderGolemServant {
     }
 
     public void handleDamageEvent(DamageSource p_270229_) {
-        this.invulnerableTime = 20;
+        this.setInvulnerableTime(20);
         this.hurtDuration = 10;
         this.hurtTime = this.hurtDuration;
         SoundEvent soundevent = this.getHurtSound(p_270229_);
@@ -421,15 +429,16 @@ public class RedstoneGolem extends RaiderGolemServant {
         }
 
         this.hurt(this.damageSources().generic(), 0.0F);
-        this.lastDamageSource = p_270229_;
-        this.lastDamageStamp = this.level().getGameTime();
+        LivingEntityAccessor damageState = (LivingEntityAccessor) this;
+        damageState.goety$setLastDamageSource(p_270229_);
+        damageState.goety$setLastDamageStamp(this.level().getGameTime());
     }
 
-    public EntityDimensions getDimensions(Pose p_29531_) {
+    protected EntityDimensions getDefaultDimensions(Pose p_29531_) {
         if (this.isSitting()) {
-            return super.getDimensions(p_29531_).scale(1.0F, 0.85F);
+            return super.getDefaultDimensions(p_29531_).scale(1.0F, 0.85F);
         } else {
-            return super.getDimensions(p_29531_);
+            return super.getDefaultDimensions(p_29531_);
         }
     }
 
@@ -461,7 +470,7 @@ public class RedstoneGolem extends RaiderGolemServant {
         if (this.isHostile()) {
             if (MobsConfig.RedstoneGolemHostileConvert.get()) {
                 if (this.tickCount % 10 == 0) {
-                    Mob mob = this.convertTo(ModEntityType.HOSTILE_REDSTONE_GOLEM.get(), false);
+                    Mob mob = MobUtil.convertMob(this, ModEntityType.HOSTILE_REDSTONE_GOLEM.get(), false);
                     if (mob != null) {
                         mob.setXRot(this.getXRot());
                         mob.setYRot(this.getYRot());
@@ -471,7 +480,7 @@ public class RedstoneGolem extends RaiderGolemServant {
                 }
             }
         }
-        if (this.level.isClientSide()) {
+        if (this.level().isClientSide()) {
             if (this.isAlive() && !this.isActivating()) {
                 this.idleAnimationState.animateWhen(!this.walkAnimation.isMoving() && this.isCurrentAnimation(IDLE), this.tickCount);
                 this.sitAnimationState.animateWhen(!this.walkAnimation.isMoving() && this.isCurrentAnimation(SIT), this.tickCount);
@@ -486,7 +495,7 @@ public class RedstoneGolem extends RaiderGolemServant {
                 }
             }
         }
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             if (!this.isDeadOrDying()) {
                 if (!this.isActivating() && !this.isMeleeAttacking() && !this.isSummoning()) {
                     if (this.isStaying()) {
@@ -518,7 +527,7 @@ public class RedstoneGolem extends RaiderGolemServant {
                         }
                         if (this.noveltyTick == 42) {
                             this.playSound(ModSounds.REDSTONE_GOLEM_GROWL.get());
-                            this.gameEvent(GameEvent.ENTITY_ROAR, this);
+                            this.gameEvent(GameEvent.ENTITY_ACTION, this);
                         }
                         if (this.noveltyTick >= 92 || this.getTarget() != null || this.hurtTime > 0) {
                             this.isNovelty = false;
@@ -528,7 +537,7 @@ public class RedstoneGolem extends RaiderGolemServant {
                     }
                     if (!this.isMeleeAttacking() && !this.isSummoning() && !this.isMoving() && !this.isStaying()) {
                         ++this.idleTime;
-                        if (this.level.random.nextFloat() <= 0.05F && this.hurtTime <= 0 && (this.getTarget() == null || this.getTarget().isDeadOrDying()) && !this.isNovelty && this.idleTime >= MathHelper.minutesToTicks(1)) {
+                        if (this.level().getRandom().nextFloat() <= 0.05F && this.hurtTime <= 0 && (this.getTarget() == null || this.getTarget().isDeadOrDying()) && !this.isNovelty && this.idleTime >= MathHelper.minutesToTicks(1)) {
                             this.idleTime = 0;
                             this.isNovelty = true;
                             this.setAnimationState(NOVELTY);
@@ -557,31 +566,31 @@ public class RedstoneGolem extends RaiderGolemServant {
                         this.isPostAttack = false;
                     }
                     if (this.isSummoning()) {
-                        if (this.level instanceof ServerLevel serverLevel) {
+                        if (this.level() instanceof ServerLevel serverLevel) {
                             for (int i = 0; i < 5; ++i) {
-                                double d0 = serverLevel.random.nextGaussian() * 0.02D;
-                                double d1 = serverLevel.random.nextGaussian() * 0.02D;
-                                double d2 = serverLevel.random.nextGaussian() * 0.02D;
-                                serverLevel.sendParticles(ModParticleTypes.BIG_ELECTRIC.get(), this.getRandomX(0.5D), this.getEyeY() - serverLevel.random.nextInt(5), this.getRandomZ(0.5D), 0, d0, d1, d2, 0.5F);
+                                double d0 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                                double d1 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                                double d2 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                                serverLevel.sendParticles(ModParticleTypes.BIG_ELECTRIC.get(), this.getRandomX(0.5D), this.getEyeY() - serverLevel.getRandom().nextInt(5), this.getRandomZ(0.5D), 0, d0, d1, d2, 0.5F);
                             }
                         }
                         if (this.summonTick == MathHelper.secondsToTicks(SUMMON_SECONDS_TIME - 1)) {
-                            CameraShake.cameraShake(this.level, this.position(), 10.0F, 0.1F, 0, 20);
+                            CameraShake.cameraShake(this.level(), this.position(), 10.0F, 0.1F, 0, 20);
                         }
                         if (this.summonTick <= (MathHelper.secondsToTicks(SUMMON_SECONDS_TIME - 1)) && this.mineCount > 0) {
                             int time = (int) (MathHelper.secondsToTicks(SUMMON_SECONDS_TIME - 1) / 14);
                             if (this.tickCount % time == 0 && this.onGround()) {
                                 BlockPos blockPos = this.blockPosition();
-                                blockPos = blockPos.offset(-8 + this.level.random.nextInt(16), 0, -8 + this.level.random.nextInt(16));
-                                BlockPos blockPos2 = this.blockPosition().offset(-8 + this.level.random.nextInt(16), 0, -8 + this.level.random.nextInt(16));
+                                blockPos = blockPos.offset(-8 + this.level().getRandom().nextInt(16), 0, -8 + this.level().getRandom().nextInt(16));
+                                BlockPos blockPos2 = this.blockPosition().offset(-8 + this.level().getRandom().nextInt(16), 0, -8 + this.level().getRandom().nextInt(16));
                                 Vec3 vec3 = Vec3.atBottomCenterOf(blockPos);
                                 Vec3 vec32 = Vec3.atBottomCenterOf(blockPos2);
-                                ScatterMine scatterMine = new ScatterMine(this.level, this, vec3);
-                                if (!this.level.getEntitiesOfClass(ScatterMine.class, new AABB(blockPos)).isEmpty()) {
+                                ScatterMine scatterMine = new ScatterMine(this.level(), this, vec3);
+                                if (!this.level().getEntitiesOfClass(ScatterMine.class, new AABB(blockPos)).isEmpty()) {
                                     scatterMine.setPos(vec32.x(), vec32.y(), vec32.z());
                                 }
-                                if (this.level.addFreshEntity(scatterMine)) {
-                                    if (this.level.random.nextBoolean()) {
+                                if (this.level().addFreshEntity(scatterMine)) {
+                                    if (this.level().getRandom().nextBoolean()) {
                                         SoundUtil.playRedstoneMineLoad(scatterMine);
                                     }
                                     --this.mineCount;
@@ -630,8 +639,8 @@ public class RedstoneGolem extends RaiderGolemServant {
         return (double)(this.getBbWidth() * 6.0F + enemy.getBbWidth()) + 1.0D;
     }
 
-    public boolean doHurtTarget(Entity entityIn) {
-        if (!this.level.isClientSide && !this.isMeleeAttacking()) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
+        if (!this.level().isClientSide() && !this.isMeleeAttacking()) {
             this.playSound(ModSounds.REDSTONE_GOLEM_PRE_ATTACK.get(), 1.5F, 1.0F);
             this.setMeleeAttacking(true);
         }
@@ -656,7 +665,7 @@ public class RedstoneGolem extends RaiderGolemServant {
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand p_230254_2_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             ItemStack itemstack = pPlayer.getItemInHand(p_230254_2_);
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
                 if ((itemstack.is(ModBlocks.REINFORCED_REDSTONE_BLOCK.get().asItem())
@@ -676,11 +685,11 @@ public class RedstoneGolem extends RaiderGolemServant {
                         this.heal((this.getMaxHealth() / 4.0F) / 8.0F);
                         this.playSound(SoundEvents.IRON_GOLEM_REPAIR, 0.25F, 1.0F);
                     }
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
-                            double d0 = serverLevel.random.nextGaussian() * 0.02D;
-                            double d1 = serverLevel.random.nextGaussian() * 0.02D;
-                            double d2 = serverLevel.random.nextGaussian() * 0.02D;
+                            double d0 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                            double d1 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                            double d2 = serverLevel.getRandom().nextGaussian() * 0.02D;
                             serverLevel.sendParticles(DustParticleOptions.REDSTONE, this.getRandomX(1.0D), this.getRandomY(), this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                         }
                     }
@@ -736,13 +745,14 @@ public class RedstoneGolem extends RaiderGolemServant {
                 RedstoneGolem.this.getNavigation().moveTo(livingentity, this.moveSpeed);
             }
 
-            this.checkAndPerformAttack(livingentity, RedstoneGolem.this.distanceToSqr(livingentity.getX(), livingentity.getY(), livingentity.getZ()));
+            this.checkAndPerformAttack(livingentity);
         }
 
         @Override
-        protected void checkAndPerformAttack(LivingEntity enemy, double distToEnemySqr) {
+        protected void checkAndPerformAttack(LivingEntity enemy) {
+            double distToEnemySqr = this.mob.distanceToSqr(enemy);
             if (RedstoneGolem.this.targetClose(enemy, distToEnemySqr) && !RedstoneGolem.this.isPostAttack) {
-                RedstoneGolem.this.doHurtTarget(enemy);
+                MobUtil.tryMeleeAttack(RedstoneGolem.this, enemy);
             }
         }
 
@@ -806,18 +816,18 @@ public class RedstoneGolem extends RaiderGolemServant {
             float f = (float)RedstoneGolem.this.getAttributeValue(Attributes.ATTACK_DAMAGE);
             float f1 = (float)RedstoneGolem.this.getAttributeValue(Attributes.ATTACK_KNOCKBACK);
 
-            boolean flag = target.hurt(RedstoneGolem.this.getServantAttack(), f);
+            boolean flag = target.hurtOrSimulate(RedstoneGolem.this.getServantAttack(), f);
             if (flag) {
                 if (f1 > 0.0F && target instanceof LivingEntity livingEntity) {
                     if (livingEntity.getBoundingBox().getSize() > RedstoneGolem.this.getBoundingBox().getSize()){
-                        livingEntity.knockback((double)(f1 * 0.5F), (double)Mth.sin(RedstoneGolem.this.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(RedstoneGolem.this.getYRot() * ((float)Math.PI / 180F))));
+                        livingEntity.knockback((double)(f1 * 0.5F), (double)Mth.sin(RedstoneGolem.this.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(RedstoneGolem.this.getYRot() * ((float)Math.PI / 180F))), livingEntity.damageSources().generic(), 0.0F);
                     } else {
                         MobUtil.forcefulKnockBack(livingEntity, (double)(f1 * 0.5F), (double)Mth.sin(RedstoneGolem.this.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(RedstoneGolem.this.getYRot() * ((float)Math.PI / 180F))), 0.5D);
                     }
                     RedstoneGolem.this.setDeltaMovement(RedstoneGolem.this.getDeltaMovement().multiply(0.6D, 1.0D, 0.6D));
                 }
 
-                RedstoneGolem.this.doEnchantDamageEffects(RedstoneGolem.this, target);
+                MobUtil.applyPostAttackEnchantments(RedstoneGolem.this.level(), target, RedstoneGolem.this.getServantAttack());
                 RedstoneGolem.this.setLastHurtMob(target);
             }
         }

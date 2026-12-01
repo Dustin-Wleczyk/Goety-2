@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sfs",
+    "fef",
+    "sfs"
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "f": "#c:gems/jade",
+    "s": "goety:savage_tooth"
+  },
+  "result": {
+    "id": "goety:updraft_focus",
+    "count": 1
+  }
+}

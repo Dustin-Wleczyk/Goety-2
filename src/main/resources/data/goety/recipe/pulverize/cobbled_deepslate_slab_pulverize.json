@@ -1,0 +1,12 @@
+{
+  "type": "goety:pulverize",
+  "ingredient": {
+    "neoforge:ingredient_type": "neoforge:compound",
+    "children": [
+      "minecraft:deepslate_brick_slab",
+      "minecraft:deepslate_tile_slab",
+      "minecraft:polished_deepslate_slab"
+    ]
+  },
+  "block_result": "minecraft:cobbled_deepslate_slab"
+}

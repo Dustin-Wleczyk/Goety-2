@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "goety:siltstone_pavement"
+  },
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "result": {
+    "id": "goety:siltstone_pavement_stairs",
+    "count": 4
+  },
+  "show_notification": true
+}

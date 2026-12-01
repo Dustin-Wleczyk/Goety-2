@@ -1,19 +1,15 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.ally.illager.raider.RipperServant;
-import com.Polarice3.Goety.common.entities.hostile.illagers.Ripper;
-import com.google.common.collect.ImmutableList;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+
+import java.util.List;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.LivingEntity;
 
-public class RipperModel<T extends LivingEntity> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class RipperModel extends EntityModel<RipperModel.State> {
 	private final ModelPart head;
 	private final ModelPart lower_maw;
 	private final ModelPart body;
@@ -24,20 +20,22 @@ public class RipperModel<T extends LivingEntity> extends HierarchicalModel<T> {
 	private final ModelPart left_backleg;
 	private final ModelPart tail;
 
-	public RipperModel(ModelPart root) {
-		this.root = root;
-		this.head = root.getChild("head");
+    public RipperModel(ModelPart root, boolean baby) {
+        super(root);
+        ModelPart headGroup = baby ? root.getChild("baby_head") : root;
+        ModelPart bodyGroup = baby ? root.getChild("baby_body") : root;
+        this.head = headGroup.getChild("head");
 		this.lower_maw = this.head.getChild("maw").getChild("lower_maw");
-		this.body = root.getChild("body");
-		this.upperBody = root.getChild("upperBody");
-		this.right_frontleg = root.getChild("right_frontleg");
-		this.left_frontleg = root.getChild("left_frontleg");
-		this.right_backleg = root.getChild("right_backleg");
-		this.left_backleg = root.getChild("left_backleg");
-		this.tail = root.getChild("tail");
+		this.body = bodyGroup.getChild("body");
+		this.upperBody = bodyGroup.getChild("upperBody");
+		this.right_frontleg = bodyGroup.getChild("right_frontleg");
+		this.left_frontleg = bodyGroup.getChild("left_frontleg");
+		this.right_backleg = bodyGroup.getChild("right_backleg");
+		this.left_backleg = bodyGroup.getChild("left_backleg");
+		this.tail = bodyGroup.getChild("tail");
 	}
 
-	public static LayerDefinition createBodyLayer() {
+	private static MeshDefinition createMesh() {
 		MeshDefinition meshdefinition = new MeshDefinition();
 		PartDefinition partdefinition = meshdefinition.getRoot();
 
@@ -71,28 +69,41 @@ public class RipperModel<T extends LivingEntity> extends HierarchicalModel<T> {
 
 		PartDefinition tail = partdefinition.addOrReplaceChild("tail", CubeListBuilder.create().texOffs(8, 16).addBox(-1.0F, 0.0F, -1.0F, 2.0F, 8.0F, 2.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(0.0F, 12.0F, 7.0F, 0.9599F, 0.0F, 0.0F));
 
-		return LayerDefinition.create(meshdefinition, 64, 32);
+		return meshdefinition;
 	}
 
-	public void prepareMobModel(T p_104132_, float p_104133_, float p_104134_, float p_104135_) {
-		int b = 0;
-		if (p_104132_ instanceof Ripper ripper) {
-			b = ripper.getBitingTick();
-		}
-		if (p_104132_ instanceof RipperServant ripper) {
-			b = ripper.getBitingTick();
-		}
+    public static LayerDefinition createBodyLayer() {
+        return LayerDefinition.create(createMesh(), 64, 32);
+    }
+
+    public static LayerDefinition createBabyLayer() {
+        MeshDefinition adult = createMesh();
+        MeshDefinition baby = new MeshDefinition();
+        PartDefinition root = baby.getRoot();
+        PartDefinition head = root.addOrReplaceChild("baby_head", CubeListBuilder.create(), PartPose.offset(0.0F, 4.0F, 4.0F));
+        head.addOrReplaceChild("head", adult.getRoot().getChild("head"));
+        PartDefinition body = root.addOrReplaceChild("baby_body", CubeListBuilder.create(), PartPose.offset(0.0F, 24.0F, 0.0F).scaled(0.5F));
+        for (String part : List.of("body", "upperBody", "right_backleg", "left_backleg", "right_frontleg", "left_frontleg", "tail")) {
+            body.addOrReplaceChild(part, adult.getRoot().getChild(part));
+        }
+        return LayerDefinition.create(baby, 64, 32);
+    }
+
+    @Override
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        int b = state.bitingTicks;
 		if (b > 0) {
 			if (b > 5) {
-				this.lower_maw.xRot = Mth.sin(((float) (-4 + b) - p_104135_) / 4.0F) * (float) Math.PI * 0.4F;
+				this.lower_maw.xRot = Mth.sin(((float) (-4 + b) - state.partialTicks) / 4.0F) * (float) Math.PI * 0.4F;
 			} else {
-				this.lower_maw.xRot = 0.15707964F * Mth.sin((float) Math.PI * ((float) b - p_104135_) / 10.0F);
+				this.lower_maw.xRot = 0.15707964F * Mth.sin((float) Math.PI * ((float) b - state.partialTicks) / 10.0F);
 			}
 		} else {
 			this.lower_maw.xRot = (float) Math.PI * 0.01F;
 		}
-		if (p_104132_ instanceof RipperServant ripper) {
-			if (ripper.isStaying()) {
+		if (state.servantPose) {
+			if (state.staying) {
 				this.head.setPos(0.0F, 12.5F, -4.0F);
 				this.body.setPos(0.0F, 19.0F, 4.0F);
 				this.body.xRot = 0.7854F;
@@ -120,79 +131,39 @@ public class RipperModel<T extends LivingEntity> extends HierarchicalModel<T> {
 				this.left_backleg.setPos(2.5F, 16.0F, 6.0F);
 				this.right_frontleg.setPos(-3.0F, 16.0F, -4.0F);
 				this.left_frontleg.setPos(3.0F, 16.0F, -4.0F);
-				this.right_backleg.xRot = Mth.cos(p_104133_ * 0.6662F) * 1.4F * p_104134_ * 0.5F;
-				this.left_backleg.xRot = Mth.cos(p_104133_ * 0.6662F + (float)Math.PI) * 1.4F * p_104134_ * 0.5F;
-				this.right_frontleg.xRot = Mth.cos(p_104133_ * 0.6662F + (float)Math.PI) * 1.4F * p_104134_ * 0.5F;
-				this.left_frontleg.xRot = Mth.cos(p_104133_ * 0.6662F) * 1.4F * p_104134_ * 0.5F;
+				this.right_backleg.xRot = Mth.cos(state.walkAnimationPos * 0.6662F) * 1.4F * state.walkAnimationSpeed * 0.5F;
+				this.left_backleg.xRot = Mth.cos(state.walkAnimationPos * 0.6662F + (float)Math.PI) * 1.4F * state.walkAnimationSpeed * 0.5F;
+				this.right_frontleg.xRot = Mth.cos(state.walkAnimationPos * 0.6662F + (float)Math.PI) * 1.4F * state.walkAnimationSpeed * 0.5F;
+				this.left_frontleg.xRot = Mth.cos(state.walkAnimationPos * 0.6662F) * 1.4F * state.walkAnimationSpeed * 0.5F;
 			}
 		} else {
-			this.right_backleg.xRot = Mth.cos(p_104133_ * 0.6662F) * 1.4F * p_104134_;
-			this.left_backleg.xRot = Mth.cos(p_104133_ * 0.6662F + (float)Math.PI) * 1.4F * p_104134_;
-			this.right_frontleg.xRot = Mth.cos(p_104133_ * 0.6662F + (float)Math.PI) * 1.4F * p_104134_;
-			this.left_frontleg.xRot = Mth.cos(p_104133_ * 0.6662F) * 1.4F * p_104134_;
+			this.right_backleg.xRot = Mth.cos(state.walkAnimationPos * 0.6662F) * 1.4F * state.walkAnimationSpeed;
+			this.left_backleg.xRot = Mth.cos(state.walkAnimationPos * 0.6662F + (float)Math.PI) * 1.4F * state.walkAnimationSpeed;
+			this.right_frontleg.xRot = Mth.cos(state.walkAnimationPos * 0.6662F + (float)Math.PI) * 1.4F * state.walkAnimationSpeed;
+			this.left_frontleg.xRot = Mth.cos(state.walkAnimationPos * 0.6662F) * 1.4F * state.walkAnimationSpeed;
 			this.body.xRot = ((float)Math.PI / 2F);
 		}
-		this.tail.yRot = Mth.cos(p_104133_ * 0.6662F) * 1.4F * p_104134_;
+		this.tail.yRot = Mth.cos(state.walkAnimationPos * 0.6662F) * 1.4F * state.walkAnimationSpeed;
 
-		if (p_104132_ instanceof Ripper ripper) {
-			this.upperBody.zRot = ripper.getBodyRollAngle(p_104135_, -0.08F);
-			this.body.zRot = ripper.getBodyRollAngle(p_104135_, -0.16F);
-			this.tail.zRot = ripper.getBodyRollAngle(p_104135_, -0.2F);
-		}
-		if (p_104132_ instanceof RipperServant ripper) {
-			this.upperBody.zRot = ripper.getBodyRollAngle(p_104135_, -0.08F);
-			this.body.zRot = ripper.getBodyRollAngle(p_104135_, -0.16F);
-			this.tail.zRot = ripper.getBodyRollAngle(p_104135_, -0.2F);
-		}
-	}
+        this.upperBody.zRot = state.upperRoll;
+        this.body.zRot = state.bodyRoll;
+        this.tail.zRot = state.tailRoll;
+        this.head.xRot = state.xRot * Mth.DEG_TO_RAD;
+        this.head.yRot = state.yRot * Mth.DEG_TO_RAD;
+        this.tail.xRot = state.tailAngle;
+    }
 
-	public void setupAnim(T p_104137_, float p_104138_, float p_104139_, float p_104140_, float p_104141_, float p_104142_) {
-		this.head.xRot = p_104142_ * ((float)Math.PI / 180F);
-		this.head.yRot = p_104141_ * ((float)Math.PI / 180F);
-		this.tail.xRot = p_104140_;
-	}
-
-	protected Iterable<ModelPart> headParts() {
-		return ImmutableList.of(this.head);
-	}
-
-	protected Iterable<ModelPart> bodyParts() {
-		return ImmutableList.of(this.body, this.right_backleg, this.left_backleg, this.right_frontleg, this.left_frontleg, this.tail, this.upperBody);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
-
-	private float r = 1.0F;
-	private float g = 1.0F;
-	private float b = 1.0F;
-
-	public void setColor(float p_102420_, float p_102421_, float p_102422_) {
-		this.r = p_102420_;
-		this.g = p_102421_;
-		this.b = p_102422_;
-	}
-
-	public void renderToBuffer(PoseStack p_102424_, VertexConsumer p_102425_, int p_102426_, int p_102427_, float p_102428_, float p_102429_, float p_102430_, float p_102431_) {
-		if (this.young) {
-			p_102424_.pushPose();
-			p_102424_.translate(0.0F, 0.25F, 4.0F / 16.0F);
-			this.headParts().forEach((p_102081_) -> {
-				p_102081_.render(p_102424_, p_102425_, p_102426_, p_102427_, this.r * p_102428_, this.g * p_102429_, this.b * p_102430_, p_102431_);
-			});
-			p_102424_.popPose();
-			p_102424_.pushPose();
-			float f1 = 1.0F / 2.0F;
-			p_102424_.scale(f1, f1, f1);
-			p_102424_.translate(0.0F, 1.5F, 0.0F);
-			this.bodyParts().forEach((p_102071_) -> {
-				p_102071_.render(p_102424_, p_102425_, p_102426_, p_102427_, this.r * p_102428_, this.g * p_102429_, this.b * p_102430_, p_102431_);
-			});
-			p_102424_.popPose();
-		} else {
-			super.renderToBuffer(p_102424_, p_102425_, p_102426_, p_102427_, this.r * p_102428_, this.g * p_102429_, this.b * p_102430_, p_102431_);
-		}
-	}
+    public static final class State extends LivingEntityRenderState {
+        public boolean servantPose;
+        public boolean staying;
+        public float partialTicks;
+        public float tailAngle;
+        public float upperRoll;
+        public float bodyRoll;
+        public float tailRoll;
+        public int bitingTicks;
+        public int size;
+        public boolean servantTexture;
+        public float shade = 1.0F;
+    }
 }

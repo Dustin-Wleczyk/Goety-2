@@ -44,7 +44,7 @@ public class HalfJadeCrystalLamp extends Block implements SimpleWaterloggedBlock
     public static final VoxelShape SHAPE = Shapes.or(SHAPE_BASE, SHAPE_BASE_PILLAR_1, SHAPE_BASE_PILLAR_2, SHAPE_BASE_PILLAR_3, SHAPE_BASE_PILLAR_4, SHAPE_ORB);
 
     public HalfJadeCrystalLamp() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.COLOR_BROWN)
                 .instrument(NoteBlockInstrument.BASS)
                 .strength(2.0F)
@@ -63,7 +63,7 @@ public class HalfJadeCrystalLamp extends Block implements SimpleWaterloggedBlock
         LevelAccessor iworld = pContext.getLevel();
         BlockPos blockpos = pContext.getClickedPos();
         boolean flag = iworld.getFluidState(blockpos).getType() == Fluids.WATER;
-        if (blockpos.getY() < iworld.getMaxBuildHeight() - 1 && iworld.getBlockState(blockpos.above()).canBeReplaced(pContext)) {
+        if (blockpos.getY() < (iworld.getMaxY() + 1) - 1 && iworld.getBlockState(blockpos.above()).canBeReplaced(pContext)) {
             return this.defaultBlockState().setValue(WATERLOGGED, flag);
         } else {
             return null;
@@ -92,7 +92,7 @@ public class HalfJadeCrystalLamp extends Block implements SimpleWaterloggedBlock
         return SHAPE;
     }
 
-    public boolean isPathfindable(BlockState pState, BlockGetter pLevel, BlockPos pPos, PathComputationType pType) {
+    public boolean isPathfindable(BlockState pState, PathComputationType pType) {
         return false;
     }
 

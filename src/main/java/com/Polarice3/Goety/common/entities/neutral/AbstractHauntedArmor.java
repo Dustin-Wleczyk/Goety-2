@@ -1,5 +1,13 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import com.Polarice3.Goety.utils.ItemHelper;
+import net.minecraft.world.item.equipment.Equippable;
+import net.minecraft.resources.Identifier;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ai.BackawayCrossbowGoal;
 import com.Polarice3.Goety.common.entities.ai.CreatureBowAttackGoal;
@@ -40,7 +48,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.monster.CrossbowAttackMob;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.*;
@@ -48,15 +56,15 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.ForgeMod;
+import net.neoforged.neoforge.common.NeoForgeMod;
 
 import javax.annotation.Nullable;
 import java.util.EnumSet;
 import java.util.UUID;
 
 public abstract class AbstractHauntedArmor extends Summoned implements CrossbowAttackMob, RangedAttackMob {
-    private static final UUID SPEED_MODIFIER_HOSTILE_UUID = UUID.fromString("5CD17E52-A79A-43D3-A529-90FDE04B181E");
-    private static final AttributeModifier SPEED_MODIFIER_HOSTILE = new AttributeModifier(SPEED_MODIFIER_HOSTILE_UUID, "Aggression Speed", 0.5D, AttributeModifier.Operation.MULTIPLY_BASE);
+    private static final Identifier SPEED_MODIFIER_HOSTILE_ID = Identifier.withDefaultNamespace("drinking");
+    private static final AttributeModifier SPEED_MODIFIER_HOSTILE = new AttributeModifier(SPEED_MODIFIER_HOSTILE_ID, 0.5D, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
     private static final EntityDataAccessor<Byte> FLAGS = SynchedEntityData.defineId(AbstractHauntedArmor.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Boolean> DATA_CHARGING_STATE = SynchedEntityData.defineId(AbstractHauntedArmor.class, EntityDataSerializers.BOOLEAN);
     private final CreatureBowAttackGoal<AbstractHauntedArmor> bowGoal = new CreatureBowAttackGoal<>(this, 1.0D, 20, 15.0F){
@@ -88,7 +96,7 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
     }
 
     @Override
-    public float getStepHeight() {
+    public float maxUpStep() {
         return 1.0F;
     }
 
@@ -106,31 +114,34 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.HauntedArmorDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(FLAGS, (byte)0);
-        this.entityData.define(DATA_CHARGING_STATE, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(FLAGS, (byte)0);
+        builder.define(DATA_CHARGING_STATE, false);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("BlockTime")) {
-            this.blockTime = compound.getInt("BlockTime");
+            this.blockTime = compound.getIntOr("BlockTime", 0);
         }
         if (compound.contains("CoolTime")) {
-            this.coolTime = compound.getInt("CoolTime");
+            this.coolTime = compound.getIntOr("CoolTime", 0);
         }
         this.reassessWeaponGoal();
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putInt("BlockTime", this.blockTime);
         compound.putInt("CoolTime", this.coolTime);
+        saveOutput.store(compound);
     }
 
     public void reassessWeaponGoal() {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.goalSelector.removeGoal(this.meleeGoal);
             this.goalSelector.removeGoal(this.bowGoal);
             this.goalSelector.removeGoal(this.crossBowGoal);
@@ -151,7 +162,7 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
 
     public void setItemSlot(EquipmentSlot pSlot, ItemStack pStack) {
         super.setItemSlot(pSlot, pStack);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (pSlot.getType() == EquipmentSlot.Type.HAND) {
                 this.reassessWeaponGoal();
             }
@@ -159,10 +170,10 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
 
     }
 
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, MobSpawnType reason, @Nullable SpawnGroupData spawnDataIn, @Nullable CompoundTag dataTag) {
-        spawnDataIn = super.finalizeSpawn(worldIn, difficultyIn, reason, spawnDataIn, dataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, EntitySpawnReason reason, @Nullable SpawnGroupData spawnDataIn) {
+        spawnDataIn = super.finalizeSpawn(worldIn, difficultyIn, reason, spawnDataIn);
         this.populateDefaultEquipmentSlots(worldIn.getRandom(), worldIn.getCurrentDifficultyAt(this.blockPosition()));
-        this.populateDefaultEquipmentEnchantments(worldIn.getRandom(), difficultyIn);
+        this.populateDefaultEquipmentEnchantments(worldIn, worldIn.getRandom(), difficultyIn);
         this.reassessWeaponGoal();
         return spawnDataIn;
     }
@@ -173,7 +184,7 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
         this.setItemSlot(EquipmentSlot.LEGS, ModItems.CURSED_KNIGHT_LEGGINGS.get().getDefaultInstance());
         this.setItemSlot(EquipmentSlot.FEET, ModItems.CURSED_KNIGHT_BOOTS.get().getDefaultInstance());
         for (EquipmentSlot equipmentSlot : EquipmentSlot.values()){
-            if (equipmentSlot.getType() == EquipmentSlot.Type.ARMOR){
+            if (equipmentSlot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR){
                 this.setDropChance(equipmentSlot, 0.05F);
             }
         }
@@ -186,9 +197,6 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
         this.setItemSlot(EquipmentSlot.OFFHAND, Items.SHIELD.getDefaultInstance());
     }
 
-    public MobType getMobType() {
-        return MobType.UNDEAD;
-    }
 
     private boolean getFlags(int mask) {
         int i = this.entityData.get(FLAGS);
@@ -218,19 +226,19 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
         ItemStack itemstack = this.getProjectile(this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, item -> item instanceof BowItem)));
         AbstractArrow abstractarrowentity = this.getArrow(itemstack, pDistanceFactor);
         if (this.getMainHandItem().getItem() instanceof BowItem bowItem) {
-            abstractarrowentity = bowItem.customArrow(abstractarrowentity);
+            abstractarrowentity = bowItem.customArrow(abstractarrowentity, itemstack, this.getMainHandItem());
         }
         double d0 = pTarget.getX() - this.getX();
         double d1 = pTarget.getY(0.3333333333333333D) - abstractarrowentity.getY();
         double d2 = pTarget.getZ() - this.getZ();
         double d3 = Mth.sqrt((float) (d0 * d0 + d2 * d2));
-        abstractarrowentity.shoot(d0, d1 + d3 * (double)0.2F, d2, 1.6F, (float)(14 - this.level.getDifficulty().getId() * 4));
+        abstractarrowentity.shoot(d0, d1 + d3 * (double)0.2F, d2, 1.6F, (float)(14 - this.level().getDifficulty().getId() * 4));
         this.playSound(SoundEvents.SKELETON_SHOOT, 1.0F, 1.0F / (this.getRandom().nextFloat() * 0.4F + 0.8F));
-        this.level.addFreshEntity(abstractarrowentity);
+        this.level().addFreshEntity(abstractarrowentity);
     }
 
     protected AbstractArrow getArrow(ItemStack pArrowStack, float pDistanceFactor) {
-        return ProjectileUtil.getMobArrow(this, pArrowStack, pDistanceFactor);
+        return ProjectileUtil.getMobArrow(this, pArrowStack, pDistanceFactor, this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, item -> item instanceof BowItem)));
     }
 
     public boolean canFireProjectileWeapon(ProjectileWeaponItem p_230280_1_) {
@@ -244,11 +252,6 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
 
     public void setChargingCrossbow(boolean isCharging) {
         this.entityData.set(DATA_CHARGING_STATE, isCharging);
-    }
-
-    @Override
-    public void shootCrossbowProjectile(LivingEntity p_230284_1_, ItemStack p_230284_2_, Projectile p_230284_3_, float p_230284_4_) {
-        this.shootCrossbowProjectile(this, p_230284_1_, p_230284_3_, p_230284_4_, 1.6F);
     }
 
     public void onCrossbowAttackPerformed() {
@@ -282,22 +285,22 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
     }
 
     @Override
-    protected SoundEvent getHurtSound(DamageSource p_21239_) {
-        if (!this.isDamageSourceBlocked(p_21239_)) {
-            if (this.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem armorItem){
-                if (armorItem.getMaterial().getEquipSound() == SoundEvents.ARMOR_EQUIP_LEATHER
-                || armorItem.getMaterial().getEquipSound() == SoundEvents.ARMOR_EQUIP_ELYTRA
-                || armorItem.getMaterial().getEquipSound() == SoundEvents.ARMOR_EQUIP_TURTLE
-                || armorItem.getMaterial().getEquipSound() == SoundEvents.ARMOR_EQUIP_GENERIC){
-                    return SoundEvents.GENERIC_HURT;
-                }
-            } else {
-                return SoundEvents.GENERIC_HURT;
-            }
-            return ModSounds.HAUNTED_ARMOR_HURT.get();
-        } else {
-            return SoundEvents.SHIELD_BLOCK;
+    protected SoundEvent getHurtSound(DamageSource source) {
+        if (MobUtil.wouldBlock(this, source)) {
+            return SoundEvents.SHIELD_BLOCK.value();
         }
+        return this.wearsMetalArmor(EquipmentSlot.CHEST) ? ModSounds.HAUNTED_ARMOR_HURT.get() : SoundEvents.GENERIC_HURT;
+    }
+
+    private boolean wearsMetalArmor(EquipmentSlot slot) {
+        ItemStack stack = this.getItemBySlot(slot);
+        Equippable armor = stack.get(DataComponents.EQUIPPABLE);
+        if (ItemHelper.armorSlot(stack) != slot || armor == null) {
+            return false;
+        }
+        var sound = armor.equipSound();
+        return !sound.equals(SoundEvents.ARMOR_EQUIP_LEATHER) && !sound.equals(SoundEvents.ARMOR_EQUIP_ELYTRA)
+                && !sound.equals(SoundEvents.ARMOR_EQUIP_TURTLE) && !sound.equals(SoundEvents.ARMOR_EQUIP_GENERIC);
     }
 
     protected void playHurtSound(DamageSource p_21160_) {
@@ -312,15 +315,7 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
 
     @Nullable
     protected SoundEvent getStepSound() {
-        if (this.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof ArmorItem armorItem){
-            if (armorItem.getMaterial().getEquipSound() == SoundEvents.ARMOR_EQUIP_LEATHER
-                    || armorItem.getMaterial().getEquipSound() == SoundEvents.ARMOR_EQUIP_ELYTRA
-                    || armorItem.getMaterial().getEquipSound() == SoundEvents.ARMOR_EQUIP_TURTLE
-                    || armorItem.getMaterial().getEquipSound() == SoundEvents.ARMOR_EQUIP_GENERIC){
-                return null;
-            }
-        }
-        return ModSounds.HAUNTED_ARMOR_STEP.get();
+        return this.wearsMetalArmor(EquipmentSlot.FEET) ? ModSounds.HAUNTED_ARMOR_STEP.get() : null;
     }
 
     protected void playStepSound(BlockPos p_34316_, BlockState p_34317_) {
@@ -331,13 +326,16 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
 
     @Override
     public boolean canBeAffected(MobEffectInstance pPotioneffect) {
-        return pPotioneffect.getEffect().getAttributeModifiers().containsKey(Attributes.ARMOR);
+        boolean[] modifiesArmor = {false};
+        pPotioneffect.getEffect().value().createModifiers(pPotioneffect.getAmplifier(),
+                (attribute, modifier) -> modifiesArmor[0] |= attribute.equals(Attributes.ARMOR));
+        return modifiesArmor[0];
     }
 
     @Override
     public void die(DamageSource pCause) {
         super.die(pCause);
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             for (int i = 0; i < 20; ++i) {
                 ServerParticleUtil.addParticlesAroundSelf(serverLevel, ParticleTypes.SMOKE, this);
             }
@@ -347,20 +345,20 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             AttributeInstance attributeinstance = this.getAttribute(Attributes.MOVEMENT_SPEED);
             if (attributeinstance != null) {
                 if ((this.getTarget() != null || this.isAggressive())
-                        && !attributeinstance.hasModifier(SPEED_MODIFIER_HOSTILE)) {
+                        && !attributeinstance.hasModifier(SPEED_MODIFIER_HOSTILE.id())) {
                     attributeinstance.addTransientModifier(SPEED_MODIFIER_HOSTILE);
-                } else if (attributeinstance.hasModifier(SPEED_MODIFIER_HOSTILE)){
+                } else if (attributeinstance.hasModifier(SPEED_MODIFIER_HOSTILE.id())){
                     attributeinstance.removeModifier(SPEED_MODIFIER_HOSTILE);
                 }
             }
         }
         if (this.isGuarding()){
             ++this.blockTime;
-            int total = MathHelper.secondsToTicks(3 + this.level.random.nextInt(3));
+            int total = MathHelper.secondsToTicks(3 + this.level().getRandom().nextInt(3));
             if (this.blockTime > total){
                 this.coolTime = total * 2;
                 this.setGuarding(false);
@@ -372,7 +370,7 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
             }
         }
 
-        if (!this.isInLava() && !this.isInFluidType(ForgeMod.LAVA_TYPE.get())){
+        if (!this.isInLava() && !this.isInFluidType(NeoForgeMod.LAVA_TYPE.value())){
             this.clearFire();
         }
 
@@ -382,78 +380,53 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
 
         if (this.isEffectiveAi()) {
             if (!this.hasItemInSlot(EquipmentSlot.HEAD) && !this.hasItemInSlot(EquipmentSlot.CHEST) && !this.hasItemInSlot(EquipmentSlot.LEGS) && !this.hasItemInSlot(EquipmentSlot.FEET)) {
-                this.kill();
+                if (this.level() instanceof ServerLevel serverLevel) {
+                    this.kill(serverLevel);
+                }
             }
         }
 
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             for(int i = 0; i < 2; ++i) {
-                this.level.addParticle(ParticleTypes.SMOKE, this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0.0D, 0.0D, 0.0D);
+                this.level().addParticle(ParticleTypes.SMOKE, this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0.0D, 0.0D, 0.0D);
             }
         }
     }
 
     @Override
-    public boolean hurt(DamageSource source, float amount) {
-        boolean flag = false;
-        if (amount > 0.0F && this.isDamageSourceBlocked(source)) {
-            net.minecraftforge.event.entity.living.ShieldBlockEvent ev = net.minecraftforge.common.ForgeHooks.onShieldBlock(this, source, amount);
-            if(!ev.isCanceled()) {
-                if(ev.shieldTakesDamage()) {
-                    this.hurtCurrentlyUsedShield(amount);
-                }
-                amount -= ev.getBlockedDamage();
-                if (!source.is(DamageTypeTags.IS_PROJECTILE)) {
-                    Entity entity = source.getDirectEntity();
-                    if (entity instanceof LivingEntity) {
-                        this.blockUsingShield((LivingEntity)entity);
-                    }
-                }
-
-                flag = true;
-            }
-        }
-        if (source.is(DamageTypeTags.IS_FIRE) && !source.is(DamageTypes.LAVA)){
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
+        if (source.is(DamageTypeTags.IS_FIRE) && !source.is(DamageTypes.LAVA)) {
             return false;
         }
-        if (flag) {
-            this.playSound(SoundEvents.SHIELD_BLOCK, 1.0F, 0.8F + this.level.random.nextFloat() * 0.4F);
-            this.level.broadcastEntityEvent(this, (byte)29);
-            if (amount <= 1.0F){
-                return false;
-            }
-        }
-        if (!this.isGuarding() && this.coolTime > 0 && !this.canDisableShield(source) && !source.is(DamageTypeTags.BYPASSES_ARMOR)){
+        if (!this.isGuarding() && this.coolTime > 0 && !this.canDisableShield(source) && !source.is(DamageTypeTags.BYPASSES_ARMOR)) {
             this.coolTime -= (int) (amount * 10);
         }
-        if (this.level instanceof ServerLevel serverLevel && !this.isDamageSourceBlocked(source)){
-            if (!this.getItemBySlot(EquipmentSlot.CHEST).isEmpty()) {
-                int j = (int) Math.min(amount, 10);
-                for (int i = 0; i < j; ++i) {
-                    ServerParticleUtil.addParticlesAroundSelf(serverLevel, new ItemParticleOption(ParticleTypes.ITEM, this.getItemBySlot(EquipmentSlot.CHEST)), this);
-                }
+        ItemStack chestplate = this.getItemBySlot(EquipmentSlot.CHEST);
+        if (!MobUtil.wouldBlock(this, source) && !chestplate.isEmpty()) {
+            ItemParticleOption particle = new ItemParticleOption(ParticleTypes.ITEM, ItemStackTemplate.fromNonEmptyStack(chestplate));
+            int count = (int) Math.min(amount, 10);
+            for (int i = 0; i < count; ++i) {
+                ServerParticleUtil.addParticlesAroundSelf(damageLevel, particle, this);
             }
         }
-        return super.hurt(source, amount);
+        return super.hurtServer(damageLevel, source, amount);
     }
 
-    public boolean canDisableShield(DamageSource damageSource){
-        if (damageSource.getDirectEntity() instanceof LivingEntity livingEntity){
-            return livingEntity.getMainHandItem().canDisableShield(this.useItem, this, livingEntity);
-        }
-        return false;
+    private boolean canDisableShield(DamageSource source) {
+        return source.getDirectEntity() instanceof LivingEntity attacker
+                && attacker.getSecondsToDisableBlocking() > 0.0F;
     }
 
-    protected void blockUsingShield(LivingEntity p_36295_) {
-        super.blockUsingShield(p_36295_);
-        if (p_36295_.getMainHandItem().canDisableShield(this.useItem, this, p_36295_)) {
+    @Override
+    protected void blockUsingItem(ServerLevel level, LivingEntity attacker, DamageSource source, float damage, boolean fullyBlocked) {
+        super.blockUsingItem(level, attacker, source, damage, fullyBlocked);
+        if (this.canDisableShield(source)) {
             this.disableShield(true);
         }
-
     }
 
     public void disableShield(boolean p_36385_) {
-        float f = 0.25F + (float) EnchantmentHelper.getBlockEfficiency(this) * 0.05F;
+        float f = 0.25F;
         if (p_36385_) {
             f += 0.75F;
         }
@@ -463,48 +436,25 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
             this.breakShield = 10;
             this.setGuarding(false);
             this.stopUsingItem();
-            this.swing(InteractionHand.OFF_HAND);
-            this.playSound(SoundEvents.SHIELD_BREAK, 2.0F, 0.8F + this.level.random.nextFloat() * 0.4F);
-            this.level.broadcastEntityEvent(this, (byte)30);
+            this.swing(InteractionHand.OFF_HAND, this.getItemInHand(InteractionHand.OFF_HAND).getAttackAnimation());
+            this.playSound(SoundEvents.SHIELD_BREAK.value(), 2.0F, 0.8F + this.level().getRandom().nextFloat() * 0.4F);
+            this.level().broadcastEntityEvent(this, (byte)30);
         }
 
-    }
-
-    protected void hurtCurrentlyUsedShield(float p_36383_) {
-        if (this.useItem.canPerformAction(net.minecraftforge.common.ToolActions.SHIELD_BLOCK)) {
-            if (p_36383_ >= 3.0F) {
-                int i = 1 + Mth.floor(p_36383_);
-                InteractionHand interactionhand = this.getUsedItemHand();
-                this.useItem.hurtAndBreak(i, this, (p_219739_) -> {
-                    p_219739_.broadcastBreakEvent(interactionhand);
-                });
-                if (this.useItem.isEmpty()) {
-                    if (interactionhand == InteractionHand.MAIN_HAND) {
-                        this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-                    } else {
-                        this.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
-                    }
-
-                    this.useItem = ItemStack.EMPTY;
-                    this.playSound(SoundEvents.SHIELD_BREAK, 2.0F, 0.8F + this.level.random.nextFloat() * 0.4F);
-                }
-            }
-
-        }
     }
 
     public void handleEntityEvent(byte p_20975_) {
         if (p_20975_ == 29){
-            this.playSound(SoundEvents.SHIELD_BLOCK, 1.0F, 0.8F + this.level.random.nextFloat() * 0.4F);
+            this.playSound(SoundEvents.SHIELD_BLOCK.value(), 1.0F, 0.8F + this.level().getRandom().nextFloat() * 0.4F);
         } else if (p_20975_ == 30){
-            this.playSound(SoundEvents.SHIELD_BREAK, 2.0F, 0.8F + this.level.random.nextFloat() * 0.4F);
+            this.playSound(SoundEvents.SHIELD_BREAK.value(), 2.0F, 0.8F + this.level().getRandom().nextFloat() * 0.4F);
             this.breakShield = 10;
         }
         super.handleEntityEvent(p_20975_);
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             ItemStack itemstack = pPlayer.getItemInHand(pHand);
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
                 if (itemstack.is(ModItems.ECTOPLASM.get()) && this.getHealth() < this.getMaxHealth()) {
@@ -513,7 +463,7 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
                     }
                     this.playSound(ModSounds.HAUNTED_ARMOR_AMBIENT.get(), 1.0F, 1.25F);
                     this.heal(2.0F);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -521,7 +471,7 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
                             serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                         }
                     }
-                    pPlayer.swing(pHand);
+                    pPlayer.swing(pHand, SwingAnimation.DEFAULT, false);
                     return InteractionResult.SUCCESS;
                 }
             }
@@ -635,8 +585,8 @@ public abstract class AbstractHauntedArmor extends Summoned implements CrossbowA
             double d0 = this.getAttackReachSqr(p_25557_);
             if (p_25558_ <= d0 && this.ticksUntilNextAttack <= 0) {
                 this.resetAttackCooldown();
-                this.mob.swing(InteractionHand.MAIN_HAND);
-                this.mob.doHurtTarget(p_25557_);
+                this.mob.swing(InteractionHand.MAIN_HAND, this.mob.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation());
+                MobUtil.tryMeleeAttack(this.mob, p_25557_);
             }
         }
 

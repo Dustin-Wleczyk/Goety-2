@@ -1,5 +1,14 @@
 package com.Polarice3.Goety.common.entities.util;
 
+import net.minecraft.core.particles.ColorParticleOption;
+import com.Polarice3.Goety.utils.BrewPotionData;
+import java.util.Optional;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.core.Holder;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.ISpellEntity;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.projectiles.AcidPool;
@@ -11,9 +20,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -26,8 +32,6 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.alchemy.Potion;
-import net.minecraft.world.item.alchemy.PotionUtils;
-import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.AABB;
@@ -39,9 +43,18 @@ import java.util.List;
 import java.util.UUID;
 
 public class EffectBlastTrap extends Entity implements ISpellEntity {
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (!this.isInvulnerableToBase(source)) {
+            this.markHurt();
+        }
+        return false;
+    }
+
     private static final EntityDataAccessor<Boolean> IMMEDIATE = SynchedEntityData.defineId(EffectBlastTrap.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> DATA_COLOR = SynchedEntityData.defineId(EffectBlastTrap.class, EntityDataSerializers.INT);
-    private Potion potion = Potions.EMPTY;
+    private Optional<Holder<Potion>> potion = Optional.empty();
     private final List<MobEffectInstance> effects = Lists.newArrayList();
     private boolean fixedColor;
     public boolean playSound;
@@ -65,44 +78,41 @@ public class EffectBlastTrap extends Entity implements ISpellEntity {
     }
 
     @Override
-    protected void defineSynchedData() {
-        this.entityData.define(IMMEDIATE, false);
-        this.getEntityData().define(DATA_COLOR, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(IMMEDIATE, false);
+        builder.define(DATA_COLOR, 0);
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag compound) {
-        if (compound.hasUUID("Owner")) {
-            this.ownerUniqueId = compound.getUUID("Owner");
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        CompoundTag compound = EntitySaveData.read(saveInput);
+        if (compound.read("Owner", UUIDUtil.CODEC).isPresent()) {
+            this.ownerUniqueId = compound.read("Owner", UUIDUtil.CODEC).orElseThrow();
         }
-        this.playSound = compound.getBoolean("PlaySound");
-        this.extraDamage = compound.getFloat("ExtraDamage");
-        this.areaOfEffect = compound.getFloat("AreaOfEffect");
-        if (compound.contains("Color", 99)) {
-            this.setFixedColor(compound.getInt("Color"));
-        }
-
-        if (compound.contains("Potion", 8)) {
-            this.setPotion(PotionUtils.getPotion(compound));
+        this.playSound = compound.getBooleanOr("PlaySound", false);
+        this.extraDamage = compound.getFloatOr("ExtraDamage", 0.0F);
+        this.areaOfEffect = compound.getFloatOr("AreaOfEffect", 0.0F);
+        if (EntitySaveData.contains(compound, "Color", 99)) {
+            this.setFixedColor(compound.getIntOr("Color", 0));
         }
 
-        if (compound.contains("Effects", 9)) {
-            ListTag listtag = compound.getList("Effects", 10);
+        this.setPotion(compound.read("Potion", Potion.CODEC));
+
+        if (EntitySaveData.contains(compound, "Effects", 9)) {
+            ListTag listtag = compound.getListOrEmpty("Effects");
             this.effects.clear();
 
-            for(int i = 0; i < listtag.size(); ++i) {
-                MobEffectInstance mobeffectinstance = MobEffectInstance.load(listtag.getCompound(i));
-                if (mobeffectinstance != null) {
-                    this.addEffect(mobeffectinstance);
-                }
+            for (var effect : listtag) {
+                BrewPotionData.decodeEffect(effect).ifPresent(this::addEffect);
             }
         }
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag compound) {
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        CompoundTag compound = new CompoundTag();
         if (this.ownerUniqueId != null) {
-            compound.putUUID("Owner", this.ownerUniqueId);
+            compound.store("Owner", UUIDUtil.CODEC, this.ownerUniqueId);
         }
         compound.putBoolean("PlaySound", this.playSound);
         compound.putFloat("ExtraDamage", this.extraDamage);
@@ -111,19 +121,12 @@ public class EffectBlastTrap extends Entity implements ISpellEntity {
             compound.putInt("Color", this.getColor());
         }
 
-        if (this.potion != Potions.EMPTY) {
-            compound.putString("Potion", BuiltInRegistries.POTION.getKey(this.potion).toString());
-        }
+        this.potion.ifPresent(potion -> compound.store("Potion", Potion.CODEC, potion));
 
         if (!this.effects.isEmpty()) {
-            ListTag listtag = new ListTag();
-
-            for(MobEffectInstance mobeffectinstance : this.effects) {
-                listtag.add(mobeffectinstance.save(new CompoundTag()));
-            }
-
-            compound.put("Effects", listtag);
+            compound.store("Effects", MobEffectInstance.CODEC.listOf(), this.effects);
         }
+        saveOutput.store(compound);
     }
 
     public void setOwner(@Nullable LivingEntity ownerIn) {
@@ -133,8 +136,8 @@ public class EffectBlastTrap extends Entity implements ISpellEntity {
 
     @Nullable
     public LivingEntity getOwner() {
-        if (this.owner == null && this.ownerUniqueId != null && this.level instanceof ServerLevel) {
-            Entity entity = ((ServerLevel)this.level).getEntity(this.ownerUniqueId);
+        if (this.owner == null && this.ownerUniqueId != null && this.level() instanceof ServerLevel) {
+            Entity entity = ((ServerLevel)this.level()).getEntity(this.ownerUniqueId);
             if (entity instanceof LivingEntity) {
                 this.owner = (LivingEntity)entity;
             }
@@ -143,23 +146,27 @@ public class EffectBlastTrap extends Entity implements ISpellEntity {
         return this.owner;
     }
 
-    public void setPotion(Potion p_19723_) {
-        this.potion = p_19723_;
+    public void setPotion(Holder<Potion> potion) {
+        this.setPotion(Optional.of(potion));
+    }
+
+    private void setPotion(Optional<Holder<Potion>> potion) {
+        this.potion = potion;
         if (!this.fixedColor) {
             this.updateColor();
         }
 
     }
 
-    public Potion getPotion() {
+    public Optional<Holder<Potion>> getPotion() {
         return this.potion;
     }
 
     private void updateColor() {
-        if (this.potion == Potions.EMPTY && this.effects.isEmpty()) {
+        if (this.potion.isEmpty() && this.effects.isEmpty()) {
             this.getEntityData().set(DATA_COLOR, 0);
         } else {
-            this.getEntityData().set(DATA_COLOR, PotionUtils.getColor(PotionUtils.getAllEffects(this.potion, this.effects)));
+            this.getEntityData().set(DATA_COLOR, BrewPotionData.effectColor(this.potion, this.effects));
         }
 
     }
@@ -208,7 +215,7 @@ public class EffectBlastTrap extends Entity implements ISpellEntity {
     @Override
     public void tick() {
         super.tick();
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             float area = this.getAreaOfEffect() / 2;
             float f = 1.5F + area;
             float f5 = (float) Math.PI * f * f;
@@ -220,11 +227,11 @@ public class EffectBlastTrap extends Entity implements ISpellEntity {
                 double d5 = (float)(this.getColor() >> 16 & 255) / 255.0F;
                 double d6 = (float)(this.getColor() >> 8 & 255) / 255.0F;
                 double d7 = (float)(this.getColor() & 255) / 255.0F;
-                serverLevel.sendParticles(ParticleTypes.ENTITY_EFFECT, this.getX() + (double) f8, this.getY(), this.getZ() + (double) f9, 0, d5, d6, d7, 1.0F);
+                serverLevel.sendParticles(ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, (float) d5, (float) d6, (float) d7), this.getX() + (double) f8, this.getY(), this.getZ() + (double) f9, 0, d5, d6, d7, 1.0F);
             }
             ColorUtil color = new ColorUtil(this.getColor());
-            ServerParticleUtil.windParticle(serverLevel, color, (f - 1.0F) + serverLevel.random.nextFloat() * 0.5F, 0.0F, this.getId(), this.position());
-            ServerParticleUtil.windParticle(serverLevel, color, f + serverLevel.random.nextFloat() * 0.5F, 0.0F, this.getId(), this.position());
+            ServerParticleUtil.windParticle(serverLevel, color, (f - 1.0F) + serverLevel.getRandom().nextFloat() * 0.5F, 0.0F, this.getId(), this.position());
+            ServerParticleUtil.windParticle(serverLevel, color, f + serverLevel.getRandom().nextFloat() * 0.5F, 0.0F, this.getId(), this.position());
 
             if (this.tickCount == 20 || this.getImmediate()){
                 for (int j1 = 0; j1 < 16; ++j1) {
@@ -236,14 +243,14 @@ public class EffectBlastTrap extends Entity implements ISpellEntity {
                         double d5 = (float)(this.getColor() >> 16 & 255) / 255.0F;
                         double d6 = (float)(this.getColor() >> 8 & 255) / 255.0F;
                         double d7 = (float)(this.getColor() & 255) / 255.0F;
-                        serverLevel.sendParticles(ParticleTypes.ENTITY_EFFECT, this.getX() + (double) f8, this.getY(), this.getZ() + (double) f9, 0, d5, d6, d7, 1.0F);
+                        serverLevel.sendParticles(ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, (float) d5, (float) d6, (float) d7), this.getX() + (double) f8, this.getY(), this.getZ() + (double) f9, 0, d5, d6, d7, 1.0F);
                     }
                 }
                 List<Entity> targets = new ArrayList<>();
                 float area0 = 1.0F + area;
                 AABB aabb = this.getBoundingBox();
                 AABB aabb1 = new AABB(aabb.minX - area0, aabb.minY - 1.0F, aabb.minZ - area0, aabb.maxX + area0, aabb.maxY + 1.0F, aabb.maxZ + area0);
-                for (Entity entity : this.level.getEntitiesOfClass(Entity.class, aabb1)){
+                for (Entity entity : this.level().getEntitiesOfClass(Entity.class, aabb1)){
                     if (this.owner != null) {
                         if (entity != this.owner && !MobUtil.areAllies(entity, this.owner)) {
                             if (this.owner instanceof Mob mob && this.owner instanceof Enemy && entity instanceof Enemy) {
@@ -259,15 +266,15 @@ public class EffectBlastTrap extends Entity implements ISpellEntity {
                     }
                 }
                 List<MobEffectInstance> list = Lists.newArrayList();
-                list.addAll(this.potion.getEffects());
+                list.addAll(BrewPotionData.baseEffects(this.potion));
                 list.addAll(this.effects);
                 if (!targets.isEmpty()){
                     for (Entity entity : targets) {
                         if (entity instanceof LivingEntity livingEntity) {
                             MobUtil.push(livingEntity, 0.0D, 1.0D, 0.0D, 0.5D);
                             for(MobEffectInstance mobeffectinstance1 : list) {
-                                if (mobeffectinstance1.getEffect().isInstantenous()) {
-                                    mobeffectinstance1.getEffect().applyInstantenousEffect(this, this.getOwner(), livingEntity, mobeffectinstance1.getAmplifier(), 0.5D);
+                                if (mobeffectinstance1.getEffect().value().isInstantaneous()) {
+                                    BrewPotionData.applyInstant(mobeffectinstance1, this, this.getOwner(), livingEntity, 0.5D);
                                 } else {
                                     livingEntity.addEffect(new MobEffectInstance(mobeffectinstance1), this);
                                 }
@@ -275,8 +282,8 @@ public class EffectBlastTrap extends Entity implements ISpellEntity {
                         }
                     }
                 }
-                int ticks = this.level.getDifficulty() == Difficulty.HARD ? 160 : 100;
-                AcidPool acidPool = new AcidPool(ModEntityType.ACID_POOL.get(), this.level);
+                int ticks = this.level().getDifficulty() == Difficulty.HARD ? 160 : 100;
+                AcidPool acidPool = new AcidPool(ModEntityType.ACID_POOL.get(), this.level());
                 if (this.getOwner() != null) {
                     acidPool.setOwner(this.getOwner());
                 }
@@ -290,16 +297,16 @@ public class EffectBlastTrap extends Entity implements ISpellEntity {
                 acidPool.setDuration(ticks);
                 acidPool.setPos(this.position());
                 acidPool.setExplodeEffect(false);
-                this.level.addFreshEntity(acidPool);
+                this.level().addFreshEntity(acidPool);
             }
         }
-        if (this.tickCount > 20 || (this.getImmediate() && this.tickCount > 5)){
+        if (this.level() instanceof ServerLevel && (this.tickCount > 20 || (this.getImmediate() && this.tickCount > 5))) {
             this.setDeltaMovement(this.getDeltaMovement().add(0.0D, 0.25D, 0.0D));
             this.move(MoverType.SELF, this.getDeltaMovement());
         }
         if (this.playSound) {
             if (this.tickCount == 20 || (this.getImmediate() && this.tickCount == 5)) {
-                this.playSound(SoundEvents.GENERIC_EXPLODE, 1.0F, 0.5F);
+                this.playSound(SoundEvents.GENERIC_EXPLODE.value(), 1.0F, 0.5F);
             }
         }
         if (this.getOwner() != null){
@@ -318,11 +325,7 @@ public class EffectBlastTrap extends Entity implements ISpellEntity {
     }
 
     public PushReaction getPistonPushReaction() {
-        return PushReaction.IGNORE;
+        return PushReaction.IGNORE_ENTITY;
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return new ClientboundAddEntityPacket(this);
-    }
 }

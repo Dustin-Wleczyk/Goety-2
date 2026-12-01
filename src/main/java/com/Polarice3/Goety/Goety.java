@@ -1,5 +1,6 @@
 package com.Polarice3.Goety;
 
+import com.Polarice3.Goety.utils.ModTicketTypes;
 import com.Polarice3.Goety.client.ClientProxy;
 import com.Polarice3.Goety.client.inventory.container.ModContainerType;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
@@ -11,7 +12,6 @@ import com.Polarice3.Goety.common.blocks.entities.ModBlockEntities;
 import com.Polarice3.Goety.common.blocks.fluids.ModFluids;
 import com.Polarice3.Goety.common.crafting.ModRecipeSerializer;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
-import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ally.*;
 import com.Polarice3.Goety.common.entities.ally.ender.BlastlingServant;
@@ -45,7 +45,6 @@ import com.Polarice3.Goety.common.items.ModItems;
 import com.Polarice3.Goety.common.items.ModPotions;
 import com.Polarice3.Goety.common.items.ModSpawnEggs;
 import com.Polarice3.Goety.common.items.ServantSpawnEggs;
-import com.Polarice3.Goety.common.network.ModNetwork;
 import com.Polarice3.Goety.common.ritual.ModRituals;
 import com.Polarice3.Goety.common.world.ModMobSpawnBiomeModifier;
 import com.Polarice3.Goety.common.world.ModMobSpawnStructureModifier;
@@ -60,31 +59,23 @@ import com.Polarice3.Goety.compat.OtherModCompat;
 import com.Polarice3.Goety.config.*;
 import com.Polarice3.Goety.init.*;
 import com.Polarice3.Goety.mixin.FireBlockAccessor;
-import com.Polarice3.Goety.utils.ModPotionUtil;
 import com.Polarice3.Goety.utils.SpellItemCache;
-import com.google.common.collect.Maps;
 import com.mojang.logging.LogUtils;
-import com.mojang.serialization.Codec;
-import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.BlockSource;
+import net.minecraft.core.dispenser.BlockSource;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Position;
-import net.minecraft.core.dispenser.AbstractProjectileDispenseBehavior;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.dispenser.EquipmentDispenseItemBehavior;
 import net.minecraft.core.dispenser.DefaultDispenseItemBehavior;
-import net.minecraft.core.dispenser.DispenseItemBehavior;
 import net.minecraft.core.dispenser.OptionalDispenseItemBehavior;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.Ravager;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.alchemy.Potions;
-import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
@@ -93,64 +84,63 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.common.brewing.BrewingRecipeRegistry;
-import net.minecraftforge.common.world.BiomeModifier;
-import net.minecraftforge.common.world.StructureModifier;
-import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
-import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
-import net.minecraftforge.event.server.ServerStartingEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.InterModComms;
-import net.minecraftforge.fml.ModLoadingContext;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.config.ModConfig;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent;
-import net.minecraftforge.fml.event.lifecycle.InterModEnqueueEvent;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.fml.loading.FMLPaths;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
+import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import org.slf4j.Logger;
-import top.theillusivec4.curios.api.CuriosApi;
 
-import java.io.IOException;
-import java.nio.file.FileAlreadyExistsException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
-import static net.minecraftforge.fml.loading.LogMarkers.CORE;
 
 @Mod(Goety.MOD_ID)
 public class Goety {
     public static final String MOD_ID = "goety";
     public static final Logger LOGGER = LogUtils.getLogger();
-    public static ModProxy PROXY = net.minecraftforge.fml.DistExecutor.unsafeRunForDist(() -> ClientProxy::new, () -> CommonProxy::new);
-    public static SidedInit SIDED_INIT = net.minecraftforge.fml.DistExecutor.unsafeRunForDist(() -> ClientSideInit::new, () -> SidedInit::new);
+    public static ModProxy PROXY = FMLEnvironment.getDist().isClient() ? new ClientProxy() : new CommonProxy();
+    public static SidedInit SIDED_INIT = FMLEnvironment.getDist().isClient() ? new ClientSideInit() : new SidedInit();
 
-    public static ResourceLocation location(String path) {
-        return new ResourceLocation(MOD_ID, path);
+    public static Identifier location(String path) {
+        return Identifier.fromNamespaceAndPath(MOD_ID, path);
     }
 
-    @SuppressWarnings("removal")
-    public Goety() {
-        IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
+    public Goety(IEventBus modEventBus, ModContainer container) {
+        // Item and entity factories read these values during registration.
+        container.registerConfig(ModConfig.Type.STARTUP, MainConfig.SPEC, "goety/goety.toml");
+        container.registerConfig(ModConfig.Type.STARTUP, AttributesConfig.SPEC, "goety/goety-attributes.toml");
+        container.registerConfig(ModConfig.Type.STARTUP, SpellConfig.SPEC, "goety/goety-spells.toml");
+        container.registerConfig(ModConfig.Type.STARTUP, BrewConfig.SPEC, "goety/goety-brews.toml");
+        container.registerConfig(ModConfig.Type.STARTUP, MobsConfig.SPEC, "goety/goety-mobs.toml");
+        container.registerConfig(ModConfig.Type.STARTUP, ItemConfig.SPEC, "goety/goety-items.toml");
 
+        ModEntityType.ENTITY_TYPE.addAlias(location("ally_vex"), ModEntityType.VEX_SERVANT.getId());
+        ModEntityType.ENTITY_TYPE.addAlias(location("ally_irk"), ModEntityType.IRK_SERVANT.getId());
+        ModEntityType.ENTITY_TYPE.addAlias(location("ally_trampler"), ModEntityType.TRAMPLER_SERVANT.getId());
+        ModItems.ITEMS.addAlias(location("bubble_stream_focus"), ModItems.WATER_JET_FOCUS.getId());
+        ModBlocks.BLOCKS.addAlias(location("soiled_oak_planks"), ModBlocks.SOILED_SPRUCE_PLANKS.getId());
+        ModBlocks.BLOCKS.addAlias(location("soiled_oak_planks_heavy"), ModBlocks.SOILED_SPRUCE_PLANKS_HEAVY.getId());
+
+        ModAttachments.TYPES.register(modEventBus);
+        ModTicketTypes.TYPES.register(modEventBus);
         ModBlockEntities.BLOCK_ENTITY.register(modEventBus);
         ModEntityType.ENTITY_TYPE.register(modEventBus);
+        ModEntityDataSerializers.SERIALIZERS.register(modEventBus);
         ModFeatures.FEATURES.register(modEventBus);
         ModTrunkPlacerTypes.TRUNK_PLACER_TYPES.register(modEventBus);
         ModParticleTypes.PARTICLE_TYPES.register(modEventBus);
         ModContainerType.CONTAINER_TYPE.register(modEventBus);
-        ModEnchantments.ENCHANTMENTS.register(modEventBus);
         ModLootModifier.GLOBAL_LOOT_MODIFIER.register(modEventBus);
         ModRituals.RITUALS.register(modEventBus);
         ModStructureTypes.STRUCTURE_TYPE.register(modEventBus);
@@ -161,97 +151,46 @@ public class Goety {
         ModCreativeTab.CREATIVE_MODE_TABS.register(modEventBus);
 
         modEventBus.addListener(this::commonSetup);
+        modEventBus.addListener(ModCauldronInteraction::registerDispatchers);
+        modEventBus.addListener(ModCauldronInteraction::registerInteractions);
         modEventBus.addListener(this::setupEntityAttributeCreation);
         modEventBus.addListener(this::SpawnPlacementEvent);
-        modEventBus.addListener(this::enqueueIMC);
         modEventBus.addListener(EventPriority.LOWEST, this::finalLoad);
 
-        getOrCreateDirectory(FMLPaths.CONFIGDIR.get().resolve("goety"), "goety");
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, MainConfig.SPEC, "goety/goety.toml");
-        MainConfig.loadConfig(MainConfig.SPEC, FMLPaths.CONFIGDIR.get().resolve("goety/goety.toml").toString());
+        ModMobSpawnBiomeModifier.register(modEventBus);
+        ModMobSpawnStructureModifier.register(modEventBus);
 
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, AttributesConfig.SPEC, "goety/goety-attributes.toml");
-        AttributesConfig.loadConfig(AttributesConfig.SPEC, FMLPaths.CONFIGDIR.get().resolve("goety/goety-attributes.toml").toString());
-
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, SpellConfig.SPEC, "goety/goety-spells.toml");
-        SpellConfig.loadConfig(SpellConfig.SPEC, FMLPaths.CONFIGDIR.get().resolve("goety/goety-spells.toml").toString());
-
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, BrewConfig.SPEC, "goety/goety-brews.toml");
-        BrewConfig.loadConfig(BrewConfig.SPEC, FMLPaths.CONFIGDIR.get().resolve("goety/goety-brews.toml").toString());
-
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, MobsConfig.SPEC, "goety/goety-mobs.toml");
-        MobsConfig.loadConfig(MobsConfig.SPEC, FMLPaths.CONFIGDIR.get().resolve("goety/goety-mobs.toml").toString());
-
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ItemConfig.SPEC, "goety/goety-items.toml");
-        ItemConfig.loadConfig(ItemConfig.SPEC, FMLPaths.CONFIGDIR.get().resolve("goety/goety-items.toml").toString());
-
-        final DeferredRegister<Codec<? extends BiomeModifier>> biomeModifiers = DeferredRegister.create(ForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS, Goety.MOD_ID);
-        biomeModifiers.register(modEventBus);
-        biomeModifiers.register("mob_spawns", ModMobSpawnBiomeModifier::makeCodec);
-        final DeferredRegister<Codec<? extends StructureModifier>> structureModifiers = DeferredRegister.create(ForgeRegistries.Keys.STRUCTURE_MODIFIER_SERIALIZERS, Goety.MOD_ID);
-        structureModifiers.register(modEventBus);
-        structureModifiers.register("mob_structure_spawns", ModMobSpawnStructureModifier::makeCodec);
-
-        MinecraftForge.EVENT_BUS.register(this);
-        ModItems.init();
-        ModAttributes.init();
-        ModBlocks.init();
-        ModFluids.init();
-        ModRecipeSerializer.init();
-        ModSpawnEggs.init();
-        ServantSpawnEggs.init();
-        GoetyEffects.init();
-        ModPotions.init();
-        ModPaintings.init();
-        ModPotPatterns.init();
-        ModBanners.init();
-        ModSounds.init();
-        ModCriteriaTriggers.init();
-        SIDED_INIT.init();
-    }
-
-    public static Path getOrCreateDirectory(Path dirPath, String dirLabel) {
-        if (!Files.isDirectory(dirPath.getParent())) {
-            getOrCreateDirectory(dirPath.getParent(), "parent of "+dirLabel);
-        }
-        if (!Files.isDirectory(dirPath))
-        {
-            LOGGER.debug(CORE, "Making {} directory : {}", dirLabel, dirPath);
-            try {
-                Files.createDirectory(dirPath);
-            } catch (IOException e) {
-                if (e instanceof FileAlreadyExistsException) {
-                    LOGGER.error(CORE, "Failed to create {} directory - there is a file in the way", dirLabel);
-                } else {
-                    LOGGER.error(CORE, "Problem with creating {} directory (Permissions?)", dirLabel, e);
-                }
-                throw new RuntimeException("Problem creating directory", e);
-            }
-            LOGGER.debug(CORE, "Created {} directory : {}", dirLabel, dirPath);
-        } else {
-            LOGGER.debug(CORE, "Found existing {} directory : {}", dirLabel, dirPath);
-        }
-        return dirPath;
+        NeoForge.EVENT_BUS.register(this);
+        ModItems.init(modEventBus);
+        ModAttributes.init(modEventBus);
+        ModBlocks.init(modEventBus);
+        ModFluids.init(modEventBus);
+        ModRecipeSerializer.init(modEventBus);
+        ModSpawnEggs.init(modEventBus);
+        ServantSpawnEggs.init(modEventBus);
+        GoetyEffects.init(modEventBus);
+        ModPotions.init(modEventBus);
+        ModSounds.init(modEventBus);
+        ModCriteriaTriggers.init(modEventBus);
+        SIDED_INIT.init(modEventBus);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
-        ModNetwork.init();
-
         OtherModCompat.setup(event);
         event.enqueueWork(() -> {
             SpellItemCache.build();
-            ModCauldronInteraction.init();
             DispenserBlock.registerBehavior(ModBlocks.TALL_SKULL_ITEM.get(), new OptionalDispenseItemBehavior() {
+                @Override
                 protected ItemStack execute(BlockSource source, ItemStack stack) {
-                    this.setSuccess(ArmorItem.dispenseArmor(source, stack));
+                    this.setSuccess(EquipmentDispenseItemBehavior.dispenseEquipment(source, stack));
                     return stack;
                 }
             });
             DispenserBlock.registerBehavior(ModItems.OMINOUS_SADDLE.get(), new OptionalDispenseItemBehavior() {
                 protected ItemStack execute(BlockSource source, ItemStack stack) {
                     boolean flag = false;
-                    BlockPos blockpos = source.getPos().relative(source.getBlockState().getValue(DispenserBlock.FACING));
-                    List<LivingEntity> list = source.getLevel().getEntitiesOfClass(LivingEntity.class, new AABB(blockpos), EntitySelector.NO_SPECTATORS);
+                    BlockPos blockpos = source.pos().relative(source.state().getValue(DispenserBlock.FACING));
+                    List<LivingEntity> list = source.level().getEntitiesOfClass(LivingEntity.class, new AABB(blockpos), EntitySelector.NO_SPECTATORS);
                     if (!list.isEmpty()) {
                         LivingEntity livingentity = list.get(0);
                         if (livingentity instanceof ModRavager ravager) {
@@ -265,90 +204,23 @@ public class Goety {
                     return stack;
                 }
             });
-            DispenserBlock.registerBehavior(ModItems.ILL_BOMB.get(), new AbstractProjectileDispenseBehavior() {
-                protected Projectile getProjectile(Level p_123468_, Position p_123469_, ItemStack p_123470_) {
-                    return new IllBomb(p_123469_.x(), p_123469_.y(), p_123469_.z(), p_123468_);
-                }
-            });
-            DispenserBlock.registerBehavior(ModItems.SNAP_FUNGUS.get(), new AbstractProjectileDispenseBehavior() {
-                protected Projectile getProjectile(Level p_123468_, Position p_123469_, ItemStack p_123470_) {
-                    return new SnapFungus(p_123469_.x(), p_123469_.y(), p_123469_.z(), p_123468_);
-                }
-            });
-            DispenserBlock.registerBehavior(ModItems.BLAST_FUNGUS.get(), new AbstractProjectileDispenseBehavior() {
-                protected Projectile getProjectile(Level p_123468_, Position p_123469_, ItemStack p_123470_) {
-                    return new BlastFungus(p_123469_.x(), p_123469_.y(), p_123469_.z(), p_123468_);
-                }
-            });
-            DispenserBlock.registerBehavior(ModItems.BERSERK_FUNGUS.get(), new AbstractProjectileDispenseBehavior() {
-                protected Projectile getProjectile(Level p_123468_, Position p_123469_, ItemStack p_123470_) {
-                    return new BerserkFungus(p_123469_.x(), p_123469_.y(), p_123469_.z(), p_123468_);
-                }
-            });
-            DispenserBlock.registerBehavior(ModItems.SPLASH_BREW.get(), new DispenseItemBehavior() {
-                public ItemStack dispense(BlockSource p_123491_, ItemStack p_123492_) {
-                    return (new AbstractProjectileDispenseBehavior() {
-                        protected Projectile getProjectile(Level p_123501_, Position p_123502_, ItemStack p_123503_) {
-                            return Util.make(new ThrownBrew(p_123501_, p_123502_.x(), p_123502_.y(), p_123502_.z()), (p_123499_) -> {
-                                p_123499_.setItem(p_123503_);
-                            });
-                        }
-
-                        protected float getUncertainty() {
-                            return super.getUncertainty() * 0.5F;
-                        }
-
-                        protected float getPower() {
-                            return super.getPower() * 1.25F;
-                        }
-                    }).dispense(p_123491_, p_123492_);
-                }
-            });
-            DispenserBlock.registerBehavior(ModItems.LINGERING_BREW.get(), new DispenseItemBehavior() {
-                public ItemStack dispense(BlockSource p_123507_, ItemStack p_123508_) {
-                    return (new AbstractProjectileDispenseBehavior() {
-                        protected Projectile getProjectile(Level p_123517_, Position p_123518_, ItemStack p_123519_) {
-                            return Util.make(new ThrownBrew(p_123517_, p_123518_.x(), p_123518_.y(), p_123518_.z()), (p_123515_) -> {
-                                p_123515_.setItem(p_123519_);
-                            });
-                        }
-
-                        protected float getUncertainty() {
-                            return super.getUncertainty() * 0.5F;
-                        }
-
-                        protected float getPower() {
-                            return super.getPower() * 1.25F;
-                        }
-                    }).dispense(p_123507_, p_123508_);
-                }
-            });
-            DispenserBlock.registerBehavior(ModItems.GAS_BREW.get(), new DispenseItemBehavior() {
-                public ItemStack dispense(BlockSource p_123507_, ItemStack p_123508_) {
-                    return (new AbstractProjectileDispenseBehavior() {
-                        protected Projectile getProjectile(Level p_123517_, Position p_123518_, ItemStack p_123519_) {
-                            return Util.make(new ThrownBrew(p_123517_, p_123518_.x(), p_123518_.y(), p_123518_.z()), (p_123515_) -> {
-                                p_123515_.setItem(p_123519_);
-                            });
-                        }
-
-                        protected float getUncertainty() {
-                            return super.getUncertainty() * 0.5F;
-                        }
-
-                        protected float getPower() {
-                            return super.getPower() * 1.25F;
-                        }
-                    }).dispense(p_123507_, p_123508_);
-                }
-            });
+            DispenserBlock.registerProjectileBehavior(ModItems.ILL_BOMB.get());
+            DispenserBlock.registerProjectileBehavior(ModItems.SNAP_FUNGUS.get());
+            DispenserBlock.registerProjectileBehavior(ModItems.BLAST_FUNGUS.get());
+            DispenserBlock.registerProjectileBehavior(ModItems.BERSERK_FUNGUS.get());
+            DispenserBlock.registerProjectileBehavior(ModItems.SPLASH_BREW.get());
+            DispenserBlock.registerProjectileBehavior(ModItems.LINGERING_BREW.get());
+            DispenserBlock.registerProjectileBehavior(ModItems.GAS_BREW.get());
             DispenserBlock.registerBehavior(ModItems.HAUNTED_ARMOR_STAND.get(), new DefaultDispenseItemBehavior() {
                 public ItemStack execute(BlockSource p_123461_, ItemStack p_123462_) {
-                    Direction direction = p_123461_.getBlockState().getValue(DispenserBlock.FACING);
-                    BlockPos blockpos = p_123461_.getPos().relative(direction);
-                    Level level = p_123461_.getLevel();
+                    Direction direction = p_123461_.state().getValue(DispenserBlock.FACING);
+                    BlockPos blockpos = p_123461_.pos().relative(direction);
+                    Level level = p_123461_.level();
                     HauntedArmorStand armorstand = new HauntedArmorStand(level, (double)blockpos.getX() + 0.5D, (double)blockpos.getY(), (double)blockpos.getZ() + 0.5D);
-                    EntityType.updateCustomEntityTag(level, (Player)null, armorstand, p_123462_.getTag());
+                    var data = p_123462_.get(DataComponents.ENTITY_DATA);
+                    if (data != null) {
+                        EntityType.updateCustomEntityTag(level, null, armorstand, data);
+                    }
                     armorstand.setYRot(direction.toYRot());
                     level.addFreshEntity(armorstand);
                     p_123462_.shrink(1);
@@ -357,20 +229,20 @@ public class Goety {
             });
             DispenserBlock.registerBehavior(ModItems.QUICK_GROWING_SEED.get(), new DefaultDispenseItemBehavior() {
                 public ItemStack execute(BlockSource p_123461_, ItemStack p_123462_) {
-                    Direction direction = p_123461_.getBlockState().getValue(DispenserBlock.FACING);
-                    BlockPos blockpos = p_123461_.getPos().relative(direction);
-                    Level level = p_123461_.getLevel();
-                    AbstractVine vine = ModEntityType.QUICK_GROWING_VINE.get().create(level);
+                    Direction direction = p_123461_.state().getValue(DispenserBlock.FACING);
+                    BlockPos blockpos = p_123461_.pos().relative(direction);
+                    Level level = p_123461_.level();
+                    AbstractVine vine = ModEntityType.QUICK_GROWING_VINE.get().create(level, EntitySpawnReason.DISPENSER);
                     if (vine != null){
                         EntityType<?> entityType = vine.getVariant(null, level, blockpos);
                         if (entityType != null){
-                            vine = (AbstractVine) entityType.create(level);
+                            vine = (AbstractVine) entityType.create(level, EntitySpawnReason.DISPENSER);
                         }
                         if (vine != null){
                             Vec3 vec3 = new Vec3((double)blockpos.getX() + 0.5D, (double)blockpos.getY(), (double)blockpos.getZ() + 0.5D);
                             vine.setPos(vec3);
                             if (level instanceof ServerLevel serverLevel) {
-                                vine.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockpos), MobSpawnType.MOB_SUMMONED, null, null);
+                                vine.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockpos), EntitySpawnReason.MOB_SUMMONED, null);
                             }
                             vine.setPerpetual(true);
                             if (level.addFreshEntity(vine)){
@@ -383,20 +255,20 @@ public class Goety {
             });
             DispenserBlock.registerBehavior(ModItems.POISON_QUILL_SEED.get(), new DefaultDispenseItemBehavior() {
                 public ItemStack execute(BlockSource p_123461_, ItemStack p_123462_) {
-                    Direction direction = p_123461_.getBlockState().getValue(DispenserBlock.FACING);
-                    BlockPos blockpos = p_123461_.getPos().relative(direction);
-                    Level level = p_123461_.getLevel();
-                    AbstractVine vine = ModEntityType.POISON_QUILL_VINE.get().create(level);
+                    Direction direction = p_123461_.state().getValue(DispenserBlock.FACING);
+                    BlockPos blockpos = p_123461_.pos().relative(direction);
+                    Level level = p_123461_.level();
+                    AbstractVine vine = ModEntityType.POISON_QUILL_VINE.get().create(level, EntitySpawnReason.DISPENSER);
                     if (vine != null){
                         EntityType<?> entityType = vine.getVariant(null, level, blockpos);
                         if (entityType != null){
-                            vine = (AbstractVine) entityType.create(level);
+                            vine = (AbstractVine) entityType.create(level, EntitySpawnReason.DISPENSER);
                         }
                         if (vine != null){
                             Vec3 vec3 = new Vec3((double)blockpos.getX() + 0.5D, (double)blockpos.getY(), (double)blockpos.getZ() + 0.5D);
                             vine.setPos(vec3);
                             if (level instanceof ServerLevel serverLevel) {
-                                vine.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockpos), MobSpawnType.MOB_SUMMONED, null, null);
+                                vine.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockpos), EntitySpawnReason.MOB_SUMMONED, null);
                             }
                             vine.setPerpetual(true);
                             if (level.addFreshEntity(vine)){
@@ -412,8 +284,8 @@ public class Goety {
 
                 public ItemStack execute(BlockSource p_123561_, ItemStack p_123562_) {
                     DispensibleContainerItem dispensiblecontaineritem = (DispensibleContainerItem)p_123562_.getItem();
-                    BlockPos blockpos = p_123561_.getPos().relative(p_123561_.getBlockState().getValue(DispenserBlock.FACING));
-                    Level level = p_123561_.getLevel();
+                    BlockPos blockpos = p_123561_.pos().relative(p_123561_.state().getValue(DispenserBlock.FACING));
+                    Level level = p_123561_.level();
                     if (dispensiblecontaineritem.emptyContents((Player)null, level, blockpos, (BlockHitResult)null, p_123562_)) {
                         dispensiblecontaineritem.checkExtraContent((Player)null, level, p_123562_, blockpos);
                         return new ItemStack(Items.BUCKET);
@@ -424,14 +296,14 @@ public class Goety {
             });
             ModDispenserRegister.registerAlternativeDispenseBehavior(new ModDispenserRegister.AlternativeDispenseBehavior(
                     Goety.MOD_ID, Items.WATER_BUCKET,
-                    (blockSource, itemStack) -> blockSource.getLevel().getBlockState(ModDispenserRegister.offsetPos(blockSource)).is(ModBlocks.BREWING_CAULDRON.get()),
+                    (blockSource, itemStack) -> blockSource.level().getBlockState(ModDispenserRegister.offsetPos(blockSource)).is(ModBlocks.BREWING_CAULDRON.get()),
                     new OptionalDispenseItemBehavior() {
                         protected ItemStack execute(BlockSource source, ItemStack stack) {
-                            BlockPos blockpos = source.getPos().relative(source.getBlockState().getValue(DispenserBlock.FACING));
-                            BlockState blockState = source.getLevel().getBlockState(blockpos);
+                            BlockPos blockpos = source.pos().relative(source.state().getValue(DispenserBlock.FACING));
+                            BlockState blockState = source.level().getBlockState(blockpos);
                             if (blockState.is(ModBlocks.BREWING_CAULDRON.get())) {
                                 if (blockState.getValue(BrewCauldronBlock.LEVEL) < 3) {
-                                    this.setSuccess(source.getLevel().setBlockAndUpdate(blockpos, blockState.setValue(BrewCauldronBlock.LEVEL, 3)));
+                                    this.setSuccess(source.level().setBlockAndUpdate(blockpos, blockState.setValue(BrewCauldronBlock.LEVEL, 3)));
                                     return new ItemStack(Items.BUCKET);
                                 }
                             }
@@ -440,58 +312,32 @@ public class Goety {
                     }));
             ModDispenserRegister.registerAlternativeDispenseBehavior(new ModDispenserRegister.AlternativeDispenseBehavior(
                     Goety.MOD_ID, Items.BUCKET,
-                    (blockSource, itemStack) -> blockSource.getLevel().getBlockState(ModDispenserRegister.offsetPos(blockSource)).is(ModBlocks.BREWING_CAULDRON.get()),
+                    (blockSource, itemStack) -> blockSource.level().getBlockState(ModDispenserRegister.offsetPos(blockSource)).is(ModBlocks.BREWING_CAULDRON.get()),
                     new OptionalDispenseItemBehavior() {
                         protected ItemStack execute(BlockSource source, ItemStack stack) {
-                            BlockPos blockpos = source.getPos().relative(source.getBlockState().getValue(DispenserBlock.FACING));
-                            BlockState blockState = source.getLevel().getBlockState(blockpos);
+                            BlockPos blockpos = source.pos().relative(source.state().getValue(DispenserBlock.FACING));
+                            BlockState blockState = source.level().getBlockState(blockpos);
                             if (blockState.is(ModBlocks.BREWING_CAULDRON.get())) {
                                 if (blockState.getValue(BrewCauldronBlock.LEVEL) == 3) {
-                                    if (source.getLevel().getBlockEntity(blockpos) instanceof BrewCauldronBlockEntity blockEntity){
+                                    if (source.level().getBlockEntity(blockpos) instanceof BrewCauldronBlockEntity blockEntity){
                                         blockEntity.fullReset();
                                     }
-                                    this.setSuccess(source.getLevel().setBlockAndUpdate(blockpos, blockState.setValue(BrewCauldronBlock.LEVEL, 0)));
+                                    this.setSuccess(source.level().setBlockAndUpdate(blockpos, blockState.setValue(BrewCauldronBlock.LEVEL, 0)));
                                     return new ItemStack(Items.WATER_BUCKET);
                                 }
                             }
                             return stack;
                         }
                     }));
-            AxeItem.STRIPPABLES = Maps.newHashMap(AxeItem.STRIPPABLES);
-            AxeItem.STRIPPABLES.put(ModBlocks.HAUNTED_LOG.get(), ModBlocks.STRIPPED_HAUNTED_LOG.get());
-            AxeItem.STRIPPABLES.put(ModBlocks.HAUNTED_WOOD.get(), ModBlocks.STRIPPED_HAUNTED_WOOD.get());
-            AxeItem.STRIPPABLES.put(ModBlocks.ROTTEN_LOG.get(), ModBlocks.STRIPPED_ROTTEN_LOG.get());
-            AxeItem.STRIPPABLES.put(ModBlocks.ROTTEN_WOOD.get(), ModBlocks.STRIPPED_ROTTEN_WOOD.get());
-            AxeItem.STRIPPABLES.put(ModBlocks.MARSH_LOG.get(), ModBlocks.STRIPPED_MARSH_LOG.get());
-            AxeItem.STRIPPABLES.put(ModBlocks.MARSH_WOOD.get(), ModBlocks.STRIPPED_MARSH_WOOD.get());
-            AxeItem.STRIPPABLES.put(ModBlocks.WINDSWEPT_LOG.get(), ModBlocks.STRIPPED_WINDSWEPT_LOG.get());
-            AxeItem.STRIPPABLES.put(ModBlocks.WINDSWEPT_WOOD.get(), ModBlocks.STRIPPED_WINDSWEPT_WOOD.get());
-            AxeItem.STRIPPABLES.put(ModBlocks.PINE_LOG.get(), ModBlocks.STRIPPED_PINE_LOG.get());
-            AxeItem.STRIPPABLES.put(ModBlocks.PINE_WOOD.get(), ModBlocks.STRIPPED_PINE_WOOD.get());
-            ((FlowerPotBlock) Blocks.FLOWER_POT).addPlant(ModBlocks.HENBANE.getId(), ModBlocks.POTTED_HENBANE);
-            ((FlowerPotBlock) Blocks.FLOWER_POT).addPlant(ModBlocks.DEADLY_NIGHTSHADE.getId(), ModBlocks.POTTED_DEADLY_NIGHTSHADE);
-            ((FlowerPotBlock) Blocks.FLOWER_POT).addPlant(ModBlocks.SIENNA_GRASS.getId(), ModBlocks.POTTED_SIENNA_GRASS);
-            ((FlowerPotBlock) Blocks.FLOWER_POT).addPlant(ModBlocks.SIENNA_FERN.getId(), ModBlocks.POTTED_SIENNA_FERN);
-            ((FlowerPotBlock) Blocks.FLOWER_POT).addPlant(ModBlocks.WINDSWEPT_DEAD_BUSH.getId(), ModBlocks.POTTED_WINDSWEPT_DEAD_BUSH);
-            ((FlowerPotBlock) Blocks.FLOWER_POT).addPlant(ModBlocks.CHORUS_STALK.getId(), ModBlocks.POTTED_CHORUS_STALK);
-            ((FlowerPotBlock) Blocks.FLOWER_POT).addPlant(ModBlocks.CHORUS_FERN.getId(), ModBlocks.POTTED_CHORUS_FERN);
-            ((FlowerPotBlock) Blocks.FLOWER_POT).addPlant(ModBlocks.HAUNTED_SAPLING.getId(), ModBlocks.POTTED_HAUNTED_SAPLING);
-            ((FlowerPotBlock) Blocks.FLOWER_POT).addPlant(ModBlocks.ROTTEN_SAPLING.getId(), ModBlocks.POTTED_ROTTEN_SAPLING);
-            ((FlowerPotBlock) Blocks.FLOWER_POT).addPlant(ModBlocks.MARSH_SAPLING.getId(), ModBlocks.POTTED_MARSH_SAPLING);
-            ((FlowerPotBlock) Blocks.FLOWER_POT).addPlant(ModBlocks.WINDSWEPT_SAPLING.getId(), ModBlocks.POTTED_WINDSWEPT_SAPLING);
-            ((FlowerPotBlock) Blocks.FLOWER_POT).addPlant(ModBlocks.PINE_SAPLING.getId(), ModBlocks.POTTED_PINE_SAPLING);
-            ((FlowerPotBlock) Blocks.FLOWER_POT).addPlant(ModBlocks.CHORUS_SAPLING.getId(), ModBlocks.POTTED_CHORUS_SAPLING);
             WoodType.register(ModWoodType.HAUNTED);
             WoodType.register(ModWoodType.ROTTEN);
             WoodType.register(ModWoodType.WINDSWEPT);
             WoodType.register(ModWoodType.PINE);
-            ModPotPatterns.addPatterns();
-            addBrewingRecipes();
 
             FireBlockAccessor fireBlockAccessor = (FireBlockAccessor) Blocks.FIRE;
 
             Collection<Block> blocks = new ArrayList<>();
-            ModBlocks.BLOCKS.getEntries().stream().map(RegistryObject::get).forEach(block -> {
+            ModBlocks.BLOCKS.getEntries().stream().map(DeferredHolder::get).forEach(block -> {
                 if (block.defaultBlockState().ignitedByLava()){
                     blocks.add(block);
                 }
@@ -505,49 +351,6 @@ public class Goety {
                     }
                 }
             }
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.END_GROWTH_VINES.get().asItem(), 0.3F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.HAUNTED_SAPLING.get().asItem(), 0.3F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.WINDSWEPT_SAPLING.get().asItem(), 0.3F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.PINE_SAPLING.get().asItem(), 0.3F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.WINDSWEPT_LEAVES.get().asItem(), 0.3F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.PINE_LEAVES.get().asItem(), 0.3F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.CHORUS_VINE.get().asItem(), 0.3F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.CHORUS_BLOSSOM_VINES_PRUNED.get().asItem(), 0.3F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.SIENNA_GRASS.get().asItem(), 0.3F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.SIENNA_FERN.get().asItem(), 0.3F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.FIRETHORN_BERRIES.get(), 0.3F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.TALL_SIENNA_GRASS.get().asItem(), 0.5F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.LARGE_SIENNA_FERN.get().asItem(), 0.5F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.SIENNA_VINE.get().asItem(), 0.5F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.HENBANE_SEEDS.get(), 0.3F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.NIGHTSHADE_SEEDS.get(), 0.3F);
-            ComposterBlock.COMPOSTABLES.put(ModItems.HENBANE_FLOWER.get(), 0.65F);
-            ComposterBlock.COMPOSTABLES.put(ModItems.NIGHTSHADE_BLOSSOM.get(), 0.65F);
-            ComposterBlock.COMPOSTABLES.put(ModItems.SNAP_FUNGUS.get(), 0.65F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.ROTTEN_SAPLING.get().asItem(), 0.65F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.MARSH_SAPLING.get().asItem(), 0.65F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.CHORUS_SAPLING.get().asItem(), 0.65F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.CHORUS_SPROUT.get().asItem(), 0.65F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.END_GRASS_SPROUT.get().asItem(), 0.65F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.CHORUS_FERN_SPROUT.get().asItem(), 0.65F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.ROTTEN_LEAVES.get().asItem(), 0.65F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.MARSH_LEAVES.get().asItem(), 0.65F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.CHORUS_LEAVES.get().asItem(), 0.65F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.CHORUS_BLOSSOM_LEAVES.get().asItem(), 0.65F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.CHORUS_STALK.get().asItem(), 0.85F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.END_GRASS.get().asItem(), 0.85F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.CHORUS_TALL_GRASS.get().asItem(), 0.85F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.CHORUS_FERN.get().asItem(), 0.85F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.LARGE_CHORUS_STALK.get().asItem(), 1.0F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.TALL_END_GRASS.get().asItem(), 1.0F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.LARGE_CHORUS_FERN.get().asItem(), 1.0F);
-            ComposterBlock.COMPOSTABLES.put(ModBlocks.CHORUS_BLOSSOM_VINES.get().asItem(), 0.65F);
-            ComposterBlock.COMPOSTABLES.put(ModItems.RED_MOSS_GROWTH.get(), 0.65F);
-            ComposterBlock.COMPOSTABLES.put(ModItems.CHORUS_GROWTH.get(), 1.0F);
-            ComposterBlock.COMPOSTABLES.put(ModItems.BLAST_FUNGUS.get(), 1.0F);
-            ComposterBlock.COMPOSTABLES.put(ModItems.BERSERK_FUNGUS.get(), 1.0F);
-            ComposterBlock.COMPOSTABLES.put(ModItems.QUICK_GROWING_SEED.get(), 1.0F);
-            ComposterBlock.COMPOSTABLES.put(ModItems.POISON_QUILL_SEED.get(), 1.0F);
         });
     }
 
@@ -556,20 +359,6 @@ public class Goety {
             ModDispenserRegister.getSortedAlternativeDispenseBehaviors().forEach(ModDispenserRegister.AlternativeDispenseBehavior::register);
             ModFluids.interactionInit();
         });
-    }
-
-    private static void addBrewingRecipes(){
-        BrewingRecipeRegistry.addRecipe(new ModPotionUtil(ModItems.SNAP_FUNGUS.get().getDefaultInstance(), Ingredient.of(Items.LILY_OF_THE_VALLEY), new ItemStack(ModItems.BERSERK_FUNGUS.get())));
-        BrewingRecipeRegistry.addRecipe(new ModPotionUtil(ModPotionUtil.setPotion(Potions.AWKWARD), Ingredient.of(ModItems.SPIDER_EGG.get()), ModPotionUtil.setPotion(ModPotions.CLIMBING.get())));
-        BrewingRecipeRegistry.addRecipe(new ModPotionUtil(ModPotionUtil.setSplashPotion(Potions.AWKWARD), Ingredient.of(ModItems.SPIDER_EGG.get()), ModPotionUtil.setSplashPotion(ModPotions.CLIMBING.get())));
-        BrewingRecipeRegistry.addRecipe(new ModPotionUtil(ModPotionUtil.setSplashPotion(Potions.AWKWARD), Ingredient.of(ModItems.SPIDER_EGG.get()), ModPotionUtil.setLingeringPotion(ModPotions.CLIMBING.get())));
-        BrewingRecipeRegistry.addRecipe(new ModPotionUtil(ModPotionUtil.setPotion(ModPotions.CLIMBING.get()), Ingredient.of(Items.REDSTONE), ModPotionUtil.setPotion(ModPotions.LONG_CLIMBING.get())));
-        BrewingRecipeRegistry.addRecipe(new ModPotionUtil(ModPotionUtil.setSplashPotion(ModPotions.CLIMBING.get()), Ingredient.of(Items.REDSTONE), ModPotionUtil.setSplashPotion(ModPotions.LONG_CLIMBING.get())));
-        BrewingRecipeRegistry.addRecipe(new ModPotionUtil(ModPotionUtil.setLingeringPotion(ModPotions.CLIMBING.get()), Ingredient.of(Items.REDSTONE), ModPotionUtil.setLingeringPotion(ModPotions.LONG_CLIMBING.get())));
-        BrewingRecipeRegistry.addRecipe(new ModPotionUtil(ModPotionUtil.setPotion(ModPotions.CLIMBING.get()), Ingredient.of(Items.GUNPOWDER), ModPotionUtil.setSplashPotion(ModPotions.CLIMBING.get())));
-        BrewingRecipeRegistry.addRecipe(new ModPotionUtil(ModPotionUtil.setPotion(ModPotions.LONG_CLIMBING.get()), Ingredient.of(Items.GUNPOWDER), ModPotionUtil.setSplashPotion(ModPotions.LONG_CLIMBING.get())));
-        BrewingRecipeRegistry.addRecipe(new ModPotionUtil(ModPotionUtil.setSplashPotion(ModPotions.CLIMBING.get()), Ingredient.of(Items.DRAGON_BREATH), ModPotionUtil.setLingeringPotion(ModPotions.CLIMBING.get())));
-        BrewingRecipeRegistry.addRecipe(new ModPotionUtil(ModPotionUtil.setSplashPotion(ModPotions.LONG_CLIMBING.get()), Ingredient.of(Items.DRAGON_BREATH), ModPotionUtil.setLingeringPotion(ModPotions.LONG_CLIMBING.get())));
     }
 
     private void setupEntityAttributeCreation(final EntityAttributeCreationEvent event) {
@@ -770,55 +559,38 @@ public class Goety {
         event.put(ModEntityType.HAUNTED_ARMOR_STAND.get(), LivingEntity.createLivingAttributes().build());
     }
 
-    private void SpawnPlacementEvent(SpawnPlacementRegisterEvent event){
-        event.register(ModEntityType.WARLOCK.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.HERETIC.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.MAVERICK.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.REPROBATE.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.OBSIDIAN_MONOLITH.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ObsidianMonolith::checkOMSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.HOSTILE_BLACK_WOLF.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkDayMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.FRAYED.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Frayed::checkFrayedSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.RATTLED.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Rattled::checkRattledSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.ZOMBIE_VINDICATOR.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.SKELETON_PILLAGER.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.REAPER.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.WRAITH.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.BORDER_WRAITH.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.MUCK_WRAITH.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.CRYPT_SLIME.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, CryptSlime::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.WEB_SPIDER.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.ICY_SPIDER.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.BONE_SPIDER.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.NECROMANCER.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.CAIRN_NECROMANCER.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.MOSSY_NECROMANCER.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.HAUNTED_ARMOR.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.WATCHLING.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.BLASTLING.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.SNARELING.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-        event.register(ModEntityType.ENDERSENT.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, SpawnPlacementRegisterEvent.Operation.AND);
-    }
-
-    @SuppressWarnings("all")
-    private void enqueueIMC(final InterModEnqueueEvent event) {
-        InterModComms.sendTo(CuriosApi.MODID, top.theillusivec4.curios.api.SlotTypeMessage.REGISTER_TYPE, () -> top.theillusivec4.curios.api.SlotTypePreset.BELT.getMessageBuilder().build());
-        InterModComms.sendTo(CuriosApi.MODID, top.theillusivec4.curios.api.SlotTypeMessage.REGISTER_TYPE, () -> top.theillusivec4.curios.api.SlotTypePreset.BODY.getMessageBuilder().build());
-        InterModComms.sendTo(CuriosApi.MODID, top.theillusivec4.curios.api.SlotTypeMessage.REGISTER_TYPE, () -> top.theillusivec4.curios.api.SlotTypePreset.BACK.getMessageBuilder().build());
-        InterModComms.sendTo(CuriosApi.MODID, top.theillusivec4.curios.api.SlotTypeMessage.REGISTER_TYPE, () -> top.theillusivec4.curios.api.SlotTypePreset.CHARM.getMessageBuilder().build());
-        InterModComms.sendTo(CuriosApi.MODID, top.theillusivec4.curios.api.SlotTypeMessage.REGISTER_TYPE, () -> top.theillusivec4.curios.api.SlotTypePreset.HEAD.getMessageBuilder().build());
-        InterModComms.sendTo(CuriosApi.MODID, top.theillusivec4.curios.api.SlotTypeMessage.REGISTER_TYPE, () -> top.theillusivec4.curios.api.SlotTypePreset.NECKLACE.getMessageBuilder().build());
-        InterModComms.sendTo(CuriosApi.MODID, top.theillusivec4.curios.api.SlotTypeMessage.REGISTER_TYPE, () -> top.theillusivec4.curios.api.SlotTypePreset.HANDS.getMessageBuilder().build());
-        InterModComms.sendTo(CuriosApi.MODID, top.theillusivec4.curios.api.SlotTypeMessage.REGISTER_TYPE, () -> top.theillusivec4.curios.api.SlotTypePreset.RING.getMessageBuilder().build());
+    private void SpawnPlacementEvent(RegisterSpawnPlacementsEvent event){
+        event.register(ModEntityType.WARLOCK.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.HERETIC.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.MAVERICK.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.REPROBATE.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.OBSIDIAN_MONOLITH.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ObsidianMonolith::checkOMSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.HOSTILE_BLACK_WOLF.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkDayMonsterSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.FRAYED.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Frayed::checkFrayedSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.RATTLED.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Rattled::checkRattledSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.ZOMBIE_VINDICATOR.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.SKELETON_PILLAGER.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.REAPER.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.WRAITH.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.BORDER_WRAITH.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.MUCK_WRAITH.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.CRYPT_SLIME.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, CryptSlime::checkMonsterSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.WEB_SPIDER.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.ICY_SPIDER.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.BONE_SPIDER.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.NECROMANCER.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.CAIRN_NECROMANCER.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.MOSSY_NECROMANCER.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.HAUNTED_ARMOR.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.WATCHLING.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.BLASTLING.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.SNARELING.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(ModEntityType.ENDERSENT.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Owned::checkHostileSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
     }
 
     @SubscribeEvent
     public void onServerStarting(ServerStartingEvent event) {
-        ModSaveInventory.resetInstance();
-        ModSaveInventory.setInstance(event.getServer().overworld());
+        ModSaveInventory.get(event.getServer());
     }
 
-    @SubscribeEvent
-    public void onServerStopped(ServerStoppedEvent event) {
-        ModSaveInventory.resetInstance();
-    }
 }

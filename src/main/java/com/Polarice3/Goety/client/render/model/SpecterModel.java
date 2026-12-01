@@ -2,15 +2,14 @@ package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.utils.MathHelper;
 import net.minecraft.client.model.AnimationUtils;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Mob;
 
-public class SpecterModel<T extends Mob> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class SpecterModel extends EntityModel<SpecterModel.State> {
 	private final ModelPart Ghost;
 	private final ModelPart head;
 	private final ModelPart right_arm;
@@ -18,7 +17,7 @@ public class SpecterModel<T extends Mob> extends HierarchicalModel<T> {
 	private final ModelPart body;
 
 	public SpecterModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.Ghost = root.getChild("Ghost");
 		this.head = this.Ghost.getChild("head");
 		this.right_arm = this.Ghost.getChild("right_arm");
@@ -54,7 +53,12 @@ public class SpecterModel<T extends Mob> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(Mob entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+	public void setupAnim(State state) {
+        super.setupAnim(state);
+        float ageInTicks = state.ageInTicks;
+        float limbSwingAmount = state.walkAnimationSpeed;
+        float netHeadYaw = state.yRot;
+        float headPitch = state.xRot;
 		float f = ageInTicks * 0.0025F;
 		this.Ghost.y = Mth.sin(f * 40.0F) + 24.0F;
 		float f4 = Math.min(limbSwingAmount / 0.3F, 1.0F);
@@ -62,7 +66,7 @@ public class SpecterModel<T extends Mob> extends HierarchicalModel<T> {
 		this.body.xRot += Mth.cos(ageInTicks * 0.09F) * 0.1F + 0.1F;
 		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
 		this.head.xRot = headPitch * ((float) Math.PI / 180F);
-		animateArms(this.left_arm, this.right_arm, this.attackTime, ageInTicks);
+		animateArms(this.left_arm, this.right_arm, state.swing, ageInTicks);
 	}
 
 	public static void animateArms(ModelPart leftArm, ModelPart rightArm, float attackTime, float ageInTicks) {
@@ -80,8 +84,8 @@ public class SpecterModel<T extends Mob> extends HierarchicalModel<T> {
 		AnimationUtils.bobArms(rightArm, leftArm, ageInTicks);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
+    public static final class State extends LivingEntityRenderState {
+        public float swing;
+        public boolean showBands;
+    }
 }

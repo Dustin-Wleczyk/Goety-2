@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "goety:pale_steel_ingot",
+    "#c:dusts/redstone",
+    "minecraft:clay_ball",
+    "#c:slime_balls"
+  ],
+  "result": {
+    "id": "goety:repair_putty"
+  }
+}

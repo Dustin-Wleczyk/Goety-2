@@ -1,13 +1,12 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.Polarice3.Goety.client.render.ModRenderType;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.ParticleRenderType;
-import net.minecraft.client.particle.TextureSheetParticle;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 
-public abstract class VortexParticle extends TextureSheetParticle {
+public abstract class VortexParticle extends SingleQuadParticle {
     protected static final float DRAG = (float) Math.exp(-2.0D / 20.0D);
     protected final double centerX;
     protected final double centerZ;
@@ -16,8 +15,8 @@ public abstract class VortexParticle extends TextureSheetParticle {
     protected final float tintG;
     protected final float tintB;
 
-    protected VortexParticle(ClientLevel level, double x, double y, double z, double xd, double yd, double zd, double centerX, double centerZ, float swirl, float tintR, float tintG, float tintB, int lifetime) {
-        super(level, x, y, z);
+    protected VortexParticle(ClientLevel level, double x, double y, double z, double xd, double yd, double zd, double centerX, double centerZ, float swirl, float tintR, float tintG, float tintB, int lifetime, TextureAtlasSprite atlas) {
+        super(level, x, y, z, atlas);
         this.xd = xd;
         this.yd = yd;
         this.zd = zd;
@@ -33,13 +32,13 @@ public abstract class VortexParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ModRenderType.PARTICLE_ADDITIVE;
+    protected Layer getLayer() {
+        return GoetyParticleLayers.ADDITIVE;
     }
 
     @Override
-    protected int getLightColor(float partialTicks) {
-        return LightTexture.FULL_BRIGHT;
+    protected int getLightCoords(float partialTicks) {
+        return LightCoordsUtil.FULL_BRIGHT;
     }
 
     @Override

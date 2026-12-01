@@ -2,74 +2,93 @@ package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.model.ModWitchModel;
+import com.Polarice3.Goety.client.render.model.ModWitchModel.State;
 import com.Polarice3.Goety.client.render.model.VillagerArmorModel;
 import com.Polarice3.Goety.common.entities.ally.illager.cultist.WitchServant;
 import com.Polarice3.Goety.common.items.brew.BrewItem;
 import com.Polarice3.Goety.config.MobsConfig;
+import com.Polarice3.Goety.utils.ItemHelper;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.ItemInHandRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
-import net.minecraft.client.renderer.entity.layers.CrossedArmsItemLayer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.PotionItem;
 
-public class WitchServantRenderer extends MobRenderer<WitchServant, ModWitchModel<WitchServant>> {
-   private static final ResourceLocation WITCH_LOCATION = Goety.location("textures/entity/servants/cultist/witch.png");
-   private static final ResourceLocation ORIGINAL = new ResourceLocation("textures/entity/witch.png");
+public class WitchServantRenderer extends MobRenderer<WitchServant, State, ModWitchModel> {
+   private static final Identifier SERVANT = Goety.location("textures/entity/servants/cultist/witch.png");
+   private static final Identifier ORIGINAL = Identifier.withDefaultNamespace("textures/entity/witch/witch.png");
 
-   public WitchServantRenderer(EntityRendererProvider.Context renderManagerIn) {
-      super(renderManagerIn, new ModWitchModel<>(renderManagerIn.bakeLayer(ModModelLayer.MOD_WITCH)), 0.5F);
-      this.addLayer(new HumanoidArmorLayer<>(this, new VillagerArmorModel<>(renderManagerIn.bakeLayer(ModModelLayer.VILLAGER_ARMOR_INNER)), new VillagerArmorModel<>(renderManagerIn.bakeLayer(ModModelLayer.VILLAGER_ARMOR_OUTER)), renderManagerIn.getModelManager()));
-      this.addLayer(new ModWitchItemLayer<>(this, renderManagerIn.getItemInHandRenderer()));
+   public WitchServantRenderer(EntityRendererProvider.Context context) {
+      super(context, new ModWitchModel(context.bakeLayer(ModModelLayer.MOD_WITCH)), 0.5F);
+      this.addLayer(new HumanoidArmorLayer<>(this, VillagerArmorModel.<State>bake(context), context.getEquipmentRenderer()));
+      this.addLayer(new ModWitchItemLayer(this));
    }
 
-   public void render(WitchServant p_116412_, float p_116413_, float p_116414_, PoseStack p_116415_, MultiBufferSource p_116416_, int p_116417_) {
-      this.model.setHoldingItem(!p_116412_.getMainHandItem().isEmpty()
-              && (p_116412_.getMainHandItem().getItem() instanceof BrewItem
-              || p_116412_.getMainHandItem().getItem() instanceof PotionItem));
-      super.render(p_116412_, p_116413_, p_116414_, p_116415_, p_116416_, p_116417_);
+   @Override
+   public State createRenderState() {
+      return new State();
    }
 
-   protected void scale(WitchServant p_116419_, PoseStack p_116420_, float p_116421_) {
-      float f = 0.9375F;
-      p_116420_.scale(0.9375F, 0.9375F, 0.9375F);
+   @Override
+   public void extractRenderState(WitchServant entity, State state, float partialTick) {
+      super.extractRenderState(entity, state, partialTick);
+      HumanoidMobRenderer.extractHumanoidRenderState(entity, state, partialTick, this.itemModelResolver);
+      ItemStack held = entity.getMainHandItem();
+      this.itemModelResolver.updateForLiving(state.heldItem, held, ItemDisplayContext.GROUND, entity);
+      state.entityId = entity.getId();
+      state.tickCount = entity.tickCount;
+      state.holdingBrewOrPotion = held.getItem() instanceof BrewItem || held.getItem() instanceof PotionItem;
+      state.holdingPotion = held.is(Items.POTION);
+      state.armored = ItemHelper.isArmor(entity.getItemBySlot(EquipmentSlot.CHEST))
+              || ItemHelper.isArmor(entity.getItemBySlot(EquipmentSlot.LEGS));
+      state.originalTexture = entity.isHostile() || !MobsConfig.WitchServantTexture.get();
    }
 
-   public ResourceLocation getTextureLocation(WitchServant p_116410_) {
-      if (p_116410_.isHostile() || !MobsConfig.WitchServantTexture.get()) {
-         return ORIGINAL;
+   @Override
+   protected void scale(State state, PoseStack pose) {
+      pose.scale(0.9375F, 0.9375F, 0.9375F);
+   }
+
+   @Override
+   public Identifier getTextureLocation(State state) {
+      return state.originalTexture ? ORIGINAL : SERVANT;
+   }
+
+   private static class ModWitchItemLayer extends RenderLayer<State, ModWitchModel> {
+      ModWitchItemLayer(RenderLayerParent<State, ModWitchModel> parent) {
+         super(parent);
       }
-      return WITCH_LOCATION;
-   }
 
-   public static class ModWitchItemLayer<T extends LivingEntity> extends CrossedArmsItemLayer<T, ModWitchModel<T>> {
-      public ModWitchItemLayer(RenderLayerParent<T, ModWitchModel<T>> p_234926_, ItemInHandRenderer p_234927_) {
-         super(p_234926_, p_234927_);
-      }
-
-      public void render(PoseStack p_117685_, MultiBufferSource p_117686_, int p_117687_, T p_117688_, float p_117689_, float p_117690_, float p_117691_, float p_117692_, float p_117693_, float p_117694_) {
-         ItemStack itemstack = p_117688_.getMainHandItem();
-         p_117685_.pushPose();
-         if (itemstack.is(Items.POTION)) {
-            this.getParentModel().getHead().translateAndRotate(p_117685_);
-            this.getParentModel().getNose().translateAndRotate(p_117685_);
-            p_117685_.translate(0.0625F, 0.25F, 0.0F);
-            p_117685_.mulPose(Axis.ZP.rotationDegrees(180.0F));
-            p_117685_.mulPose(Axis.XP.rotationDegrees(140.0F));
-            p_117685_.mulPose(Axis.ZP.rotationDegrees(10.0F));
-            p_117685_.translate(0.0F, -0.4F, 0.4F);
+      @Override
+      public void submit(PoseStack pose, SubmitNodeCollector collector, int light, State state, float yaw, float pitch) {
+         if (state.heldItem.isEmpty()) {
+            return;
          }
-
-         super.render(p_117685_, p_117686_, p_117687_, p_117688_, p_117689_, p_117690_, p_117691_, p_117692_, p_117693_, p_117694_);
-         p_117685_.popPose();
+         pose.pushPose();
+         if (state.holdingPotion) {
+            this.getParentModel().getHead().translateAndRotate(pose);
+            this.getParentModel().getNose().translateAndRotate(pose);
+            pose.translate(0.0625F, 0.25F, 0.0F);
+            pose.rotateDegrees(Axis.ZP, 180.0F);
+            pose.rotateDegrees(Axis.XP, 140.0F);
+            pose.rotateDegrees(Axis.ZP, 10.0F);
+            pose.translate(0.0F, -0.4F, 0.4F);
+         }
+         pose.translate(0.0F, 0.4F, -0.4F);
+         pose.rotateDegrees(Axis.XP, 180.0F);
+         state.heldItem.submit(pose, collector, light, OverlayTexture.NO_OVERLAY, 0);
+         pose.popPose();
       }
    }
 }

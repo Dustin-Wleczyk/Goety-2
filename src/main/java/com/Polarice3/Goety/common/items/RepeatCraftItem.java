@@ -1,24 +1,21 @@
 package com.Polarice3.Goety.common.items;
 
+import com.Polarice3.Goety.utils.ItemHelper;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.common.extensions.IForgeItem;
+import net.minecraft.world.item.ItemInstance;
+import net.minecraft.world.item.ItemStackTemplate;
 
-import javax.annotation.Nonnull;
 
-public class RepeatCraftItem extends Item implements IForgeItem {
+import javax.annotation.Nullable;
+
+public class RepeatCraftItem extends Item {
     public RepeatCraftItem(Properties properties){
         super(properties);
     }
 
     @Override
-    public boolean hasCraftingRemainingItem(ItemStack stack) {
-        return true;
-    }
-
-    @Nonnull
-    @Override
-    public ItemStack getCraftingRemainingItem(ItemStack itemStack) {
-        return itemStack.copyWithCount(1);
+    public @Nullable ItemStackTemplate getCraftingRemainder(ItemInstance instance) {
+        return ItemHelper.copyIngredient(instance, 1);
     }
 }

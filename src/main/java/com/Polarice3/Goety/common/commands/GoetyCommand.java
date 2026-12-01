@@ -7,6 +7,7 @@ import com.Polarice3.Goety.common.events.WightSpawner;
 import com.Polarice3.Goety.common.research.Research;
 import com.Polarice3.Goety.common.research.ResearchList;
 import com.Polarice3.Goety.config.MobsConfig;
+import com.Polarice3.Goety.mixin.FoodDataAccessor;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.SEHelper;
 import com.Polarice3.Goety.utils.WandUtil;
@@ -27,7 +28,7 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.CompoundTagArgument;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.ResourceArgument;
-import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.commands.synchronization.SuggestionProviders;
 import net.minecraft.core.BlockPos;
@@ -35,7 +36,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringUtil;
@@ -47,7 +48,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.neoforged.neoforge.event.EventHooks;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -75,9 +76,7 @@ public class GoetyCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> pDispatcher, CommandBuildContext p_250122_) {
         pDispatcher.register(Commands.literal("goety")
-                .requires((p_198442_0_) -> {
-                    return p_198442_0_.hasPermission(2);
-                })
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("soul")
                         .then(Commands.literal("add")
                                 .then(Commands.argument("targets", EntityArgument.players())
@@ -115,7 +114,7 @@ public class GoetyCommand {
                                                 }))))))
                 .then(Commands.literal("summons")
                         .then(Commands.literal("summon_noai")
-                                .then(Commands.argument("entity", ResourceArgument.resource(p_250122_, Registries.ENTITY_TYPE)).suggests(SuggestionProviders.SUMMONABLE_ENTITIES).executes((p_198738_0_) -> {
+                                .then(Commands.argument("entity", ResourceArgument.resource(p_250122_, Registries.ENTITY_TYPE)).suggests(SuggestionProviders.cast(SuggestionProviders.SUMMONABLE_ENTITIES)).executes((p_198738_0_) -> {
                                     return spawnNoAIEntity(p_198738_0_.getSource(), ResourceArgument.getSummonableEntityType(p_198738_0_, "entity"), p_198738_0_.getSource().getPosition(), new CompoundTag(), true);
                                 })
                                         .then(Commands.argument("pos", Vec3Argument.vec3()).executes((p_198735_0_) -> {
@@ -125,7 +124,7 @@ public class GoetyCommand {
                                                     return spawnNoAIEntity(p_198739_0_.getSource(), ResourceArgument.getSummonableEntityType(p_198739_0_, "entity"), Vec3Argument.getVec3(p_198739_0_, "pos"), CompoundTagArgument.getCompoundTag(p_198739_0_, "nbt"), false);
                                                 })))))
                         .then(Commands.literal("summon_persist")
-                                .then(Commands.argument("entity", ResourceArgument.resource(p_250122_, Registries.ENTITY_TYPE)).suggests(SuggestionProviders.SUMMONABLE_ENTITIES).executes((p_198738_0_) -> {
+                                .then(Commands.argument("entity", ResourceArgument.resource(p_250122_, Registries.ENTITY_TYPE)).suggests(SuggestionProviders.cast(SuggestionProviders.SUMMONABLE_ENTITIES)).executes((p_198738_0_) -> {
                                     return spawnPersistEntity(p_198738_0_.getSource(), ResourceArgument.getSummonableEntityType(p_198738_0_, "entity"), p_198738_0_.getSource().getPosition(), new CompoundTag(), true);
                                 })
                                         .then(Commands.argument("pos", Vec3Argument.vec3()).executes((p_198735_0_) -> {
@@ -135,7 +134,7 @@ public class GoetyCommand {
                                                     return spawnPersistEntity(p_198739_0_.getSource(), ResourceArgument.getSummonableEntityType(p_198739_0_, "entity"), Vec3Argument.getVec3(p_198739_0_, "pos"), CompoundTagArgument.getCompoundTag(p_198739_0_, "nbt"), false);
                                                 })))))
                         .then(Commands.literal("summon_tamed")
-                                .then(Commands.argument("entity", ResourceArgument.resource(p_250122_, Registries.ENTITY_TYPE)).suggests(SuggestionProviders.SUMMONABLE_ENTITIES).executes((p_198738_0_) -> {
+                                .then(Commands.argument("entity", ResourceArgument.resource(p_250122_, Registries.ENTITY_TYPE)).suggests(SuggestionProviders.cast(SuggestionProviders.SUMMONABLE_ENTITIES)).executes((p_198738_0_) -> {
                                             return spawnTamedEntity(p_198738_0_.getSource(), ResourceArgument.getSummonableEntityType(p_198738_0_, "entity"), p_198738_0_.getSource().getPosition(), new CompoundTag(), true);
                                         })
                                         .then(Commands.argument("pos", Vec3Argument.vec3()).executes((p_198735_0_) -> {
@@ -145,7 +144,7 @@ public class GoetyCommand {
                                                     return spawnTamedEntity(p_198739_0_.getSource(), ResourceArgument.getSummonableEntityType(p_198739_0_, "entity"), Vec3Argument.getVec3(p_198739_0_, "pos"), CompoundTagArgument.getCompoundTag(p_198739_0_, "nbt"), false);
                                                 })))))
                         .then(Commands.literal("summon_hostile")
-                                .then(Commands.argument("entity", ResourceArgument.resource(p_250122_, Registries.ENTITY_TYPE)).suggests(SuggestionProviders.SUMMONABLE_ENTITIES).executes((p_198738_0_) -> {
+                                .then(Commands.argument("entity", ResourceArgument.resource(p_250122_, Registries.ENTITY_TYPE)).suggests(SuggestionProviders.cast(SuggestionProviders.SUMMONABLE_ENTITIES)).executes((p_198738_0_) -> {
                                             return spawnHostileEntity(p_198738_0_.getSource(), ResourceArgument.getSummonableEntityType(p_198738_0_, "entity"), p_198738_0_.getSource().getPosition(), new CompoundTag(), true);
                                         })
                                         .then(Commands.argument("pos", Vec3Argument.vec3()).executes((p_198735_0_) -> {
@@ -164,8 +163,8 @@ public class GoetyCommand {
                         .then(Commands.literal("add").executes((p_198352_0_) -> {
                                     return getResearches(p_198352_0_.getSource(), p_198352_0_.getSource().getPlayerOrException());
                                 })
-                                .then(Commands.argument("targets", EntityArgument.player()).then(Commands.literal("only").then(Commands.argument("research", ResourceLocationArgument.id()).suggests(SUGGEST_RESEARCHES).executes((p_136363_) -> {
-                                    return addResearch(p_136363_.getSource(), EntityArgument.getPlayers(p_136363_, "targets"), ResourceLocationArgument.getId(p_136363_, "research"));
+                                .then(Commands.argument("targets", EntityArgument.player()).then(Commands.literal("only").then(Commands.argument("research", IdentifierArgument.id()).suggests(SUGGEST_RESEARCHES).executes((p_136363_) -> {
+                                    return addResearch(p_136363_.getSource(), EntityArgument.getPlayers(p_136363_, "targets"), IdentifierArgument.getId(p_136363_, "research"));
                                 })))
                                         .then(Commands.literal("all").executes(context -> {
                                             return addAllResearch(context.getSource(), EntityArgument.getPlayers(context, "targets"));
@@ -173,8 +172,8 @@ public class GoetyCommand {
                         .then(Commands.literal("remove").executes((p_198352_0_) -> {
                                     return getResearches(p_198352_0_.getSource(), p_198352_0_.getSource().getPlayerOrException());
                                 })
-                                .then(Commands.argument("targets", EntityArgument.player()).then(Commands.literal("only").then(Commands.argument("research", ResourceLocationArgument.id()).suggests(SUGGEST_RESEARCHES).executes((p_136363_) -> {
-                                    return removeResearch(p_136363_.getSource(), EntityArgument.getPlayers(p_136363_, "targets"), ResourceLocationArgument.getId(p_136363_, "research"));
+                                .then(Commands.argument("targets", EntityArgument.player()).then(Commands.literal("only").then(Commands.argument("research", IdentifierArgument.id()).suggests(SUGGEST_RESEARCHES).executes((p_136363_) -> {
+                                    return removeResearch(p_136363_.getSource(), EntityArgument.getPlayers(p_136363_, "targets"), IdentifierArgument.getId(p_136363_, "research"));
                                 })))
                                         .then(Commands.literal("all").executes(context -> {
                                             return removeAllResearch(context.getSource(), EntityArgument.getPlayers(context, "targets"));
@@ -245,9 +244,7 @@ public class GoetyCommand {
                                 .then(Commands.argument("targets", EntityArgument.player()).executes((p_198435_0_) -> {
                                     return spawnWight(p_198435_0_.getSource(), EntityArgument.getPlayer(p_198435_0_, "targets"));
                                 })))
-                        .then(Commands.literal("despawn").requires((p_137812_) -> {
-                            return p_137812_.hasPermission(2);
-                        }).executes((p_137817_) -> {
+                        .then(Commands.literal("despawn").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).executes((p_137817_) -> {
                             return despawn(p_137817_.getSource(), ImmutableList.of(p_137817_.getSource().getEntityOrException()));
                         }).then(Commands.argument("targets", EntityArgument.entities()).executes((p_137810_) -> {
                             return despawn(p_137810_.getSource(), EntityArgument.getEntities(p_137810_, "targets"));
@@ -294,9 +291,7 @@ public class GoetyCommand {
                                 .then(Commands.literal("grimoire")
                                         .then(Commands.literal("goodwill")
                                                 .then(Commands.literal("add")
-                                                        .requires((p_137812_) -> {
-                                                            return p_137812_.hasPermission(2);
-                                                        })
+                                                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                                                         .then(Commands.argument("targets", EntityArgument.players())
                                                                 .then(Commands.literal("entity")
                                                                         .then(Commands.argument("entity", EntityArgument.entities()).executes((ctx) ->
@@ -304,13 +299,11 @@ public class GoetyCommand {
                                                                                         EntityArgument.getEntities(ctx, "entity"), false))))
                                                                 .then(Commands.literal("entityType")
                                                                         .then(Commands.argument("entityType", ResourceArgument.resource(p_250122_, Registries.ENTITY_TYPE))
-                                                                                .suggests(SuggestionProviders.SUMMONABLE_ENTITIES).executes((ctx) ->
+                                                                                .suggests(SuggestionProviders.cast(SuggestionProviders.SUMMONABLE_ENTITIES)).executes((ctx) ->
                                                                                         grimoireAddType(ctx.getSource(), EntityArgument.getPlayers(ctx, "targets"),
                                                                                                 ResourceArgument.getSummonableEntityType(ctx, "entityType"), false))))))
                                                 .then(Commands.literal("remove")
-                                                        .requires((p_137812_) -> {
-                                                            return p_137812_.hasPermission(2);
-                                                        })
+                                                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                                                         .then(Commands.argument("targets", EntityArgument.players())
                                                                 .then(Commands.literal("entity")
                                                                         .then(Commands.argument("entity", StringArgumentType.string())
@@ -320,7 +313,7 @@ public class GoetyCommand {
                                                                                                 StringArgumentType.getString(ctx, "entity"), false))))
                                                                 .then(Commands.literal("entityType")
                                                                         .then(Commands.argument("entityType", ResourceArgument.resource(p_250122_, Registries.ENTITY_TYPE))
-                                                                                .suggests(SuggestionProviders.SUMMONABLE_ENTITIES).executes((ctx) ->
+                                                                                .suggests(SuggestionProviders.cast(SuggestionProviders.SUMMONABLE_ENTITIES)).executes((ctx) ->
                                                                                         grimoireRemoveType(ctx.getSource(), EntityArgument.getPlayers(ctx, "targets"),
                                                                                                 ResourceArgument.getSummonableEntityType(ctx, "entityType"), false))))))
                                                 .then(Commands.literal("query")
@@ -328,9 +321,7 @@ public class GoetyCommand {
                                                                 grimoireQuery(ctx.getSource(), EntityArgument.getPlayer(ctx, "target"), false)))))
                                         .then(Commands.literal("grudge")
                                                 .then(Commands.literal("add")
-                                                        .requires((p_137812_) -> {
-                                                            return p_137812_.hasPermission(2);
-                                                        })
+                                                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                                                         .then(Commands.argument("targets", EntityArgument.players())
                                                                 .then(Commands.literal("entity")
                                                                         .then(Commands.argument("entity", EntityArgument.entities()).executes((ctx) ->
@@ -338,13 +329,11 @@ public class GoetyCommand {
                                                                                         EntityArgument.getEntities(ctx, "entity"), true))))
                                                                 .then(Commands.literal("entityType")
                                                                         .then(Commands.argument("entityType", ResourceArgument.resource(p_250122_, Registries.ENTITY_TYPE))
-                                                                                .suggests(SuggestionProviders.SUMMONABLE_ENTITIES).executes((ctx) ->
+                                                                                .suggests(SuggestionProviders.cast(SuggestionProviders.SUMMONABLE_ENTITIES)).executes((ctx) ->
                                                                                         grimoireAddType(ctx.getSource(), EntityArgument.getPlayers(ctx, "targets"),
                                                                                                 ResourceArgument.getSummonableEntityType(ctx, "entityType"), true))))))
                                                 .then(Commands.literal("remove")
-                                                        .requires((p_137812_) -> {
-                                                            return p_137812_.hasPermission(2);
-                                                        })
+                                                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                                                         .then(Commands.argument("targets", EntityArgument.players())
                                                                 .then(Commands.literal("entity")
                                                                         .then(Commands.argument("entity", StringArgumentType.string())
@@ -354,7 +343,7 @@ public class GoetyCommand {
                                                                                                 StringArgumentType.getString(ctx, "entity"), true))))
                                                                 .then(Commands.literal("entityType")
                                                                         .then(Commands.argument("entityType", ResourceArgument.resource(p_250122_, Registries.ENTITY_TYPE))
-                                                                                .suggests(SuggestionProviders.SUMMONABLE_ENTITIES).executes((ctx) ->
+                                                                                .suggests(SuggestionProviders.cast(SuggestionProviders.SUMMONABLE_ENTITIES)).executes((ctx) ->
                                                                                         grimoireRemoveType(ctx.getSource(), EntityArgument.getPlayers(ctx, "targets"),
                                                                                                 ResourceArgument.getSummonableEntityType(ctx, "entityType"), true))))))
                                                 .then(Commands.literal("query")
@@ -410,7 +399,7 @@ public class GoetyCommand {
         int i = SEHelper.getSoulAmountInt(pPlayer);
         if (i > MobsConfig.IllagerAssaultSEThreshold.get()){
             IllagerSpawner illagerSpawner = new IllagerSpawner();
-            illagerSpawner.forceSpawn(pPlayer.serverLevel(), pPlayer, pSource);
+            illagerSpawner.forceSpawn(pPlayer.level(), pPlayer, pSource);
             return 1;
         } else {
             pSource.sendFailure(Component.translatable("commands.goety.illager.spawn.failure", pPlayer.getDisplayName()));
@@ -420,7 +409,7 @@ public class GoetyCommand {
 
     private static int getRestPeriod(CommandSourceStack pSource, ServerPlayer pPlayer){
         int i = SEHelper.getRestPeriod(pPlayer);
-        pSource.sendSuccess(() -> Component.translatable("commands.goety.illager.rest.get.success", pPlayer.getDisplayName(), StringUtil.formatTickDuration(i)), false);
+        pSource.sendSuccess(() -> Component.translatable("commands.goety.illager.rest.get.success", pPlayer.getDisplayName(), StringUtil.formatTickDuration(i, pSource.getLevel().tickRateManager().tickrate())), false);
         return 1;
     }
 
@@ -465,11 +454,11 @@ public class GoetyCommand {
             throw INVALID_POSITION.create();
         } else {
             CompoundTag compoundnbt = pNbt.copy();
-            compoundnbt.putString("id", pType.key().location().toString());
+            compoundnbt.putString("id", pType.key().identifier().toString());
             ServerLevel serverworld = pSource.getLevel();
-            Entity entity = EntityType.loadEntityRecursive(compoundnbt, serverworld, (p_218914_1_) -> {
-                p_218914_1_.moveTo(pPos.x, pPos.y, pPos.z, p_218914_1_.getYRot(), p_218914_1_.getXRot());
-                return p_218914_1_;
+            Entity entity = EntityType.loadEntityRecursive(compoundnbt, serverworld, new EntitySpawnRequest(EntitySpawnReason.COMMAND, false), entityIn -> {
+                entityIn.snapTo(pPos, entityIn.getYRot(), entityIn.getXRot());
+                return entityIn;
             });
             if (entity == null) {
                 throw ERROR_FAILED.create();
@@ -478,7 +467,7 @@ public class GoetyCommand {
                     mob.setNoAi(true);
                     mob.setPersistenceRequired();
                     if (pRandomizeProperties){
-                        ForgeEventFactory.onFinalizeSpawn(mob, pSource.getLevel(), pSource.getLevel().getCurrentDifficultyAt(entity.blockPosition()), MobSpawnType.COMMAND, null, null);
+                        EventHooks.finalizeMobSpawn(mob, pSource.getLevel(), pSource.getLevel().getCurrentDifficultyAt(entity.blockPosition()), EntitySpawnReason.COMMAND, null);
                     }
                 }
 
@@ -498,11 +487,11 @@ public class GoetyCommand {
             throw INVALID_POSITION.create();
         } else {
             CompoundTag compoundnbt = pNbt.copy();
-            compoundnbt.putString("id", pType.key().location().toString());
+            compoundnbt.putString("id", pType.key().identifier().toString());
             ServerLevel serverworld = pSource.getLevel();
-            Entity entity = EntityType.loadEntityRecursive(compoundnbt, serverworld, (p_218914_1_) -> {
-                p_218914_1_.moveTo(pPos.x, pPos.y, pPos.z, p_218914_1_.getYRot(), p_218914_1_.getXRot());
-                return p_218914_1_;
+            Entity entity = EntityType.loadEntityRecursive(compoundnbt, serverworld, new EntitySpawnRequest(EntitySpawnReason.COMMAND, false), entityIn -> {
+                entityIn.snapTo(pPos, entityIn.getYRot(), entityIn.getXRot());
+                return entityIn;
             });
             if (entity == null) {
                 throw ERROR_FAILED.create();
@@ -510,7 +499,7 @@ public class GoetyCommand {
                 if (entity instanceof Mob mob){
                     mob.setPersistenceRequired();
                     if (pRandomizeProperties){
-                        ForgeEventFactory.onFinalizeSpawn(mob, pSource.getLevel(), pSource.getLevel().getCurrentDifficultyAt(entity.blockPosition()), MobSpawnType.COMMAND, null, null);
+                        EventHooks.finalizeMobSpawn(mob, pSource.getLevel(), pSource.getLevel().getCurrentDifficultyAt(entity.blockPosition()), EntitySpawnReason.COMMAND, null);
                     }
                 }
 
@@ -530,11 +519,11 @@ public class GoetyCommand {
             throw INVALID_POSITION.create();
         } else {
             CompoundTag compoundnbt = pNbt.copy();
-            compoundnbt.putString("id", pType.key().location().toString());
+            compoundnbt.putString("id", pType.key().identifier().toString());
             ServerLevel serverworld = pSource.getLevel();
-            Entity entity = EntityType.loadEntityRecursive(compoundnbt, serverworld, (p_218914_1_) -> {
-                p_218914_1_.moveTo(pPos.x, pPos.y, pPos.z, p_218914_1_.getYRot(), p_218914_1_.getXRot());
-                return p_218914_1_;
+            Entity entity = EntityType.loadEntityRecursive(compoundnbt, serverworld, new EntitySpawnRequest(EntitySpawnReason.COMMAND, false), entityIn -> {
+                entityIn.snapTo(pPos, entityIn.getYRot(), entityIn.getXRot());
+                return entityIn;
             });
             if (entity == null) {
                 throw ERROR_FAILED.create();
@@ -542,7 +531,7 @@ public class GoetyCommand {
                 if (entity instanceof Mob mob){
                     MobUtil.summonTame(mob, pSource.getPlayerOrException());
                     if (pRandomizeProperties){
-                        ForgeEventFactory.onFinalizeSpawn(mob, pSource.getLevel(), pSource.getLevel().getCurrentDifficultyAt(entity.blockPosition()), MobSpawnType.COMMAND, null, null);
+                        EventHooks.finalizeMobSpawn(mob, pSource.getLevel(), pSource.getLevel().getCurrentDifficultyAt(entity.blockPosition()), EntitySpawnReason.COMMAND, null);
                     }
                 }
 
@@ -562,11 +551,11 @@ public class GoetyCommand {
             throw INVALID_POSITION.create();
         } else {
             CompoundTag compoundnbt = pNbt.copy();
-            compoundnbt.putString("id", pType.key().location().toString());
+            compoundnbt.putString("id", pType.key().identifier().toString());
             ServerLevel serverworld = pSource.getLevel();
-            Entity entity = EntityType.loadEntityRecursive(compoundnbt, serverworld, (p_218914_1_) -> {
-                p_218914_1_.moveTo(pPos.x, pPos.y, pPos.z, p_218914_1_.getYRot(), p_218914_1_.getXRot());
-                return p_218914_1_;
+            Entity entity = EntityType.loadEntityRecursive(compoundnbt, serverworld, new EntitySpawnRequest(EntitySpawnReason.COMMAND, false), entityIn -> {
+                entityIn.snapTo(pPos, entityIn.getYRot(), entityIn.getXRot());
+                return entityIn;
             });
             if (entity == null) {
                 throw ERROR_FAILED.create();
@@ -582,7 +571,7 @@ public class GoetyCommand {
                         }
                     }
                     if (pRandomizeProperties){
-                        ForgeEventFactory.onFinalizeSpawn(mob, pSource.getLevel(), pSource.getLevel().getCurrentDifficultyAt(entity.blockPosition()), MobSpawnType.COMMAND, null, null);
+                        EventHooks.finalizeMobSpawn(mob, pSource.getLevel(), pSource.getLevel().getCurrentDifficultyAt(entity.blockPosition()), EntitySpawnReason.COMMAND, null);
                     }
                 }
 
@@ -608,7 +597,7 @@ public class GoetyCommand {
         return 1;
     }
 
-    private static int addResearch(CommandSourceStack pSource, Collection<? extends ServerPlayer> pTargets, ResourceLocation string){
+    private static int addResearch(CommandSourceStack pSource, Collection<? extends ServerPlayer> pTargets, Identifier string){
         for(ServerPlayer serverPlayer : pTargets) {
             if (ResearchList.getResearch(string) != null){
                 Research research = ResearchList.getResearch(string);
@@ -624,7 +613,7 @@ public class GoetyCommand {
         return 1;
     }
 
-    private static int removeResearch(CommandSourceStack pSource, Collection<? extends ServerPlayer> pTargets, ResourceLocation string){
+    private static int removeResearch(CommandSourceStack pSource, Collection<? extends ServerPlayer> pTargets, Identifier string){
         for(ServerPlayer serverPlayer : pTargets) {
             if (ResearchList.getResearch(string) != null){
                 Research research = ResearchList.getResearch(string);
@@ -800,7 +789,7 @@ public class GoetyCommand {
 
     private static int spawnWight(CommandSourceStack pSource, ServerPlayer pPlayer) {
         WightSpawner spawner = new WightSpawner();
-        spawner.forceSpawn(pPlayer.serverLevel(), pPlayer, pSource);
+        spawner.forceSpawn(pPlayer.level(), pPlayer, pSource);
         return 1;
     }
 
@@ -884,7 +873,7 @@ public class GoetyCommand {
             serverPlayer.heal(serverPlayer.getMaxHealth());
             serverPlayer.getFoodData().setFoodLevel(20);
             serverPlayer.getFoodData().setSaturation(20);
-            serverPlayer.getFoodData().setExhaustion(0);
+            ((FoodDataAccessor) serverPlayer.getFoodData()).goety$setExhaustion(0.0F);
         }
 
         if (pTargets.size() == 1) {

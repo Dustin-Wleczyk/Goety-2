@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:locate",
+  "activation_item": "minecraft:map",
+  "craftType": "divination",
+  "structure_to_locate": {
+    "tag": "goety:explorer_maps/pillager_outpost",
+    "display_name": "filled_map.goety.pillager_outpost"
+  },
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:crossbow",
+    "#minecraft:banners",
+    "minecraft:carved_pumpkin",
+    "#c:gems/emerald"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

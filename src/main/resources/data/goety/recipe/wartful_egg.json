@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " # ",
+    "#G#",
+    " # "
+  ],
+  "key": {
+    "#": "minecraft:nether_wart",
+    "G": "goety:spider_egg"
+  },
+  "result": {
+    "id": "goety:wartful_egg",
+    "count": 1
+  }
+}

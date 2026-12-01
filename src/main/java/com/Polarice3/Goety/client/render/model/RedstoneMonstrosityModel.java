@@ -1,23 +1,21 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.api.entities.IRM;
 import com.Polarice3.Goety.client.render.animation.RedstoneMonstrosityAnimations;
-import com.Polarice3.Goety.common.entities.ally.golem.RedstoneMonstrosity;
-import com.Polarice3.Goety.common.entities.hostile.illagers.HostileRedstoneMonstrosity;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.world.entity.AnimationState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.LivingEntity;
 
-public class RedstoneMonstrosityModel<T extends LivingEntity & IRM> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class RedstoneMonstrosityModel extends EntityModel<RedstoneMonstrosityModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart monstrosity;
 	private final ModelPart head;
 	private final ModelPart eyes;
 
 	public RedstoneMonstrosityModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.monstrosity = root.getChild("monstrosity");
 		this.head = this.monstrosity.getChild("upper").getChild("head");
 		this.eyes = this.head.getChild("top").getChild("eyes");
@@ -90,42 +88,43 @@ public class RedstoneMonstrosityModel<T extends LivingEntity & IRM> extends Hier
 		return LayerDefinition.create(meshdefinition, 512, 256);
 	}
 
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isSummoning() && !entity.isBelching() && !entity.isDeadOrDying()) {
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
+    @Override
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+		if (!state.summoning && !state.belching && !state.dying) {
+			this.animateHeadLookTarget(state.yRot, state.xRot);
 		}
-		if (entity.canAnimateMove()) {
-			this.animateWalk(RedstoneMonstrosityAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
+		if (state.moving) {
+		this.keyframes.get(RedstoneMonstrosityAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.5F, 20.0F);
 		}
-		if (entity instanceof RedstoneMonstrosity redstoneMonstrosity) {
-			this.animate(redstoneMonstrosity.activateAnimationState, RedstoneMonstrosityAnimations.ACTIVATE, ageInTicks);
-			this.animate(redstoneMonstrosity.idleAnimationState, RedstoneMonstrosityAnimations.IDLE, ageInTicks);
-			this.animate(redstoneMonstrosity.attackAnimationState, RedstoneMonstrosityAnimations.SMASH, ageInTicks);
-			this.animate(redstoneMonstrosity.summonAnimationState, RedstoneMonstrosityAnimations.SUMMON, ageInTicks);
-			this.animate(redstoneMonstrosity.sitAnimationState, RedstoneMonstrosityAnimations.SIT, ageInTicks);
-			this.animate(redstoneMonstrosity.toSitAnimationState, RedstoneMonstrosityAnimations.TO_SIT, ageInTicks);
-			this.animate(redstoneMonstrosity.toStandAnimationState, RedstoneMonstrosityAnimations.TO_STAND, ageInTicks);
-			this.animate(redstoneMonstrosity.belchAnimationState, RedstoneMonstrosityAnimations.SPIT, ageInTicks);
-			this.animate(redstoneMonstrosity.deathAnimationState, RedstoneMonstrosityAnimations.DEATH, ageInTicks);
-		} else if (entity instanceof HostileRedstoneMonstrosity redstoneMonstrosity){
-			this.animate(redstoneMonstrosity.activateAnimationState, RedstoneMonstrosityAnimations.ACTIVATE, ageInTicks);
-			this.animate(redstoneMonstrosity.idleAnimationState, RedstoneMonstrosityAnimations.IDLE, ageInTicks);
-			this.animate(redstoneMonstrosity.attackAnimationState, RedstoneMonstrosityAnimations.SMASH, ageInTicks);
-			this.animate(redstoneMonstrosity.summonAnimationState, RedstoneMonstrosityAnimations.SUMMON, ageInTicks);
-			this.animate(redstoneMonstrosity.belchAnimationState, RedstoneMonstrosityAnimations.SPIT, ageInTicks);
-			this.animate(redstoneMonstrosity.deathAnimationState, RedstoneMonstrosityAnimations.DEATH, ageInTicks);
-		}
-	}
+		this.keyframes.get(RedstoneMonstrosityAnimations.ACTIVATE).apply(state.activate, state.ageInTicks);
+		this.keyframes.get(RedstoneMonstrosityAnimations.IDLE).apply(state.idle, state.ageInTicks);
+		this.keyframes.get(RedstoneMonstrosityAnimations.SMASH).apply(state.attack, state.ageInTicks);
+		this.keyframes.get(RedstoneMonstrosityAnimations.SUMMON).apply(state.summon, state.ageInTicks);
+		this.keyframes.get(RedstoneMonstrosityAnimations.SIT).apply(state.sit, state.ageInTicks);
+		this.keyframes.get(RedstoneMonstrosityAnimations.TO_SIT).apply(state.toSit, state.ageInTicks);
+		this.keyframes.get(RedstoneMonstrosityAnimations.TO_STAND).apply(state.toStand, state.ageInTicks);
+		this.keyframes.get(RedstoneMonstrosityAnimations.SPIT).apply(state.belch, state.ageInTicks);
+		this.keyframes.get(RedstoneMonstrosityAnimations.DEATH).apply(state.death, state.ageInTicks);
+    }
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
 		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
+    public static final class State extends LivingEntityRenderState {
+        public final AnimationState activate = new AnimationState();
+        public final AnimationState idle = new AnimationState();
+        public final AnimationState attack = new AnimationState();
+        public final AnimationState summon = new AnimationState();
+        public final AnimationState sit = new AnimationState();
+        public final AnimationState toSit = new AnimationState();
+        public final AnimationState toStand = new AnimationState();
+        public final AnimationState belch = new AnimationState();
+        public final AnimationState death = new AnimationState();
+        public boolean summoning, belching, dying, moving, activating, bands;
+        public float bigGlow, minorGlow;
+        public int deathTicks;
+    }
 }

@@ -1,5 +1,16 @@
 package com.Polarice3.Goety.common.entities.ally.golem;
 
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
+import java.util.Optional;
+import net.neoforged.neoforge.common.loot.NeoForgeLootContextParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.item.component.CookingFuel;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IAnimated;
 import com.Polarice3.Goety.api.entities.IBreathing;
 import com.Polarice3.Goety.client.particles.CircleExplodeParticleOption;
@@ -38,8 +49,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeHooks;
-import net.minecraftforge.common.ForgeMod;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -47,7 +56,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 
-public class FlameConstruct extends AbstractGolemServant implements IBreathing, IAnimated {
+public class FlameConstruct extends AbstractGolemServant implements IBreathing, IAnimated , MagicDamageModifier {
     private static final EntityDataAccessor<Integer> ANIM_STATE = SynchedEntityData.defineId(FlameConstruct.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> HUNKERED = SynchedEntityData.defineId(FlameConstruct.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> BREATHING = SynchedEntityData.defineId(FlameConstruct.class, EntityDataSerializers.BOOLEAN);
@@ -103,7 +112,7 @@ public class FlameConstruct extends AbstractGolemServant implements IBreathing, 
                 .add(Attributes.MOVEMENT_SPEED, 0.25D)
                 .add(Attributes.ATTACK_DAMAGE, AttributesConfig.FlameConstructDamage.get())
                 .add(Attributes.ARMOR, AttributesConfig.FlameConstructArmor.get())
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 1.0D)
+                .add(Attributes.STEP_HEIGHT, 1.6D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.2D)
                 .add(Attributes.FOLLOW_RANGE, AttributesConfig.FlameConstructFollowRange.get());
     }
@@ -115,33 +124,36 @@ public class FlameConstruct extends AbstractGolemServant implements IBreathing, 
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.FOLLOW_RANGE), AttributesConfig.FlameConstructFollowRange.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(LOOK_ANGLE, 0.0F);
-        this.entityData.define(HUNKERED, false);
-        this.entityData.define(BREATHING, false);
-        this.entityData.define(HAS_LOOK, false);
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(LOOK_ANGLE, 0.0F);
+        builder.define(HUNKERED, false);
+        builder.define(BREATHING, false);
+        builder.define(HAS_LOOK, false);
+        builder.define(ANIM_STATE, 0);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("Hunkered")) {
-            this.setHunkered(compound.getBoolean("Hunkered"));
+            this.setHunkered(compound.getBooleanOr("Hunkered", false));
         }
         if (compound.contains("CustomLookAngle")) {
-            this.setCustomLook(compound.getFloat("CustomLookAngle"));
+            this.setCustomLook(compound.getFloatOr("CustomLookAngle", 0.0F));
         }
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putBoolean("Hunkered", this.isHunkered());
         if (this.hasCustomLook()) {
             compound.putFloat("CustomLookAngle", this.getCustomLook());
         }
+        saveOutput.store(compound);
     }
 
     public void setAnimationState(int id) {
@@ -187,7 +199,7 @@ public class FlameConstruct extends AbstractGolemServant implements IBreathing, 
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_219422_) {
         if (ANIM_STATE.equals(p_219422_)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         if (!this.walkAnimation.isMoving()) {
@@ -281,9 +293,9 @@ public class FlameConstruct extends AbstractGolemServant implements IBreathing, 
     @Override
     public void doBreathing(Entity target) {
         float damage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 0.1F;
-        if (target.hurt(ModDamageSource.fireBreath(this, this), damage)) {
-            target.invulnerableTime = 10;
-            target.setSecondsOnFire(4);
+        if (target.hurtOrSimulate(ModDamageSource.fireBreath(this, this), damage)) {
+            target.setInvulnerableTime(10);
+            target.igniteForSeconds(4);
         }
     }
 
@@ -310,19 +322,20 @@ public class FlameConstruct extends AbstractGolemServant implements IBreathing, 
     }
 
     @Override
-    protected float getStandingEyeHeight(Pose p_21131_, EntityDimensions p_21132_) {
-        return p_21132_.height * 0.5F;
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        EntityDimensions dimensions = super.getDefaultDimensions(pose);
+        return dimensions.withEyeHeight(dimensions.height() * 0.5F);
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             if (!this.isDeadOrDying()) {
                 if (this.tickCount % 2 == 0) {
                     double d0 = ((this.getRandom().nextDouble() * this.getRandom().nextIntBetweenInclusive(-1, 1)) * 0.25F);
                     double d1 = ((this.getRandom().nextDouble() * this.getRandom().nextIntBetweenInclusive(-1, 1)) * 0.25F);
-                    this.level.addParticle(ParticleTypes.SMOKE, this.getX() + d0, this.getY() + (this.getRandom().nextDouble() * 0.3D) + 0.7D, this.getZ() + d1, 0.0D, 0.0D, 0.0D);
+                    this.level().addParticle(ParticleTypes.SMOKE, this.getX() + d0, this.getY() + (this.getRandom().nextDouble() * 0.3D) + 0.7D, this.getZ() + d1, 0.0D, 0.0D, 0.0D);
                 }
             }
             this.glow();
@@ -343,21 +356,20 @@ public class FlameConstruct extends AbstractGolemServant implements IBreathing, 
     }
 
     @Override
-    protected float getDamageAfterMagicAbsorb(DamageSource p_34149_, float p_34150_) {
-        p_34150_ = super.getDamageAfterMagicAbsorb(p_34149_, p_34150_);
-        if (p_34149_.getEntity() == this) {
-            p_34150_ = 0.0F;
+    public float adjustMagicDamage(DamageSource source, float damage, boolean applyEffects) {
+        if (source.getEntity() == this) {
+            damage = 0.0F;
         }
 
-        if (p_34149_.is(DamageTypeTags.IS_FREEZING)) {
-            p_34150_ *= 2.0F;
+        if (source.is(DamageTypeTags.IS_FREEZING)) {
+            damage *= 2.0F;
         }
 
         if (this.isHunkered()) {
-            p_34150_ *= 0.2F;
+            damage *= 0.2F;
         }
 
-        return p_34150_;
+        return damage;
     }
 
     public void handleEntityEvent(byte pId) {
@@ -368,35 +380,48 @@ public class FlameConstruct extends AbstractGolemServant implements IBreathing, 
         }
     }
 
+    private int fuelTicks(ServerLevel level, ItemStack stack) {
+        CookingFuel fuel = stack.get(DataComponents.COOKING_FUEL);
+        if (fuel == null) {
+            return 0;
+        }
+        LootParams params = new LootParams.Builder(level)
+                .withParameter(LootContextParams.ORIGIN, this.position())
+                .withParameter(LootContextParams.THIS_ENTITY, this)
+                .withParameter(NeoForgeLootContextParams.QUERIED_STACK, stack)
+                .create(LootContextParamSets.ALL_PARAMS);
+        return fuel.burnTime().get(new LootContext.Builder(params).create(Optional.empty()), 0);
+    }
+
+    @Override
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
-        if (!this.level.isClientSide) {
+        if (this.level() instanceof ServerLevel level) {
             ItemStack itemstack = pPlayer.getItemInHand(pHand);
-            if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
-                int fuel = ForgeHooks.getBurnTime(itemstack, null);
-                if (this.getHealth() < this.getMaxHealth() && (itemstack.is(Items.MAGMA_BLOCK) || fuel > 0)) {
+            if (pPlayer == this.getTrueOwner()) {
+                int fuel = fuelTicks(level, itemstack);
+                boolean magmaBlock = itemstack.is(Items.MAGMA_BLOCK);
+                if (this.getHealth() < this.getMaxHealth() && (magmaBlock || fuel > 0)) {
                     if (!pPlayer.getAbilities().instabuild) {
                         itemstack.shrink(1);
                     }
-                    if (itemstack.is(Items.MAGMA_BLOCK)) {
+                    if (magmaBlock) {
                         this.heal(this.getMaxHealth() / 4.0F);
                         this.playSound(SoundEvents.IRON_GOLEM_REPAIR, 1.0F, 1.25F);
                     } else {
                         this.heal((fuel / 20.0F) / 5.0F);
                         this.playSound(SoundEvents.FIRECHARGE_USE, 1.0F, 0.75F);
                     }
-                    if (this.level instanceof ServerLevel serverLevel) {
-                        for (int i = 0; i < 7; ++i) {
-                            double d0 = serverLevel.random.nextGaussian() * 0.02D;
-                            double d1 = serverLevel.random.nextGaussian() * 0.02D;
-                            double d2 = serverLevel.random.nextGaussian() * 0.02D;
-                            serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY(), this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
-                        }
+                    for (int i = 0; i < 7; ++i) {
+                        double d0 = level.getRandom().nextGaussian() * 0.02D;
+                        double d1 = level.getRandom().nextGaussian() * 0.02D;
+                        double d2 = level.getRandom().nextGaussian() * 0.02D;
+                        level.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY(), this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                     }
                     return InteractionResult.SUCCESS;
                 } else if (itemstack.isEmpty() && this.isHunkered()) {
                     if (pPlayer.isShiftKeyDown()) {
                         Vec3 vec3 = Vec3.atBottomCenterOf(this.blockPosition());
-                        this.moveTo(vec3);
+                        this.snapTo(vec3);
                     } else {
                         float f = (float)Mth.floor((Mth.wrapDegrees(pPlayer.getYRot() - 180.0F) + 45.0F) / 90.0F) * 90.0F;
                         this.setYRot(f);
@@ -480,7 +505,7 @@ public class FlameConstruct extends AbstractGolemServant implements IBreathing, 
             this.construct.getMoveControl().strafe(0, 0);
             int duration = this.maxDuration - this.durationLeft;
             if (duration < 40) {
-                this.construct.level.broadcastEntityEvent(this.construct, (byte) 15);
+                this.construct.level().broadcastEntityEvent(this.construct, (byte) 15);
             }
             if (duration >= 27 && duration < 68) {
                 ++this.soundTick;
@@ -490,7 +515,7 @@ public class FlameConstruct extends AbstractGolemServant implements IBreathing, 
                 Vec3 source = this.construct.position().add(0, this.construct.getBbHeight() * 0.5F, 0);
                 Vec3 direction = this.construct.calculateViewVector(0, this.construct.getViewYRot(1.0F));
                 FlamethrowerVFX.flamethrower(this.construct, direction, duration - 27, BREATH_RANGE);
-                for (Entity entity : MobUtil.getTargets(this.attacker.level, this.attacker, source, direction, BREATH_RANGE, 1.5D)) {
+                for (Entity entity : MobUtil.getTargets(this.attacker.level(), this.attacker, source, direction, BREATH_RANGE, 1.5D)) {
                     if (entity != null) {
                         this.attacker.doBreathing(entity);
                     }
@@ -564,7 +589,7 @@ public class FlameConstruct extends AbstractGolemServant implements IBreathing, 
                 MobUtil.instaLook(this.construct, this.construct.getTarget());
             }
             if (this.blastTime < 26) {
-                if (this.construct.level instanceof ServerLevel serverLevel) {
+                if (this.construct.level() instanceof ServerLevel serverLevel) {
                     for (int i = 0; i < 16; ++i) {
                         ServerParticleUtil.gatherHorizontalParticles(new GatherSquareParticleOption(GATHER, this.construct.position().add(0, this.construct.getBbHeight() * 0.5F, 0)), this.construct, serverLevel, 2);
                     }
@@ -574,7 +599,7 @@ public class FlameConstruct extends AbstractGolemServant implements IBreathing, 
                 this.construct.playSound(ModSounds.FLAME_CONSTRUCT_BLAST_JUMP.get());
             }
             if (this.blastTime < 40) {
-                this.construct.level.broadcastEntityEvent(this.construct, (byte) 15);
+                this.construct.level().broadcastEntityEvent(this.construct, (byte) 15);
                 this.construct.getNavigation().stop();
                 this.construct.getMoveControl().strafe(0, 0);
             }
@@ -594,13 +619,13 @@ public class FlameConstruct extends AbstractGolemServant implements IBreathing, 
         }
 
         public void fireBlast() {
-            if (this.construct.level instanceof ServerLevel serverLevel) {
+            if (this.construct.level() instanceof ServerLevel serverLevel) {
                 new SpellExplosion(serverLevel, this.construct, this.construct.getServantAttack(), this.construct.blockPosition(), 5.0F, (float) this.construct.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2.0F) {
                     @Override
                     public void postHurtEffect(Entity target, DamageSource damageSource, float actualDamage) {
                         super.postHurtEffect(target, damageSource, actualDamage);
-                        target.invulnerableTime = 10;
-                        target.setSecondsOnFire(4);
+                        target.setInvulnerableTime(10);
+                        target.igniteForSeconds(4);
                     }
                 };
                 serverLevel.sendParticles(new CircleExplodeParticleOption(FIRE_BLAST_CIRCLE, 5, 1), this.construct.getX(), this.construct.getY() + 0.25F, this.construct.getZ(), 1, 0, 0, 0, 0);

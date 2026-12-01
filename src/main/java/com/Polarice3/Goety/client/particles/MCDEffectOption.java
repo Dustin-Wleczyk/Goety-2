@@ -1,13 +1,13 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
@@ -33,8 +33,8 @@ public class MCDEffectOption implements ParticleOptions {
         this(type, size, life, a, b, c, false);
     }
 
-    public static Codec<MCDEffectOption> codec(ParticleType<MCDEffectOption> type) {
-        return RecordCodecBuilder.create(instance -> instance.group(
+    public static MapCodec<MCDEffectOption> codec(ParticleType<MCDEffectOption> type) {
+        return RecordCodecBuilder.mapCodec(instance -> instance.group(
                 Codec.FLOAT.fieldOf("size").forGetter(o -> o.size),
                 Codec.INT.fieldOf("life").forGetter(o -> o.life),
                 Codec.FLOAT.fieldOf("a").forGetter(o -> o.a),
@@ -45,14 +45,7 @@ public class MCDEffectOption implements ParticleOptions {
     }
 
     public static ParticleType<MCDEffectOption> createType() {
-        return new ParticleType<>(true, DESERIALIZER) {
-            private final Codec<MCDEffectOption> codec = MCDEffectOption.codec(this);
-
-            @Override
-            public @NotNull Codec<MCDEffectOption> codec() {
-                return this.codec;
-            }
-        };
+        return ModParticleTypes.createType(true, MCDEffectOption::codec, MCDEffectOption::streamCodec);
     }
 
     @NotNull
@@ -61,8 +54,7 @@ public class MCDEffectOption implements ParticleOptions {
         return this.type;
     }
 
-    @Override
-    public void writeToNetwork(FriendlyByteBuf buf) {
+    public void writeToNetwork(RegistryFriendlyByteBuf buf) {
         buf.writeFloat(this.size);
         buf.writeVarInt(this.life);
         buf.writeFloat(this.a);
@@ -72,36 +64,17 @@ public class MCDEffectOption implements ParticleOptions {
     }
 
     @NotNull
-    @Override
     public String writeToString() {
         return String.format(Locale.ROOT, "%s %.3f %d %.3f %.3f %.3f %b",
                 BuiltInRegistries.PARTICLE_TYPE.getKey(this.type), this.size, this.life, this.a, this.b, this.c, this.alternate);
     }
 
-    @SuppressWarnings("deprecation")
-    public static final Deserializer<MCDEffectOption> DESERIALIZER = new Deserializer<>() {
-        @NotNull
-        @Override
-        public MCDEffectOption fromCommand(@NotNull ParticleType<MCDEffectOption> type, @NotNull StringReader reader) throws CommandSyntaxException {
-            reader.expect(' ');
-            float size = reader.readFloat();
-            reader.expect(' ');
-            int life = reader.readInt();
-            reader.expect(' ');
-            float a = reader.readFloat();
-            reader.expect(' ');
-            float b = reader.readFloat();
-            reader.expect(' ');
-            float c = reader.readFloat();
-            reader.expect(' ');
-            boolean alternate = reader.readBoolean();
-            return new MCDEffectOption(type, size, life, a, b, c, alternate);
-        }
 
-        @NotNull
-        @Override
-        public MCDEffectOption fromNetwork(@NotNull ParticleType<MCDEffectOption> type, FriendlyByteBuf buf) {
-            return new MCDEffectOption(type, buf.readFloat(), buf.readVarInt(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readBoolean());
-        }
-    };
+    private static StreamCodec<RegistryFriendlyByteBuf, MCDEffectOption> streamCodec(ParticleType<MCDEffectOption> type) {
+        return StreamCodec.ofMember(MCDEffectOption::writeToNetwork, buffer -> readFromNetwork(type, buffer));
+    }
+
+    private static MCDEffectOption readFromNetwork(ParticleType<MCDEffectOption> type, RegistryFriendlyByteBuf buf) {
+        return new MCDEffectOption(type, buf.readFloat(), buf.readVarInt(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readBoolean());
+    }
 }

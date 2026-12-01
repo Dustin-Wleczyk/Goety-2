@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.api.entities.ISpellEntity;
 import com.Polarice3.Goety.client.particles.CircleExplodeParticleOption;
@@ -11,8 +14,6 @@ import com.Polarice3.Goety.config.SpellConfig;
 import com.Polarice3.Goety.utils.*;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -31,8 +32,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.entity.PartEntity;
-import net.minecraftforge.network.NetworkHooks;
+import net.neoforged.neoforge.entity.PartEntity;
 
 public class Pyroclast extends ThrowableProjectile implements ISpellEntity {
     public static final EntityDataAccessor<Boolean> DATA_DANGEROUS = SynchedEntityData.defineId(Pyroclast.class, EntityDataSerializers.BOOLEAN);
@@ -50,12 +50,13 @@ public class Pyroclast extends ThrowableProjectile implements ISpellEntity {
     }
 
     public Pyroclast(LivingEntity p_37463_, Level p_37464_) {
-        super(ModEntityType.PYROCLAST.get(), p_37463_, p_37464_);
+        super(ModEntityType.PYROCLAST.get(), p_37463_.getX(), p_37463_.getEyeY() - 0.1F, p_37463_.getZ(), p_37464_);
+        this.setOwner(p_37463_);
     }
 
     @Override
-    protected void defineSynchedData() {
-        this.entityData.define(DATA_DANGEROUS, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_DANGEROUS, false);
     }
 
     public boolean isDangerous() {
@@ -98,36 +99,39 @@ public class Pyroclast extends ThrowableProjectile implements ISpellEntity {
         return this.upgraded;
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putFloat("ExplosionPower", this.getExplosionPower());
         pCompound.putInt("Potency",this.getPotency());
         pCompound.putInt("Flaming",this.getFlaming());
         pCompound.putBoolean("Upgraded", this.isUpgraded());
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        if (pCompound.contains("ExplosionPower", 99)) {
-            this.setExplosionPower(pCompound.getFloat("ExplosionPower"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        if (EntitySaveData.contains(pCompound, "ExplosionPower", 99)) {
+            this.setExplosionPower(pCompound.getFloatOr("ExplosionPower", 0.0F));
         }
         if (pCompound.contains("Potency")){
-            this.setPotency(pCompound.getInt("Potency"));
+            this.setPotency(pCompound.getIntOr("Potency", 0));
         }
         if (pCompound.contains("Flaming")){
-            this.setFlaming(pCompound.getInt("Flaming"));
+            this.setFlaming(pCompound.getIntOr("Flaming", 0));
         }
         if (pCompound.contains("Upgraded")){
-            this.setUpgraded(pCompound.getBoolean("Upgraded"));
+            this.setUpgraded(pCompound.getBooleanOr("Upgraded", false));
         }
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             //So Pyroclasts will immediately explode on and damage mobs on standing in a volcano
-            for (Entity entity : this.level.getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(1.0F))){
+            for (Entity entity : this.level().getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(1.0F))){
                 if (this.canHitEntity(entity)){
                     this.explode();
                     this.hitEntity(entity);
@@ -138,19 +142,19 @@ public class Pyroclast extends ThrowableProjectile implements ISpellEntity {
         double d0 = this.getX() + vector3d.x;
         double d1 = this.getY() + vector3d.y;
         double d2 = this.getZ() + vector3d.z;
-        this.level.addParticle(ParticleTypes.LARGE_SMOKE, d0 + level.random.nextDouble()/2, d1 + 0.5D, d2 + level.random.nextDouble()/2, 0.0D, 0.0D, 0.0D);
-        this.level.addParticle(ParticleTypes.FLAME, d0 + level.random.nextDouble()/2, d1 + 0.5D, d2 + level.random.nextDouble()/2, 0.0D, 0.0D, 0.0D);
+        this.level().addParticle(ParticleTypes.LARGE_SMOKE, d0 + this.random.nextDouble()/2, d1 + 0.5D, d2 + this.random.nextDouble()/2, 0.0D, 0.0D, 0.0D);
+        this.level().addParticle(ParticleTypes.FLAME, d0 + this.random.nextDouble()/2, d1 + 0.5D, d2 + this.random.nextDouble()/2, 0.0D, 0.0D, 0.0D);
     }
 
     public void explode(){
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             Entity owner = this.getOwner();
             if (owner != null) {
                 boolean flag = this.isDangerous();
                 LootingExplosion.Mode lootMode = CuriosFinder.hasWanting(owner) ? LootingExplosion.Mode.LOOT : LootingExplosion.Mode.REGULAR;
-                ExplosionUtil.lootExplode(this.level, owner, this.getX(), this.getY(), this.getZ(), this.getExplosionPower(), flag, flag ? Explosion.BlockInteraction.DESTROY : Explosion.BlockInteraction.KEEP, lootMode);
+                ExplosionUtil.lootExplode(this.level(), owner, this.getX(), this.getY(), this.getZ(), this.getExplosionPower(), flag, flag ? Explosion.BlockInteraction.DESTROY : Explosion.BlockInteraction.KEEP, lootMode);
             } else  {
-                if (this.level instanceof ServerLevel serverLevel){
+                if (this.level() instanceof ServerLevel serverLevel){
                     ColorUtil colorUtil = new ColorUtil(0xff8905);
                     serverLevel.sendParticles(new CircleExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, this.getExplosionPower(), 1), this.getX(), this.getY(), this.getZ(), 0, 0.0D, 0.0D, 0.0D, 0);
                     serverLevel.sendParticles(new SphereExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, this.getExplosionPower(), 1), this.getX(), this.getY(), this.getZ(), 0, 0.0D, 0.0D, 0.0D, 0);
@@ -160,16 +164,16 @@ public class Pyroclast extends ThrowableProjectile implements ISpellEntity {
                         serverLevel.sendParticles(ModParticleTypes.BIG_FIRE_GROUND.get(), this.getRandomX(0.5F), this.getY(), this.getRandomZ(0.5F), 1, 0.0F, 0.0F, 0.0F, 0.0F);
                     }
                 }
-                this.playSound(SoundEvents.GENERIC_EXPLODE, 4.0F, (1.0F + (this.level.getRandom().nextFloat() - this.level.getRandom().nextFloat()) * 0.2F) * 0.7F);
+                this.playSound(SoundEvents.GENERIC_EXPLODE.value(), 4.0F, (1.0F + (this.level().getRandom().nextFloat() - this.level().getRandom().nextFloat()) * 0.2F) * 0.7F);
                 float damage = SpellConfig.PyroclastDamage.get().floatValue() * WandUtil.damageMultiply();
                 damage += this.getPotency();
-                new SpellExplosion(this.level, this, this.damageSources().explosion(this, owner != null ? owner : this), this.getX(), this.getY(), this.getZ(), this.getExplosionPower(), damage) {
+                new SpellExplosion(this.level(), this, this.damageSources().explosion(this, owner != null ? owner : this), this.getX(), this.getY(), this.getZ(), this.getExplosionPower(), damage) {
                     @Override
                     public void explodeHurt(Entity target, DamageSource damageSource, double x, double y, double z, double seen, float actualDamage) {
                         super.explodeHurt(target, damageSource, x, y, z, seen, actualDamage);
                         if (Pyroclast.this.isUpgraded()) {
                             if (target instanceof LivingEntity target1 && !MobUtil.areAllies(owner, target1) && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(target1)) {
-                                target1.addEffect(new MobEffectInstance(GoetyEffects.STUNNED.get(), MathHelper.secondsToTicks(2), 0, false, false));
+                                target1.addEffect(new MobEffectInstance(GoetyEffects.STUNNED, MathHelper.secondsToTicks(2), 0, false, false));
                             }
                         }
                     }
@@ -188,27 +192,27 @@ public class Pyroclast extends ThrowableProjectile implements ISpellEntity {
         Entity entity1 = this.getOwner();
         float damage = SpellConfig.PyroclastDamage.get().floatValue() * WandUtil.damageMultiply();
         damage += this.getPotency();
-        if (entity.hurt(ModDamageSource.modFireball(this.getOwner(), this.level), damage)) {
+        if (entity.hurtOrSimulate(ModDamageSource.modFireball(this.getOwner(), this.level()), damage)) {
             if (this.isUpgraded()) {
                 if (!(entity1 != null && entity1.getType().getDescriptionId().contains("netherite_monstrosity"))) {
                     if (entity instanceof LivingEntity livingEntity) {
-                        livingEntity.addEffect(new MobEffectInstance(GoetyEffects.STUNNED.get(), MathHelper.secondsToTicks(2), 0, false, false));
+                        livingEntity.addEffect(new MobEffectInstance(GoetyEffects.STUNNED, MathHelper.secondsToTicks(2), 0, false, false));
                     }
                 }
             }
             if (this.getFlaming() != 0){
-                entity.setSecondsOnFire(5 * this.getFlaming());
+                entity.igniteForSeconds(5 * this.getFlaming());
             }
         }
         if (entity1 instanceof LivingEntity) {
-            this.doEnchantDamageEffects((LivingEntity)entity1, entity);
+            MobUtil.applyPostAttackEnchantments(this.level(), entity, ModDamageSource.modFireball(this.getOwner(), this.level()));
         }
     }
 
     @Override
     protected void onHitEntity(EntityHitResult pResult) {
         super.onHitEntity(pResult);
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             Entity entity = pResult.getEntity();
             this.hitEntity(entity);
         }
@@ -237,10 +241,5 @@ public class Pyroclast extends ThrowableProjectile implements ISpellEntity {
             }
         }
         return !pEntity.isSpectator() && pEntity != this && pEntity.isAlive() && pEntity.isPickable();
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

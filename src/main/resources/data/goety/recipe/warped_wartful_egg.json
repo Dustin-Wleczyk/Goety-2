@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:warped_wart_block",
+    "goety:wartful_egg",
+    "minecraft:warped_fungus"
+  ],
+  "result": {
+    "id": "goety:warped_wartful_egg",
+    "count": 1
+  }
+}

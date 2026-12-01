@@ -1,18 +1,15 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 
-public class BlastFungusModel<T extends Entity> extends EntityModel<T> {
-	private final ModelPart fungus;
+public class BlastFungusModel extends EntityModel<EntityRenderState> {
 
 	public BlastFungusModel(ModelPart root) {
-		this.fungus = root.getChild("fungus");
+		super(root);
 	}
 
 	public static LayerDefinition createBodyLayer() {
@@ -30,20 +27,5 @@ public class BlastFungusModel<T extends Entity> extends EntityModel<T> {
 				.texOffs(0, 16).addBox(-2.0F, -1.5F, 3.0F, 4.0F, 3.0F, 0.0F, new CubeDeformation(0.0F)), PartPose.offset(0.0F, 5.5F, 0.0F));
 
 		return LayerDefinition.create(meshdefinition, 32, 32);
-	}
-
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-
-	}
-
-	public void setupAnim(float p_103812_, float p_103813_) {
-		this.fungus.yRot = p_103812_ * ((float)Math.PI / 180F);
-		this.fungus.xRot = p_103813_ * ((float)Math.PI / 180F);
-	}
-
-	@Override
-	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-		fungus.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
 	}
 }

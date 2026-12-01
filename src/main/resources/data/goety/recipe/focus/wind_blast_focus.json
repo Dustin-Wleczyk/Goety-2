@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " w ",
+    "wcw",
+    " w "
+  ],
+  "key": {
+    "c": "goety:wind_core",
+    "w": "#minecraft:wool"
+  },
+  "result": {
+    "id": "goety:wind_blast_focus",
+    "count": 1
+  }
+}

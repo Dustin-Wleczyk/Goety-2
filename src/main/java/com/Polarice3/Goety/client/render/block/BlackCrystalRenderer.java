@@ -1,22 +1,25 @@
 package com.Polarice3.Goety.client.render.block;
 
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.blocks.entities.BlackCrystalBlockEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import org.jetbrains.annotations.Nullable;
 
-public class BlackCrystalRenderer implements BlockEntityRenderer<BlackCrystalBlockEntity> {
-    public static final ResourceLocation TEXTURE = Goety.location("textures/entity/black_crystal.png");
+public class BlackCrystalRenderer implements BlockEntityRenderer<BlackCrystalBlockEntity, BlackCrystalRenderer.State> {
+    public static final Identifier TEXTURE = Goety.location("textures/entity/black_crystal.png");
     private final ModelPart crystal;
 
     public BlackCrystalRenderer(BlockEntityRendererProvider.Context ctx) {
@@ -38,25 +41,35 @@ public class BlackCrystalRenderer implements BlockEntityRenderer<BlackCrystalBlo
     }
 
     @Override
-    public void render(@Nullable BlackCrystalBlockEntity pBlockEntity, float pPartialTicks, PoseStack pStack, MultiBufferSource pBuffer, int pLight, int pOverlay) {
-        pStack.pushPose();
-        pStack.translate(0.0F, pBlockEntity == null ? 2.1F : 2.25F, 0.0F);
-        pStack.scale(1.0F, -1.0F, 1.0F);
+    public State createRenderState() {
+        return new State();
+    }
 
-        pStack.pushPose();
-        if (pBlockEntity != null) {
-            float f = (float)pBlockEntity.tickCount + pPartialTicks;
-            float f2 = Mth.sin(f * 0.1F) / 2.0F + 0.5F;
-            f2 = f2 * f2 + f2;
-            pStack.translate(0.5F, 0.5F + (f2 * 0.1F), 0.5F);
-        } else {
-            pStack.translate(0.5F, 0.5F, 0.5F);
-        }
-        RenderType layer = RenderType.entityTranslucent(TEXTURE);
-        VertexConsumer vertexConsumer = pBuffer.getBuffer(layer);
-        this.crystal.render(pStack, vertexConsumer, pLight, pOverlay);
-        pStack.popPose();
+    @Override
+    public void extractRenderState(BlackCrystalBlockEntity entity, State state, float partialTick, Vec3 camera,
+                                   ModelFeatureRenderer.CrumblingOverlay crumbling) {
+        BlockEntityRenderer.super.extractRenderState(entity, state, partialTick, camera, crumbling);
+        state.ticks = entity.tickCount + partialTick;
+    }
 
-        pStack.popPose();
+    public static void transform(PoseStack poses, float ticks) {
+        float bounce = Mth.sin(ticks * 0.1F) / 2.0F + 0.5F;
+        bounce = bounce * bounce + bounce;
+        poses.translate(0.0F, 2.25F, 0.0F);
+        poses.scale(1.0F, -1.0F, 1.0F);
+        poses.translate(0.5F, 0.5F + bounce * 0.1F, 0.5F);
+    }
+
+    @Override
+    public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
+        poses.pushPose();
+        transform(poses, state.ticks);
+        collector.submitModelPart(this.crystal, poses, RenderTypes.entityTranslucent(TEXTURE),
+                state.lightCoords, OverlayTexture.NO_OVERLAY, null);
+        poses.popPose();
+    }
+
+    public static class State extends BlockEntityRenderState {
+        float ticks;
     }
 }

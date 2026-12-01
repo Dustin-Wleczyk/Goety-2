@@ -2,21 +2,17 @@ package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.CrusherAnimations;
 import com.Polarice3.Goety.client.render.layer.HierarchicalArmor;
-import com.Polarice3.Goety.common.entities.ally.illager.CrusherServant;
-import com.Polarice3.Goety.common.entities.hostile.illagers.Crusher;
 import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.HeadedModel;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import com.Polarice3.Goety.client.render.CrusherRenderer;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.item.ArmorItem;
 
-public class CrusherModel<T extends Mob> extends HierarchicalModel<T> implements HeadedModel, HierarchicalArmor {
-	private final ModelPart root;
+public class CrusherModel extends EntityModel<CrusherRenderer.State> implements HeadedModel, HierarchicalArmor {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart head;
 	private final ModelPart body;
 	private final ModelPart clothes;
@@ -26,7 +22,7 @@ public class CrusherModel<T extends Mob> extends HierarchicalModel<T> implements
 	private final ModelPart left_arm;
 
 	public CrusherModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.head = root.getChild("head");
 		this.body = root.getChild("body");
 		this.clothes = this.body.getChild("clothes");
@@ -78,38 +74,28 @@ public class CrusherModel<T extends Mob> extends HierarchicalModel<T> implements
 		return LayerDefinition.create(meshdefinition, 64, 64);
 	}
 
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
-		}
-		if (this.riding){
-			this.right_leg.xRot = -1.4137167F;
-			this.right_leg.yRot = ((float)Math.PI / 10F);
-			this.right_leg.zRot = 0.07853982F;
-			this.left_leg.xRot = -1.4137167F;
-			this.left_leg.yRot = (-(float)Math.PI / 10F);
-			this.left_leg.zRot = -0.07853982F;
-		} else {
-			if (entity instanceof Crusher crusher) {
-				this.animateWalk(crusher.isRunning ? CrusherAnimations.RUN : CrusherAnimations.WALK, limbSwing, limbSwingAmount, crusher.isRunning ? 1.0F : 2.5F, 20.0F);
-			} else if (entity instanceof CrusherServant servant) {
-				this.animateWalk(servant.isRunning ? CrusherAnimations.RUN : CrusherAnimations.WALK, limbSwing, limbSwingAmount, servant.isRunning ? 1.0F : 2.5F, 20.0F);
-			}
-		}
-		if (entity instanceof Crusher crusher) {
-			this.animate(crusher.idleAnimationState, CrusherAnimations.IDLE, ageInTicks);
-			this.animate(crusher.attackAnimationState, CrusherAnimations.SMASH, ageInTicks);
-		} else if (entity instanceof CrusherServant servant) {
-			this.animate(servant.idleAnimationState, CrusherAnimations.IDLE, ageInTicks);
-			this.animate(servant.attackAnimationState, CrusherAnimations.SMASH, ageInTicks);
-			this.animate(servant.smithAnimationState, CrusherAnimations.SMITH, ageInTicks);
-		}
-		boolean flag2 = entity.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem
-				|| entity.getItemBySlot(EquipmentSlot.LEGS).getItem() instanceof ArmorItem;
-		this.clothes.visible = !flag2;
-	}
+    @Override
+    public void setupAnim(CrusherRenderer.State state) {
+        super.setupAnim(state);
+        if (!state.deadOrDying) {
+            this.animateHeadLookTarget(state.yRot, state.xRot);
+        }
+        if (state.riding) {
+            this.right_leg.xRot = -1.4137167F;
+            this.right_leg.yRot = (float) Math.PI / 10.0F;
+            this.right_leg.zRot = 0.07853982F;
+            this.left_leg.xRot = -1.4137167F;
+            this.left_leg.yRot = -(float) Math.PI / 10.0F;
+            this.left_leg.zRot = -0.07853982F;
+        } else {
+            this.keyframes.get(state.running ? CrusherAnimations.RUN : CrusherAnimations.WALK)
+                    .applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, state.running ? 1.0F : 2.5F, 20.0F);
+        }
+        this.keyframes.get(CrusherAnimations.IDLE).apply(state.idle, state.ageInTicks);
+        this.keyframes.get(CrusherAnimations.SMASH).apply(state.attack, state.ageInTicks);
+        this.keyframes.get(CrusherAnimations.SMITH).apply(state.smith, state.ageInTicks);
+        this.clothes.visible = state.chestplate.isEmpty() && state.leggings.isEmpty();
+    }
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
 		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
@@ -118,11 +104,6 @@ public class CrusherModel<T extends Mob> extends HierarchicalModel<T> implements
 
 	public ModelPart getHead() {
 		return this.head;
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
 	}
 
 	@Override

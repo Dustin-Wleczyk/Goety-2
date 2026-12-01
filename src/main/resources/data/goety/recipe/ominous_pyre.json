@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "minecraft:campfire",
+  "craftType": "forge",
+  "soulCost": 5,
+  "duration": 30,
+  "ingredients": [
+    "goety:ominous_stone_bricks",
+    "goety:magic_emerald",
+    "goety:ominous_stone_bricks",
+    "goety:magic_emerald",
+    "goety:ominous_stone_bricks",
+    "goety:magic_emerald",
+    "goety:ominous_stone_bricks",
+    "goety:magic_emerald"
+  ],
+  "result": {
+    "id": "goety:ominous_pyre"
+  }
+}

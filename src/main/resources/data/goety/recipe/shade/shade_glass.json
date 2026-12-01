@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GGG",
+    "G#G",
+    "GGG"
+  ],
+  "key": {
+    "#": "#goety:shade_stone",
+    "G": "#c:glass_blocks"
+  },
+  "result": {
+    "id": "goety:shade_glass",
+    "count": 8
+  }
+}

@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -50,14 +50,14 @@ public interface ISeat {
             if (!passengers.isEmpty() && passengers.get(0) instanceof Player) {
                 return InteractionResult.PASS;
             }
-            if (!world.isClientSide) {
+            if (!world.isClientSide()) {
                 seatEntity.ejectPassengers();
                 player.startRiding(seatEntity);
             }
             return InteractionResult.SUCCESS;
         }
 
-        if (world.isClientSide) {
+        if (world.isClientSide()) {
             return InteractionResult.SUCCESS;
         }
         this.placeSeat(world, pos, getLeashed(world, player).orElse(player));
@@ -69,7 +69,7 @@ public interface ISeat {
     }
 
     static Optional<Entity> getLeashed(Level level, Player player) {
-        List<Entity> entities = player.level.getEntities((Entity) null, player.getBoundingBox().inflate(10), e -> true);
+        List<Entity> entities = player.level().getEntities((Entity) null, player.getBoundingBox().inflate(10), e -> true);
         for (Entity e : entities) {
             if (e instanceof Mob mob && mob.getLeashHolder() == player && ISeat.canBePickedUp(e)) {
                 return Optional.of(mob);
@@ -85,7 +85,7 @@ public interface ISeat {
         if (passenger instanceof Player) {
             return false;
         }
-        if (passenger.getType().is(ModTags.EntityTypes.NO_SEATING)) {
+        if (passenger.getType().builtInRegistryHolder().is(ModTags.EntityTypes.NO_SEATING)) {
             return false;
         }
         return passenger instanceof LivingEntity;
@@ -113,7 +113,7 @@ public interface ISeat {
     }
 
     default void placeSeat(Level world, BlockPos pos, Entity entity) {
-        if (world.isClientSide) {
+        if (world.isClientSide()) {
             return;
         }
         SeatEntity seat = new SeatEntity(world, this.seatOffset(pos));
@@ -126,7 +126,7 @@ public interface ISeat {
             seat.setOwner(owner);
         }
         world.addFreshEntity(seat);
-        entity.startRiding(seat, true);
+        entity.startRiding(seat, true, true);
         if (entity instanceof TamableAnimal ta) {
             ta.setInSittingPose(true);
         }

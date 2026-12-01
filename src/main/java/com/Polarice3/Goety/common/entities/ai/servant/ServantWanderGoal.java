@@ -40,7 +40,7 @@ public class ServantWanderGoal<T extends PathfinderMob & IServant> extends Rando
     protected Vec3 getPosition() {
         if (this.summonedEntity.isGuardingArea()){
             return randomBoundPos();
-        } else if (this.mob.isInWaterOrBubble()) {
+        } else if (this.mob.isInWater()) {
             Vec3 vec3 = this.landRandomPos(15, 7);
             return vec3 == null ? this.defaultRandomPos() : vec3;
         } else {

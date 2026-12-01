@@ -13,6 +13,7 @@ public class ModModelLayer {
     public static final ModelLayerLocation HARPOON = register("harpoon");
     public static final ModelLayerLocation POISON_QUILL = register("poison_quill");
     public static final ModelLayerLocation ICE_BOUQUET = register("ice_bouquet");
+    public static final ModelLayerLocation CRYSTAL_EFFECT = register("crystal_effect");
     public static final ModelLayerLocation ICE_CHUNK = register("ice_chunk");
     public static final ModelLayerLocation MASTER_FANG = register("master_fang");
     public static final ModelLayerLocation VICIOUS_TOOTH = register("vicious_tooth");
@@ -63,6 +64,7 @@ public class ModModelLayer {
     public static final ModelLayerLocation DAMNED = register("damned");
     public static final ModelLayerLocation DAMNED_HUMAN = register("damned_human");
     public static final ModelLayerLocation ILLAGER_SERVANT = register("illager_servant");
+    public static final ModelLayerLocation ILLAGER_SERVANT_BABY = register("illager_servant_baby");
     public static final ModelLayerLocation IMPERIAL_GUARD = register("imperial_guard");
     public static final ModelLayerLocation VINDICATOR_CHEF = register("vindicator_chef");
     public static final ModelLayerLocation MOUNTAINEER = register("mountaineer");
@@ -77,6 +79,7 @@ public class ModModelLayer {
     public static final ModelLayerLocation RAVAGER_ARMOR = register("ravager_armor");
     public static final ModelLayerLocation BLACK_WOLF = register("black_wolf");
     public static final ModelLayerLocation BEAR = register("bear");
+    public static final ModelLayerLocation BEAR_BABY = register("bear_baby");
     public static final ModelLayerLocation SNAPPER = register("snapper");
     public static final ModelLayerLocation GNASHER = register("gnasher");
     public static final ModelLayerLocation BLACK_BEAST = register("black_beast");
@@ -147,6 +150,7 @@ public class ModModelLayer {
     public static final ModelLayerLocation CONQUILLAGER = register("conquillager");
     public static final ModelLayerLocation PIKER = register("piker");
     public static final ModelLayerLocation RIPPER = register("ripper");
+    public static final ModelLayerLocation RIPPER_BABY = register("ripper_baby");
     public static final ModelLayerLocation TRAMPLER = register("trampler");
     public static final ModelLayerLocation CRUSHER = register("crusher");
     public static final ModelLayerLocation STORM_CASTER = register("storm_caster");

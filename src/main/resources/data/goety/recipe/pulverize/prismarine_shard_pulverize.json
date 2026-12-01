@@ -1,0 +1,13 @@
+{
+  "type": "goety:pulverize",
+  "ingredient": {
+    "neoforge:ingredient_type": "neoforge:compound",
+    "children": [
+      "minecraft:prismarine"
+    ]
+  },
+  "item_result": {
+    "id": "minecraft:prismarine_shard",
+    "count": 4
+  }
+}

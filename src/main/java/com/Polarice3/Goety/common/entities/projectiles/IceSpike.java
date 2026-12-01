@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -9,8 +12,6 @@ import com.Polarice3.Goety.utils.*;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -25,14 +26,13 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
 public class IceSpike extends AbstractArrow {
     public static final EntityDataAccessor<Boolean> DATA_RAIN = SynchedEntityData.defineId(IceSpike.class, EntityDataSerializers.BOOLEAN);
@@ -43,36 +43,41 @@ public class IceSpike extends AbstractArrow {
         this.pickup = Pickup.DISALLOWED;
     }
 
-    public IceSpike(double p_36712_, double p_36713_, double p_36714_, Level p_36715_) {
-        super(ModEntityType.ICE_SPIKE.get(), p_36712_, p_36713_, p_36714_, p_36715_);
-        this.pickup = Pickup.DISALLOWED;
+    public IceSpike(double x, double y, double z, Level level) {
+        this(ModEntityType.ICE_SPIKE.get(), level);
+        this.setPos(x, y, z);
     }
 
-    public IceSpike(LivingEntity p_36718_, Level p_36719_) {
-        super(ModEntityType.ICE_SPIKE.get(), p_36718_, p_36719_);
+    public IceSpike(LivingEntity owner, Level level) {
+        this(ModEntityType.ICE_SPIKE.get(), level);
+        this.setPos(owner.getX(), owner.getEyeY() - 0.1F, owner.getZ());
+        this.setOwner(owner);
         this.pickup = Pickup.DISALLOWED;
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_RAIN, false);
-        this.entityData.define(DATA_EXTRA_DAMAGE, 0.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_RAIN, false);
+        builder.define(DATA_EXTRA_DAMAGE, 0.0F);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_36881_) {
-        super.addAdditionalSaveData(p_36881_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_36881_ = new CompoundTag();
         p_36881_.putBoolean("Rain", this.isRain());
         p_36881_.putFloat("ExtraDamage", this.getExtraDamage());
+        saveOutput.store(p_36881_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_36875_) {
-        super.readAdditionalSaveData(p_36875_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_36875_ = EntitySaveData.read(saveInput);
         if (p_36875_.contains("Rain")) {
-            this.setRain(p_36875_.getBoolean("Rain"));
+            this.setRain(p_36875_.getBooleanOr("Rain", false));
         }
         if (p_36875_.contains("ExtraDamage")) {
-            this.setExtraDamage(p_36875_.getFloat("ExtraDamage"));
+            this.setExtraDamage(p_36875_.getFloatOr("ExtraDamage", 0.0F));
         }
     }
 
@@ -97,7 +102,7 @@ public class IceSpike extends AbstractArrow {
         if (this.isInLava() || this.isOnFire()){
             this.discard();
         }
-        if (!this.inGround) {
+        if (!this.isInGround()) {
             Vec3 vector3d = this.getDeltaMovement();
             double d3 = vector3d.x;
             double d4 = vector3d.y;
@@ -105,7 +110,7 @@ public class IceSpike extends AbstractArrow {
             double d5 = this.getX() + d3;
             double d1 = this.getY() + d4;
             double d2 = this.getZ() + d0;
-            this.level.addParticle(ParticleTypes.SNOWFLAKE, d5 - d3 * 0.25D, d1 - d4 * 0.25D, d2 - d0 * 0.25D, d3, d4, d0);
+            this.level().addParticle(ParticleTypes.SNOWFLAKE, d5 - d3 * 0.25D, d1 - d4 * 0.25D, d2 - d0 * 0.25D, d3, d4, d0);
         } else {
             if (this.isRain()){
                 if (this.tickCount % 5 == 0){
@@ -116,7 +121,7 @@ public class IceSpike extends AbstractArrow {
     }
 
     protected void onHitEntity(EntityHitResult p_37626_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             float baseDamage = SpellConfig.IceSpikeDamage.get().floatValue() * WandUtil.damageMultiply();
             Entity entity = p_37626_.getEntity();
             Entity entity1 = this.getOwner();
@@ -128,20 +133,20 @@ public class IceSpike extends AbstractArrow {
                         baseDamage = (float) mob.getAttributeValue(Attributes.ATTACK_DAMAGE);
                     }
                 }
-                flag = entity.hurt(ModDamageSource.iceSpike(this, livingentity), baseDamage);
+                flag = entity.hurtOrSimulate(ModDamageSource.iceSpike(this, livingentity), baseDamage);
                 if (flag) {
                     if (entity.isAlive()) {
-                        this.doEnchantDamageEffects(livingentity, entity);
+                        MobUtil.applyPostAttackEnchantments(this.level(), entity, ModDamageSource.iceSpike(this, livingentity));
                     }
                 }
             } else {
-                flag = entity.hurt(ModDamageSource.iceSpike(this, this), baseDamage);
+                flag = entity.hurtOrSimulate(ModDamageSource.iceSpike(this, this), baseDamage);
             }
 
             if (flag && entity instanceof LivingEntity livingEntity) {
-                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.FREEZING.get(), MathHelper.secondsToTicks(3 + livingEntity.getRandom().nextInt(2))));
+                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.FREEZING, MathHelper.secondsToTicks(3 + livingEntity.getRandom().nextInt(2))));
                 this.playSound(ModSounds.ICE_SPIKE_HIT.get(), 1.0F, 1.2F / (this.random.nextFloat() * 0.2F + 0.9F));
-                if (livingEntity.level instanceof ServerLevel serverLevel){
+                if (livingEntity.level() instanceof ServerLevel serverLevel){
                     ServerParticleUtil.addParticlesAroundSelf(serverLevel, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.PACKED_ICE.defaultBlockState()), livingEntity);
                 }
                 this.discard();
@@ -152,7 +157,7 @@ public class IceSpike extends AbstractArrow {
 
     protected void onHitBlock(BlockHitResult p_36755_) {
         super.onHitBlock(p_36755_);
-        if (this.level instanceof ServerLevel serverLevel){
+        if (this.level() instanceof ServerLevel serverLevel){
             if (this.isRain()) {
                 ServerParticleUtil.addParticlesAroundSelf(serverLevel, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.PACKED_ICE.defaultBlockState()), this);
                 this.discard();
@@ -163,7 +168,7 @@ public class IceSpike extends AbstractArrow {
     @Override
     public void remove(RemovalReason p_146834_) {
         if (p_146834_ == RemovalReason.DISCARDED && this.isRain()){
-            if (this.level instanceof ServerLevel serverLevel){
+            if (this.level() instanceof ServerLevel serverLevel){
                 serverLevel.sendParticles(ParticleTypes.SNOWFLAKE, this.getX(), this.getY(), this.getZ(), 0, 0.0D, 0.5D, 0.0D, 1.0F);
             }
         }
@@ -206,12 +211,7 @@ public class IceSpike extends AbstractArrow {
     }
 
     @Override
-    protected ItemStack getPickupItem() {
+    protected ItemStack getDefaultPickupItem() {
         return ItemStack.EMPTY;
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

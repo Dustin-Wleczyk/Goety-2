@@ -45,7 +45,7 @@ public class SabbathRitualType implements IRitualType {
                               Player castingPlayer, ItemStack activationItem) {
         if (world instanceof ServerLevel serverLevel) {
             ColorUtil colorUtil = new ColorUtil(ChatFormatting.DARK_RED);
-            Vec3 vec3 = darkAltarPos.getCenter();
+            Vec3 vec3 = Vec3.atCenterOf(darkAltarPos);
             ServerParticleUtil.sendStretchedGodRay(serverLevel, vec3.x, vec3.y, vec3.z, colorUtil);
         }
     }
@@ -54,7 +54,7 @@ public class SabbathRitualType implements IRitualType {
     public void onFinishRitual(Level world, BlockPos darkAltarPos, DarkAltarBlockEntity tileEntity, Player castingPlayer, ItemStack activationItem) {
         if (tileEntity.getCurrentRitualRecipe().getEntityToSummon() == ModEntityType.SUMMON_APOSTLE.get()){
             if (world instanceof ServerLevel serverLevel) {
-                ModNetwork.sendToALL(new SPlayWorldSoundPacket(darkAltarPos, SoundEvents.AMBIENT_SOUL_SAND_VALLEY_MOOD.get(), 1.0F, 1.0F));
+                ModNetwork.sendToALL(new SPlayWorldSoundPacket(darkAltarPos, SoundEvents.AMBIENT_SOUL_SAND_VALLEY_MOOD.value(), 1.0F, 1.0F));
                 Warden.applyDarknessAround(serverLevel, Vec3.atCenterOf(darkAltarPos), (Entity)null, 32);
             }
             for (int i = -Ritual.RANGE; i <= Ritual.RANGE; ++i) {

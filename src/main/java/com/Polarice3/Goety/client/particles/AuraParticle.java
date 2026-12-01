@@ -1,17 +1,18 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
-public class AuraParticle extends TextureSheetParticle {
+public class AuraParticle extends SingleQuadParticle {
     private final float rotSpeed;
     public final int ownerId;
     public final Vec3 origin;
 
     protected AuraParticle(ClientLevel level, double x, double y, double z, double xd, double yd, double zd, float red, float green, float blue, SpriteSet spriteSet, int ownerId, float size) {
-        super(level, x, y, z);
+        super(level, x, y, z, spriteSet.first());
         this.ownerId = ownerId;
         this.xd = xd;
         this.yd = yd;
@@ -37,7 +38,7 @@ public class AuraParticle extends TextureSheetParticle {
         return this.ownerId == -1 ? null : this.level.getEntity(this.ownerId);
     }
 
-    public int getLightColor(final float partialTicks) {
+    public int getLightCoords(final float partialTicks) {
         return 240;
     }
 
@@ -55,8 +56,8 @@ public class AuraParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    protected Layer getLayer() {
+        return Layer.TRANSLUCENT;
     }
 
     public static class Provider implements ParticleProvider<AuraParticleOption> {
@@ -66,7 +67,7 @@ public class AuraParticle extends TextureSheetParticle {
             this.sprites = p_i50607_1_;
         }
 
-        public Particle createParticle(AuraParticleOption pType, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed) {
+        public Particle createParticle(AuraParticleOption pType, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed, RandomSource providerRandom) {
             return new AuraParticle(pLevel, pX, pY, pZ, pXSpeed, pYSpeed, pZSpeed, pType.getRed(), pType.getGreen(), pType.getBlue(), this.sprites, pType.getOwnerId(), pType.getSize());
         }
     }

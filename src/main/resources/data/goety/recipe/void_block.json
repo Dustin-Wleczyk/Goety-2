@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "gg",
+    "gg"
+  ],
+  "key": {
+    "g": "goety:void_bottle"
+  },
+  "result": {
+    "id": "goety:void_block",
+    "count": 1
+  }
+}

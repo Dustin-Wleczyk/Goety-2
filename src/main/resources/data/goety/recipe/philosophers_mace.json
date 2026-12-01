@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:philosophers_stone",
+  "craftType": "forge",
+  "soulCost": 5,
+  "duration": 30,
+  "ingredients": [
+    "goety:dark_shovel",
+    "goety:dark_pickaxe",
+    "goety:graverobber_shovel",
+    "goety:eerie_pickaxe",
+    "#c:ingots/netherite",
+    "#c:ingots/netherite"
+  ],
+  "result": {
+    "id": "goety:philosophers_mace"
+  }
+}

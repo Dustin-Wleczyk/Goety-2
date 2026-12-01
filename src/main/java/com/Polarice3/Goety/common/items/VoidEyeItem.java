@@ -4,6 +4,7 @@ import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.projectiles.EyeItemEntity;
 import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.ItemHelper;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -11,7 +12,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -19,11 +20,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
 
 public class VoidEyeItem extends Item {
-   public VoidEyeItem() {
-      super(new Properties().stacksTo(1).durability(16));
+   public VoidEyeItem(Properties properties) {
+      super(properties.stacksTo(1).durability(16));
    }
 
-   public InteractionResultHolder<ItemStack> use(Level p_41184_, Player p_41185_, InteractionHand p_41186_) {
+   public InteractionResult use(Level p_41184_, Player p_41185_, InteractionHand p_41186_) {
       ItemStack itemstack = p_41185_.getItemInHand(p_41186_);
       p_41185_.startUsingItem(p_41186_);
       if (p_41184_ instanceof ServerLevel serverlevel) {
@@ -41,11 +42,11 @@ public class VoidEyeItem extends Item {
             p_41184_.playSound((Player)null, p_41185_.getX(), p_41185_.getY(), p_41185_.getZ(), SoundEvents.ENDER_EYE_LAUNCH, SoundSource.NEUTRAL, 0.5F, 0.4F / (p_41184_.getRandom().nextFloat() * 0.4F + 0.8F));
             p_41184_.levelEvent((Player)null, 1003, p_41185_.blockPosition(), 0);
             p_41185_.awardStat(Stats.ITEM_USED.get(this));
-            p_41185_.swing(p_41186_, true);
-            return InteractionResultHolder.success(itemstack);
+            p_41185_.swing(p_41186_, SwingAnimation.DEFAULT, true);
+            return InteractionResult.SUCCESS;
          }
       }
 
-      return InteractionResultHolder.consume(itemstack);
+      return InteractionResult.CONSUME;
    }
 }

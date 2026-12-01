@@ -1,18 +1,21 @@
 package com.Polarice3.Goety.common.items.block;
 
 import com.Polarice3.Goety.common.entities.ModEntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.decoration.GlowItemFrame;
 import net.minecraft.world.entity.decoration.HangingEntity;
 import net.minecraft.world.entity.decoration.ItemFrame;
-import net.minecraft.world.entity.decoration.Painting;
+import net.minecraft.world.entity.decoration.painting.Painting;
+import net.minecraft.world.entity.decoration.painting.PaintingVariant;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -21,10 +24,9 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
 
-import javax.annotation.Nullable;
-import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.function.Consumer;
 
 /**
  * Had to make a copy of the vanilla class to use Supplier since Items are loaded before EntityTypes.
@@ -49,37 +51,34 @@ public class ModHangingEntityItem extends Item {
       } else {
          Level level = p_41331_.getLevel();
          HangingEntity hangingentity;
-         if (this.type.get() == EntityType.PAINTING) {
+         if (this.type.get() == EntityTypes.PAINTING) {
             Optional<Painting> optional = Painting.create(level, blockpos1, direction);
             if (optional.isEmpty()) {
                return InteractionResult.CONSUME;
             }
 
             hangingentity = optional.get();
-         } else if (this.type.get() == EntityType.ITEM_FRAME) {
+         } else if (this.type.get() == EntityTypes.ITEM_FRAME) {
             hangingentity = new ItemFrame(level, blockpos1, direction);
          } else {
-            if (this.type.get() != EntityType.GLOW_ITEM_FRAME) {
-               return InteractionResult.sidedSuccess(level.isClientSide);
+            if (this.type.get() != EntityTypes.GLOW_ITEM_FRAME) {
+               return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
             }
 
             hangingentity = new GlowItemFrame(level, blockpos1, direction);
          }
 
-         CompoundTag compoundtag = itemstack.getTag();
-         if (compoundtag != null) {
-            EntityType.updateCustomEntityTag(level, player, hangingentity, compoundtag);
-         }
+         EntityType.<HangingEntity>createDefaultStackConfig(level, itemstack, player).apply(hangingentity);
 
          if (hangingentity.survives()) {
-            if (!level.isClientSide) {
+            if (!level.isClientSide()) {
                hangingentity.playPlacementSound();
                level.gameEvent(player, GameEvent.ENTITY_PLACE, hangingentity.position());
                level.addFreshEntity(hangingentity);
             }
 
             itemstack.shrink(1);
-            return InteractionResult.sidedSuccess(level.isClientSide);
+            return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
          } else {
             return InteractionResult.CONSUME;
          }
@@ -90,25 +89,19 @@ public class ModHangingEntityItem extends Item {
       return !p_41327_.getAxis().isVertical() && p_41326_.mayUseItemAt(p_41329_, p_41327_, p_41328_);
    }
 
-   public void appendHoverText(ItemStack p_270235_, @Nullable Level p_270688_, List<Component> p_270630_, TooltipFlag p_270170_) {
-      super.appendHoverText(p_270235_, p_270688_, p_270630_, p_270170_);
-      if (this.type.get() == EntityType.PAINTING || this.type.get() == ModEntityType.MOD_PAINTING.get()) {
-         CompoundTag compoundtag = p_270235_.getTag();
-         if (compoundtag != null && compoundtag.contains("EntityTag", 10)) {
-            CompoundTag compoundtag1 = compoundtag.getCompound("EntityTag");
-            Painting.loadVariant(compoundtag1).ifPresentOrElse((p_270767_) -> {
-               p_270767_.unwrapKey().ifPresent((p_270217_) -> {
-                  p_270630_.add(Component.translatable(p_270217_.location().toLanguageKey("painting", "title")).withStyle(ChatFormatting.YELLOW));
-                  p_270630_.add(Component.translatable(p_270217_.location().toLanguageKey("painting", "author")).withStyle(ChatFormatting.GRAY));
-               });
-               p_270630_.add(Component.translatable("painting.dimensions", Mth.positiveCeilDiv(p_270767_.value().getWidth(), 16), Mth.positiveCeilDiv(p_270767_.value().getHeight(), 16)));
-            }, () -> {
-               p_270630_.add(TOOLTIP_RANDOM_VARIANT);
-            });
-         } else if (p_270170_.isCreative()) {
-            p_270630_.add(TOOLTIP_RANDOM_VARIANT);
+   @Override
+   public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
+      super.appendHoverText(stack, context, display, tooltip, flag);
+      if ((this.type.get() == EntityTypes.PAINTING || this.type.get() == ModEntityType.MOD_PAINTING.get())
+            && display.shows(DataComponents.PAINTING_VARIANT)) {
+         Holder<PaintingVariant> variant = stack.get(DataComponents.PAINTING_VARIANT);
+         if (variant != null) {
+            variant.value().title().ifPresent(title -> tooltip.accept(title.copy().withStyle(ChatFormatting.YELLOW)));
+            variant.value().author().ifPresent(author -> tooltip.accept(author.copy().withStyle(ChatFormatting.GRAY)));
+            tooltip.accept(Component.translatable("painting.dimensions", variant.value().width(), variant.value().height()));
+         } else if (flag.isCreative()) {
+            tooltip.accept(TOOLTIP_RANDOM_VARIANT);
          }
       }
-
    }
 }

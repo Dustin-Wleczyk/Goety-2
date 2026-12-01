@@ -3,198 +3,196 @@ package com.Polarice3.Goety.data;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.init.ModTags;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
-import net.minecraft.data.tags.IntrinsicHolderTagsProvider;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.data.tags.TagsProvider;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.entity.EntityType;
-import net.minecraftforge.common.data.ExistingFileHelper;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
-public class ModEntityTypeTagsProvider extends IntrinsicHolderTagsProvider<EntityType<?>> {
+public class ModEntityTypeTagsProvider extends TagsProvider<EntityType<?>> {
 
-    public ModEntityTypeTagsProvider(PackOutput p_256095_, CompletableFuture<HolderLookup.Provider> p_256572_, @Nullable ExistingFileHelper existingFileHelper) {
-        super(p_256095_, Registries.ENTITY_TYPE, p_256572_, (p_256665_) -> {
-            return p_256665_.builtInRegistryHolder().key();
-        }, Goety.MOD_ID, existingFileHelper);
+    public ModEntityTypeTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> provider) {
+        super(output, Registries.ENTITY_TYPE, provider, Goety.MOD_ID);
     }
 
     @Override
     protected void addTags(HolderLookup.Provider p_255894_) {
         this.tag(EntityTypeTags.FREEZE_IMMUNE_ENTITY_TYPES).add(
-                ModEntityType.WRAITH.get(),
-                ModEntityType.WRAITH_SERVANT.get(),
-                ModEntityType.BORDER_WRAITH.get(),
-                ModEntityType.BORDER_WRAITH_SERVANT.get(),
-                ModEntityType.MUCK_WRAITH.get(),
-                ModEntityType.MUCK_WRAITH_SERVANT.get(),
-                ModEntityType.REAPER.get(),
-                ModEntityType.REAPER_SERVANT.get(),
-                ModEntityType.FROZEN_ZOMBIE_SERVANT.get(),
-                ModEntityType.STRAY_SERVANT.get(),
-                ModEntityType.ICY_SPIDER_SERVANT.get(),
-                ModEntityType.MOUNTAINEER_SERVANT.get(),
-                ModEntityType.ICEOLOGER_SERVANT.get(),
-                ModEntityType.CRYOLOGER_SERVANT.get(),
-                ModEntityType.POLAR_BEAR_SERVANT.get(),
-                ModEntityType.BOUND_ICEOLOGER.get(),
-                ModEntityType.ICY_SPIDER.get(),
-                ModEntityType.WINTER_WOLF.get(),
-                ModEntityType.CAIRN_NECROMANCER.get(),
-                ModEntityType.CAIRN_NECROMANCER_SERVANT.get(),
-                ModEntityType.WIGHT.get(),
-                ModEntityType.BONE_LORD.get(),
-                ModEntityType.SKULL_LORD.get(),
-                ModEntityType.HAUNTED_ARMOR.get(),
-                ModEntityType.HAUNTED_ARMOR_SERVANT.get(),
-                ModEntityType.ICE_GOLEM.get(),
-                ModEntityType.CRYOLOGER.get(),
-                ModEntityType.GLACIAL_WALL.get());
+                ModEntityType.WRAITH.getKey(),
+                ModEntityType.WRAITH_SERVANT.getKey(),
+                ModEntityType.BORDER_WRAITH.getKey(),
+                ModEntityType.BORDER_WRAITH_SERVANT.getKey(),
+                ModEntityType.MUCK_WRAITH.getKey(),
+                ModEntityType.MUCK_WRAITH_SERVANT.getKey(),
+                ModEntityType.REAPER.getKey(),
+                ModEntityType.REAPER_SERVANT.getKey(),
+                ModEntityType.FROZEN_ZOMBIE_SERVANT.getKey(),
+                ModEntityType.STRAY_SERVANT.getKey(),
+                ModEntityType.ICY_SPIDER_SERVANT.getKey(),
+                ModEntityType.MOUNTAINEER_SERVANT.getKey(),
+                ModEntityType.ICEOLOGER_SERVANT.getKey(),
+                ModEntityType.CRYOLOGER_SERVANT.getKey(),
+                ModEntityType.POLAR_BEAR_SERVANT.getKey(),
+                ModEntityType.BOUND_ICEOLOGER.getKey(),
+                ModEntityType.ICY_SPIDER.getKey(),
+                ModEntityType.WINTER_WOLF.getKey(),
+                ModEntityType.CAIRN_NECROMANCER.getKey(),
+                ModEntityType.CAIRN_NECROMANCER_SERVANT.getKey(),
+                ModEntityType.WIGHT.getKey(),
+                ModEntityType.BONE_LORD.getKey(),
+                ModEntityType.SKULL_LORD.getKey(),
+                ModEntityType.HAUNTED_ARMOR.getKey(),
+                ModEntityType.HAUNTED_ARMOR_SERVANT.getKey(),
+                ModEntityType.ICE_GOLEM.getKey(),
+                ModEntityType.CRYOLOGER.getKey(),
+                ModEntityType.GLACIAL_WALL.getKey());
         this.tag(EntityTypeTags.FREEZE_HURTS_EXTRA_TYPES).add(
-                ModEntityType.BLAZE_SERVANT.get(),
-                ModEntityType.WILDFIRE.get(),
-                ModEntityType.INFERNO.get(),
-                ModEntityType.MAGMA_CUBE_SERVANT.get());
+                ModEntityType.BLAZE_SERVANT.getKey(),
+                ModEntityType.WILDFIRE.getKey(),
+                ModEntityType.INFERNO.getKey(),
+                ModEntityType.MAGMA_CUBE_SERVANT.getKey());
         this.tag(EntityTypeTags.POWDER_SNOW_WALKABLE_MOBS).add(
-                ModEntityType.WRAITH.get(),
-                ModEntityType.WRAITH_SERVANT.get(),
-                ModEntityType.BORDER_WRAITH.get(),
-                ModEntityType.BORDER_WRAITH_SERVANT.get(),
-                ModEntityType.MUCK_WRAITH.get(),
-                ModEntityType.MUCK_WRAITH_SERVANT.get(),
-                ModEntityType.REAPER.get(),
-                ModEntityType.REAPER_SERVANT.get(),
-                ModEntityType.ICY_SPIDER_SERVANT.get(),
-                ModEntityType.MOUNTAINEER_SERVANT.get(),
-                ModEntityType.ICEOLOGER_SERVANT.get(),
-                ModEntityType.CRYOLOGER_SERVANT.get(),
-                ModEntityType.BOUND_ICEOLOGER.get(),
-                ModEntityType.ICY_SPIDER.get(),
-                ModEntityType.WINTER_WOLF.get(),
-                ModEntityType.ICE_GOLEM.get(),
-                ModEntityType.CRUSHER.get(),
-                ModEntityType.STORM_CASTER.get(),
-                ModEntityType.CRYOLOGER.get(),
-                ModEntityType.GLACIAL_WALL.get());
+                ModEntityType.WRAITH.getKey(),
+                ModEntityType.WRAITH_SERVANT.getKey(),
+                ModEntityType.BORDER_WRAITH.getKey(),
+                ModEntityType.BORDER_WRAITH_SERVANT.getKey(),
+                ModEntityType.MUCK_WRAITH.getKey(),
+                ModEntityType.MUCK_WRAITH_SERVANT.getKey(),
+                ModEntityType.REAPER.getKey(),
+                ModEntityType.REAPER_SERVANT.getKey(),
+                ModEntityType.ICY_SPIDER_SERVANT.getKey(),
+                ModEntityType.MOUNTAINEER_SERVANT.getKey(),
+                ModEntityType.ICEOLOGER_SERVANT.getKey(),
+                ModEntityType.CRYOLOGER_SERVANT.getKey(),
+                ModEntityType.BOUND_ICEOLOGER.getKey(),
+                ModEntityType.ICY_SPIDER.getKey(),
+                ModEntityType.WINTER_WOLF.getKey(),
+                ModEntityType.ICE_GOLEM.getKey(),
+                ModEntityType.CRUSHER.getKey(),
+                ModEntityType.STORM_CASTER.getKey(),
+                ModEntityType.CRYOLOGER.getKey(),
+                ModEntityType.GLACIAL_WALL.getKey());
         this.tag(EntityTypeTags.FALL_DAMAGE_IMMUNE).add(
-                ModEntityType.WRAITH.get(),
-                ModEntityType.WRAITH_SERVANT.get(),
-                ModEntityType.BORDER_WRAITH.get(),
-                ModEntityType.BORDER_WRAITH_SERVANT.get(),
-                ModEntityType.MUCK_WRAITH.get(),
-                ModEntityType.MUCK_WRAITH_SERVANT.get(),
-                ModEntityType.REAPER.get(),
-                ModEntityType.REAPER_SERVANT.get(),
-                ModEntityType.INFERNO.get(),
-                ModEntityType.MAGMA_CUBE_SERVANT.get(),
-                ModEntityType.MINI_GHAST.get(),
-                ModEntityType.GHAST_SERVANT.get(),
-                ModEntityType.MALGHAST.get(),
-                ModEntityType.WILDFIRE.get(),
-                ModEntityType.ENDERSENT.get(),
-                ModEntityType.CRYPT_SLIME.get(),
-                ModEntityType.CRYPT_SLIME_SERVANT.get(),
-                ModEntityType.PHANTOM_SERVANT.get(),
-                ModEntityType.WIND_CALLER_SERVANT.get(),
-                ModEntityType.BOUND_EVOKER.get(),
-                ModEntityType.BOUND_GEOMANCER.get(),
-                ModEntityType.BOUND_ICEOLOGER.get(),
-                ModEntityType.BOUND_CRYOLOGER.get(),
-                ModEntityType.BOUND_WIND_CALLER.get(),
-                ModEntityType.BOUND_STORM_CASTER.get(),
-                ModEntityType.BLACK_BEAST.get(),
-                ModEntityType.LEAPLEAF.get(),
-                ModEntityType.WIGHT.get(),
-                ModEntityType.CARRION_MAGGOT.get(),
-                ModEntityType.CARRION_FLY.get(),
-                ModEntityType.BROOD_MOTHER.get(),
-                ModEntityType.BROOD_MOTHER_SERVANT.get(),
-                ModEntityType.STORM_CASTER.get(),
-                ModEntityType.STONE_MINISTROSITY.get(),
-                ModEntityType.REDSTONE_MINISTROSITY.get(),
-                ModEntityType.FLAME_CONSTRUCT.get(),
-                ModEntityType.ICE_GOLEM.get(),
-                ModEntityType.SQUALL_GOLEM.get(),
-                ModEntityType.GRAVE_GOLEM.get(),
-                ModEntityType.HAUNT.get(),
-                ModEntityType.REDSTONE_GOLEM.get(),
-                ModEntityType.HOSTILE_REDSTONE_GOLEM.get(),
-                ModEntityType.REDSTONE_MONSTROSITY.get(),
-                ModEntityType.HOSTILE_REDSTONE_MONSTROSITY.get(),
-                ModEntityType.SKULL_LORD.get(),
-                ModEntityType.BONE_LORD.get(),
-                ModEntityType.APOSTLE.get(),
-                ModEntityType.ENDER_KEEPER.get(),
-                ModEntityType.VIZIER.get());
+                ModEntityType.WRAITH.getKey(),
+                ModEntityType.WRAITH_SERVANT.getKey(),
+                ModEntityType.BORDER_WRAITH.getKey(),
+                ModEntityType.BORDER_WRAITH_SERVANT.getKey(),
+                ModEntityType.MUCK_WRAITH.getKey(),
+                ModEntityType.MUCK_WRAITH_SERVANT.getKey(),
+                ModEntityType.REAPER.getKey(),
+                ModEntityType.REAPER_SERVANT.getKey(),
+                ModEntityType.INFERNO.getKey(),
+                ModEntityType.MAGMA_CUBE_SERVANT.getKey(),
+                ModEntityType.MINI_GHAST.getKey(),
+                ModEntityType.GHAST_SERVANT.getKey(),
+                ModEntityType.MALGHAST.getKey(),
+                ModEntityType.WILDFIRE.getKey(),
+                ModEntityType.ENDERSENT.getKey(),
+                ModEntityType.CRYPT_SLIME.getKey(),
+                ModEntityType.CRYPT_SLIME_SERVANT.getKey(),
+                ModEntityType.PHANTOM_SERVANT.getKey(),
+                ModEntityType.WIND_CALLER_SERVANT.getKey(),
+                ModEntityType.BOUND_EVOKER.getKey(),
+                ModEntityType.BOUND_GEOMANCER.getKey(),
+                ModEntityType.BOUND_ICEOLOGER.getKey(),
+                ModEntityType.BOUND_CRYOLOGER.getKey(),
+                ModEntityType.BOUND_WIND_CALLER.getKey(),
+                ModEntityType.BOUND_STORM_CASTER.getKey(),
+                ModEntityType.BLACK_BEAST.getKey(),
+                ModEntityType.LEAPLEAF.getKey(),
+                ModEntityType.WIGHT.getKey(),
+                ModEntityType.CARRION_MAGGOT.getKey(),
+                ModEntityType.CARRION_FLY.getKey(),
+                ModEntityType.BROOD_MOTHER.getKey(),
+                ModEntityType.BROOD_MOTHER_SERVANT.getKey(),
+                ModEntityType.STORM_CASTER.getKey(),
+                ModEntityType.STONE_MINISTROSITY.getKey(),
+                ModEntityType.REDSTONE_MINISTROSITY.getKey(),
+                ModEntityType.FLAME_CONSTRUCT.getKey(),
+                ModEntityType.ICE_GOLEM.getKey(),
+                ModEntityType.SQUALL_GOLEM.getKey(),
+                ModEntityType.GRAVE_GOLEM.getKey(),
+                ModEntityType.HAUNT.getKey(),
+                ModEntityType.REDSTONE_GOLEM.getKey(),
+                ModEntityType.HOSTILE_REDSTONE_GOLEM.getKey(),
+                ModEntityType.REDSTONE_MONSTROSITY.getKey(),
+                ModEntityType.HOSTILE_REDSTONE_MONSTROSITY.getKey(),
+                ModEntityType.SKULL_LORD.getKey(),
+                ModEntityType.BONE_LORD.getKey(),
+                ModEntityType.APOSTLE.getKey(),
+                ModEntityType.ENDER_KEEPER.getKey(),
+                ModEntityType.VIZIER.getKey());
         this.tag(EntityTypeTags.RAIDERS).add(
-                ModEntityType.ARMORED_RAVAGER.get(),
-                ModEntityType.WARLOCK.get(),
-                ModEntityType.MAVERICK.get(),
-                ModEntityType.REPROBATE.get(),
-                ModEntityType.HERETIC.get(),
-                ModEntityType.CRONE.get(),
-                ModEntityType.HERESIARCH.get(),
-                ModEntityType.SORCERER.get(),
-                ModEntityType.ENVIOKER.get(),
-                ModEntityType.INQUILLAGER.get(),
-                ModEntityType.CONQUILLAGER.get(),
-                ModEntityType.PIKER.get(),
-                ModEntityType.RIPPER.get(),
-                ModEntityType.TRAMPLER.get(),
-                ModEntityType.CRUSHER.get(),
-                ModEntityType.STORM_CASTER.get(),
-                ModEntityType.CRYOLOGER.get(),
-                ModEntityType.PREACHER.get(),
-                ModEntityType.MINISTER.get(),
-                ModEntityType.HOSTILE_REDSTONE_GOLEM.get(),
-                ModEntityType.HOSTILE_REDSTONE_MONSTROSITY.get(),
-                ModEntityType.APOSTLE.get(),
-                ModEntityType.VIZIER.get());
+                ModEntityType.ARMORED_RAVAGER.getKey(),
+                ModEntityType.WARLOCK.getKey(),
+                ModEntityType.MAVERICK.getKey(),
+                ModEntityType.REPROBATE.getKey(),
+                ModEntityType.HERETIC.getKey(),
+                ModEntityType.CRONE.getKey(),
+                ModEntityType.HERESIARCH.getKey(),
+                ModEntityType.SORCERER.getKey(),
+                ModEntityType.ENVIOKER.getKey(),
+                ModEntityType.INQUILLAGER.getKey(),
+                ModEntityType.CONQUILLAGER.getKey(),
+                ModEntityType.PIKER.getKey(),
+                ModEntityType.RIPPER.getKey(),
+                ModEntityType.TRAMPLER.getKey(),
+                ModEntityType.CRUSHER.getKey(),
+                ModEntityType.STORM_CASTER.getKey(),
+                ModEntityType.CRYOLOGER.getKey(),
+                ModEntityType.PREACHER.getKey(),
+                ModEntityType.MINISTER.getKey(),
+                ModEntityType.HOSTILE_REDSTONE_GOLEM.getKey(),
+                ModEntityType.HOSTILE_REDSTONE_MONSTROSITY.getKey(),
+                ModEntityType.APOSTLE.getKey(),
+                ModEntityType.VIZIER.getKey());
         this.tag(EntityTypeTags.ARROWS).add(
-                ModEntityType.GHOST_ARROW.get(),
-                ModEntityType.RAIN_ARROW.get(),
-                ModEntityType.HEAVY_ARROW.get(),
-                ModEntityType.DEATH_ARROW.get());
+                ModEntityType.GHOST_ARROW.getKey(),
+                ModEntityType.RAIN_ARROW.getKey(),
+                ModEntityType.HEAVY_ARROW.getKey(),
+                ModEntityType.DEATH_ARROW.getKey());
         this.tag(EntityTypeTags.IMPACT_PROJECTILES).add(
-                ModEntityType.SOUL_BOLT.get(),
-                ModEntityType.POISON_BOLT.get(),
-                ModEntityType.STEAM_MISSILE.get(),
-                ModEntityType.WITHER_BOLT.get(),
-                ModEntityType.HELL_BOLT.get(),
-                ModEntityType.HELL_BLAST.get(),
-                ModEntityType.NECRO_BOLT.get(),
-                ModEntityType.MAGIC_BOLT.get(),
-                ModEntityType.SHIELD_DEBRIS.get(),
-                ModEntityType.ILL_BOMB.get(),
-                ModEntityType.SCATTER_BOMB.get(),
-                ModEntityType.SMACK_STONE.get(),
-                ModEntityType.SCYTHE.get(),
-                ModEntityType.SWORD.get(),
-                ModEntityType.ICE_SPIKE.get(),
-                ModEntityType.MOD_FIREBALL.get(),
-                ModEntityType.LAVABALL.get(),
-                ModEntityType.HAUNTED_SKULL_SHOT.get(),
-                ModEntityType.MOD_WITHER_SKULL.get());
+                ModEntityType.SOUL_BOLT.getKey(),
+                ModEntityType.POISON_BOLT.getKey(),
+                ModEntityType.STEAM_MISSILE.getKey(),
+                ModEntityType.WITHER_BOLT.getKey(),
+                ModEntityType.HELL_BOLT.getKey(),
+                ModEntityType.HELL_BLAST.getKey(),
+                ModEntityType.NECRO_BOLT.getKey(),
+                ModEntityType.MAGIC_BOLT.getKey(),
+                ModEntityType.SHIELD_DEBRIS.getKey(),
+                ModEntityType.ILL_BOMB.getKey(),
+                ModEntityType.SCATTER_BOMB.getKey(),
+                ModEntityType.SMACK_STONE.getKey(),
+                ModEntityType.SCYTHE.getKey(),
+                ModEntityType.SWORD.getKey(),
+                ModEntityType.ICE_SPIKE.getKey(),
+                ModEntityType.MOD_FIREBALL.getKey(),
+                ModEntityType.LAVABALL.getKey(),
+                ModEntityType.HAUNTED_SKULL_SHOT.getKey(),
+                ModEntityType.MOD_WITHER_SKULL.getKey());
         this.tag(EntityTypeTags.FROG_FOOD).add(
-                ModEntityType.SLIME_SERVANT.get(),
-                ModEntityType.MAGMA_CUBE_SERVANT.get(),
-                ModEntityType.CRYPT_SLIME_SERVANT.get(),
-                ModEntityType.TROPICAL_SLIME_SERVANT.get(),
-                ModEntityType.CRYPT_SLIME.get());
+                ModEntityType.SLIME_SERVANT.getKey(),
+                ModEntityType.MAGMA_CUBE_SERVANT.getKey(),
+                ModEntityType.CRYPT_SLIME_SERVANT.getKey(),
+                ModEntityType.TROPICAL_SLIME_SERVANT.getKey(),
+                ModEntityType.CRYPT_SLIME.getKey());
         this.tag(ModTags.EntityTypes.WANTING_ENTITIES).add(
-                EntityType.WITHER_SKULL,
-                EntityType.FIREBALL,
-                EntityType.SMALL_FIREBALL
+                EntityTypes.WITHER_SKULL.builtInRegistryHolder().key(),
+                EntityTypes.FIREBALL.builtInRegistryHolder().key(),
+                EntityTypes.SMALL_FIREBALL.builtInRegistryHolder().key()
         );
 
         //Based on https://github.com/ochotonida/artifacts/blob/1.20.x/data/src/main/java/artifacts/data/providers/EntityTypeTags.java for max compat
-        this.tag(ModTags.EntityTypes.CREEPERS).add(EntityType.CREEPER);
+        this.tag(ModTags.EntityTypes.CREEPERS).add(EntityTypes.CREEPER.builtInRegistryHolder().key());
 
         List<String> creepers = Arrays.asList(
                 "jungle_creeper",
@@ -213,10 +211,10 @@ public class ModEntityTypeTagsProvider extends IntrinsicHolderTagsProvider<Entit
                 "snowy_creeper"
         );
         for (String creeper : creepers) {
-            this.tag(ModTags.EntityTypes.CREEPERS).addOptional(new ResourceLocation("creeperoverhaul", creeper));
+            this.tag(ModTags.EntityTypes.CREEPERS).addOptional(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("creeperoverhaul", creeper)));
         }
 
-        this.tag(ModTags.EntityTypes.ENDERMEN).add(EntityType.ENDERMAN);
+        this.tag(ModTags.EntityTypes.ENDERMEN).add(EntityTypes.ENDERMAN.builtInRegistryHolder().key());
 
         List<String> endermen = Arrays.asList(
                 "badlands_enderman",
@@ -242,7 +240,7 @@ public class ModEntityTypeTagsProvider extends IntrinsicHolderTagsProvider<Entit
                 "axolotl_pet_enderman"
         );
         for (String enderman : endermen) {
-            this.tag(ModTags.EntityTypes.ENDERMEN).addOptional(new ResourceLocation("endermanoverhaul", enderman));
+            this.tag(ModTags.EntityTypes.ENDERMEN).addOptional(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("endermanoverhaul", enderman)));
         }
     }
 }

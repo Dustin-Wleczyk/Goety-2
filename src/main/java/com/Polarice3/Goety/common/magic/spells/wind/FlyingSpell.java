@@ -17,10 +17,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -56,9 +57,9 @@ public class FlyingSpell extends EverChargeSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
         return list;
     }
 
@@ -71,14 +72,14 @@ public class FlyingSpell extends EverChargeSpell {
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
         }
-        caster.hurtMarked = true;
-        if (!worldIn.isClientSide){
+        caster.syncVelocity = true;
+        if (!worldIn.isClientSide()){
             caster.setOnGround(false);
         }
         Vec3 vector3d = caster.getLookAngle();
         double d0 = power + (double) (potency / 2);
         caster.setDeltaMovement(vector3d.x * d0, vector3d.y * d0, vector3d.z * d0);
-        caster.hasImpulse = true;
+        caster.needsSync = true;
         caster.fallDistance = 0;
         if (LichdomHelper.isLich(caster) && LichdomHelper.isInLichMode(caster) && !LichdomHelper.hasLegs(caster)) {
             int color = LichdomHelper.lichModeColor(caster);
@@ -89,7 +90,7 @@ public class FlyingSpell extends EverChargeSpell {
                 worldIn.sendParticles(ModParticleTypes.LICH.get(), caster.getX(), caster.getY(), caster.getZ(), 1, 0.0F, 0.0F, 0.0F, 0);
             }
         } else {
-            for (int i = 0; i < caster.level.random.nextInt(35) + 10; ++i) {
+            for (int i = 0; i < caster.level().getRandom().nextInt(35) + 10; ++i) {
                 worldIn.sendParticles(ParticleTypes.CLOUD, caster.getX(), caster.getY(), caster.getZ(), 1, 0.0F, 0.0F, 0.0F, 0);
             }
         }

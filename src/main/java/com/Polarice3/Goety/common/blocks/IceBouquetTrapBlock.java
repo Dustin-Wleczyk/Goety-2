@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.level.redstone.Orientation;
 import com.Polarice3.Goety.common.blocks.entities.IceBouquetTrapBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
@@ -38,10 +39,10 @@ public class IceBouquetTrapBlock extends BaseEntityBlock {
         }
     }
 
-    public void neighborChanged(BlockState pState, Level pLevel, BlockPos pPos, Block pBlock, BlockPos pFromPos, boolean pIsMoving) {
+    public void neighborChanged(BlockState pState, Level pLevel, BlockPos pPos, Block pBlock, @Nullable Orientation orientation, boolean pIsMoving) {
         boolean flag = pLevel.hasNeighborSignal(pPos) || pLevel.hasNeighborSignal(pPos.above());
         boolean flag1 = pState.getValue(TRIGGERED);
-        if (flag && !flag1 && !pLevel.getBlockState(pPos.above()).isSolidRender(pLevel, pPos.above())) {
+        if (flag && !flag1 && !pLevel.getBlockState(pPos.above()).isSolidRender()) {
             BlockEntity tileentity = pLevel.getBlockEntity(pPos);
             if (tileentity instanceof IceBouquetTrapBlockEntity ghostFireTrapTile) {
                 ghostFireTrapTile.fire();

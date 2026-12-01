@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": "goety:end_rock_bricks"
+  },
+  "result": {
+    "id": "goety:end_rock_brick_wall",
+    "count": 6
+  }
+}

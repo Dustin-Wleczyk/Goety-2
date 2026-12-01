@@ -1,17 +1,18 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
-public class FanCloudParticle extends TextureSheetParticle {
+public class FanCloudParticle extends SingleQuadParticle {
     private final SpriteSet sprites;
 
     public FanCloudParticle(ClientLevel p_107483_, double p_107484_, double p_107485_, double p_107486_, double p_107487_, double p_107488_, double p_107489_, SpriteSet p_107490_) {
-        super(p_107483_, p_107484_, p_107485_, p_107486_, 0.0D, 0.0D, 0.0D);
+        super(p_107483_, p_107484_, p_107485_, p_107486_, 0.0D, 0.0D, 0.0D, p_107490_.first());
         this.friction = 0.96F;
         this.sprites = p_107490_;
         float f = 2.5F;
@@ -32,8 +33,8 @@ public class FanCloudParticle extends TextureSheetParticle {
         this.setSpriteFromAge(p_107490_);
     }
 
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    protected Layer getLayer() {
+        return Layer.TRANSLUCENT;
     }
 
     public float getQuadSize(float p_107504_) {
@@ -56,7 +57,7 @@ public class FanCloudParticle extends TextureSheetParticle {
             this.sprites = p_107507_;
         }
 
-        public Particle createParticle(SimpleParticleType p_107518_, ClientLevel p_107519_, double p_107520_, double p_107521_, double p_107522_, double p_107523_, double p_107524_, double p_107525_) {
+        public Particle createParticle(SimpleParticleType p_107518_, ClientLevel p_107519_, double p_107520_, double p_107521_, double p_107522_, double p_107523_, double p_107524_, double p_107525_, RandomSource providerRandom) {
             return new FanCloudParticle(p_107519_, p_107520_, p_107521_, p_107522_, p_107523_, p_107524_, p_107525_, this.sprites);
         }
     }

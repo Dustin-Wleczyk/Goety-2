@@ -1,13 +1,17 @@
 package com.Polarice3.Goety.utils;
 
+import net.minecraft.world.entity.Entity;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.registries.Registries;
 import com.Polarice3.Goety.Goety;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -28,53 +32,53 @@ import java.util.List;
 import java.util.Set;
 
 public class ModLootTables {
-    private static final Set<ResourceLocation> LOCATIONS = Sets.newHashSet();
-    private static final Set<ResourceLocation> IMMUTABLE_LOCATIONS = Collections.unmodifiableSet(LOCATIONS);
-    public static final ResourceLocation EMPTY = new ResourceLocation("empty");
-    public static final ResourceLocation CRYPT_TOMB = register("chests/crypt_tomb");
-    public static final ResourceLocation CRYPT_TOMB_RESPAWN = register("chests/crypt_tomb_respawn");
+    private static final Set<Identifier> LOCATIONS = Sets.newHashSet();
+    private static final Set<Identifier> IMMUTABLE_LOCATIONS = Collections.unmodifiableSet(LOCATIONS);
+    public static final Identifier EMPTY = Identifier.parse("empty");
+    public static final Identifier CRYPT_TOMB = register("chests/crypt_tomb");
+    public static final Identifier CRYPT_TOMB_RESPAWN = register("chests/crypt_tomb_respawn");
 
-    public static final ResourceLocation TALL_SKULL = register("entities/tall_skull_mobs");
-    public static final ResourceLocation PLAYER_WITCH = register("entities/player_witch");
-    public static final ResourceLocation CULTISTS = register("entities/cultist_extra");
-    public static final ResourceLocation CRYPT_SLIME = register("entities/crypt_slime");
-    public static final ResourceLocation TROPICAL_SLIME = register("entities/tropical_slime");
-    public static final ResourceLocation INFERNO = register("entities/inferno_extra");
-    public static final ResourceLocation APOSTLE_HARD = register("entities/apostle_2");
+    public static final Identifier TALL_SKULL = register("entities/tall_skull_mobs");
+    public static final Identifier PLAYER_WITCH = register("entities/player_witch");
+    public static final Identifier CULTISTS = register("entities/cultist_extra");
+    public static final Identifier CRYPT_SLIME = register("entities/crypt_slime");
+    public static final Identifier TROPICAL_SLIME = register("entities/tropical_slime");
+    public static final Identifier INFERNO = register("entities/inferno_extra");
+    public static final Identifier APOSTLE_HARD = register("entities/apostle_2");
 
-    public static final ResourceLocation NATURAL_SIGNALER = register("entities/natural/signaler");
-    public static final ResourceLocation NATURAL_VINDICATOR_CHEF = register("entities/natural/vindicator_chef");
-    public static final ResourceLocation NATURAL_MOUNTAINEER = register("entities/natural/mountaineer");
-    public static final ResourceLocation NATURAL_GEOMANCER = register("entities/natural/geomancer");
-    public static final ResourceLocation NATURAL_ICEOLOGER = register("entities/natural/iceologer");
-    public static final ResourceLocation NATURAL_WIND_CALLER = register("entities/natural/wind_caller");
+    public static final Identifier NATURAL_SIGNALER = register("entities/natural/signaler");
+    public static final Identifier NATURAL_VINDICATOR_CHEF = register("entities/natural/vindicator_chef");
+    public static final Identifier NATURAL_MOUNTAINEER = register("entities/natural/mountaineer");
+    public static final Identifier NATURAL_GEOMANCER = register("entities/natural/geomancer");
+    public static final Identifier NATURAL_ICEOLOGER = register("entities/natural/iceologer");
+    public static final Identifier NATURAL_WIND_CALLER = register("entities/natural/wind_caller");
 
-    public static final ResourceLocation NATURAL_BOUND_EVOKER = register("entities/natural/bound_evoker");
-    public static final ResourceLocation NATURAL_BOUND_GEOMANCER = register("entities/natural/bound_geomancer");
-    public static final ResourceLocation NATURAL_BOUND_ICEOLOGER = register("entities/natural/bound_iceologer");
-    public static final ResourceLocation NATURAL_BOUND_WIND_CALLER = register("entities/natural/bound_wind_caller");
-    public static final ResourceLocation NATURAL_BOUND_CRYOLOGER = register("entities/natural/bound_cryologer");
-    public static final ResourceLocation NATURAL_BOUND_STORM_CASTER = register("entities/natural/bound_storm_caster");
+    public static final Identifier NATURAL_BOUND_EVOKER = register("entities/natural/bound_evoker");
+    public static final Identifier NATURAL_BOUND_GEOMANCER = register("entities/natural/bound_geomancer");
+    public static final Identifier NATURAL_BOUND_ICEOLOGER = register("entities/natural/bound_iceologer");
+    public static final Identifier NATURAL_BOUND_WIND_CALLER = register("entities/natural/bound_wind_caller");
+    public static final Identifier NATURAL_BOUND_CRYOLOGER = register("entities/natural/bound_cryologer");
+    public static final Identifier NATURAL_BOUND_STORM_CASTER = register("entities/natural/bound_storm_caster");
 
-    public static final ResourceLocation WITCH_BARTER = register("gameplay/witch_bartering");
-    public static final ResourceLocation WARLOCK_BARTER = register("gameplay/warlock_bartering");
-    public static final ResourceLocation MAVERICK_BARTER = register("gameplay/maverick_bartering");
-    public static final ResourceLocation REPROBATE_BARTER = register("gameplay/reprobate_bartering");
-    public static final ResourceLocation HERETIC_BARTER = register("gameplay/heretic_bartering");
-    public static final ResourceLocation CRONE_BARTER = register("gameplay/crone_bartering");
-    public static final ResourceLocation HERESIARCH_BARTER = register("gameplay/heresiarch_bartering");
+    public static final Identifier WITCH_BARTER = register("gameplay/witch_bartering");
+    public static final Identifier WARLOCK_BARTER = register("gameplay/warlock_bartering");
+    public static final Identifier MAVERICK_BARTER = register("gameplay/maverick_bartering");
+    public static final Identifier REPROBATE_BARTER = register("gameplay/reprobate_bartering");
+    public static final Identifier HERETIC_BARTER = register("gameplay/heretic_bartering");
+    public static final Identifier CRONE_BARTER = register("gameplay/crone_bartering");
+    public static final Identifier HERESIARCH_BARTER = register("gameplay/heresiarch_bartering");
 
-    public static final ResourceLocation TREASURE_POUCH = register("gameplay/treasure_pouch");
-    public static final ResourceLocation PLUSHIE_REWARD = register("gameplay/plushie_reward");
-    public static final ResourceLocation VOID_SPAWNER_LOOT = register("gameplay/void_spawner_loot");
-    public static final ResourceLocation VOID_SPAWNER_KEY = register("gameplay/void_spawner_key");
-    public static final ResourceLocation VOID_VAULT_REWARD = register("gameplay/void_vault_reward");
+    public static final Identifier TREASURE_POUCH = register("gameplay/treasure_pouch");
+    public static final Identifier PLUSHIE_REWARD = register("gameplay/plushie_reward");
+    public static final Identifier VOID_SPAWNER_LOOT = register("gameplay/void_spawner_loot");
+    public static final Identifier VOID_SPAWNER_KEY = register("gameplay/void_spawner_key");
+    public static final Identifier VOID_VAULT_REWARD = register("gameplay/void_vault_reward");
 
-    private static ResourceLocation register(String pId) {
+    private static Identifier register(String pId) {
         return register(Goety.location(pId));
     }
 
-    private static ResourceLocation register(ResourceLocation pId) {
+    private static Identifier register(Identifier pId) {
         if (LOCATIONS.add(pId)) {
             return pId;
         } else {
@@ -82,8 +86,20 @@ public class ModLootTables {
         }
     }
 
+    public static ResourceKey<LootTable> key(Identifier identifier) {
+        return ResourceKey.create(Registries.LOOT_TABLE, identifier);
+    }
+
+    public static LootTable get(MinecraftServer server, Identifier identifier) {
+        return server.reloadableRegistries().getLootTable(key(identifier));
+    }
+
+    public static LootTable get(Entity entity, MinecraftServer server) {
+        return entity.getLootTable().map(server.reloadableRegistries()::getLootTable).orElse(LootTable.EMPTY);
+    }
+
     public static LootParams.Builder createLootParams(LivingEntity target, boolean checkPlayerKill, DamageSource source) {
-        LootParams.Builder lootcontext$builder = (new LootParams.Builder((ServerLevel) target.level())).withParameter(LootContextParams.THIS_ENTITY, target).withParameter(LootContextParams.ORIGIN, target.position()).withParameter(LootContextParams.DAMAGE_SOURCE, source).withOptionalParameter(LootContextParams.KILLER_ENTITY, source.getEntity()).withOptionalParameter(LootContextParams.DIRECT_KILLER_ENTITY, source.getDirectEntity());
+        LootParams.Builder lootcontext$builder = (new LootParams.Builder((ServerLevel) target.level())).withParameter(LootContextParams.THIS_ENTITY, target).withParameter(LootContextParams.ORIGIN, target.position()).withParameter(LootContextParams.DAMAGE_SOURCE, source).withOptionalParameter(LootContextParams.ATTACKING_ENTITY, source.getEntity()).withOptionalParameter(LootContextParams.DIRECT_ATTACKING_ENTITY, source.getDirectEntity());
         if (checkPlayerKill && target.getKillCredit() instanceof Player player) {
             lootcontext$builder = lootcontext$builder.withParameter(LootContextParams.LAST_DAMAGE_PLAYER, player).withLuck(player.getLuck());
         }
@@ -127,10 +143,10 @@ public class ModLootTables {
     }
 
     public static void createLootChest(LivingEntity target, BlockState blockState, BlockPos blockPos, DamageSource cause){
-        if (target.level.getServer() != null) {
-            target.level.setBlockAndUpdate(blockPos, blockState);
+        if (target.level().getServer() != null) {
+            target.level().setBlockAndUpdate(blockPos, blockState);
             LootParams lootParams = ModLootTables.createLootParams(target, true, cause).create(LootContextParamSets.ENTITY);
-            LootTable table = target.level.getServer().getLootData().getLootTable(target.getLootTable());
+            LootTable table = get(target, target.level().getServer());
             ObjectArrayList<ItemStack> lootItems = table.getRandomItems(lootParams);
             List<Integer> availableSlots = getAvailableSlots(target.getRandom());
             ModLootTables.shuffleAndSplitItems(lootItems, availableSlots.size(), target.getRandom());
@@ -144,7 +160,7 @@ public class ModLootTables {
                     }
                 }
             }
-            if (target.level.getBlockEntity(blockPos) instanceof Container container) {
+            if (target.level().getBlockEntity(blockPos) instanceof Container container) {
                 for (int i = 0; i < container.getContainerSize(); i++) {
                     container.setItem(i, finalLoot.get(i));
                 }
@@ -161,7 +177,7 @@ public class ModLootTables {
         return arrayList;
     }
 
-    public static Set<ResourceLocation> all() {
+    public static Set<Identifier> all() {
         return IMMUTABLE_LOCATIONS;
     }
 

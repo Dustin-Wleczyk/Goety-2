@@ -2,6 +2,8 @@ package com.Polarice3.Goety.common.blocks;
 
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.blocks.entities.MagicLightBlockEntity;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
@@ -30,11 +32,11 @@ public class GlowLightBlock extends BaseEntityBlock implements SimpleWaterlogged
     protected static final VoxelShape SHAPE = Block.box(5.0D, 5.0D, 5.0D, 11.0D, 11.0D, 11.0D);
 
     public GlowLightBlock() {
-        super(Properties.of()
-                .pushReaction(PushReaction.DESTROY)
+        super(ModBlocks.properties()
+                .pushReaction(PushReaction.POPPED)
                 .instabreak()
                 .sound(SoundType.WOOL)
-                .noCollission()
+                .noCollision()
                 .lightLevel((p_235443_0_) -> 15)
                 .noOcclusion()
                 .noLootTable()
@@ -51,15 +53,16 @@ public class GlowLightBlock extends BaseEntityBlock implements SimpleWaterlogged
     }
 
     public PushReaction getPistonPushReaction(BlockState pState) {
-        return PushReaction.DESTROY;
+        return PushReaction.POPPED;
     }
 
-    public BlockState updateShape(BlockState pState, Direction pFacing, BlockState pFacingState, LevelAccessor pLevel, BlockPos pCurrentPos, BlockPos pFacingPos) {
+    public BlockState updateShape(BlockState pState, LevelReader pLevel, ScheduledTickAccess scheduledTicks, BlockPos pCurrentPos,
+            Direction pFacing, BlockPos pFacingPos, BlockState pFacingState, RandomSource shapeRandom) {
         if (pState.getValue(WATERLOGGED)) {
-            pLevel.scheduleTick(pCurrentPos, Fluids.WATER, Fluids.WATER.getTickDelay(pLevel));
+            scheduledTicks.scheduleTick(pCurrentPos, Fluids.WATER, Fluids.WATER.getTickDelay(pLevel));
         }
 
-        return super.updateShape(pState, pFacing, pFacingState, pLevel, pCurrentPos, pFacingPos);
+        return super.updateShape(pState, pLevel, scheduledTicks, pCurrentPos, pFacing, pFacingPos, pFacingState, shapeRandom);
     }
 
     @Nullable

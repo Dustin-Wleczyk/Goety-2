@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.hostile.ender;
 
+import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.CircleExplodeParticleOption;
 import com.Polarice3.Goety.client.particles.MagicSmokeParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
@@ -20,10 +24,10 @@ import com.Polarice3.Goety.config.MainConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -49,14 +53,13 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -68,10 +71,10 @@ public class Endersent extends AbstractEnderling implements Enemy {
     protected static final EntityDataAccessor<Byte> DATA_FLAGS_ID = SynchedEntityData.defineId(Endersent.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Integer> EYE_TYPE = SynchedEntityData.defineId(Endersent.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> ANIM_STATE = SynchedEntityData.defineId(Endersent.class, EntityDataSerializers.INT);
-    private static final UUID TELEPORT_ATTACK_MODIFIER_UUID = UUID.fromString("0134e91f-a8c4-4d38-94d6-7201dae924b7");
-    private static final AttributeModifier TELEPORT_ATTACK_MODIFIER = new AttributeModifier(TELEPORT_ATTACK_MODIFIER_UUID, "Teleport Attack Bonus", 1.15D, AttributeModifier.Operation.MULTIPLY_TOTAL);
-    private static final UUID DE_ATTACK_MODIFIER_UUID = UUID.fromString("b9788c05-ee1b-4c1d-9701-f681c5d89fd1");
-    private static final AttributeModifier DE_ATTACK_MODIFIER = new AttributeModifier(DE_ATTACK_MODIFIER_UUID, "Deadly Escape Attack Bonus", 1.85D, AttributeModifier.Operation.MULTIPLY_TOTAL);
+    private static final Identifier TELEPORT_ATTACK_MODIFIER_ID = Identifier.withDefaultNamespace("0134e91f-a8c4-4d38-94d6-7201dae924b7");
+    private static final AttributeModifier TELEPORT_ATTACK_MODIFIER = new AttributeModifier(TELEPORT_ATTACK_MODIFIER_ID, 1.15D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+    private static final Identifier DE_ATTACK_MODIFIER_ID = Identifier.withDefaultNamespace("b9788c05-ee1b-4c1d-9701-f681c5d89fd1");
+    private static final AttributeModifier DE_ATTACK_MODIFIER = new AttributeModifier(DE_ATTACK_MODIFIER_ID, 1.85D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
     public static String IDLE = "idle";
     public static String ATTACK = "attack";
     public static String SWIPE = "swipe";
@@ -151,7 +154,7 @@ public class Endersent extends AbstractEnderling implements Enemy {
                 .add(Attributes.ATTACK_DAMAGE, AttributesConfig.EndersentDamage.get())
                 .add(Attributes.ARMOR, AttributesConfig.EndersentArmor.get())
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D)
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 1.0D)
+                .add(Attributes.STEP_HEIGHT, 1.6D)
                 .add(Attributes.ATTACK_KNOCKBACK, 2.0D)
                 .add(Attributes.FOLLOW_RANGE, 32.0D);
     }
@@ -164,16 +167,17 @@ public class Endersent extends AbstractEnderling implements Enemy {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.EndersentDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
-        this.entityData.define(EYE_TYPE, 0);
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
+        builder.define(EYE_TYPE, 0);
+        builder.define(ANIM_STATE, 0);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         if (this.voidFrame != null) {
             compound.putInt("FrameX", this.voidFrame.getX());
             compound.putInt("FrameY", this.voidFrame.getY());
@@ -185,53 +189,40 @@ public class Endersent extends AbstractEnderling implements Enemy {
         compound.putInt("RecentlyHit", this.recentHitTime);
         compound.putInt("EyeType", this.getEyeType());
         if (!this.eyeEffects.isEmpty()) {
-            ListTag listtag = new ListTag();
-
-            for(MobEffectInstance mobeffectinstance : this.eyeEffects) {
-                listtag.add(mobeffectinstance.save(new CompoundTag()));
-            }
-
-            compound.put("EyeEffects", listtag);
+            saveOutput.store("EyeEffects", MobEffectInstance.CODEC.listOf(), List.copyOf(this.eyeEffects));
         }
         compound.putBoolean("DropShard", this.isDropShard());
+        saveOutput.store(compound);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("FrameX")) {
-            this.voidFrame = new BlockPos(compound.getInt("FrameX"), compound.getInt("FrameY"), compound.getInt("FrameZ"));
+            this.voidFrame = new BlockPos(compound.getIntOr("FrameX", 0), compound.getIntOr("FrameY", 0), compound.getIntOr("FrameZ", 0));
         }
         if (this.hasCustomName()) {
             this.bossInfo.setName(this.getDisplayName());
         }
         if (compound.contains("DeadlyEscapeCool")) {
-            this.deadlyEscapeCool = compound.getInt("DeadlyEscapeCool");
+            this.deadlyEscapeCool = compound.getIntOr("DeadlyEscapeCool", 0);
         }
         if (compound.contains("ProjectileHit")) {
-            this.projectileHit = compound.getInt("ProjectileHit");
+            this.projectileHit = compound.getIntOr("ProjectileHit", 0);
         }
         if (compound.contains("MeleeHit")) {
-            this.meleeHit = compound.getInt("MeleeHit");
+            this.meleeHit = compound.getIntOr("MeleeHit", 0);
         }
         if (compound.contains("RecentlyHit")) {
-            this.recentHitTime = compound.getInt("RecentlyHit");
+            this.recentHitTime = compound.getIntOr("RecentlyHit", 0);
         }
         if (compound.contains("EyeType")) {
-            this.setEyeType(compound.getInt("EyeType"));
+            this.setEyeType(compound.getIntOr("EyeType", 0));
         }
-        if (compound.contains("EyeEffects", 9)) {
-            ListTag listtag = compound.getList("EyeEffects", 10);
-
-            for(int i = 0; i < listtag.size(); ++i) {
-                CompoundTag compoundtag = listtag.getCompound(i);
-                MobEffectInstance mobeffectinstance = MobEffectInstance.load(compoundtag);
-                if (mobeffectinstance != null) {
-                    this.eyeEffects.add(mobeffectinstance);
-                }
-            }
-        }
+        this.eyeEffects.clear();
+        LegacySaveData.readEffects(saveInput, "EyeEffects").forEach(this.eyeEffects::add);
         if (compound.contains("DropShard")) {
-            this.setDropShard(compound.getBoolean("DropShard"));
+            this.setDropShard(compound.getBooleanOr("DropShard", false));
         }
     }
 
@@ -299,7 +290,7 @@ public class Endersent extends AbstractEnderling implements Enemy {
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_219422_) {
         if (ANIM_STATE.equals(p_219422_)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         this.stopMostAnimation(this.idleAnimationState);
@@ -448,7 +439,12 @@ public class Endersent extends AbstractEnderling implements Enemy {
     }
 
     @Override
-    public boolean canChangeDimensions() {
+    public boolean canUsePortal(boolean ignorePassenger) {
+        return false;
+    }
+
+    @Override
+    public boolean canTeleport(Level from, Level to) {
         return false;
     }
 
@@ -462,9 +458,9 @@ public class Endersent extends AbstractEnderling implements Enemy {
         ++this.deathTime;
         this.setAnimationState(DEATH);
         if (this.deathTime < MathHelper.secondsToTicks(2)) {
-            if (this.level instanceof ServerLevel serverLevel) {
+            if (this.level() instanceof ServerLevel serverLevel) {
                 for (int i = 0; i < 16; ++i) {
-                    serverLevel.sendParticles(new MagicSmokeParticleOption(0, 0, this.level.getRandom().nextIntBetweenInclusive(40, 80), 0.25F), this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0, this.level.getRandom().nextBoolean() ? 0.01D : -0.01D, 0.1D, this.level.getRandom().nextBoolean() ? 0.01D : -0.01D, 0.5F);
+                    serverLevel.sendParticles(new MagicSmokeParticleOption(0, 0, this.level().getRandom().nextIntBetweenInclusive(40, 80), 0.25F), this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0, this.level().getRandom().nextBoolean() ? 0.01D : -0.01D, 0.1D, this.level().getRandom().nextBoolean() ? 0.01D : -0.01D, 0.5F);
                 }
             }
         }
@@ -508,13 +504,13 @@ public class Endersent extends AbstractEnderling implements Enemy {
     @Nullable
     public BlockEntity getVoidFrame(){
         if (this.getVoidFramePos() != null){
-            return this.level.getBlockEntity(this.getVoidFramePos());
+            return this.level().getBlockEntity(this.getVoidFramePos());
         }
         return null;
     }
 
     @Override
-    public boolean hurt(DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
         if (source.getEntity() != null) {
             if (!MobUtil.areAllies(this, source.getEntity())) {
                 float threshold = (this.getMaxHealth() * 0.025F);
@@ -530,8 +526,8 @@ public class Endersent extends AbstractEnderling implements Enemy {
                     }
                 } else {
                     ++this.meleeHit;
-                    if (this.level.getRandom().nextBoolean() || this.meleeHit >= 2) {
-                        if (this.level.getRandom().nextBoolean() || this.meleeHit >= 3) {
+                    if (this.level().getRandom().nextBoolean() || this.meleeHit >= 2) {
+                        if (this.level().getRandom().nextBoolean() || this.meleeHit >= 3) {
                             this.meleeHit = 0;
                             this.recentHitTime = MathHelper.secondsToTicks(4);
                         }
@@ -539,13 +535,13 @@ public class Endersent extends AbstractEnderling implements Enemy {
                 }
             }
         }
-        return super.hurt(source, amount);
+        return super.hurtServer(damageLevel, source, amount);
     }
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        SpawnGroupData data = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        SpawnGroupData data = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         if (this.getEyeType() > 0) {
             AttributeInstance health = this.getAttribute(Attributes.MAX_HEALTH);
             if (health != null) {
@@ -557,12 +553,9 @@ public class Endersent extends AbstractEnderling implements Enemy {
     }
 
     @Override
-    protected float getStandingEyeHeight(Pose p_32517_, EntityDimensions p_32518_) {
-        if (this.isHiding()){
-            return 0.1F;
-        } else {
-            return super.getStandingEyeHeight(p_32517_, p_32518_) + 0.5F;
-        }
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        EntityDimensions dimensions = super.getDefaultDimensions(pose);
+        return this.isHiding() ? dimensions : dimensions.withEyeHeight(dimensions.eyeHeight() + 0.5F);
     }
 
     @Override
@@ -574,17 +567,17 @@ public class Endersent extends AbstractEnderling implements Enemy {
     }
 
     @Override
-    protected void dropCustomDeathLoot(DamageSource pSource, int pLooting, boolean pRecentlyHit) {
-        super.dropCustomDeathLoot(pSource, pLooting, pRecentlyHit);
-        if (this.level.getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)) {
+    protected void dropCustomDeathLoot(ServerLevel lootLevel, DamageSource pSource, boolean pRecentlyHit) {
+        super.dropCustomDeathLoot(lootLevel, pSource, pRecentlyHit);
+        if (lootLevel.getGameRules().get(GameRules.MOB_DROPS)) {
             if (this.hasEye()) {
-                ItemEntity itementity = this.spawnAtLocation(Items.ENDER_EYE);
+                ItemEntity itementity = this.spawnAtLocation(lootLevel, Items.ENDER_EYE);
                 if (itementity != null) {
                     itementity.setExtendedLifetime();
                 }
             }
             if (this.isDropShard()) {
-                ItemEntity itementity2 = this.spawnAtLocation(ModItems.VOID_SHARD.get());
+                ItemEntity itementity2 = this.spawnAtLocation(lootLevel, ModItems.VOID_SHARD.get());
                 if (itementity2 != null) {
                     itementity2.setGlowingTag(true);
                     itementity2.setExtendedLifetime();
@@ -600,27 +593,27 @@ public class Endersent extends AbstractEnderling implements Enemy {
             float size = 2.5F;
             if (this.idleTime == 5) {
                 BlockPos blockPos = BlockPos.containing(this.getXRight(), this.getY() - 1.0F, this.getZRight());
-                CameraShake.cameraShake(this.level, blockPos.getCenter(), 15.0F, 0.1F, 0, 10);
-                BlockState blockState = this.level.getBlockState(blockPos);
+                CameraShake.cameraShake(this.level(), Vec3.atCenterOf(blockPos), 15.0F, 0.1F, 0, 10);
+                BlockState blockState = this.level().getBlockState(blockPos);
                 BlockParticleOption option = new BlockParticleOption(ParticleTypes.BLOCK, blockState);
-                ColorUtil colorUtil = new ColorUtil(this.level.getBlockState(blockPos).getMapColor(this.level, blockPos).col);
+                ColorUtil colorUtil = new ColorUtil(this.level().getBlockState(blockPos).getMapColor(this.level(), blockPos).col);
                 this.playSound(ModSounds.ENDERSENT_AMBIENT_SMASH.get(), this.getSoundVolume(), this.getVoicePitch());
-                this.level.addParticle(new CircleExplodeParticleOption(colorUtil.red(), colorUtil.green(), colorUtil.blue(), size, 1), this.getXRight(), BlockFinder.moveDownToGround(this), this.getZRight(), 0.0D, 0.0D, 0.0D);
-                ParticleUtil.circularParticles(this.level, ModParticleTypes.BIG_CULT_SPELL.get(), blockPos.getX(), blockPos.getY() + 1.0F, blockPos.getZ(), colorUtil1.red(), colorUtil1.green(), colorUtil1.blue(), size);
-                ParticleUtil.circularParticles(this.level, option, blockPos.getX(), blockPos.getY() + 1.0F, blockPos.getZ(), 0.0F, 0.0F, 0.0F, size);
+                this.level().addParticle(new CircleExplodeParticleOption(colorUtil.red(), colorUtil.green(), colorUtil.blue(), size, 1), this.getXRight(), BlockFinder.moveDownToGround(this), this.getZRight(), 0.0D, 0.0D, 0.0D);
+                ParticleUtil.circularParticles(this.level(), ModParticleTypes.BIG_CULT_SPELL.get(), blockPos.getX(), blockPos.getY() + 1.0F, blockPos.getZ(), colorUtil1.red(), colorUtil1.green(), colorUtil1.blue(), size);
+                ParticleUtil.circularParticles(this.level(), option, blockPos.getX(), blockPos.getY() + 1.0F, blockPos.getZ(), 0.0F, 0.0F, 0.0F, size);
             }
             if (this.idleTime == 63) {
                 this.playSound(ModSounds.ENDERSENT_AMBIENT_SMASH.get(), this.getSoundVolume(), this.getVoicePitch());
             }
             if (this.idleTime == 67) {
                 BlockPos blockPos = BlockPos.containing(this.getXLeft(), this.getY() - 1.0F, this.getZLeft());
-                CameraShake.cameraShake(this.level, blockPos.getCenter(), 15.0F, 0.1F, 0, 10);
-                BlockState blockState = this.level.getBlockState(blockPos);
+                CameraShake.cameraShake(this.level(), Vec3.atCenterOf(blockPos), 15.0F, 0.1F, 0, 10);
+                BlockState blockState = this.level().getBlockState(blockPos);
                 BlockParticleOption option = new BlockParticleOption(ParticleTypes.BLOCK, blockState);
-                ColorUtil colorUtil = new ColorUtil(this.level.getBlockState(blockPos).getMapColor(this.level, blockPos).col);
-                this.level.addParticle(new CircleExplodeParticleOption(colorUtil.red(), colorUtil.green(), colorUtil.blue(), size, 1), this.getXLeft(), BlockFinder.moveDownToGround(this), this.getZLeft(), 0.0D, 0.0D, 0.0D);
-                ParticleUtil.circularParticles(this.level, ModParticleTypes.BIG_CULT_SPELL.get(), blockPos.getX(), blockPos.getY() + 1.0F, blockPos.getZ(), colorUtil1.red(), colorUtil1.green(), colorUtil1.blue(), size);
-                ParticleUtil.circularParticles(this.level, option, blockPos.getX(), blockPos.getY() + 1.0F, blockPos.getZ(), 0.0F, 0.0F, 0.0F, size);
+                ColorUtil colorUtil = new ColorUtil(this.level().getBlockState(blockPos).getMapColor(this.level(), blockPos).col);
+                this.level().addParticle(new CircleExplodeParticleOption(colorUtil.red(), colorUtil.green(), colorUtil.blue(), size, 1), this.getXLeft(), BlockFinder.moveDownToGround(this), this.getZLeft(), 0.0D, 0.0D, 0.0D);
+                ParticleUtil.circularParticles(this.level(), ModParticleTypes.BIG_CULT_SPELL.get(), blockPos.getX(), blockPos.getY() + 1.0F, blockPos.getZ(), colorUtil1.red(), colorUtil1.green(), colorUtil1.blue(), size);
+                ParticleUtil.circularParticles(this.level(), option, blockPos.getX(), blockPos.getY() + 1.0F, blockPos.getZ(), 0.0F, 0.0F, 0.0F, size);
             }
             if (this.idleTime >= 119) {
                 this.idleTime = 0;
@@ -640,23 +633,23 @@ public class Endersent extends AbstractEnderling implements Enemy {
             }
         } else if (this.getEyeType() == SEARING_EYE) {
             this.addEyeEffects(MobEffects.FIRE_RESISTANCE);
-            this.addEyeEffects(GoetyEffects.FIERY_AURA.get());
-            this.addEyeEffects(GoetyEffects.RALLYING.get());
+            this.addEyeEffects(GoetyEffects.FIERY_AURA);
+            this.addEyeEffects(GoetyEffects.RALLYING);
         } else if (this.getEyeType() == HALLOWED_EYE) {
-            this.addEyeEffects(GoetyEffects.ALTRUISTIC.get());
-            this.addEyeEffects(GoetyEffects.RADIANCE.get());
-            this.addEyeEffects(GoetyEffects.SHIELDING.get());
+            this.addEyeEffects(GoetyEffects.ALTRUISTIC);
+            this.addEyeEffects(GoetyEffects.RADIANCE);
+            this.addEyeEffects(GoetyEffects.SHIELDING);
         } else if (this.getEyeType() == TWISTED_EYE) {
-            this.addEyeEffects(MobEffects.MOVEMENT_SPEED);
-            this.addEyeEffects(GoetyEffects.ELECTRIFIED.get());
-            this.addEyeEffects(GoetyEffects.SWIRLING.get());
+            this.addEyeEffects(MobEffects.SPEED);
+            this.addEyeEffects(GoetyEffects.ELECTRIFIED);
+            this.addEyeEffects(GoetyEffects.SWIRLING);
         } else if (this.getEyeType() == DREADFUL_EYE) {
-            this.addEyeEffects(GoetyEffects.GRAVITY_PULSE.get());
-            this.addEyeEffects(GoetyEffects.DEFLECTIVE.get());
-            this.addEyeEffects(GoetyEffects.FROSTY_AURA.get());
+            this.addEyeEffects(GoetyEffects.GRAVITY_PULSE);
+            this.addEyeEffects(GoetyEffects.DEFLECTIVE);
+            this.addEyeEffects(GoetyEffects.FROSTY_AURA);
         } else {
-            this.addEyeEffects(MobEffects.DAMAGE_BOOST);
-            this.addEyeEffects(MobEffects.DAMAGE_RESISTANCE);
+            this.addEyeEffects(MobEffects.STRENGTH);
+            this.addEyeEffects(MobEffects.RESISTANCE);
         }
     }
 
@@ -668,7 +661,7 @@ public class Endersent extends AbstractEnderling implements Enemy {
         }
         this.bossInfo.setProgress(this.getHealth() / this.getMaxHealth());
         MiscCapHelper.updateMobTarget(this);
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             this.idleAnimationState.animateWhen(!this.walkAnimation.isMoving() && !this.isHiding() && this.isCurrentAnimation(IDLE), this.tickCount);
             if (this.isCurrentAnimation(DEADLY_ESCAPE)) {
                 this.stopMostAnimation(this.deadlyEscapeAnimationState);
@@ -679,9 +672,9 @@ public class Endersent extends AbstractEnderling implements Enemy {
     public void aiStep() {
         super.aiStep();
         if (!this.isHiding() && !this.isDeadOrDying()) {
-            if (this.level.isClientSide) {
+            if (this.level().isClientSide()) {
                 for(int i = 0; i < 2; ++i) {
-                    this.level.addParticle(ParticleTypes.PORTAL, this.getRandomX(0.5D), this.getRandomY() - 0.25D, this.getRandomZ(0.5D), (this.random.nextDouble() - 0.5D) * 2.0D, -this.random.nextDouble(), (this.random.nextDouble() - 0.5D) * 2.0D);
+                    this.level().addParticle(ParticleTypes.PORTAL, this.getRandomX(0.5D), this.getRandomY() - 0.25D, this.getRandomZ(0.5D), (this.random.nextDouble() - 0.5D) * 2.0D, -this.random.nextDouble(), (this.random.nextDouble() - 0.5D) * 2.0D);
                 }
             }
         }
@@ -695,7 +688,7 @@ public class Endersent extends AbstractEnderling implements Enemy {
             --this.recentHitTime;
         }
         this.idleTick();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (!this.isDeadOrDying()) {
                 this.setAggressive(this.getTarget() != null);
                 if (this.getEyeType() > 0 && !this.isHiding()) {
@@ -703,9 +696,9 @@ public class Endersent extends AbstractEnderling implements Enemy {
                 }
                 if (this.getVoidFrame() instanceof VoidFrameBlockEntity voidFrameBlock) {
                     voidFrameBlock.setCoolTick(0);
-                    if (this.getTarget() == null && this.distanceToSqr(voidFrameBlock.getBlockPos().getCenter()) > Mth.square(48)) {
+                    if (this.getTarget() == null && this.distanceToSqr(Vec3.atCenterOf(voidFrameBlock.getBlockPos())) > Mth.square(48)) {
                         if (this.tickCount % 10 == 0) {
-                            Vec3 vec3 = voidFrameBlock.getBlockPos().getCenter();
+                            Vec3 vec3 = Vec3.atCenterOf(voidFrameBlock.getBlockPos());
                             this.getNavigation().stop();
                             this.teleportTo(vec3.x, vec3.y + 1, vec3.z);
                         }
@@ -735,7 +728,7 @@ public class Endersent extends AbstractEnderling implements Enemy {
                             instance.addTransientModifier(TELEPORT_ATTACK_MODIFIER);
                         }
                     } else {
-                        if (instance.hasModifier(TELEPORT_ATTACK_MODIFIER)) {
+                        if (instance.hasModifier(TELEPORT_ATTACK_MODIFIER.id())) {
                             instance.removeModifier(TELEPORT_ATTACK_MODIFIER);
                         }
                     }
@@ -745,7 +738,7 @@ public class Endersent extends AbstractEnderling implements Enemy {
                             instance.addTransientModifier(DE_ATTACK_MODIFIER);
                         }
                     } else {
-                        if (instance.hasModifier(DE_ATTACK_MODIFIER)) {
+                        if (instance.hasModifier(DE_ATTACK_MODIFIER.id())) {
                             instance.removeModifier(DE_ATTACK_MODIFIER);
                         }
                     }
@@ -756,7 +749,7 @@ public class Endersent extends AbstractEnderling implements Enemy {
                                 && !this.isDeadlyEscape()
                                 && this.postTeleportTick <= 0) {
                             if (this.getTarget().distanceTo(this) <= 8.0F
-                                    && this.level.getRandom().nextBoolean()
+                                    && this.level().getRandom().nextBoolean()
                                     && this.recentHitTime > 0
                                     && this.deadlyEscapeCool <= 0
                                     && this.watchlingNumber() < 3) {
@@ -769,10 +762,10 @@ public class Endersent extends AbstractEnderling implements Enemy {
                                     && !this.isMeleeAttacking()
                                     && !this.isAttacking()
                                     && this.recentHitTime > 0
-                                    && this.level.getRandom().nextBoolean()
+                                    && this.level().getRandom().nextBoolean()
                                     && this.teleportCool <= 0) {
                                 this.savedTeleportTarget = this.getTarget();
-                                this.teleportHideTime = MathHelper.secondsToTicks(this.level.getRandom().nextIntBetweenInclusive(3, 5));
+                                this.teleportHideTime = MathHelper.secondsToTicks(this.level().getRandom().nextIntBetweenInclusive(3, 5));
                                 this.setTeleporting(true);
                                 this.setAnimationState(TELEPORT_OUT);
                             }
@@ -795,16 +788,16 @@ public class Endersent extends AbstractEnderling implements Enemy {
         return true;
     }
 
-    public void addEyeEffects(MobEffect effect) {
+    public void addEyeEffects(Holder<MobEffect> effect) {
         this.addEyeEffects(effect, 0);
     }
 
-    public void addEyeEffects(MobEffect effect, int level) {
+    public void addEyeEffects(Holder<MobEffect> effect, int level) {
         this.addEffect(new MobEffectInstance(effect, 5, level, false, false));
     }
 
     public int watchlingNumber() {
-        return this.level.getEntitiesOfClass(WatchlingServant.class, this.getBoundingBox().inflate(64.0D), predicate -> predicate.getTrueOwner() == this).size();
+        return this.level().getEntitiesOfClass(WatchlingServant.class, this.getBoundingBox().inflate(64.0D), predicate -> predicate.getTrueOwner() == this).size();
     }
 
     public boolean noWatchlings() {
@@ -867,14 +860,14 @@ public class Endersent extends AbstractEnderling implements Enemy {
     }
 
     public void summonWatchlings() {
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             for (int i = 0; i < 6; ++i) {
                 if (i < 3 || serverLevel.getRandom().nextBoolean()) {
                     WatchlingServant servant = new WatchlingServant(ModEntityType.WATCHLING_SERVANT.get(), serverLevel);
                     BlockPos blockPos = BlockFinder.SummonRadius(this.blockPosition(), servant, serverLevel);
                     servant.setTrueOwner(this);
-                    servant.moveTo(blockPos, 0.0F, 0.0F);
-                    servant.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(this.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+                    servant.snapTo(blockPos, 0.0F, 0.0F);
+                    servant.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(this.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
                     if (serverLevel.addFreshEntity(servant)){
                         ServerParticleUtil.summonedParticles(serverLevel, servant, ColorUtil.WHITE, 0xFFFFFF, 0xFFFFFF);
                     }
@@ -900,7 +893,7 @@ public class Endersent extends AbstractEnderling implements Enemy {
             this.savedTeleportTarget = null;
         }
         if (this.getTarget() != null) {
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 MobUtil.instaLook(this, this.getTarget());
                 ModNetwork.sentToTrackingEntity(this, new SInstaLookPacket(this.getId(), this.getTarget().getId()));
             }
@@ -915,7 +908,7 @@ public class Endersent extends AbstractEnderling implements Enemy {
     public void teleportIn() {
         super.teleportIn();
         this.postTeleportTick = MathHelper.secondsToTicks(1.92F);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.isTeleporting()) {
                 this.setAnimationState(TELEPORT_IN);
                 this.playSound(ModSounds.ENDERSENT_TELEPORT_SMASH.get(), this.getSoundVolume(), this.getVoicePitch());
@@ -928,7 +921,7 @@ public class Endersent extends AbstractEnderling implements Enemy {
     }
 
     protected boolean teleport(double range) {
-        if (!this.level.isClientSide() && this.isAlive()) {
+        if (!this.level().isClientSide() && this.isAlive()) {
             for(int i = 0; i < 128; ++i) {
                 boolean flag = true;
                 double d3 = this.getX() + (this.getRandom().nextDouble() - 0.5D) * range;
@@ -941,7 +934,7 @@ public class Endersent extends AbstractEnderling implements Enemy {
                 if (this.getTarget() != null && i < 64) {
                     flag = BlockFinder.canSeeBlock(this.getTarget(), blockPos);
                 }
-                net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(this, blockPos.getX(), blockPos.getY(), blockPos.getZ());
+                net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(this, blockPos.getX(), blockPos.getY(), blockPos.getZ());
                 if (event.isCanceled()) {
                     this.teleportIn();
                     return false;
@@ -961,7 +954,7 @@ public class Endersent extends AbstractEnderling implements Enemy {
 
     @Override
     public void teleportTowards(Entity entity, double range) {
-        if (!this.level.isClientSide() && this.isAlive()) {
+        if (!this.level().isClientSide() && this.isAlive()) {
             if (entity == null) {
                 this.teleportIn();
                 return;
@@ -969,10 +962,10 @@ public class Endersent extends AbstractEnderling implements Enemy {
             try {
                 for (int i = 0; i < 128; ++i) {
                     int range2 = Mth.floor(range);
-                    double d1 = entity.getX() + this.level.getRandom().nextIntBetweenInclusive(-range2, range2);
+                    double d1 = entity.getX() + this.level().getRandom().nextIntBetweenInclusive(-range2, range2);
                     double d2 = entity.getY();
-                    double d3 = entity.getZ() + this.level.getRandom().nextIntBetweenInclusive(-range2, range2);
-                    net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(this, d1, d2, d3);
+                    double d3 = entity.getZ() + this.level().getRandom().nextIntBetweenInclusive(-range2, range2);
+                    net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(this, d1, d2, d3);
                     if (event.isCanceled()) {
                         if (this.getHidingDuration() > 0) {
                             this.teleportIn();
@@ -1028,11 +1021,11 @@ public class Endersent extends AbstractEnderling implements Enemy {
         return this.calculateViewVector(0, this.getYRot());
     }
 
-    @Override
-    public double getMeleeAttackRangeSqr(LivingEntity livingEntity) {
+    private double getMeleeAttackRangeSqr(LivingEntity livingEntity) {
         return this.getBbWidth() * 4.0F * this.getBbWidth() * 4.0F + livingEntity.getBbWidth();
     }
 
+    @Override
     public boolean isWithinMeleeAttackRange(LivingEntity livingentity) {
         double d0 = this.distanceToSqr(livingentity.getX(), livingentity.getY(), livingentity.getZ());
         return d0 <= this.getMeleeAttackRangeSqr(livingentity);
@@ -1044,13 +1037,13 @@ public class Endersent extends AbstractEnderling implements Enemy {
         BlockPos blockPos = BlockPos.containing(this.getXFront(), this.getY() - 1.0F, this.getZFront());
         float size = this.isDeadlyEscape() ? 5.0F : 2.5F;
         AABB aabb = new AABB(blockPos).inflate(size);
-        for (LivingEntity target : this.level.getEntitiesOfClass(LivingEntity.class, aabb)) {
+        for (LivingEntity target : this.level().getEntitiesOfClass(LivingEntity.class, aabb)) {
             if (target != this && !MobUtil.areAllies(target, this)) {
-                this.doHurtTarget(target);
+                MobUtil.tryMeleeAttack(this, target);
             }
         }
-        CameraShake.cameraShake(this.level, blockPos.getCenter(), 20, 0.2F, 0, 10);
-        if (this.level instanceof ServerLevel serverLevel) {
+        CameraShake.cameraShake(this.level(), Vec3.atCenterOf(blockPos), 20, 0.2F, 0, 10);
+        if (this.level() instanceof ServerLevel serverLevel) {
             if (this.isDeadlyEscape()) {
                 ColorUtil colorUtil = new ColorUtil(0xf169e9);
                 serverLevel.sendParticles(new CircleExplodeParticleOption(colorUtil.red(), colorUtil.green(), colorUtil.blue(), size, 1), this.getXFront(), BlockFinder.moveDownToGround(this), this.getZFront(), 1, 0.0D, 0.0D, 0.0D, 0);
@@ -1064,13 +1057,13 @@ public class Endersent extends AbstractEnderling implements Enemy {
         BlockPos blockPos = BlockPos.containing(this.getXLeft(), this.getY() - 1.0F, this.getZLeft());
         float size = 2.5F;
         AABB aabb = new AABB(blockPos).inflate(size);
-        for (LivingEntity target : this.level.getEntitiesOfClass(LivingEntity.class, aabb)) {
+        for (LivingEntity target : this.level().getEntitiesOfClass(LivingEntity.class, aabb)) {
             if (target != this && !MobUtil.areAllies(target, this)) {
-                this.doHurtTarget(target);
+                MobUtil.tryMeleeAttack(this, target);
             }
         }
-        if (this.level instanceof ServerLevel serverLevel) {
-            BlockState blockState = this.level.getBlockState(blockPos);
+        if (this.level() instanceof ServerLevel serverLevel) {
+            BlockState blockState = this.level().getBlockState(blockPos);
             BlockParticleOption option = new BlockParticleOption(ParticleTypes.BLOCK, blockState);
             ServerParticleUtil.circularParticles(serverLevel, option, blockPos.getX(), blockPos.getY() + 1.0F, blockPos.getZ(), 0.0F, 0.0F, 0.0F, size);
             if (!this.isDeadlyEscape()) {
@@ -1086,13 +1079,13 @@ public class Endersent extends AbstractEnderling implements Enemy {
         BlockPos blockPos = BlockPos.containing(this.getXRight(), this.getY() - 1.0F, this.getZRight());
         float size = 2.5F;
         AABB aabb = new AABB(blockPos).inflate(size);
-        for (LivingEntity target : this.level.getEntitiesOfClass(LivingEntity.class, aabb)) {
+        for (LivingEntity target : this.level().getEntitiesOfClass(LivingEntity.class, aabb)) {
             if (target != this && !MobUtil.areAllies(target, this)) {
-                this.doHurtTarget(target);
+                MobUtil.tryMeleeAttack(this, target);
             }
         }
-        if (this.level instanceof ServerLevel serverLevel) {
-            BlockState blockState = this.level.getBlockState(blockPos);
+        if (this.level() instanceof ServerLevel serverLevel) {
+            BlockState blockState = this.level().getBlockState(blockPos);
             BlockParticleOption option = new BlockParticleOption(ParticleTypes.BLOCK, blockState);
             ServerParticleUtil.circularParticles(serverLevel, option, blockPos.getX(), blockPos.getY() + 1.0F, blockPos.getZ(), 0.0F, 0.0F, 0.0F, size);
             if (!this.isDeadlyEscape()) {
@@ -1105,11 +1098,11 @@ public class Endersent extends AbstractEnderling implements Enemy {
     }
 
     @Override
-    public boolean doHurtTarget(Entity entityIn) {
-        boolean flag = super.doHurtTarget(entityIn);
-        if (this.level.getRandom().nextBoolean() || this.isDeadlyEscape() || this.isCurrentAnimation(TELEPORT_IN)) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
+        boolean flag = super.doHurtTarget(attackLevel, entityIn);
+        if (this.level().getRandom().nextBoolean() || this.isDeadlyEscape() || this.isCurrentAnimation(TELEPORT_IN)) {
             if (entityIn instanceof Player player && player.isBlocking()) {
-                player.disableShield(true);
+                MobUtil.disableShield(player, 100);
             }
         }
         if (entityIn instanceof Mob) {
@@ -1174,15 +1167,14 @@ public class Endersent extends AbstractEnderling implements Enemy {
                 Endersent.this.getNavigation().moveTo(livingentity, this.moveSpeed);
             }
 
-            this.checkAndPerformAttack(livingentity, Endersent.this.distanceToSqr(livingentity.getX(), livingentity.getY(), livingentity.getZ()));
+            this.checkAndPerformAttack(livingentity);
         }
 
         @Override
-        protected void checkAndPerformAttack(LivingEntity enemy, double distToEnemySqr) {
-            double d0 = this.getAttackReachSqr(enemy);
+        protected void checkAndPerformAttack(LivingEntity enemy) {
             boolean smash = Endersent.this.random.nextBoolean();
 
-            if (!Endersent.this.isMeleeAttacking() && distToEnemySqr <= d0){
+            if (!Endersent.this.isMeleeAttacking() && Endersent.this.isWithinMeleeAttackRange(enemy)){
                 Endersent.this.setMeleeAttacking(true);
                 if (smash) {
                     Endersent.this.setAnimationState(SWIPE);
@@ -1207,13 +1199,13 @@ public class Endersent extends AbstractEnderling implements Enemy {
                             float size = 2.5F;
                             BlockPos blockPos = BlockPos.containing(x, Endersent.this.getY() - 1.0F, z);
                             AABB aabb = new AABB(blockPos).inflate(size);
-                            for (LivingEntity target : Endersent.this.level.getEntitiesOfClass(LivingEntity.class, aabb)) {
+                            for (LivingEntity target : Endersent.this.level().getEntitiesOfClass(LivingEntity.class, aabb)) {
                                 if (target != Endersent.this && !MobUtil.areAllies(target, Endersent.this)) {
-                                    Endersent.this.doHurtTarget(target);
+                                    MobUtil.tryMeleeAttack(Endersent.this, target);
                                 }
                             }
-                            CameraShake.cameraShake(Endersent.this.level, blockPos.getCenter(), 15.0F, 0.1F, 0, 10);
-                            if (Endersent.this.level instanceof ServerLevel serverLevel) {
+                            CameraShake.cameraShake(Endersent.this.level(), Vec3.atCenterOf(blockPos), 15.0F, 0.1F, 0, 10);
+                            if (Endersent.this.level() instanceof ServerLevel serverLevel) {
                                 BlockState blockState = serverLevel.getBlockState(blockPos);
                                 BlockParticleOption option = new BlockParticleOption(ParticleTypes.BLOCK, blockState);
                                 ServerParticleUtil.circularParticles(serverLevel, option, blockPos.getX(), blockPos.getY() + 1.0F, blockPos.getZ(), 0.0F, 0.0F, 0.0F, size);
@@ -1226,9 +1218,9 @@ public class Endersent extends AbstractEnderling implements Enemy {
                     }
                 } else {
                     if (!Endersent.this.isHiding() && !Endersent.this.isDeadlyEscape()) {
-                        if (Endersent.this.level.getRandom().nextFloat() <= 0.3F) {
+                        if (Endersent.this.level().getRandom().nextFloat() <= 0.3F) {
                             Endersent.this.startHide();
-                            if (Endersent.this.level.getRandom().nextBoolean() && Endersent.this.watchlingNumber() <= 3) {
+                            if (Endersent.this.level().getRandom().nextBoolean() && Endersent.this.watchlingNumber() <= 3) {
                                 Endersent.this.summonWatchlings();
                             }
                         }
@@ -1252,14 +1244,10 @@ public class Endersent extends AbstractEnderling implements Enemy {
                 float relativeAngle = targetAngle - attackAngle;
                 float hitDistance = (float) Math.sqrt((target.getZ() - source.getZ()) * (target.getZ() - source.getZ()) + (target.getX() - source.getX()) * (target.getX() - source.getX())) - target.getBbWidth() / 2f;
                 if (hitDistance <= range && (relativeAngle <= arc / 2 && relativeAngle >= -arc / 2) || (relativeAngle >= 360 - arc / 2 || relativeAngle <= -360 + arc / 2)) {
-                    Endersent.this.doHurtTarget(target);
+                    MobUtil.tryMeleeAttack(Endersent.this, target);
                 }
             }
         }
 
-        @Override
-        protected double getAttackReachSqr(LivingEntity livingEntity) {
-            return this.mob.getMeleeAttackRangeSqr(livingEntity);
-        }
     }
 }

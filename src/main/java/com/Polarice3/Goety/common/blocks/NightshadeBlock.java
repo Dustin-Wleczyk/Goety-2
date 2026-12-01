@@ -29,13 +29,13 @@ public class NightshadeBlock extends CropBlock {
            Block.box(0.0D, 0.0D, 0.0D, 16.0D, 16.0D, 16.0D)};
 
    public NightshadeBlock() {
-      super(Properties.of()
+      super(ModBlocks.properties()
               .mapColor(MapColor.COLOR_PURPLE)
-              .noCollission()
+              .noCollision()
               .randomTicks()
               .instabreak()
               .sound(SoundType.CROP)
-              .pushReaction(PushReaction.DESTROY));
+              .pushReaction(PushReaction.POPPED));
       this.registerDefaultState(this.stateDefinition.any().setValue(AGE, 0));
    }
 

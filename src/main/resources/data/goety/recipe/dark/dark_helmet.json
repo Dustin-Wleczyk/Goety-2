@@ -1,0 +1,18 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:black_iron_helmet",
+  "craftType": "forge",
+  "soulCost": 5,
+  "duration": 30,
+  "ingredients": [
+    "goety:magic_emerald",
+    "goety:spirit_fabric",
+    "goety:dark_ingot",
+    "goety:dark_ingot",
+    "#c:bones"
+  ],
+  "result": {
+    "id": "goety:dark_helmet"
+  }
+}

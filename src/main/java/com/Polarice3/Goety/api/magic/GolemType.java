@@ -9,23 +9,25 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.fml.common.asm.enumextension.ExtensionInfo;
+import net.neoforged.fml.common.asm.enumextension.IExtensibleEnum;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
-public enum GolemType implements net.minecraftforge.common.IExtensibleEnum {
+public enum GolemType implements IExtensibleEnum {
     NONE(null, null),
     WHISPERER(Blocks.MOSS_BLOCK::defaultBlockState, new WhispererMold()),
-    LEAPLEAF(ModBlocks.OVERGROWN_ROOTS.get()::defaultBlockState, new LeapleafMold()),
+    LEAPLEAF(() -> ModBlocks.OVERGROWN_ROOTS.get().defaultBlockState(), new LeapleafMold()),
     FLAME_CONSTRUCT(Blocks.MAGMA_BLOCK::defaultBlockState, new FlameConstructMold()),
     ICE_GOLEM(Blocks.BLUE_ICE::defaultBlockState, new IceGolemMold()),
-    SQUALL_GOLEM(ModBlocks.JADE_BLOCK.get()::defaultBlockState, new SquallGolemMold()),
+    SQUALL_GOLEM(() -> ModBlocks.JADE_BLOCK.get().defaultBlockState(), new SquallGolemMold()),
     REDSTONE_GOLEM(Blocks.REDSTONE_BLOCK::defaultBlockState, new RedstoneGolemMold()),
-    GRAVE_GOLEM(ModBlocks.SKULL_PILE.get()::defaultBlockState, new GraveGolemMold()),
-    REDSTONE_MONSTROSITY(ModBlocks.MONSTROUS_CORE.get()::defaultBlockState, new RedstoneMonstrosityMold()),
-    GRAVE_MONSTROSITY(ModBlocks.MONSTROUS_CORE.get()::defaultBlockState, new GraveMonstrosityMold());
+    GRAVE_GOLEM(() -> ModBlocks.SKULL_PILE.get().defaultBlockState(), new GraveGolemMold()),
+    REDSTONE_MONSTROSITY(() -> ModBlocks.MONSTROUS_CORE.get().defaultBlockState(), new RedstoneMonstrosityMold()),
+    GRAVE_MONSTROSITY(() -> ModBlocks.MONSTROUS_CORE.get().defaultBlockState(), new GraveMonstrosityMold());
 
     private final Supplier<BlockState> blockState;
     private final IMold mold;
@@ -37,6 +39,10 @@ public enum GolemType implements net.minecraftforge.common.IExtensibleEnum {
 
     public static GolemType create(String name, Supplier<BlockState> blockState, IMold mold){
         throw new IllegalStateException("Enum not extended");
+    }
+
+    public static ExtensionInfo getExtensionInfo() {
+        return ExtensionInfo.nonExtended(GolemType.class);
     }
 
     public BlockState getBlockState() {

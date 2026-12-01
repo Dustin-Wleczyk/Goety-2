@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.entities.ally;
 
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -8,7 +10,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -29,13 +30,14 @@ public class EndermiteServant extends Summoned {
    protected void registerGoals() {
       super.registerGoals();
       this.goalSelector.addGoal(1, new FloatGoal(this));
-      this.goalSelector.addGoal(1, new ClimbOnTopOfPowderSnowGoal(this, this.level));
+      this.goalSelector.addGoal(1, new ClimbOnTopOfPowderSnowGoal(this, this.level()));
       this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.0D, false));
       this.targetSelector.addGoal(1, (new HurtByTargetGoal(this)).setAlertOthers());
    }
 
-   protected float getStandingEyeHeight(Pose p_32604_, EntityDimensions p_32605_) {
-      return 0.13F;
+   @Override
+   protected EntityDimensions getDefaultDimensions(Pose pose) {
+       return super.getDefaultDimensions(pose).withEyeHeight(0.13F);
    }
 
    public static AttributeSupplier.Builder setCustomAttributes() {
@@ -80,8 +82,9 @@ public class EndermiteServant extends Summoned {
       super.setYBodyRot(p_32621_);
    }
 
-   public double getMyRidingOffset() {
-      return 0.1D;
+   @Override
+   public Vec3 getVehicleAttachmentPoint(Entity vehicle) {
+      return new Vec3(0.0D, -(0.1D), 0.0D);
    }
 
    @Override
@@ -91,9 +94,9 @@ public class EndermiteServant extends Summoned {
 
    @Override
    public void dismiss() {
-      if (!this.level.isClientSide){
-         for(int i = 0; i < this.level.random.nextInt(10) + 10; ++i) {
-            ServerParticleUtil.smokeParticles(ParticleTypes.SMOKE, this.getX(), this.getEyeY(), this.getZ(), this.level);
+      if (!this.level().isClientSide()){
+         for(int i = 0; i < this.level().getRandom().nextInt(10) + 10; ++i) {
+            ServerParticleUtil.smokeParticles(ParticleTypes.SMOKE, this.getX(), this.getEyeY(), this.getZ(), this.level());
          }
       }
       this.discard();
@@ -101,15 +104,12 @@ public class EndermiteServant extends Summoned {
 
    public void aiStep() {
       super.aiStep();
-      if (this.level.isClientSide) {
+      if (this.level().isClientSide()) {
          for(int i = 0; i < 2; ++i) {
-            this.level.addParticle(ParticleTypes.PORTAL, this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), (this.random.nextDouble() - 0.5D) * 2.0D, -this.random.nextDouble(), (this.random.nextDouble() - 0.5D) * 2.0D);
+            this.level().addParticle(ParticleTypes.PORTAL, this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), (this.random.nextDouble() - 0.5D) * 2.0D, -this.random.nextDouble(), (this.random.nextDouble() - 0.5D) * 2.0D);
          }
       }
 
    }
 
-   public MobType getMobType() {
-      return MobType.ARTHROPOD;
-   }
 }

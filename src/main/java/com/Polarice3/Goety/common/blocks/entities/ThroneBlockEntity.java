@@ -5,17 +5,18 @@ import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class ThroneBlockEntity extends OwnedBlockEntity implements IEnchantedBlock {
-    protected final Object2IntMap<Enchantment> enchantments = new Object2IntOpenHashMap<>();
+    protected final Object2IntMap<ResourceKey<Enchantment>> enchantments = new Object2IntOpenHashMap<>();
 
     public ThroneBlockEntity(BlockPos p_155229_, BlockState p_155230_) {
         super(ModBlockEntities.THRONE.get(), p_155229_, p_155230_);
     }
 
-    public Object2IntMap<Enchantment> getEnchantments(){
+    public Object2IntMap<ResourceKey<Enchantment>> getEnchantments(){
         return this.enchantments;
     }
 
@@ -25,7 +26,7 @@ public class ThroneBlockEntity extends OwnedBlockEntity implements IEnchantedBlo
     }
 
     public CompoundTag writeNetwork(CompoundTag tag) {
-        this.saveEnchants(tag, this.getBlockState().getBlock().asItem());
+        this.saveEnchants(tag);
         return super.writeNetwork(tag);
     }
 }

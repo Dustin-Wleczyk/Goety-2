@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "l",
+    "s",
+    "l"
+  ],
+  "key": {
+    "l": "minecraft:nether_brick_slab",
+    "s": "minecraft:nether_bricks"
+  },
+  "result": {
+    "id": "goety:pedestal_nether_brick",
+    "count": 1
+  }
+}

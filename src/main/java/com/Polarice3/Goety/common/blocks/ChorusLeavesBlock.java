@@ -8,12 +8,13 @@ import net.minecraft.util.ParticleUtils;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.sounds.AmbientLeavesBlockSoundPlayer;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class ChorusLeavesBlock extends LeavesBlock {
 
     public ChorusLeavesBlock(Properties p_54422_) {
-        super(p_54422_);
+        super(AmbientLeavesBlockSoundPlayer.noAmbientSound(), p_54422_);
     }
 
     public void animateTick(BlockState p_272714_, Level p_272837_, BlockPos p_273218_, RandomSource p_273360_) {

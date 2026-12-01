@@ -1,20 +1,22 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.BlockTags;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
@@ -25,8 +27,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import javax.annotation.Nullable;
 
 public class SnapWartsBlock extends Block implements BonemealableBlock {
+   private static final TagKey<Block> CRIMSON_STEMS = TagKey.create(Registries.BLOCK, Identifier.withDefaultNamespace("crimson_stems"));
+   private static final TagKey<Block> WARPED_STEMS = TagKey.create(Registries.BLOCK, Identifier.withDefaultNamespace("warped_stems"));
    public static final IntegerProperty AGE = BlockStateProperties.AGE_2;
-   public static final DirectionProperty FACING = BlockStateProperties.FACING;
+   public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
    protected static final VoxelShape[] EAST_AABB = new VoxelShape[]{Block.box(14.0D, 6.0D, 6.0D, 16.0D, 10.0D, 10.0D), Block.box(13.0D, 5.0D, 5.0D, 16.0D, 11.0D, 11.0D), Block.box(12.0D, 4.0D, 4.0D, 16.0D, 12.0D, 12.0D)};
    protected static final VoxelShape[] WEST_AABB = new VoxelShape[]{Block.box(0.0D, 6.0D, 6.0D, 2.0D, 10.0D, 10.0D), Block.box(0.0D, 5.0D, 5.0D, 3.0D, 11.0D, 11.0D), Block.box(0.0D, 4.0D, 4.0D, 4.0D, 12.0D, 12.0D)};
    protected static final VoxelShape[] NORTH_AABB = new VoxelShape[]{Block.box(6.0D, 6.0D, 0.0D, 10.0D, 10.0D, 2.0D), Block.box(5.0D, 5.0D, 0.0D, 11.0D, 11.0D, 3.0D), Block.box(4.0D, 4.0D, 0, 12.0D, 12.0D, 4.0D)};
@@ -35,10 +39,10 @@ public class SnapWartsBlock extends Block implements BonemealableBlock {
    protected static final VoxelShape[] DOWN_AABB = new VoxelShape[]{Block.box(6.0D, 0.0D, 6.0D, 10.0D, 2.0D, 10.0D), Block.box(5.0D, 0.0D, 5.0D, 11.0D, 3.0D, 11.0D), Block.box(4.0D, 0.0D, 4.0D, 12.0D, 4.0D, 12.0D)};
 
    public SnapWartsBlock() {
-      super(Properties.of()
+      super(ModBlocks.properties()
               .mapColor(MapColor.PLANT)
-              .noCollission()
-              .pushReaction(PushReaction.DESTROY)
+              .noCollision()
+              .pushReaction(PushReaction.POPPED)
               .randomTicks()
               .strength(0.2F, 3.0F)
               .sound(SoundType.FUNGUS)
@@ -52,16 +56,16 @@ public class SnapWartsBlock extends Block implements BonemealableBlock {
 
    public void randomTick(BlockState p_221000_, ServerLevel p_221001_, BlockPos p_221002_, RandomSource p_221003_) {
       int i = p_221000_.getValue(AGE);
-      if (i < 2 && net.minecraftforge.common.ForgeHooks.onCropsGrowPre(p_221001_, p_221002_, p_221000_, p_221001_.random.nextInt(5) == 0)) {
+      if (i < 2 && net.neoforged.neoforge.common.CommonHooks.canCropGrow(p_221001_, p_221002_, p_221000_, p_221001_.getRandom().nextInt(5) == 0)) {
          p_221001_.setBlock(p_221002_, p_221000_.setValue(AGE, i + 1), 2);
-         net.minecraftforge.common.ForgeHooks.onCropsGrowPost(p_221001_, p_221002_, p_221000_);
+         net.neoforged.neoforge.common.CommonHooks.fireCropGrowPost(p_221001_, p_221002_, p_221000_);
       }
 
    }
 
    public boolean canSurvive(BlockState p_51767_, LevelReader p_51768_, BlockPos p_51769_) {
       BlockState blockstate = p_51768_.getBlockState(p_51769_.relative(p_51767_.getValue(FACING)));
-      return blockstate.is(BlockTags.CRIMSON_STEMS) || blockstate.is(BlockTags.WARPED_STEMS);
+      return blockstate.is(CRIMSON_STEMS) || blockstate.is(WARPED_STEMS);
    }
 
    public VoxelShape getShape(BlockState p_51787_, BlockGetter p_51788_, BlockPos p_51789_, CollisionContext p_51790_) {
@@ -107,20 +111,21 @@ public class SnapWartsBlock extends Block implements BonemealableBlock {
       return p_54122_.rotate(p_54123_.getRotation(p_54122_.getValue(FACING)));
    }
 
-   public BlockState updateShape(BlockState p_51771_, Direction p_51772_, BlockState p_51773_, LevelAccessor p_51774_, BlockPos p_51775_, BlockPos p_51776_) {
-      return p_51772_ == p_51771_.getValue(FACING) && !p_51771_.canSurvive(p_51774_, p_51775_) ? Blocks.AIR.defaultBlockState() : super.updateShape(p_51771_, p_51772_, p_51773_, p_51774_, p_51775_, p_51776_);
+   public BlockState updateShape(BlockState p_51771_, LevelReader p_51774_, ScheduledTickAccess scheduledTicks, BlockPos p_51775_,
+           Direction p_51772_, BlockPos p_51776_, BlockState p_51773_, RandomSource shapeRandom) {
+      return p_51772_ == p_51771_.getValue(FACING) && !p_51771_.canSurvive(p_51774_, p_51775_) ? Blocks.AIR.defaultBlockState() : super.updateShape(p_51771_, p_51774_, scheduledTicks, p_51775_, p_51772_, p_51776_, p_51773_, shapeRandom);
    }
 
    @Override
-   public boolean isValidBonemealTarget(LevelReader p_256559_, BlockPos p_50898_, BlockState p_50899_, boolean p_50900_) {
+   public boolean isValidBonemealTarget(LevelReader p_256559_, BlockPos p_50898_, BlockState p_50899_, BonemealSource source) {
       return p_50899_.getValue(AGE) < 2;
    }
 
-   public boolean isBonemealSuccess(Level p_220995_, RandomSource p_220996_, BlockPos p_220997_, BlockState p_220998_) {
+   public boolean isBonemealSuccess(Level p_220995_, RandomSource p_220996_, BlockPos p_220997_, BlockState p_220998_, BonemealSource source) {
       return true;
    }
 
-   public void performBonemeal(ServerLevel p_220990_, RandomSource p_220991_, BlockPos p_220992_, BlockState p_220993_) {
+   public void performBonemeal(ServerLevel p_220990_, RandomSource p_220991_, BlockPos p_220992_, BlockState p_220993_, BonemealSource source) {
       p_220990_.setBlock(p_220992_, p_220993_.setValue(AGE, Integer.valueOf(p_220993_.getValue(AGE) + 1)), 2);
    }
 
@@ -128,7 +133,7 @@ public class SnapWartsBlock extends Block implements BonemealableBlock {
       p_51778_.add(FACING, AGE);
    }
 
-   public boolean isPathfindable(BlockState p_51762_, BlockGetter p_51763_, BlockPos p_51764_, PathComputationType p_51765_) {
+   public boolean isPathfindable(BlockState p_51762_, PathComputationType p_51765_) {
       return false;
    }
 }

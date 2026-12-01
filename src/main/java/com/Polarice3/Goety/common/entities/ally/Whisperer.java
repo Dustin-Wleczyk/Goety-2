@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.ally;
 
+import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.client.particles.FoggyCloudParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -9,9 +10,9 @@ import com.Polarice3.Goety.common.entities.neutral.AbstractMonolith;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
 import com.Polarice3.Goety.common.entities.projectiles.EntangleVines;
 import com.Polarice3.Goety.config.AttributesConfig;
-import com.Polarice3.Goety.init.ModMobType;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.*;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -36,7 +37,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -107,16 +108,16 @@ public class Whisperer extends Summoned{
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.WhispererDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
-        this.entityData.define(ANIM_STATE, 0);
-        this.getEntityData().define(DATA_WAVE_CONVERSION_ID, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
+        builder.define(ANIM_STATE, 0);
+        builder.define(DATA_WAVE_CONVERSION_ID, false);
     }
 
-    protected void dropFromLootTable(DamageSource p_21021_, boolean p_21022_) {
+    protected void dropFromLootTable(ServerLevel lootLevel, DamageSource p_21021_, boolean p_21022_) {
         if (!this.limitedLifespan){
-            super.dropFromLootTable(p_21021_, p_21022_);
+            super.dropFromLootTable(lootLevel, p_21021_, p_21022_);
         }
     }
 
@@ -132,13 +133,13 @@ public class Whisperer extends Summoned{
     protected void doUnderWaterConversion() {
         this.convertToWave(ModEntityType.WAVEWHISPERER.get());
         if (!this.isSilent()) {
-            this.level.levelEvent((Player) null, 1040, this.blockPosition(), 0);
+            this.level().levelEvent((Player) null, 1040, this.blockPosition(), 0);
         }
 
     }
 
     protected void convertToWave(EntityType<? extends Wavewhisperer> p_234341_1_) {
-        Wavewhisperer wavewhisperer = this.convertTo(p_234341_1_, true);
+        Wavewhisperer wavewhisperer = MobUtil.convertMob(this, p_234341_1_, true);
         if (wavewhisperer != null) {
             if (this.getTrueOwner() != null) {
                 wavewhisperer.setTrueOwner(this.getTrueOwner());
@@ -152,15 +153,11 @@ public class Whisperer extends Summoned{
             if (this.limitedLifeTicks > 0){
                 wavewhisperer.setLimitedLife(this.limitedLifeTicks);
             }
-            net.minecraftforge.event.ForgeEventFactory.onLivingConvert(this, wavewhisperer);
+            net.neoforged.neoforge.event.EventHooks.onLivingConvert(this, wavewhisperer);
         }
 
     }
 
-    @Override
-    public MobType getMobType() {
-        return ModMobType.NATURAL;
-    }
 
     public void setAnimationState(String input) {
         this.setAnimationState(this.getAnimationState(input));
@@ -220,7 +217,7 @@ public class Whisperer extends Summoned{
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                     case 1:
@@ -336,7 +333,7 @@ public class Whisperer extends Summoned{
     public void setMeleeAttacking(boolean attack) {
         this.setFlag(4, attack);
         this.attackTick = 0;
-        this.level.broadcastEntityEvent(this, (byte) 5);
+        this.level().broadcastEntityEvent(this, (byte) 5);
     }
 
     public Vec3 getHorizontalLeftLookAngle() {
@@ -362,20 +359,20 @@ public class Whisperer extends Summoned{
     @Override
     public void tick() {
         super.tick();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             this.idleAnimationState.animateWhen(!this.walkAnimation.isMoving() && this.isCurrentAnimation(IDLE), this.tickCount);
         }
         if (this.isAlive()){
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 if (this.isAlive() && !this.isNoAi()) {
                     if (this.isUnderWaterConverting()) {
                         --this.conversionTime;
 
-                        if (this.conversionTime < 0 && net.minecraftforge.event.ForgeEventFactory.canLivingConvert(this, ModEntityType.ZOMBIE_SERVANT.get(), (timer) -> this.conversionTime = timer)) {
+                        if (this.conversionTime < 0 && net.neoforged.neoforge.event.EventHooks.canLivingConvert(this, ModEntityType.ZOMBIE_SERVANT.get(), (timer) -> this.conversionTime = timer)) {
                             this.doUnderWaterConversion();
                         }
                     } else if (this.convertsInWater()) {
-                        if (this.isEyeInFluidType(ForgeMod.WATER_TYPE.get())) {
+                        if (this.isEyeInFluidType(NeoForgeMod.WATER_TYPE.value())) {
                             ++this.inWaterTime;
                             if (this.inWaterTime >= 600) {
                                 this.startUnderWaterConversion(300);
@@ -392,7 +389,7 @@ public class Whisperer extends Summoned{
                     ++this.attackTick;
                     if (this.attackTick >= MathHelper.secondsToTicks(1.3333F)){
                         this.setMeleeAttacking(false);
-                        this.level.broadcastEntityEvent(this, (byte) 9);
+                        this.level().broadcastEntityEvent(this, (byte) 9);
                     }
                 }
                 if (this.isSummoning()){
@@ -401,7 +398,7 @@ public class Whisperer extends Summoned{
                 if (this.summonCool > 0){
                     --this.summonCool;
                 }
-                if (this.level instanceof ServerLevel serverLevel) {
+                if (this.level() instanceof ServerLevel serverLevel) {
                     if (this.getCurrentAnimation() == this.getAnimationState(SUMMON)) {
                         if (this.summonTick > 5 && this.summonTick <= 20) {
                             ColorUtil colorUtil = new ColorUtil(0xfcd9f7);
@@ -441,7 +438,7 @@ public class Whisperer extends Summoned{
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand p_230254_2_) {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             ItemStack itemstack = pPlayer.getItemInHand(p_230254_2_);
             Item item = itemstack.getItem();
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
@@ -455,7 +452,7 @@ public class Whisperer extends Summoned{
                         this.playSound(ModSounds.WHISPERER_AMBIENT.get(), 1.0F, 1.25F);
                     }
                     this.heal(5.0F);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -463,7 +460,7 @@ public class Whisperer extends Summoned{
                             serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                         }
                     }
-                    pPlayer.swing(p_230254_2_);
+                    pPlayer.swing(p_230254_2_, SwingAnimation.DEFAULT, false);
                     return InteractionResult.CONSUME;
                 }
             }
@@ -502,14 +499,14 @@ public class Whisperer extends Summoned{
             this.ticksUntilNextAttack = 0;
             this.whisperer.setMeleeAttacking(true);
             this.whisperer.setAggressive(true);
-            this.whisperer.level.broadcastEntityEvent(this.whisperer, (byte) 6);
+            this.whisperer.level().broadcastEntityEvent(this.whisperer, (byte) 6);
         }
 
         @Override
         public void stop() {
             this.whisperer.setMeleeAttacking(false);
             this.whisperer.setAggressive(false);
-            this.whisperer.level.broadcastEntityEvent(this.whisperer, (byte) 7);
+            this.whisperer.level().broadcastEntityEvent(this.whisperer, (byte) 7);
         }
 
         @Override
@@ -533,8 +530,8 @@ public class Whisperer extends Summoned{
                 if (this.whisperer.attackTick == 14) {
                     if (this.target.distanceTo(this.whisperer) < 2.5F) {
                         this.resetAttackCooldown();
-                        this.whisperer.swing(InteractionHand.MAIN_HAND);
-                        this.whisperer.doHurtTarget(this.target);
+                        this.whisperer.swing(InteractionHand.MAIN_HAND, this.whisperer.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation());
+                        MobUtil.tryMeleeAttack(this.whisperer, this.target);
                     }
                 }
             }
@@ -648,13 +645,13 @@ public class Whisperer extends Summoned{
                             if (this.whisperer.summonTick == 20){
                                 int x = (int) (this.whisperer.getHorizontalLeftLookAngle().x * 4);
                                 int z = (int) (this.whisperer.getHorizontalLeftLookAngle().z * 4);
-                                BlockPos left = new BlockPos(this.whisperer.blockPosition().offset(x, 0, z));
+                                BlockPos left = this.whisperer.blockPosition().offset(x, 0, z).immutable();
                                 WandUtil.summonTurret(this.whisperer, BlockFinder.SummonPosition(this.whisperer, left), this.whisperer.getPoison(), target, 0, 0);
                             }
                             if (this.whisperer.summonTick == 50){
                                 int x = (int) (this.whisperer.getHorizontalRightLookAngle().x * 4);
                                 int z = (int) (this.whisperer.getHorizontalRightLookAngle().z * 4);
-                                BlockPos right = new BlockPos(this.whisperer.blockPosition().offset(x, 0, z));
+                                BlockPos right = this.whisperer.blockPosition().offset(x, 0, z).immutable();
                                 WandUtil.summonTurret(this.whisperer, BlockFinder.SummonPosition(this.whisperer, right), this.whisperer.getPoison(), target, 0, 0);
                             }
                             cooldown = (int) (spellTime + MathHelper.secondsToTicks(1.4F));
@@ -668,9 +665,9 @@ public class Whisperer extends Summoned{
                                 this.whisperer.playSound(this.whisperer.getSummonThornsSound(), this.whisperer.getSoundVolume(), this.whisperer.getVoicePitch());
                             }
                             if (this.whisperer.summonTick == 46){
-                                EntangleVines entangleVines = new EntangleVines(this.whisperer.level, this.whisperer, this.target);
+                                EntangleVines entangleVines = new EntangleVines(this.whisperer.level(), this.whisperer, this.target);
                                 entangleVines.setDamaging(CuriosFinder.hasWildRobe(this.whisperer.getTrueOwner()));
-                                this.whisperer.level.addFreshEntity(entangleVines);
+                                this.whisperer.level().addFreshEntity(entangleVines);
                             }
                             cooldown = (int) (spellTime + MathHelper.secondsToTicks(0.1F));
                         }

@@ -3,6 +3,7 @@ package com.Polarice3.Goety.common.items.research;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.research.Research;
 import com.Polarice3.Goety.utils.SEHelper;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -11,6 +12,7 @@ import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class Scroll extends ResearchScroll{
     public Scroll(Properties properties, Research research) {
@@ -27,14 +29,15 @@ public class Scroll extends ResearchScroll{
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level worldIn, List<Component> tooltip, TooltipFlag flagIn) {
-        super.appendHoverText(stack, worldIn, tooltip, flagIn);
-        tooltip.add(Component.translatable("info.goety.items." + research.getId()).withStyle(ChatFormatting.GOLD));
-        if (worldIn != null && worldIn.isClientSide){
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flagIn) {
+        Level worldIn = context.level();
+        super.appendHoverText(stack, context, display, tooltip, flagIn);
+        tooltip.accept(Component.translatable("info.goety.items." + research.getId()).withStyle(ChatFormatting.GOLD));
+        if (worldIn != null && worldIn.isClientSide()){
             if (SEHelper.hasResearch(Goety.PROXY.getPlayer(), this.research)){
-                tooltip.add(Component.translatable("info.goety.research.learned").withStyle(ChatFormatting.BLUE));
+                tooltip.accept(Component.translatable("info.goety.research.learned").withStyle(ChatFormatting.BLUE));
             } else {
-                tooltip.add(Component.translatable("info.goety.items.scroll").withStyle(ChatFormatting.AQUA));
+                tooltip.accept(Component.translatable("info.goety.items.scroll").withStyle(ChatFormatting.AQUA));
             }
         }
     }

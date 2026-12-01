@@ -11,7 +11,7 @@ import com.Polarice3.Goety.init.ModAttributes;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.Polarice3.Goety.utils.SEHelper;
 import com.Polarice3.Goety.utils.WandUtil;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -21,6 +21,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -61,11 +62,11 @@ public class BarricadeSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -78,7 +79,7 @@ public class BarricadeSpell extends Spell {
         if (WandUtil.enchantedFocus(caster)) {
             range += WandUtil.getRangeLevel(caster);
             potency += WandUtil.getPotencyLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster);
         }
         if (this.rightStaff(staff)){
             chance += 0.2F;
@@ -101,7 +102,7 @@ public class BarricadeSpell extends Spell {
                     cooldown += MathHelper.secondsToTicks(2);
                 }
             } else {
-                int random = worldIn.random.nextInt(3);
+                int random = worldIn.getRandom().nextInt(3);
                 if (random == 0) {
                     int[] rowToRemove = Util.getRandom(WandUtil.CONFIG_1_ROWS, caster.getRandom());
                     Direction direction = Direction.fromYRot(target.getYHeadRot());
@@ -121,7 +122,7 @@ public class BarricadeSpell extends Spell {
         } else if (rayTraceResult instanceof BlockHitResult){
             BlockPos blockPos = ((BlockHitResult) rayTraceResult).getBlockPos();
             if (this.isShifting(caster)){
-                if (worldIn.random.nextFloat() <= chance){
+                if (worldIn.getRandom().nextFloat() <= chance){
                     WandUtil.summonQuadOffensiveTrap(caster, blockPos, ModEntityType.TOTEMIC_BOMB.get(), potency);
                     cooldown += MathHelper.secondsToTicks(3);
                 } else {

@@ -1,20 +1,20 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.PoisonQuillAnimations;
-import com.Polarice3.Goety.common.entities.neutral.PoisonQuillVine;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class PoisonQuillVineModel<T extends PoisonQuillVine> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class PoisonQuillVineModel extends EntityModel<PoisonQuillVineModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
+
 	private final ModelPart vine;
 
 	public PoisonQuillVineModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.vine = root.getChild("vine");
 	}
 
@@ -127,27 +127,31 @@ public class PoisonQuillVineModel<T extends PoisonQuillVine> extends Hierarchica
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		this.vine.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.animate(entity.idleAnimationState, PoisonQuillAnimations.IDLE, ageInTicks);
-		this.animate(entity.shootAnimationState, PoisonQuillAnimations.SHOOT, ageInTicks);
-		this.animate(entity.burstAnimationState, PoisonQuillAnimations.BURST, ageInTicks);
-		this.animate(entity.burrowAnimationState, PoisonQuillAnimations.BURROW, ageInTicks);
-		this.animate(entity.holdAnimationState, PoisonQuillAnimations.HOLD, ageInTicks);
-		this.animate(entity.openAnimationState, PoisonQuillAnimations.OPEN, ageInTicks);
-		this.animate(entity.closeAnimationState, PoisonQuillAnimations.CLOSE, ageInTicks);
-		this.animate(entity.targetAnimationState, PoisonQuillAnimations.TARGET, ageInTicks);
-		this.animate(entity.docileAnimationState, PoisonQuillAnimations.DOCILE, ageInTicks);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		this.vine.yRot = state.yRot * ((float)Math.PI / 180F);
+		this.keyframes.get(PoisonQuillAnimations.IDLE).apply(state.idleAnimationState, state.ageInTicks);
+		this.keyframes.get(PoisonQuillAnimations.SHOOT).apply(state.shootAnimationState, state.ageInTicks);
+		this.keyframes.get(PoisonQuillAnimations.BURST).apply(state.burstAnimationState, state.ageInTicks);
+		this.keyframes.get(PoisonQuillAnimations.BURROW).apply(state.burrowAnimationState, state.ageInTicks);
+		this.keyframes.get(PoisonQuillAnimations.HOLD).apply(state.holdAnimationState, state.ageInTicks);
+		this.keyframes.get(PoisonQuillAnimations.OPEN).apply(state.openAnimationState, state.ageInTicks);
+		this.keyframes.get(PoisonQuillAnimations.CLOSE).apply(state.closeAnimationState, state.ageInTicks);
+		this.keyframes.get(PoisonQuillAnimations.TARGET).apply(state.targetAnimationState, state.ageInTicks);
+		this.keyframes.get(PoisonQuillAnimations.DOCILE).apply(state.docileAnimationState, state.ageInTicks);
 	}
 
-	@Override
-	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-		this.vine.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
+    public static final class State extends LivingEntityRenderState {
+        public boolean alternate;
+        public boolean servant;
+        public final AnimationState idleAnimationState = new AnimationState();
+        public final AnimationState shootAnimationState = new AnimationState();
+        public final AnimationState burstAnimationState = new AnimationState();
+        public final AnimationState burrowAnimationState = new AnimationState();
+        public final AnimationState holdAnimationState = new AnimationState();
+        public final AnimationState openAnimationState = new AnimationState();
+        public final AnimationState closeAnimationState = new AnimationState();
+        public final AnimationState targetAnimationState = new AnimationState();
+        public final AnimationState docileAnimationState = new AnimationState();
+    }
 }

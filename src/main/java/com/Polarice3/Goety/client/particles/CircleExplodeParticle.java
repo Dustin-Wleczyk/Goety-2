@@ -1,18 +1,18 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
-import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 
 public class CircleExplodeParticle extends GroundCircleParticle {
    private int speed;
    private final SpriteSet spriteSet;
 
    CircleExplodeParticle(ClientLevel p_233976_, double p_233977_, double p_233978_, double p_233979_, float red, float green, float blue, SpriteSet spriteSet) {
-      super(p_233976_, p_233977_, p_233978_, p_233979_, 0.0D, 0.0D, 0.0D);
+      super(p_233976_, p_233977_, p_233978_, p_233979_, 0.0D, 0.0D, 0.0D, spriteSet);
       this.quadSize = 10.0F;
       this.lifetime = 30;
       this.gravity = 0.0F;
@@ -30,12 +30,12 @@ public class CircleExplodeParticle extends GroundCircleParticle {
       return this.quadSize;
    }
 
-   public int getLightColor(float p_233983_) {
-      return LightTexture.FULL_BRIGHT;
+   public int getLightCoords(float p_233983_) {
+      return LightCoordsUtil.FULL_BRIGHT;
    }
 
-   public ParticleRenderType getRenderType() {
-      return ParticleRenderType.PARTICLE_SHEET_LIT;
+   protected Layer getLayer() {
+      return Layer.OPAQUE;
    }
 
    public void tick() {
@@ -57,7 +57,7 @@ public class CircleExplodeParticle extends GroundCircleParticle {
          this.sprite = p_234008_;
       }
 
-      public Particle createParticle(CircleExplodeParticleOption p_234019_, ClientLevel p_234020_, double p_234021_, double p_234022_, double p_234023_, double p_234024_, double p_234025_, double p_234026_) {
+      public Particle createParticle(CircleExplodeParticleOption p_234019_, ClientLevel p_234020_, double p_234021_, double p_234022_, double p_234023_, double p_234024_, double p_234025_, double p_234026_, RandomSource providerRandom) {
          CircleExplodeParticle shockwaveParticle = new CircleExplodeParticle(p_234020_, p_234021_, p_234022_, p_234023_, p_234019_.getRed(), p_234019_.getGreen(), p_234019_.getBlue(), sprite);
          shockwaveParticle.speed = p_234019_.getSpeed();
          shockwaveParticle.quadSize = p_234019_.getSize();

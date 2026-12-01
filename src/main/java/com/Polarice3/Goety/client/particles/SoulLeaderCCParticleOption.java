@@ -1,13 +1,13 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
@@ -28,8 +28,8 @@ public class SoulLeaderCCParticleOption implements ParticleOptions {
         this.color = color;
     }
 
-    public static Codec<SoulLeaderCCParticleOption> codec(ParticleType<SoulLeaderCCParticleOption> type) {
-        return RecordCodecBuilder.create(instance -> instance.group(
+    public static MapCodec<SoulLeaderCCParticleOption> codec(ParticleType<SoulLeaderCCParticleOption> type) {
+        return RecordCodecBuilder.mapCodec(instance -> instance.group(
                 Codec.FLOAT.fieldOf("size").forGetter(o -> o.size),
                 Codec.INT.fieldOf("life").forGetter(o -> o.life),
                 Codec.FLOAT.fieldOf("cx").forGetter(o -> o.cx),
@@ -39,14 +39,7 @@ public class SoulLeaderCCParticleOption implements ParticleOptions {
     }
 
     public static ParticleType<SoulLeaderCCParticleOption> createType() {
-        return new ParticleType<>(true, DESERIALIZER) {
-            private final Codec<SoulLeaderCCParticleOption> codec = SoulLeaderCCParticleOption.codec(this);
-
-            @Override
-            public @NotNull Codec<SoulLeaderCCParticleOption> codec() {
-                return this.codec;
-            }
-        };
+        return ModParticleTypes.createType(true, SoulLeaderCCParticleOption::codec, SoulLeaderCCParticleOption::streamCodec);
     }
 
     @NotNull
@@ -55,8 +48,7 @@ public class SoulLeaderCCParticleOption implements ParticleOptions {
         return this.type;
     }
 
-    @Override
-    public void writeToNetwork(FriendlyByteBuf buf) {
+    public void writeToNetwork(RegistryFriendlyByteBuf buf) {
         buf.writeFloat(this.size);
         buf.writeVarInt(this.life);
         buf.writeFloat(this.cx);
@@ -65,34 +57,17 @@ public class SoulLeaderCCParticleOption implements ParticleOptions {
     }
 
     @NotNull
-    @Override
     public String writeToString() {
         return String.format(Locale.ROOT, "%s %.3f %d %.3f %.3f %d",
                 BuiltInRegistries.PARTICLE_TYPE.getKey(this.type), this.size, this.life, this.cx, this.cz, this.color);
     }
 
-    @SuppressWarnings("deprecation")
-    public static final Deserializer<SoulLeaderCCParticleOption> DESERIALIZER = new Deserializer<>() {
-        @NotNull
-        @Override
-        public SoulLeaderCCParticleOption fromCommand(@NotNull ParticleType<SoulLeaderCCParticleOption> type, @NotNull StringReader reader) throws CommandSyntaxException {
-            reader.expect(' ');
-            float size = reader.readFloat();
-            reader.expect(' ');
-            int life = reader.readInt();
-            reader.expect(' ');
-            float cx = reader.readFloat();
-            reader.expect(' ');
-            float cz = reader.readFloat();
-            reader.expect(' ');
-            int color = reader.readInt();
-            return new SoulLeaderCCParticleOption(type, size, life, cx, cz, color);
-        }
 
-        @NotNull
-        @Override
-        public SoulLeaderCCParticleOption fromNetwork(@NotNull ParticleType<SoulLeaderCCParticleOption> type, FriendlyByteBuf buf) {
-            return new SoulLeaderCCParticleOption(type, buf.readFloat(), buf.readVarInt(), buf.readFloat(), buf.readFloat(), buf.readVarInt());
-        }
-    };
+    private static StreamCodec<RegistryFriendlyByteBuf, SoulLeaderCCParticleOption> streamCodec(ParticleType<SoulLeaderCCParticleOption> type) {
+        return StreamCodec.ofMember(SoulLeaderCCParticleOption::writeToNetwork, buffer -> readFromNetwork(type, buffer));
+    }
+
+    private static SoulLeaderCCParticleOption readFromNetwork(ParticleType<SoulLeaderCCParticleOption> type, RegistryFriendlyByteBuf buf) {
+        return new SoulLeaderCCParticleOption(type, buf.readFloat(), buf.readVarInt(), buf.readFloat(), buf.readFloat(), buf.readVarInt());
+    }
 }

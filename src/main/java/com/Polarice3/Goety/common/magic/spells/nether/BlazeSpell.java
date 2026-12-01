@@ -17,8 +17,9 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 
 import java.util.ArrayList;
@@ -57,10 +58,10 @@ public class BlazeSpell extends SummonSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -80,12 +81,12 @@ public class BlazeSpell extends SummonSpell {
         int duration = spellStat.getDuration();
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster) + 1;
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster) + 1;
         }
         if (!isShifting(caster)) {
             int i = 1;
             if (rightStaff(staff)){
-                i = 2 + caster.level.random.nextInt(4);
+                i = 2 + caster.level().getRandom().nextInt(4);
             }
             for (int i1 = 0; i1 < i; ++i1) {
                 BlazeServant blazeServant = new BlazeServant(ModEntityType.BLAZE_SERVANT.get(), worldIn);
@@ -97,11 +98,11 @@ public class BlazeSpell extends SummonSpell {
                     blockPos = BlockFinder.SummonWaterRadius(caster, worldIn);
                 }
                 blazeServant.setTrueOwner(caster);
-                blazeServant.moveTo(blockPos, 0.0F, 0.0F);
+                blazeServant.snapTo(blockPos, 0.0F, 0.0F);
                 MobUtil.moveDownToGround(blazeServant);
                 blazeServant.setLimitedLife(MobUtil.getSummonLifespan(worldIn) * duration);
                 blazeServant.setPersistenceRequired();
-                blazeServant.finalizeSpawn(worldIn, caster.level.getCurrentDifficultyAt(caster.blockPosition()), MobSpawnType.MOB_SUMMONED,null,null);
+                blazeServant.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(caster.blockPosition()), EntitySpawnReason.MOB_SUMMONED,null);
                 this.buffSummon(caster, blazeServant, potency);
                 this.SummonSap(caster, blazeServant);
                 this.setTarget(caster, blazeServant);
@@ -118,7 +119,7 @@ public class BlazeSpell extends SummonSpell {
     public void buffSummon(LivingEntity caster, LivingEntity summoned, int potency){
         if (potency > 0 && !this.hasSummonDown(caster)){
             int boost = Mth.clamp(potency - 1, 0, 10);
-            summoned.addEffect(new MobEffectInstance(GoetyEffects.BUFF.get(), EffectsUtil.infiniteEffect(), boost, false, false));
+            summoned.addEffect(new MobEffectInstance(GoetyEffects.BUFF, EffectsUtil.infiniteEffect(), boost, false, false));
             if (summoned instanceof BlazeServant blazeServant){
                 blazeServant.setFireBallDamage(blazeServant.getFireBallDamage() + potency);
             }

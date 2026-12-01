@@ -1,9 +1,11 @@
 package com.Polarice3.Goety.common.items;
 
+import net.minecraft.util.Prediction;
+
 import com.Polarice3.Goety.utils.ServerParticleUtil;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -45,7 +47,7 @@ public class UnguentItem extends Item {
             p_41348_.shrink(1);
         }
 
-        if (!p_41349_.isClientSide) {
+        if (!p_41349_.isClientSide()) {
             if (!this.instances.isEmpty()) {
                 for (MobEffectInstance instance : this.instances) {
                     p_41350_.addEffect(instance);
@@ -59,7 +61,7 @@ public class UnguentItem extends Item {
             if (p_41350_ instanceof Player player && !player.getAbilities().instabuild) {
                 ItemStack itemstack = new ItemStack(Items.GLASS_BOTTLE);
                 if (!player.getInventory().add(itemstack)) {
-                    player.drop(itemstack, false);
+                    player.drop(itemstack, false, Prediction.PREDICTED);
                 }
             }
 
@@ -67,12 +69,12 @@ public class UnguentItem extends Item {
         }
     }
 
-    public int getUseDuration(ItemStack p_41360_) {
+    public int getUseDuration(ItemStack p_41360_, LivingEntity user) {
         return 100;
     }
 
-    public UseAnim getUseAnimation(ItemStack p_41358_) {
-        return UseAnim.BRUSH;
+    public ItemUseAnimation getUseAnimation(ItemStack p_41358_) {
+        return ItemUseAnimation.BRUSH;
     }
 
     @Override
@@ -80,7 +82,7 @@ public class UnguentItem extends Item {
         if (itemStack.is(this)) {
             boolean flag = useRemain >= 0;
             if (flag) {
-                int i = this.getUseDuration(itemStack) - useRemain + 1;
+                int i = this.getUseDuration(itemStack, livingEntity) - useRemain + 1;
                 if (i % 10 == 5) {
                     ServerParticleUtil.spawnItemParticles(livingEntity, new ItemStack(Items.SLIME_BALL), 5);
                     livingEntity.playSound(SoundEvents.SLIME_BLOCK_PLACE, 0.5F + 0.5F * (float) level.getRandom().nextInt(2), (level.getRandom().nextFloat() - level.getRandom().nextFloat()) * 0.2F + 1.0F);
@@ -90,7 +92,7 @@ public class UnguentItem extends Item {
         super.onUseTick(level, livingEntity, itemStack, useRemain);
     }
 
-    public InteractionResultHolder<ItemStack> use(Level p_41352_, Player p_41353_, InteractionHand p_41354_) {
+    public InteractionResult use(Level p_41352_, Player p_41353_, InteractionHand p_41354_) {
         return ItemUtils.startUsingInstantly(p_41352_, p_41353_, p_41354_);
     }
 }

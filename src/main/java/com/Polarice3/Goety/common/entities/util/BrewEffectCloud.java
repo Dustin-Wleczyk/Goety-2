@@ -1,5 +1,12 @@
 package com.Polarice3.Goety.common.entities.util;
 
+import com.Polarice3.Goety.utils.BrewPotionData;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import com.Polarice3.Goety.utils.LegacySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.effects.brew.BrewEffectInstance;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.utils.BrewUtils;
@@ -8,14 +15,11 @@ import com.google.common.collect.Maps;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.arguments.ParticleArgument;
+import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -32,6 +36,15 @@ import java.util.Map;
 import java.util.UUID;
 
 public class BrewEffectCloud extends Entity {
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (!this.isInvulnerableToBase(source)) {
+            this.markHurt();
+        }
+        return false;
+    }
+
     private static final EntityDataAccessor<Float> DATA_RADIUS = SynchedEntityData.defineId(BrewEffectCloud.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Integer> DATA_COLOR = SynchedEntityData.defineId(BrewEffectCloud.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_WAITING = SynchedEntityData.defineId(BrewEffectCloud.class, EntityDataSerializers.BOOLEAN);
@@ -62,15 +75,15 @@ public class BrewEffectCloud extends Entity {
         this.setPos(p_19708_, p_19709_, p_19710_);
     }
 
-    protected void defineSynchedData() {
-        this.getEntityData().define(DATA_COLOR, 0);
-        this.getEntityData().define(DATA_RADIUS, 0.5F);
-        this.getEntityData().define(DATA_WAITING, false);
-        this.getEntityData().define(DATA_PARTICLE, ParticleTypes.ENTITY_EFFECT);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_COLOR, 0);
+        builder.define(DATA_RADIUS, 0.5F);
+        builder.define(DATA_WAITING, false);
+        builder.define(DATA_PARTICLE, ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, -1));
     }
 
     public void setRadius(float p_19713_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.getEntityData().set(DATA_RADIUS, Mth.clamp(p_19713_, 0.0F, 32.0F));
         }
 
@@ -144,7 +157,7 @@ public class BrewEffectCloud extends Entity {
         super.tick();
         boolean flag = this.isWaiting();
         float f = this.getRadius();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             if (flag && this.random.nextBoolean()) {
                 return;
             }
@@ -186,7 +199,7 @@ public class BrewEffectCloud extends Entity {
                     d7 = (double)((float)(k & 255) / 255.0F);
                 }
 
-                this.level.addAlwaysVisibleParticle(particleoptions, d0, d2, d4, d5, d6, d7);
+                this.level().addAlwaysVisibleParticle(particleoptions, d0, d2, d4, d5, d6, d7);
             }
         } else {
             if (this.tickCount >= this.waitTime + this.duration) {
@@ -221,7 +234,7 @@ public class BrewEffectCloud extends Entity {
                 if (this.effects.isEmpty() && this.brewEffects.isEmpty()) {
                     this.victims.clear();
                 } else {
-                    List<LivingEntity> list1 = this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox());
+                    List<LivingEntity> list1 = this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox());
                     if (!list1.isEmpty()) {
                         for(LivingEntity livingentity : list1) {
                             if (!this.victims.containsKey(livingentity) && livingentity.isAffectedByPotions()) {
@@ -232,8 +245,8 @@ public class BrewEffectCloud extends Entity {
                                     this.victims.put(livingentity, this.tickCount + this.reapplicationDelay);
 
                                     for(MobEffectInstance mobeffectinstance1 : this.effects) {
-                                        if (mobeffectinstance1.getEffect().isInstantenous()) {
-                                            mobeffectinstance1.getEffect().applyInstantenousEffect(this, this.getOwner(), livingentity, mobeffectinstance1.getAmplifier(), 0.5D);
+                                        if (mobeffectinstance1.getEffect().value().isInstantaneous()) {
+                                            BrewPotionData.applyInstant(mobeffectinstance1, this, this.getOwner(), livingentity, 0.5D);
                                         } else {
                                             livingentity.addEffect(new MobEffectInstance(mobeffectinstance1.getEffect(), mobeffectinstance1.mapDuration((p_267926_) -> {
                                                 return p_267926_ / 4;
@@ -313,8 +326,8 @@ public class BrewEffectCloud extends Entity {
 
     @Nullable
     public LivingEntity getOwner() {
-        if (this.owner == null && this.ownerUUID != null && this.level instanceof ServerLevel) {
-            Entity entity = ((ServerLevel)this.level).getEntity(this.ownerUUID);
+        if (this.owner == null && this.ownerUUID != null && this.level() instanceof ServerLevel) {
+            Entity entity = ((ServerLevel)this.level()).getEntity(this.ownerUUID);
             if (entity instanceof LivingEntity) {
                 this.owner = (LivingEntity)entity;
             }
@@ -323,48 +336,48 @@ public class BrewEffectCloud extends Entity {
         return this.owner;
     }
 
-    protected void readAdditionalSaveData(CompoundTag p_19727_) {
-        this.tickCount = p_19727_.getInt("Age");
-        this.duration = p_19727_.getInt("Duration");
-        this.waitTime = p_19727_.getInt("WaitTime");
-        this.reapplicationDelay = p_19727_.getInt("ReapplicationDelay");
-        this.durationOnUse = p_19727_.getInt("DurationOnUse");
-        this.radiusOnUse = p_19727_.getFloat("RadiusOnUse");
-        this.radiusPerTick = p_19727_.getFloat("RadiusPerTick");
-        this.setRadius(p_19727_.getFloat("Radius"));
-        if (p_19727_.hasUUID("Owner")) {
-            this.ownerUUID = p_19727_.getUUID("Owner");
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        CompoundTag p_19727_ = EntitySaveData.read(saveInput);
+        this.tickCount = p_19727_.getIntOr("Age", 0);
+        this.duration = p_19727_.getIntOr("Duration", 0);
+        this.waitTime = p_19727_.getIntOr("WaitTime", 0);
+        this.reapplicationDelay = p_19727_.getIntOr("ReapplicationDelay", 0);
+        this.durationOnUse = p_19727_.getIntOr("DurationOnUse", 0);
+        this.radiusOnUse = p_19727_.getFloatOr("RadiusOnUse", 0.0F);
+        this.radiusPerTick = p_19727_.getFloatOr("RadiusPerTick", 0.0F);
+        this.setRadius(p_19727_.getFloatOr("Radius", 0.0F));
+        if (p_19727_.read("Owner", UUIDUtil.CODEC).isPresent()) {
+            this.ownerUUID = p_19727_.read("Owner", UUIDUtil.CODEC).orElseThrow();
         }
 
-        if (p_19727_.contains("Particle", 8)) {
-            try {
-                this.setParticle(ParticleArgument.readParticle(new StringReader(p_19727_.getString("Particle")), BuiltInRegistries.PARTICLE_TYPE.asLookup()));
-            } catch (CommandSyntaxException ignored) {
-            }
-        }
-
-        if (p_19727_.contains("Color", 99)) {
-            this.setFixedColor(p_19727_.getInt("Color"));
-        }
-
-        if (p_19727_.contains("Effects", 9)) {
-            ListTag listtag = p_19727_.getList("Effects", 10);
-            this.effects.clear();
-
-            for(int i = 0; i < listtag.size(); ++i) {
-                MobEffectInstance mobeffectinstance = MobEffectInstance.load(listtag.getCompound(i));
-                if (mobeffectinstance != null) {
-                    this.addEffect(mobeffectinstance);
+        var legacyParticle = saveInput.getString("Particle");
+        if (legacyParticle.isPresent()) {
+            String particle = legacyParticle.get();
+            if (particle.equals("minecraft:entity_effect") || particle.equals("entity_effect")) {
+                this.setParticle(ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, this.getColor()));
+            } else {
+                try {
+                    this.setParticle(ParticleArgument.readParticle(new StringReader(particle), this.registryAccess()));
+                } catch (CommandSyntaxException ignored) {
                 }
             }
+        } else {
+            saveInput.read("Particle", ParticleTypes.CODEC).ifPresent(this::setParticle);
         }
 
-        if (p_19727_.contains("BrewEffects", 9)) {
-            ListTag listtag = p_19727_.getList("BrewEffects", 10);
+        if (EntitySaveData.contains(p_19727_, "Color", 99)) {
+            this.setFixedColor(p_19727_.getIntOr("Color", 0));
+        }
+
+        this.effects.clear();
+        LegacySaveData.readEffects(saveInput, "Effects").forEach(this::addEffect);
+
+        if (EntitySaveData.contains(p_19727_, "BrewEffects", 9)) {
+            ListTag listtag = p_19727_.getListOrEmpty("BrewEffects");
             this.brewEffects.clear();
 
             for(int i = 0; i < listtag.size(); ++i) {
-                BrewEffectInstance brewInstances = BrewEffectInstance.load(listtag.getCompound(i));
+                BrewEffectInstance brewInstances = listtag.getCompound(i).map(BrewEffectInstance::load).orElse(null);
                 if (brewInstances != null) {
                     this.addBrewEffect(brewInstances);
                 }
@@ -373,7 +386,8 @@ public class BrewEffectCloud extends Entity {
 
     }
 
-    protected void addAdditionalSaveData(CompoundTag p_19737_) {
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        CompoundTag p_19737_ = new CompoundTag();
         p_19737_.putInt("Age", this.tickCount);
         p_19737_.putInt("Duration", this.duration);
         p_19737_.putInt("WaitTime", this.waitTime);
@@ -382,9 +396,9 @@ public class BrewEffectCloud extends Entity {
         p_19737_.putFloat("RadiusOnUse", this.radiusOnUse);
         p_19737_.putFloat("RadiusPerTick", this.radiusPerTick);
         p_19737_.putFloat("Radius", this.getRadius());
-        p_19737_.putString("Particle", this.getParticle().writeToString());
+        saveOutput.store("Particle", ParticleTypes.CODEC, this.getParticle());
         if (this.ownerUUID != null) {
-            p_19737_.putUUID("Owner", this.ownerUUID);
+            p_19737_.store("Owner", UUIDUtil.CODEC, this.ownerUUID);
         }
 
         if (this.fixedColor) {
@@ -392,13 +406,7 @@ public class BrewEffectCloud extends Entity {
         }
 
         if (!this.effects.isEmpty()) {
-            ListTag listtag = new ListTag();
-
-            for(MobEffectInstance mobeffectinstance : this.effects) {
-                listtag.add(mobeffectinstance.save(new CompoundTag()));
-            }
-
-            p_19737_.put("Effects", listtag);
+            saveOutput.store("Effects", MobEffectInstance.CODEC.listOf(), List.copyOf(this.effects));
         }
 
         if (!this.brewEffects.isEmpty()) {
@@ -410,7 +418,7 @@ public class BrewEffectCloud extends Entity {
 
             p_19737_.put("BrewEffects", listtag);
         }
-
+        saveOutput.store(p_19737_);
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_19729_) {
@@ -422,11 +430,7 @@ public class BrewEffectCloud extends Entity {
     }
 
     public PushReaction getPistonPushReaction() {
-        return PushReaction.IGNORE;
-    }
-
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return new ClientboundAddEntityPacket(this);
+        return PushReaction.IGNORE_ENTITY;
     }
 
     public EntityDimensions getDimensions(Pose p_19721_) {

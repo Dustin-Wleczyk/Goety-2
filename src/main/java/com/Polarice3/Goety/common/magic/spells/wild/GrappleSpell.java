@@ -16,6 +16,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import org.jetbrains.annotations.Nullable;
 
@@ -67,9 +68,9 @@ public class GrappleSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.VELOCITY.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.VELOCITY);
         return list;
     }
 
@@ -77,7 +78,7 @@ public class GrappleSpell extends Spell {
     public void SpellResult(ServerLevel worldIn, LivingEntity caster, ItemStack staff, SpellStat spellStat) {
         float velocity = spellStat.getVelocity();
         if (WandUtil.enchantedFocus(caster)) {
-            velocity = WandUtil.getLevels(ModEnchantments.VELOCITY.get(), caster) / 2.0F;
+            velocity = WandUtil.getLevels(ModEnchantments.VELOCITY, caster) / 2.0F;
         }
         if (caster instanceof Player player){
             Projectile projectile = SEHelper.getGrappling(player);

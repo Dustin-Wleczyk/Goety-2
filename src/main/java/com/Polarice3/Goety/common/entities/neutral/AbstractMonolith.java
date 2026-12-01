@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.google.common.collect.ImmutableList;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -35,10 +39,10 @@ public abstract class AbstractMonolith extends Owned{
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(AGE, 0);
-        this.entityData.define(ACTIVATE, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(AGE, 0);
+        builder.define(ACTIVATE, false);
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_33134_) {
@@ -49,31 +53,34 @@ public abstract class AbstractMonolith extends Owned{
         super.onSyncedDataUpdated(p_33134_);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_31485_) {
-        super.addAdditionalSaveData(p_31485_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_31485_ = new CompoundTag();
         p_31485_.putInt("Age", this.getAge());
         p_31485_.putInt("LifeSpan", this.getLifeSpan());
         p_31485_.putBoolean("Activate", this.isActivate());
+        saveOutput.store(p_31485_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_31474_) {
-        super.readAdditionalSaveData(p_31474_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_31474_ = EntitySaveData.read(saveInput);
         if (p_31474_.contains("Age")) {
-            this.setAge(p_31474_.getInt("Age"));
+            this.setAge(p_31474_.getIntOr("Age", 0));
         }
         if (p_31474_.contains("LifeSpan")) {
-            this.setLifeSpan(p_31474_.getInt("LifeSpan"));
+            this.setLifeSpan(p_31474_.getIntOr("LifeSpan", 0));
         }
         if (p_31474_.contains("Activate")) {
-            this.setActivate(p_31474_.getBoolean("Activate"));
+            this.setActivate(p_31474_.getBooleanOr("Activate", false));
         }
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         this.initRotate();
-        if (pReason == MobSpawnType.MOB_SUMMONED) {
+        if (pReason == EntitySpawnReason.MOB_SUMMONED) {
             if (!this.canSpawn(pLevel.getLevel())) {
                 this.discard();
             }
@@ -120,8 +127,8 @@ public abstract class AbstractMonolith extends Owned{
         return this.lifeSpan;
     }
 
-    public boolean isInvulnerableTo(DamageSource p_219427_) {
-        return this.isEmerging() && !p_219427_.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || super.isInvulnerableTo(p_219427_);
+    public boolean isInvulnerableTo(ServerLevel damageLevel, DamageSource p_219427_) {
+        return this.isEmerging() && !p_219427_.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || super.isInvulnerableTo(damageLevel, p_219427_);
     }
 
     public static float getEmergingTime(){
@@ -164,7 +171,7 @@ public abstract class AbstractMonolith extends Owned{
     protected void pushEntities() {
         if (this.isPushable()) {
             super.pushEntities();
-        } else if (!this.level.isClientSide) {
+        } else if (!this.level().isClientSide()) {
             List<Entity> list = this.level().getEntities(this, this.getBoundingBox().inflate(0.5D));
             for (Entity entity : list) {
                 this.doPush(entity);
@@ -174,7 +181,7 @@ public abstract class AbstractMonolith extends Owned{
 
     @Override
     protected void doPush(Entity entityIn) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.getTrueOwner() != null) {
                 if (entityIn instanceof Mob mob) {
                     if (mob.getTarget() == this.getTrueOwner() && this.canBeSeenAsEnemy()) {
@@ -215,10 +222,10 @@ public abstract class AbstractMonolith extends Owned{
             MobUtil.moveDownToGround(this);
         }
         if (this.isEmerging()){
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 this.setAge(this.getAge() + this.getAgeSpeed());
-                this.level.broadcastEntityEvent(this, (byte) 4);
-                for (AbstractMonolith abstractMonolith : this.level.getEntitiesOfClass(AbstractMonolith.class, this.getBoundingBox())){
+                this.level().broadcastEntityEvent(this, (byte) 4);
+                for (AbstractMonolith abstractMonolith : this.level().getEntitiesOfClass(AbstractMonolith.class, this.getBoundingBox())){
                     if (abstractMonolith != this){
                         this.discard();
                     }
@@ -249,9 +256,9 @@ public abstract class AbstractMonolith extends Owned{
         }
     }
 
-    public EntityDimensions getDimensions(Pose p_33113_) {
+    protected EntityDimensions getDefaultDimensions(Pose p_33113_) {
         float i = (this.getAge() / this.localEmergingTime());
-        EntityDimensions entitydimensions = super.getDimensions(p_33113_);
+        EntityDimensions entitydimensions = super.getDefaultDimensions(p_33113_);
         return entitydimensions.scale(1, i);
     }
 

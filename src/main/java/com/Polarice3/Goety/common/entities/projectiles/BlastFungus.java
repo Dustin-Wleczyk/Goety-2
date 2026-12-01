@@ -23,8 +23,8 @@ public class BlastFungus extends ThrowableFungus {
 
     protected void onHit(HitResult p_37406_) {
         super.onHit(p_37406_);
-        if (!this.level.isClientSide) {
-            ExplosionUtil.fungusExplode(this.level, this, this.getX(), this.getY(), this.getZ(), 2.5F, this.isOnFire());
+        if (!this.level().isClientSide()) {
+            ExplosionUtil.fungusExplode(this.level(), this, this.getX(), this.getY(), this.getZ(), 2.5F, this.isOnFire());
             this.discard();
         }
     }

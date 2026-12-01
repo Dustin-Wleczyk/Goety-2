@@ -3,44 +3,43 @@ package com.Polarice3.Goety.client.render;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.entities.ally.HoglinServant;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.model.HoglinModel;
-import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.model.monster.hoglin.HoglinModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.AbstractHoglinRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.HoglinRenderState;
+import net.minecraft.resources.Identifier;
 
-public class HoglinServantRenderer extends MobRenderer<HoglinServant, HoglinModel<HoglinServant>> {
-   private static final ResourceLocation HOGLIN_LOCATION = new ResourceLocation("textures/entity/hoglin/hoglin.png");
+public class HoglinServantRenderer extends AbstractHoglinRenderer<HoglinServant> {
+    private static final Identifier TEXTURE = Identifier.withDefaultNamespace("textures/entity/hoglin/hoglin.png");
+    private static final Identifier BABY_TEXTURE = Identifier.withDefaultNamespace("textures/entity/hoglin/hoglin_baby.png");
+    private static final Identifier BANDS = Goety.location("textures/entity/servants/hoglin_servant_bands.png");
 
-   public HoglinServantRenderer(EntityRendererProvider.Context p_174165_) {
-      super(p_174165_, new HoglinModel<>(p_174165_.bakeLayer(ModelLayers.HOGLIN)), 0.7F);
-      this.addLayer(new BandsLayer<>(this, p_174165_.getModelSet()));
-   }
+    public HoglinServantRenderer(EntityRendererProvider.Context context) {
+        super(context, ModelLayers.HOGLIN, ModelLayers.HOGLIN_BABY, 0.7F);
+        this.addLayer(new RenderLayer<HoglinRenderState, HoglinModel>(this) {
+            @Override
+            public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, HoglinRenderState state, float yRot, float xRot) {
+                coloredCutoutModelCopyLayerRender(getParentModel(), BANDS, pose, nodes, light, state, -1, 1);
+            }
+        });
+    }
 
-   public ResourceLocation getTextureLocation(HoglinServant p_114862_) {
-      return HOGLIN_LOCATION;
-   }
+    @Override
+    public void extractRenderState(HoglinServant entity, HoglinRenderState state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.isConverting = entity.isConverting();
+    }
 
-   protected boolean isShaking(HoglinServant p_114864_) {
-      return super.isShaking(p_114864_) || p_114864_.isConverting();
-   }
+    @Override
+    public Identifier getTextureLocation(HoglinRenderState state) {
+        return state.isBaby ? BABY_TEXTURE : TEXTURE;
+    }
 
-   public static class BandsLayer<T extends HoglinServant, M extends HoglinModel<T>> extends RenderLayer<T, M> {
-      private static final ResourceLocation TEXTURES = Goety.location("textures/entity/servants/hoglin_servant_bands.png");
-      private final HoglinModel<T> layerModel;
-
-      public BandsLayer(RenderLayerParent<T, M> p_117346_, EntityModelSet p_174555_) {
-         super(p_117346_);
-         this.layerModel = new HoglinModel<>(p_174555_.bakeLayer(ModelLayers.HOGLIN));
-      }
-
-      @Override
-      public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, T hoglin, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-         coloredCutoutModelCopyLayerRender(this.getParentModel(), this.layerModel, TEXTURES, matrixStackIn, bufferIn, packedLightIn, hoglin, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, partialTicks, 1.0F, 1.0F, 1.0F);
-      }
-   }
+    @Override
+    protected boolean isShaking(HoglinRenderState state) {
+        return super.isShaking(state) || state.isConverting;
+    }
 }

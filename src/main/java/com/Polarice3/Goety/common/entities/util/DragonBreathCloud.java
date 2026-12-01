@@ -1,12 +1,16 @@
 package com.Polarice3.Goety.common.entities.util;
 
+import net.minecraft.core.particles.PowerParticleOption;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.google.common.collect.Maps;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -15,7 +19,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.PushReaction;
-import net.minecraftforge.network.NetworkHooks;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -23,6 +26,15 @@ import java.util.Map;
 import java.util.UUID;
 
 public class DragonBreathCloud extends Entity implements TraceableEntity {
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (!this.isInvulnerableToBase(source)) {
+            this.markHurt();
+        }
+        return false;
+    }
+
     private static final EntityDataAccessor<Float> DATA_RADIUS = SynchedEntityData.defineId(DragonBreathCloud.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> DATA_WAITING = SynchedEntityData.defineId(DragonBreathCloud.class, EntityDataSerializers.BOOLEAN);
     private static final float MAX_RADIUS = 32.0F;
@@ -53,28 +65,30 @@ public class DragonBreathCloud extends Entity implements TraceableEntity {
         this.setPos(p_19708_, p_19709_, p_19710_);
     }
 
-    protected void defineSynchedData() {
-        this.getEntityData().define(DATA_RADIUS, 3.0F);
-        this.getEntityData().define(DATA_WAITING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_RADIUS, 3.0F);
+        builder.define(DATA_WAITING, false);
     }
 
-    protected void readAdditionalSaveData(CompoundTag p_19727_) {
-        this.tickCount = p_19727_.getInt("Age");
-        this.duration = p_19727_.getInt("Duration");
-        this.waitTime = p_19727_.getInt("WaitTime");
-        this.reapplicationDelay = p_19727_.getInt("ReapplicationDelay");
-        this.durationOnUse = p_19727_.getInt("DurationOnUse");
-        this.damage = p_19727_.getFloat("Damage");
-        this.radiusOnUse = p_19727_.getFloat("RadiusOnUse");
-        this.radiusPerTick = p_19727_.getFloat("RadiusPerTick");
-        this.setRadius(p_19727_.getFloat("Radius"));
-        if (p_19727_.hasUUID("Owner")) {
-            this.ownerUUID = p_19727_.getUUID("Owner");
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        CompoundTag p_19727_ = EntitySaveData.read(saveInput);
+        this.tickCount = p_19727_.getIntOr("Age", 0);
+        this.duration = p_19727_.getIntOr("Duration", 0);
+        this.waitTime = p_19727_.getIntOr("WaitTime", 0);
+        this.reapplicationDelay = p_19727_.getIntOr("ReapplicationDelay", 0);
+        this.durationOnUse = p_19727_.getIntOr("DurationOnUse", 0);
+        this.damage = p_19727_.getFloatOr("Damage", 0.0F);
+        this.radiusOnUse = p_19727_.getFloatOr("RadiusOnUse", 0.0F);
+        this.radiusPerTick = p_19727_.getFloatOr("RadiusPerTick", 0.0F);
+        this.setRadius(p_19727_.getFloatOr("Radius", 0.0F));
+        if (p_19727_.read("Owner", UUIDUtil.CODEC).isPresent()) {
+            this.ownerUUID = p_19727_.read("Owner", UUIDUtil.CODEC).orElseThrow();
         }
 
     }
 
-    protected void addAdditionalSaveData(CompoundTag p_19737_) {
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        CompoundTag p_19737_ = new CompoundTag();
         p_19737_.putInt("Age", this.tickCount);
         p_19737_.putInt("Duration", this.duration);
         p_19737_.putInt("WaitTime", this.waitTime);
@@ -85,9 +99,9 @@ public class DragonBreathCloud extends Entity implements TraceableEntity {
         p_19737_.putFloat("RadiusPerTick", this.radiusPerTick);
         p_19737_.putFloat("Radius", this.getRadius());
         if (this.ownerUUID != null) {
-            p_19737_.putUUID("Owner", this.ownerUUID);
+            p_19737_.store("Owner", UUIDUtil.CODEC, this.ownerUUID);
         }
-
+        saveOutput.store(p_19737_);
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_19729_) {
@@ -99,7 +113,7 @@ public class DragonBreathCloud extends Entity implements TraceableEntity {
     }
 
     public void setRadius(float p_19713_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.getEntityData().set(DATA_RADIUS, Mth.clamp(p_19713_, 0.0F, 32.0F));
         }
     }
@@ -179,8 +193,8 @@ public class DragonBreathCloud extends Entity implements TraceableEntity {
 
     @Nullable
     public LivingEntity getOwner() {
-        if (this.owner == null && this.ownerUUID != null && this.level instanceof ServerLevel) {
-            Entity entity = ((ServerLevel)this.level).getEntity(this.ownerUUID);
+        if (this.owner == null && this.ownerUUID != null && this.level() instanceof ServerLevel) {
+            Entity entity = ((ServerLevel)this.level()).getEntity(this.ownerUUID);
             if (entity instanceof LivingEntity) {
                 this.owner = (LivingEntity)entity;
             }
@@ -193,7 +207,7 @@ public class DragonBreathCloud extends Entity implements TraceableEntity {
         super.tick();
         boolean flag = this.isWaiting();
         float f = this.getRadius();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             if (flag && this.random.nextBoolean()) {
                 return;
             }
@@ -227,7 +241,7 @@ public class DragonBreathCloud extends Entity implements TraceableEntity {
                     d7 = (0.5D - this.random.nextDouble()) * 0.15D;
                 }
 
-                this.level.addAlwaysVisibleParticle(ParticleTypes.DRAGON_BREATH, d0, d2, d4, d5, d6, d7);
+                this.level().addAlwaysVisibleParticle(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F), d0, d2, d4, d5, d6, d7);
             }
         } else {
             if (this.tickCount >= this.waitTime + this.duration) {
@@ -297,15 +311,10 @@ public class DragonBreathCloud extends Entity implements TraceableEntity {
     }
 
     public PushReaction getPistonPushReaction() {
-        return PushReaction.IGNORE;
+        return PushReaction.IGNORE_ENTITY;
     }
 
     public EntityDimensions getDimensions(Pose p_19721_) {
         return EntityDimensions.scalable(this.getRadius() * 2.0F, 0.5F);
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

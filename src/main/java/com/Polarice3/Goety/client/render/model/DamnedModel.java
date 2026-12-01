@@ -1,16 +1,15 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.hostile.servants.Damned;
 import com.Polarice3.Goety.utils.MathHelper;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
 
-public class DamnedModel<T extends Entity> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class DamnedModel extends EntityModel<DamnedModel.State> {
+
 	private final ModelPart illager;
 	private final ModelPart body;
 	private final ModelPart head;
@@ -19,7 +18,7 @@ public class DamnedModel<T extends Entity> extends HierarchicalModel<T> {
 	private final ModelPart LeftArm;
 
 	public DamnedModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.illager = root.getChild("illager");
 		this.body = this.illager.getChild("body");
 		this.head = this.body.getChild("head");
@@ -81,33 +80,32 @@ public class DamnedModel<T extends Entity> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		if (entity instanceof Damned damned) {
-			if (damned.isCharging()) {
-				this.head.xRot = (float) -(Math.PI / 2.0F);
-				this.head.yRot = 0.0F;
-				this.body.xRot = (float)(Math.PI / 2.0F) + headPitch * (float)(Math.PI / 180.0F);
-				this.RightArm.xRot = MathHelper.modelDegrees(180.0F);
-				this.LeftArm.xRot = MathHelper.modelDegrees(180.0F);
-				this.RightArm.zRot = -MathHelper.modelDegrees(25.0F);
-				this.LeftArm.zRot = MathHelper.modelDegrees(25.0F);
-			} else {
-				this.head.xRot = netHeadYaw * (float)(Math.PI / 180.0F);
-				this.head.yRot = headPitch * (float)(Math.PI / 180.0F);
-				this.body.xRot = 0.0F;
-				this.RightArm.xRot = Mth.cos(limbSwing * 0.6662F + (float)Math.PI) * 2.0F * limbSwingAmount * 0.5F;
-				this.RightArm.zRot = 0.0F;
-				this.LeftArm.xRot = Mth.cos(limbSwing * 0.6662F) * 2.0F * limbSwingAmount * 0.5F;
-				this.LeftArm.zRot = 0.0F;
-			}
-			this.arms.visible = !damned.isCharging();
-			this.LeftArm.visible = damned.isCharging() || damned.isHuman();
-			this.RightArm.visible = damned.isCharging() || damned.isHuman();
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		if (state.charging) {
+			this.head.xRot = (float) -(Math.PI / 2.0F);
+			this.head.yRot = 0.0F;
+			this.body.xRot = (float)(Math.PI / 2.0F) + state.xRot * (float)(Math.PI / 180.0F);
+			this.RightArm.xRot = MathHelper.modelDegrees(180.0F);
+			this.LeftArm.xRot = MathHelper.modelDegrees(180.0F);
+			this.RightArm.zRot = -MathHelper.modelDegrees(25.0F);
+			this.LeftArm.zRot = MathHelper.modelDegrees(25.0F);
+		} else {
+			this.head.xRot = state.yRot * (float)(Math.PI / 180.0F);
+			this.head.yRot = state.xRot * (float)(Math.PI / 180.0F);
+			this.body.xRot = 0.0F;
+			this.RightArm.xRot = Mth.cos(state.walkAnimationPos * 0.6662F + (float)Math.PI) * 2.0F * state.walkAnimationSpeed * 0.5F;
+			this.RightArm.zRot = 0.0F;
+			this.LeftArm.xRot = Mth.cos(state.walkAnimationPos * 0.6662F) * 2.0F * state.walkAnimationSpeed * 0.5F;
+			this.LeftArm.zRot = 0.0F;
 		}
+		this.arms.visible = !state.charging;
+		this.LeftArm.visible = state.charging || state.human;
+		this.RightArm.visible = state.charging || state.human;
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public static class State extends LivingEntityRenderState {
+		public boolean charging;
+		public boolean human;
 	}
 }

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": "goety:magic_emerald"
+  },
+  "result": {
+    "id": "goety:awakened_emerald_block",
+    "count": 1
+  }
+}

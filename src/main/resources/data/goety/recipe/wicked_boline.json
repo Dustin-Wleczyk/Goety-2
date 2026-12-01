@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " cp",
+    "bp ",
+    "g  "
+  ],
+  "key": {
+    "p": "goety:pale_steel_ingot",
+    "c": "goety:cursed_ingot",
+    "g": "#c:ingots/gold",
+    "b": "#c:bones"
+  },
+  "result": {
+    "id": "goety:wicked_boline"
+  }
+}

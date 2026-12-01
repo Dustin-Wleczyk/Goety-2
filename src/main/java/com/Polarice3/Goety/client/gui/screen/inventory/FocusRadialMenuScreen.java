@@ -16,26 +16,27 @@ import com.Polarice3.Goety.utils.WandUtil;
 import com.google.common.collect.Lists;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderGuiOverlayEvent;
-import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.items.IItemHandler;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 import java.util.List;
 /**
  * Radial Menu as a whole based of @gigaherz Toolbelt codes: <a href="https://github.com/gigaherz/ToolBelt/blob/master/src/main/java/dev/gigaherz/toolbelt/client/RadialMenuScreen.java">...</a>
  * */
-@Mod.EventBusSubscriber(Dist.CLIENT)
+@EventBusSubscriber(Dist.CLIENT)
 public class FocusRadialMenuScreen extends Screen {
     private ItemStack stackEquipped;
-    private IItemHandler focusBagHandler;
+    private FocusBagItemHandler focusBagHandler;
 
     private boolean needsRecheckStacks = true;
     private final List<ItemStackRadialMenuItem> cachedMenuItems = Lists.newArrayList();
@@ -50,8 +51,9 @@ public class FocusRadialMenuScreen extends Screen {
         this.focusBagHandler = this.stackEquipped.getCount() > 0 ? FocusBagItemHandler.get(this.stackEquipped) : null;
         this.menu = new GenericRadialMenu(Minecraft.getInstance(), Goety.location("textures/gui/focus_wheel.png"), new IRadialMenuHost() {
             @Override
-            public void renderTooltip(GuiGraphics matrixStack, ItemStack stack, int mouseX, int mouseY) {
-                matrixStack.renderTooltip(font, stack, mouseX, mouseY);
+            public void renderTooltip(GuiGraphicsExtractor matrixStack, ItemStack stack, int mouseX, int mouseY) {
+                matrixStack.setTooltipForNextFrame(font, Screen.getTooltipFromItem(Minecraft.getInstance(), stack),
+                        stack.getTooltipImage(), stack, mouseX, mouseY, stack.get(DataComponents.TOOLTIP_STYLE));
             }
 
             @Override
@@ -85,11 +87,11 @@ public class FocusRadialMenuScreen extends Screen {
     }
 
     @SubscribeEvent
-    public static void overlayEvent(RenderGuiOverlayEvent.Pre event) {
-        if (event.getOverlay() != VanillaGuiOverlay.CROSSHAIR.type())
+    public static void overlayEvent(RenderGuiLayerEvent.Pre event) {
+        if (!event.getName().equals(VanillaGuiLayers.CROSSHAIR))
             return;
 
-        if (Minecraft.getInstance().screen instanceof FocusRadialMenuScreen) {
+        if (Minecraft.getInstance().gui.screen() instanceof FocusRadialMenuScreen) {
             event.setCanceled(true);
         }
     }
@@ -113,7 +115,7 @@ public class FocusRadialMenuScreen extends Screen {
             boolean noFocusInBag = this.focusBagHandler == null || !hasFocusInBag;
 
             if (this.menu.isClosed() || (noFocusInBag && !hasFocusInInv && WandUtil.findFocus(player).isEmpty())) {
-                Minecraft.getInstance().setScreen(null);
+                Minecraft.getInstance().gui.setScreen(null);
                 ClientEvents.wipeOpen();
             }
 
@@ -141,15 +143,15 @@ public class FocusRadialMenuScreen extends Screen {
                 }
             }
         } else {
-            Minecraft.getInstance().setScreen(null);
+            Minecraft.getInstance().gui.setScreen(null);
             ClientEvents.wipeOpen();
         }
     }
 
     @Override
-    public boolean mouseReleased(double p_94722_, double p_94723_, int p_94724_) {
+    public boolean mouseReleased(MouseButtonEvent event) {
         processClick();
-        return super.mouseReleased(p_94722_, p_94723_, p_94724_);
+        return super.mouseReleased(event);
     }
 
     protected void processClick() {
@@ -157,10 +159,8 @@ public class FocusRadialMenuScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics matrixStack, int mouseX, int mouseY, float partialTicks) {
-        matrixStack.pose().pushPose();
-        super.render(matrixStack, mouseX, mouseY, partialTicks);
-        matrixStack.pose().popPose();
+    public void extractRenderState(GuiGraphicsExtractor matrixStack, int mouseX, int mouseY, float partialTicks) {
+        super.extractRenderState(matrixStack, mouseX, mouseY, partialTicks);
 
         Player player = Minecraft.getInstance().player;
 
@@ -189,7 +189,7 @@ public class FocusRadialMenuScreen extends Screen {
                         this.cachedMenuItems.add(item);
                     }
                 }
-                for (int i = 0; i < player.getInventory().items.size(); i++) {
+                for (int i = 0; i < player.getInventory().getNonEquipmentItems().size(); i++) {
                     ItemStack inSlot = player.getInventory().getItem(i);
                     if (inSlot.getItem() instanceof IFocus) {
                         ItemStackRadialMenuItem item = new ItemStackRadialMenuItem(menu, i, inSlot, Component.translatable("tooltip.goety.focusBag.empty")) {

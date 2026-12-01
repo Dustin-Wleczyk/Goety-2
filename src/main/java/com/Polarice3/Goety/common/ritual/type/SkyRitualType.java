@@ -35,7 +35,7 @@ public class SkyRitualType implements IRitualType {
                                 Player castingPlayer, ItemStack activationItem) {
         if (world instanceof ServerLevel serverLevel) {
             ColorUtil color = new ColorUtil(0xffffff);
-            ServerParticleUtil.windParticle(serverLevel, color, 1.0F + world.random.nextFloat() * 0.5F, 0.0F, -1, Vec3.atBottomCenterOf(darkAltarPos));
+            ServerParticleUtil.windParticle(serverLevel, color, 1.0F + world.getRandom().nextFloat() * 0.5F, 0.0F, -1, Vec3.atBottomCenterOf(darkAltarPos));
         }
     }
 }

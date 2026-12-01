@@ -4,14 +4,14 @@ import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.api.blocks.entities.IOwnedBlock;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.neoforged.neoforge.common.UsernameCache;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IBlockComponentProvider;
 import snownee.jade.api.IServerDataProvider;
 import snownee.jade.api.ITooltip;
 import snownee.jade.api.config.IPluginConfig;
-import snownee.jade.util.CommonProxy;
 
 import java.util.UUID;
 
@@ -22,7 +22,7 @@ public enum BlockOwnerProvider implements IBlockComponentProvider, IServerDataPr
     public void appendTooltip(ITooltip iTooltip, BlockAccessor blockAccessor, IPluginConfig iPluginConfig) {
         String name;
         if (blockAccessor.getServerData().contains("OwnerName")) {
-            name = blockAccessor.getServerData().getString("OwnerName");
+            name = blockAccessor.getServerData().getStringOr("OwnerName", "???");
         } else {
             BlockEntity blockEntity = blockAccessor.getBlockEntity();
             UUID ownerUUID = null;
@@ -36,7 +36,7 @@ public enum BlockOwnerProvider implements IBlockComponentProvider, IServerDataPr
                 return;
             }
 
-            name = CommonProxy.getLastKnownUsername(ownerUUID);
+            name = UsernameCache.getLastKnownUsername(ownerUUID);
             if (name == null) {
                 name = "???";
             }
@@ -56,7 +56,7 @@ public enum BlockOwnerProvider implements IBlockComponentProvider, IServerDataPr
             ownerUUID = ownedBlock.getPlayer().getUUID();
         }
         if (ownerUUID != null) {
-            String name = CommonProxy.getLastKnownUsername(ownerUUID);
+            String name = UsernameCache.getLastKnownUsername(ownerUUID);
             if (name != null) {
                 compoundTag.putString("OwnerName", name);
             }
@@ -64,7 +64,7 @@ public enum BlockOwnerProvider implements IBlockComponentProvider, IServerDataPr
     }
 
     @Override
-    public ResourceLocation getUid() {
+    public Identifier getUid() {
         return Goety.location("block_owner");
     }
 }

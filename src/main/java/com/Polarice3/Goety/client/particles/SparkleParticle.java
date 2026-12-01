@@ -8,27 +8,18 @@
  */
 package com.Polarice3.Goety.client.particles;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.client.Minecraft;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.client.renderer.texture.TextureManager;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.opengl.GL11;
 
-public class SparkleParticle extends TextureSheetParticle {
+public class SparkleParticle extends SingleQuadParticle {
     public final int particle = 16;
     private final boolean slowdown = true;
     private final SpriteSet sprite;
 
     public SparkleParticle(ClientLevel world, double x, double y, double z, float size, float red, float green, float blue, int extraLife, SpriteSet sprite) {
-        super(world, x, y, z, 0.0D, 0.0D, 0.0D);
+        super(world, x, y, z, 0.0D, 0.0D, 0.0D, sprite.first());
         this.rCol = red;
         this.gCol = green;
         this.bCol = blue;
@@ -79,46 +70,9 @@ public class SparkleParticle extends TextureSheetParticle {
 
     @NotNull
     @Override
-    public ParticleRenderType getRenderType() {
-        return NORMAL_RENDER;
+    protected Layer getLayer() {
+        return GoetyParticleLayers.ADDITIVE;
     }
-
-    private static void beginRenderCommon(BufferBuilder buffer, TextureManager textureManager) {
-        Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.enableBlend();
-        RenderSystem.blendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
-        RenderSystem.setShaderTexture(0, TextureAtlas.LOCATION_PARTICLES);
-        AbstractTexture tex = textureManager.getTexture(TextureAtlas.LOCATION_PARTICLES);
-        tex.setBlurMipmap(true, false);
-        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
-    }
-
-    private static void endRenderCommon() {
-        AbstractTexture tex = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES);
-        tex.restoreLastBlurMipmap();
-        RenderSystem.disableBlend();
-        RenderSystem.depthMask(true);
-    }
-
-    public static final ParticleRenderType NORMAL_RENDER = new ParticleRenderType() {
-        @Override
-        public void begin(BufferBuilder bufferBuilder, TextureManager textureManager) {
-            beginRenderCommon(bufferBuilder, textureManager);
-        }
-
-        @Override
-        public void end(Tesselator tessellator) {
-            tessellator.end();
-            endRenderCommon();
-        }
-
-        @Override
-        public String toString() {
-            return "goety:sparkle";
-        }
-    };
 
     public static class Provider implements ParticleProvider<SparkleParticleOption> {
         private final SpriteSet sprite;
@@ -128,7 +82,7 @@ public class SparkleParticle extends TextureSheetParticle {
         }
 
         @Override
-        public Particle createParticle(SparkleParticleOption data, ClientLevel world, double x, double y, double z, double mx, double my, double mz) {
+        public Particle createParticle(SparkleParticleOption data, ClientLevel world, double x, double y, double z, double mx, double my, double mz, RandomSource providerRandom) {
             return new SparkleParticle(world, x, y, z, data.size, data.r, data.g, data.b, data.extraLife, sprite);
         }
     }

@@ -1,15 +1,16 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.core.particles.SimpleParticleType;
 
-public class StainGroundParticle extends TextureSheetParticle {
+public class StainGroundParticle extends SingleQuadParticle {
     public boolean isGlow;
 
     public StainGroundParticle(ClientLevel pLevel, double pX, double pY, double pZ, SpriteSet spriteSet, double pXSpeed, double pYSpeed, double pZSpeed, boolean isGlow) {
-        super(pLevel, pX, pY, pZ, 0.0F, 0.0F, 0.0F);
+        super(pLevel, pX, pY, pZ, 0.0F, 0.0F, 0.0F, spriteSet.first());
         this.xd = 0.0F;
         this.yd = 0.0F;
         this.zd = 0.0F;
@@ -25,16 +26,16 @@ public class StainGroundParticle extends TextureSheetParticle {
     }
 
     @Override
-    protected int getLightColor(float p_107249_) {
+    protected int getLightCoords(float p_107249_) {
         if (this.isGlow) {
-            return LightTexture.FULL_BRIGHT;
+            return LightCoordsUtil.FULL_BRIGHT;
         }
-        return super.getLightColor(p_107249_);
+        return super.getLightCoords(p_107249_);
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+    protected Layer getLayer() {
+        return Layer.OPAQUE;
     }
 
     public static class Provider implements ParticleProvider<SimpleParticleType> {
@@ -44,7 +45,7 @@ public class StainGroundParticle extends TextureSheetParticle {
             this.sprites = spriteSet;
         }
 
-        public Particle createParticle(SimpleParticleType particleType, ClientLevel level, double x, double y, double z, double xd, double yd, double zd) {
+        public Particle createParticle(SimpleParticleType particleType, ClientLevel level, double x, double y, double z, double xd, double yd, double zd, RandomSource providerRandom) {
             return new StainGroundParticle(level, x, y, z, this.sprites, xd, yd, zd, false);
         }
     }
@@ -56,7 +57,7 @@ public class StainGroundParticle extends TextureSheetParticle {
             this.sprites = spriteSet;
         }
 
-        public Particle createParticle(SimpleParticleType particleType, ClientLevel level, double x, double y, double z, double xd, double yd, double zd) {
+        public Particle createParticle(SimpleParticleType particleType, ClientLevel level, double x, double y, double z, double xd, double yd, double zd, RandomSource providerRandom) {
             return new StainGroundParticle(level, x, y, z, this.sprites, xd, yd, zd, true);
         }
     }

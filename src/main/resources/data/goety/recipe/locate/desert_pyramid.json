@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:locate",
+  "activation_item": "minecraft:map",
+  "craftType": "divination",
+  "structure_to_locate": {
+    "tag": "goety:explorer_maps/desert_pyramid",
+    "display_name": "filled_map.goety.desert_pyramid"
+  },
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#minecraft:terracotta",
+    "minecraft:tnt",
+    "#c:sandstone/blocks",
+    "#c:ingots/gold"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

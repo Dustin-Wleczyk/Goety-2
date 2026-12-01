@@ -1,11 +1,16 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IHeretic;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.util.FireBlastTrap;
 import com.Polarice3.Goety.common.items.magic.InfernalTome;
 import com.Polarice3.Goety.utils.MobUtil;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -14,7 +19,6 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.PlayMessages;
 
 /**
  * Based on SonarWave code from Upgrade Aquatic:<a href="https://github.com/team-abnormals/upgrade-aquatic/blob/1.19.x/src/main/java/com/teamabnormals/upgrade_aquatic/common/entity/projectile/SonarWave.java">...</a>;
@@ -39,37 +43,36 @@ public class HellChant extends SpellEntity{
         this.zo = z;
     }
 
-    public HellChant(PlayMessages.SpawnEntity spawnEntity, Level world) {
-        this(ModEntityType.HELL_CHANT.get(), world);
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(Y_ROT_VISUAL, 0.0F);
+        builder.define(X_ROT_VISUAL, 0.0F);
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(Y_ROT_VISUAL, 0.0F);
-        this.entityData.define(X_ROT_VISUAL, 0.0F);
-    }
-
-    @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("VisualYRot")) {
-            this.setYRotVisual(compound.getFloat("VisualYRot"));
-            this.setXRotVisual(compound.getFloat("VisualXRot"));
-            this.setYRot(compound.getFloat("VisualYRot"));
-            this.setXRot(compound.getFloat("VisualXRot"));
+            this.setYRotVisual(compound.getFloatOr("VisualYRot", 0.0F));
+            this.setXRotVisual(compound.getFloatOr("VisualXRot", 0.0F));
+            this.setYRot(compound.getFloatOr("VisualYRot", 0.0F));
+            this.setXRot(compound.getFloatOr("VisualXRot", 0.0F));
         }
-        this.growProgress = compound.getFloat("GrowProgress");
-        this.burning = compound.getInt("Burning");
+        this.growProgress = compound.getFloatOr("GrowProgress", 0.0F);
+        this.burning = compound.getIntOr("Burning", 0);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putFloat("VisualYRot", this.getYRotVisual());
         compound.putFloat("VisualXRot", this.getXRotVisual());
         compound.putFloat("GrowProgress", this.growProgress);
         compound.putInt("Burning", this.burning);
+        saveOutput.store(compound);
     }
 
     public void setBurning(int burning){
@@ -105,40 +108,37 @@ public class HellChant extends SpellEntity{
 
         this.move(MoverType.SELF, this.getDeltaMovement());
 
-        for (Entity entity : this.level.getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(this.growProgress), entity -> entity != this && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(entity))) {
+        for (Entity entity : this.level().getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(this.growProgress), entity -> entity != this && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(entity))) {
             if (owner instanceof Mob mob && mob instanceof IHeretic heretic) {
                 if (!MobUtil.areAllies(mob, entity)) {
                     if (entity == mob.getTarget() || MobUtil.getOwner(entity) == mob.getTarget() || entity instanceof Mob mob1 && mob1.getTarget() == mob) {
                         heretic.setChantTimes(heretic.getChantTimes() + 1);
                         if (heretic.getChantTimes() == 3) {
                             Vec3 vec3 = new Vec3(entity.getX(), entity.getY(), entity.getZ());
-                            FireBlastTrap fireBlastTrap = new FireBlastTrap(owner.level, vec3.x, vec3.y + 0.25D, vec3.z);
+                            FireBlastTrap fireBlastTrap = new FireBlastTrap(owner.level(), vec3.x, vec3.y + 0.25D, vec3.z);
                             MobUtil.moveDownToGround(fireBlastTrap);
                             fireBlastTrap.setOwner(owner);
                             fireBlastTrap.setAreaOfEffect(2.0F);
                             fireBlastTrap.setExtraDamage(this.getExtraDamage());
                             fireBlastTrap.setBurning(this.getBurning());
-                            this.level.addFreshEntity(fireBlastTrap);
+                            this.level().addFreshEntity(fireBlastTrap);
                         }
                     }
                 }
             } else if (owner != null && owner.getUseItem().getItem() instanceof InfernalTome){
                 if (!MobUtil.areAllies(owner, entity) && entity.isAttackable()) {
                     ItemStack itemStack = owner.getUseItem();
-                    CompoundTag compoundTag = itemStack.getTag();
-                    if (compoundTag != null){
-                        if (compoundTag.contains(InfernalTome.CHANT_TIMES)){
-                            InfernalTome.increaseChantTimes(itemStack);
-                            if (InfernalTome.getChantTimes(itemStack) == 3){
-                                Vec3 vec3 = new Vec3(entity.getX(), entity.getY(), entity.getZ());
-                                FireBlastTrap fireBlastTrap = new FireBlastTrap(owner.level, vec3.x, vec3.y + 0.25D, vec3.z);
-                                MobUtil.moveDownToGround(fireBlastTrap);
-                                fireBlastTrap.setOwner(owner);
-                                fireBlastTrap.setAreaOfEffect(2.0F);
-                                fireBlastTrap.setExtraDamage(this.getExtraDamage());
-                                fireBlastTrap.setBurning(this.getBurning());
-                                this.level.addFreshEntity(fireBlastTrap);
-                            }
+                    if (itemStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).contains(InfernalTome.CHANT_TIMES)) {
+                        InfernalTome.increaseChantTimes(itemStack);
+                        if (InfernalTome.getChantTimes(itemStack) == 3){
+                            Vec3 vec3 = new Vec3(entity.getX(), entity.getY(), entity.getZ());
+                            FireBlastTrap fireBlastTrap = new FireBlastTrap(owner.level(), vec3.x, vec3.y + 0.25D, vec3.z);
+                            MobUtil.moveDownToGround(fireBlastTrap);
+                            fireBlastTrap.setOwner(owner);
+                            fireBlastTrap.setAreaOfEffect(2.0F);
+                            fireBlastTrap.setExtraDamage(this.getExtraDamage());
+                            fireBlastTrap.setBurning(this.getBurning());
+                            this.level().addFreshEntity(fireBlastTrap);
                         }
                     }
                 }
@@ -179,7 +179,7 @@ public class HellChant extends SpellEntity{
         float xRot = Mth.lerp(0.2F, this.xRotO, this.getXRot());
         this.setYRot(yRot);
         this.setXRot(xRot);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.setYRotVisual(this.getYRot());
             this.setXRotVisual(this.getXRot());
         }

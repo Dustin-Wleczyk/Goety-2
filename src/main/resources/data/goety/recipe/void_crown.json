@@ -1,0 +1,20 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:soul_emerald",
+  "craftType": "end",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:occult_fabric",
+    "goety:occult_fabric",
+    "goety:void_block",
+    "goety:ectoplasm",
+    "minecraft:ender_eye",
+    "goety:ectoplasm",
+    "minecraft:ender_eye"
+  ],
+  "result": {
+    "id": "goety:void_crown"
+  }
+}

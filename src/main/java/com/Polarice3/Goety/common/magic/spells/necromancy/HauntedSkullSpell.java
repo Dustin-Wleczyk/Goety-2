@@ -17,8 +17,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 
 import java.util.ArrayList;
@@ -59,12 +60,12 @@ public class HauntedSkullSpell extends SummonSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
-        list.add(ModEnchantments.BURNING.get());
-        list.add(ModEnchantments.RADIUS.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
+        list.add(ModEnchantments.BURNING);
+        list.add(ModEnchantments.RADIUS);
         return list;
     }
 
@@ -80,7 +81,7 @@ public class HauntedSkullSpell extends SummonSpell {
 
     @Override
     public void commonResultHit(ServerLevel worldIn, LivingEntity caster) {
-        for (int i = 0; i < caster.level.random.nextInt(35) + 10; ++i) {
+        for (int i = 0; i < caster.level().getRandom().nextInt(35) + 10; ++i) {
             worldIn.sendParticles(ParticleTypes.POOF, caster.getX(), caster.getEyeY(), caster.getZ(), 1, 0.0F, 0.0F, 0.0F, 0);
         }
         this.playSound(worldIn, caster, SoundEvents.EVOKER_CAST_SPELL);
@@ -94,9 +95,9 @@ public class HauntedSkullSpell extends SummonSpell {
         double radius = spellStat.getRadius();
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster) + 1;
-            burning += WandUtil.getLevels(ModEnchantments.BURNING.get(), caster);
-            radius += WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster) / 2.0D;
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster) + 1;
+            burning += WandUtil.getLevels(ModEnchantments.BURNING, caster);
+            radius += WandUtil.getLevels(ModEnchantments.RADIUS, caster) / 2.0D;
         }
         if (!isShifting(caster)) {
             int i = 1;
@@ -109,8 +110,8 @@ public class HauntedSkullSpell extends SummonSpell {
                 BlockPos blockpos = caster.blockPosition().offset(-2 + caster.getRandom().nextInt(5), 1, -2 + caster.getRandom().nextInt(5));
                 HauntedSkull summonedentity = new HauntedSkull(ModEntityType.HAUNTED_SKULL.get(), worldIn);
                 summonedentity.setTrueOwner(caster);
-                summonedentity.moveTo(blockpos, 0.0F, 0.0F);
-                summonedentity.finalizeSpawn(worldIn, caster.level.getCurrentDifficultyAt(blockpos), MobSpawnType.MOB_SUMMONED, null, null);
+                summonedentity.snapTo(blockpos, 0.0F, 0.0F);
+                summonedentity.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(blockpos), EntitySpawnReason.MOB_SUMMONED, null);
                 summonedentity.setBoundOrigin(blockpos);
                 summonedentity.setLimitedLife(MathHelper.minutesToTicks(1) * duration);
                 this.buffSummon(caster, summonedentity, potency);

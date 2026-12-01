@@ -5,7 +5,7 @@ import com.Polarice3.Goety.config.MobsConfig;
 import com.Polarice3.Goety.utils.CuriosFinder;
 import com.Polarice3.Goety.utils.MobUtil;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,7 +33,7 @@ public abstract class AbstractArrowMixin extends Projectile {
             }
         }
         if (this.getOwner() instanceof OwnableEntity ownable && this.getOwner() instanceof LivingEntity livingEntity) {
-            if (livingEntity.getMobType() == MobType.UNDEAD) {
+            if (MobUtil.isUndead(livingEntity)) {
                 if (ownable.getOwner() != null) {
                     if (CuriosFinder.hasUndeadCape(ownable.getOwner())) {
                         if (!MobUtil.canHitEntity(arrow, pEntity)) {

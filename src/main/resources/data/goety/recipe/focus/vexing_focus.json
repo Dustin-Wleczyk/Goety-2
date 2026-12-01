@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:animation_core",
+  "craftType": "animation",
+  "soulCost": 5,
+  "duration": 30,
+  "ingredients": [
+    "minecraft:amethyst_block",
+    "#c:ender_pearls",
+    "minecraft:anvil",
+    "minecraft:note_block",
+    "minecraft:sculk_sensor",
+    "#c:rods/blaze",
+    "#c:feathers",
+    "#c:dusts/glowstone"
+  ],
+  "result": {
+    "id": "goety:vexing_focus"
+  }
+}

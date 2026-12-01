@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "#": "goety:end_soil"
+  },
+  "pattern": [
+    "###"
+  ],
+  "result": {
+    "id": "goety:end_soil_debris",
+    "count": 6
+  }
+}

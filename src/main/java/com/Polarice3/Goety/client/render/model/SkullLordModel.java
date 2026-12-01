@@ -1,20 +1,18 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.phys.Vec3;
 
-public class SkullLordModel<T extends Entity> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class SkullLordModel extends EntityModel<SkullLordModel.State> {
 	private final ModelPart head;
 
 	public SkullLordModel(ModelPart root) {
-		this.root = root;
-		this.head = root.getChild("head");
+		super(root.getChild("head"));
+		this.head = this.root;
 	}
 
 	public static LayerDefinition createBodyLayer() {
@@ -30,23 +28,17 @@ public class SkullLordModel<T extends Entity> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.head.xRot = headPitch * ((float)Math.PI / 180F);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		this.head.yRot = state.yRot * ((float)Math.PI / 180F);
+		this.head.xRot = state.xRot * ((float)Math.PI / 180F);
 	}
 
-	public void setupAnim(float p_225603_1_, float p_225603_2_, float p_225603_3_) {
-		this.head.yRot = p_225603_2_ * ((float)Math.PI / 180F);
-		this.head.xRot = p_225603_3_ * ((float)Math.PI / 180F);
-	}
-
-	@Override
-	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-		head.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public static class State extends LivingEntityRenderState {
+		public Vec3 beamStart;
+		public Vec3 beamOffset;
+		public boolean charging;
+		public boolean invulnerable;
+		public float flash;
 	}
 }

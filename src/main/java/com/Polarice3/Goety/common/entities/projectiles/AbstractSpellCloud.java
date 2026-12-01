@@ -1,17 +1,17 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import com.Polarice3.Goety.utils.LegacySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.Polarice3.Goety.utils.MobUtil;
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.commands.arguments.ParticleArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -41,7 +41,7 @@ public abstract class AbstractSpellCloud extends SpellEntity {
         if (pTarget != null){
             BlockPos.MutableBlockPos blockpos$mutable = new BlockPos.MutableBlockPos(pTarget.getX(), pTarget.getY(), pTarget.getZ());
 
-            while(blockpos$mutable.getY() < pTarget.getY() + 4.0D && !this.level.getBlockState(blockpos$mutable).blocksMotion()) {
+            while(blockpos$mutable.getY() < pTarget.getY() + 4.0D && !BlockFinder.blocksMotion(this.level().getBlockState(blockpos$mutable))) {
                 blockpos$mutable.move(Direction.UP);
             }
             this.setPos(pTarget.getX(), blockpos$mutable.getY(), pTarget.getZ());
@@ -49,10 +49,10 @@ public abstract class AbstractSpellCloud extends SpellEntity {
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.getEntityData().define(DATA_PARTICLE, ParticleTypes.RAIN);
-        this.getEntityData().define(DATA_RADIUS, 2.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_PARTICLE, ParticleTypes.RAIN);
+        builder.define(DATA_RADIUS, 2.0F);
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_19729_) {
@@ -64,36 +64,34 @@ public abstract class AbstractSpellCloud extends SpellEntity {
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag p_20052_) {
-        super.readAdditionalSaveData(p_20052_);
-        if (p_20052_.contains("Particle", 8)) {
-            try {
-                this.setRainParticle(ParticleArgument.readParticle(new StringReader(p_20052_.getString("Particle")), BuiltInRegistries.PARTICLE_TYPE.asLookup()));
-            } catch (CommandSyntaxException ignored) {
-            }
-        }
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_20052_ = EntitySaveData.read(saveInput);
+        LegacySaveData.readParticle(saveInput, p_20052_.get("Particle")).ifPresent(this::setRainParticle);
         if (p_20052_.contains("Activated")){
-            this.activated = p_20052_.getBoolean("Activated");
+            this.activated = p_20052_.getBooleanOr("Activated", false);
         }
         if (p_20052_.contains("ActivateTime")) {
-            this.activateTime = p_20052_.getInt("ActivateTime");
+            this.activateTime = p_20052_.getIntOr("ActivateTime", 0);
         }
         if (p_20052_.contains("LifeSpan")) {
-            this.lifeSpan = p_20052_.getInt("LifeSpan");
+            this.lifeSpan = p_20052_.getIntOr("LifeSpan", 0);
         }
         if (p_20052_.contains("Radius")) {
-            this.setRadius(p_20052_.getFloat("Radius"));
+            this.setRadius(p_20052_.getFloatOr("Radius", 0.0F));
         }
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag p_20139_) {
-        super.addAdditionalSaveData(p_20139_);
-        p_20139_.putString("Particle", this.getRainParticle().writeToString());
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_20139_ = new CompoundTag();
+        saveOutput.store("Particle", ParticleTypes.CODEC, this.getRainParticle());
         p_20139_.putBoolean("Activated", this.activated);
         p_20139_.putInt("ActivateTime", this.activateTime);
         p_20139_.putInt("LifeSpan", this.lifeSpan);
         p_20139_.putFloat("Radius", this.getRadius());
+        saveOutput.store(p_20139_);
     }
 
     public void setActivateTime(int activateTime) {
@@ -119,7 +117,7 @@ public abstract class AbstractSpellCloud extends SpellEntity {
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             this.cloudParticles(this.getColor());
             if (this.activated) {
                 if (this.lifeSpan > 0) {
@@ -127,7 +125,7 @@ public abstract class AbstractSpellCloud extends SpellEntity {
                     this.rainParticles(this.getRainParticle());
                     AABB below = this.getBoundingBox().move(0, -16, 0).inflate(0, 16, 0);
 
-                    for (Entity entity : this.level.getEntitiesOfClass(Entity.class, below)) {
+                    for (Entity entity : this.level().getEntitiesOfClass(Entity.class, below)) {
                         LivingEntity livingEntity = MobUtil.getLivingTarget(entity);
                         if (livingEntity != null) {
                             boolean flag = false;
@@ -140,7 +138,7 @@ public abstract class AbstractSpellCloud extends SpellEntity {
                             }
                             if (flag) {
                                 int distance = (int) (this.getY() - livingEntity.getY());
-                                if (BlockFinder.emptySpaceBetween(this.level, livingEntity.blockPosition(), distance, true)) {
+                                if (BlockFinder.emptySpaceBetween(this.level(), livingEntity.blockPosition(), distance, true)) {
                                     this.hurtEntities(livingEntity);
                                 }
                             }
@@ -158,7 +156,7 @@ public abstract class AbstractSpellCloud extends SpellEntity {
     }
 
     public void setRadius(float radius){
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.getEntityData().set(DATA_RADIUS, Mth.clamp(radius, 0.0F, 32.0F));
         }
     }
@@ -176,7 +174,7 @@ public abstract class AbstractSpellCloud extends SpellEntity {
     }
 
     public void cloudParticles(int color){
-        if (this.level instanceof ServerLevel serverWorld) {
+        if (this.level() instanceof ServerLevel serverWorld) {
             float f = getRadius();
             float f5 = (float) Math.PI * f * f;
             for (int k1 = 0; (float) k1 < f5; ++k1) {
@@ -194,7 +192,7 @@ public abstract class AbstractSpellCloud extends SpellEntity {
     }
 
     public void rainParticles(ParticleOptions particleRain){
-        if (this.level instanceof ServerLevel serverWorld){
+        if (this.level() instanceof ServerLevel serverWorld){
             float f = getRadius();
             float f5 = (float) Math.PI * f * f;
             for (int k1 = 0; (float) k1 < f5; ++k1) {

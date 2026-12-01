@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CD",
+    "DC"
+  ],
+  "key": {
+    "C": "goety:dark_dirt",
+    "D": "minecraft:snowball"
+  },
+  "result": {
+    "id": "goety:snowy_dark_dirt",
+    "count": 2
+  }
+}

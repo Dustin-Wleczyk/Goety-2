@@ -1,11 +1,13 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.MultifaceBlock;
 import net.minecraft.world.level.block.MultifaceSpreader;
@@ -24,32 +26,28 @@ public class VoidSpreadBlock extends MultifaceBlock {
     private final MultifaceSpreader spreader = new MultifaceSpreader(this);
 
     public VoidSpreadBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .replaceable()
-                .noCollission()
+                .noCollision()
                 .strength(0.2F)
-                .emissiveRendering((state, world, pos) -> true)
-                .pushReaction(PushReaction.DESTROY)
+                .emissiveRendering(state -> true)
+                .pushReaction(PushReaction.POPPED)
                 .mapColor(MapColor.COLOR_PURPLE)
                 .sound(SoundType.HONEY_BLOCK));
         this.registerDefaultState(this.defaultBlockState().setValue(WATERLOGGED, Boolean.valueOf(false)));
     }
 
-    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> p_153309_) {
-        super.createBlockStateDefinition(p_153309_);
-        p_153309_.add(WATERLOGGED);
-    }
-
-    public BlockState updateShape(BlockState p_153302_, Direction p_153303_, BlockState p_153304_, LevelAccessor p_153305_, BlockPos p_153306_, BlockPos p_153307_) {
+    public BlockState updateShape(BlockState p_153302_, LevelReader p_153305_, ScheduledTickAccess scheduledTicks, BlockPos p_153306_,
+            Direction p_153303_, BlockPos p_153307_, BlockState p_153304_, RandomSource shapeRandom) {
         if (p_153302_.getValue(WATERLOGGED)) {
-            p_153305_.scheduleTick(p_153306_, Fluids.WATER, Fluids.WATER.getTickDelay(p_153305_));
+            scheduledTicks.scheduleTick(p_153306_, Fluids.WATER, Fluids.WATER.getTickDelay(p_153305_));
         }
 
-        return super.updateShape(p_153302_, p_153303_, p_153304_, p_153305_, p_153306_, p_153307_);
+        return super.updateShape(p_153302_, p_153305_, scheduledTicks, p_153306_, p_153303_, p_153307_, p_153304_, shapeRandom);
     }
 
     public boolean canBeReplaced(BlockState p_153299_, BlockPlaceContext p_153300_) {
-        return !p_153300_.getItemInHand().is(itemHolder -> itemHolder.get() instanceof BlockItem blockItem && blockItem.getBlock() == this) || super.canBeReplaced(p_153299_, p_153300_);
+        return !p_153300_.getItemInHand().is(itemHolder -> itemHolder.value() instanceof BlockItem blockItem && blockItem.getBlock() == this) || super.canBeReplaced(p_153299_, p_153300_);
     }
 
     public FluidState getFluidState(BlockState p_153311_) {

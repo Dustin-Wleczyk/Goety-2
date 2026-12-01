@@ -10,7 +10,6 @@ import net.minecraft.data.tags.TagsProvider;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.damagesource.DamageTypes;
-import net.minecraftforge.common.data.ExistingFileHelper;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -19,8 +18,8 @@ import java.util.concurrent.CompletableFuture;
  */
 public class ModDamageTypeTagsProvider extends TagsProvider<DamageType> {
 
-    public ModDamageTypeTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> future, ExistingFileHelper helper) {
-        super(output, Registries.DAMAGE_TYPE, future, Goety.MOD_ID, helper);
+    public ModDamageTypeTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> provider) {
+        super(output, Registries.DAMAGE_TYPE, provider, Goety.MOD_ID);
     }
 
     protected void addTags(HolderLookup.Provider provider) {

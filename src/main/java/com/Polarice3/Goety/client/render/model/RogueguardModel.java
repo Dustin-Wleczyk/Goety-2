@@ -1,16 +1,17 @@
 package com.Polarice3.Goety.client.render.model;
 
+import com.Polarice3.Goety.client.render.RogueguardRenderer;
 import com.Polarice3.Goety.api.entities.IShielded;
 import com.Polarice3.Goety.client.render.animation.RogueguardAnimations;
 import com.Polarice3.Goety.common.entities.ally.undead.skeleton.RogueguardServant;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.world.entity.Mob;
 
-public class RogueguardModel<T extends Mob & IShielded> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class RogueguardModel extends EntityModel<RogueguardRenderer.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart guard;
 	private final ModelPart upper_body;
 	private final ModelPart head;
@@ -18,7 +19,7 @@ public class RogueguardModel<T extends Mob & IShielded> extends HierarchicalMode
 	private final ModelPart shield;
 
 	public RogueguardModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.guard = root.getChild("guard");
 		this.upper_body = this.guard.getChild("upper_body");
 		this.head = this.upper_body.getChild("head");
@@ -129,19 +130,17 @@ public class RogueguardModel<T extends Mob & IShielded> extends HierarchicalMode
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
+	public void setupAnim(RogueguardRenderer.State state) {
+		super.setupAnim(state);
+		if (!state.deadOrDying){
+			this.animateHeadLookTarget(state.yRot, state.xRot);
 		}
-		if (entity instanceof RogueguardServant blackguard) {
-			this.animate(blackguard.idleAnimationState, RogueguardAnimations.IDLE, ageInTicks);
-			this.animate(blackguard.standAnimationState, RogueguardAnimations.STAND, ageInTicks);
-			this.animate(blackguard.preAttackAnimationState, RogueguardAnimations.SHOOT_PRE, ageInTicks);
-			this.animate(blackguard.attackAnimationState, RogueguardAnimations.SHOOT, ageInTicks);
-		}
-		this.animateWalk(RogueguardAnimations.WALK, limbSwing, limbSwingAmount, 1.5F, 2.5F);
-		this.shield.visible = entity.hasShield();
+		this.keyframes.get(RogueguardAnimations.IDLE).apply(state.idleAnimation, state.ageInTicks);
+		this.keyframes.get(RogueguardAnimations.STAND).apply(state.standAnimation, state.ageInTicks);
+		this.keyframes.get(RogueguardAnimations.SHOOT_PRE).apply(state.preAttackAnimation, state.ageInTicks);
+		this.keyframes.get(RogueguardAnimations.SHOOT).apply(state.attackAnimation, state.ageInTicks);
+		this.keyframes.get(RogueguardAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 1.5F, 2.5F);
+		this.shield.visible = state.shield;
 	}
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
@@ -149,8 +148,4 @@ public class RogueguardModel<T extends Mob & IShielded> extends HierarchicalMode
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
 }

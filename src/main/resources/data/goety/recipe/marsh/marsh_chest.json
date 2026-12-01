@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "#C#",
+    "###"
+  ],
+  "key": {
+    "#": "goety:marsh_planks",
+    "C": "#c:chests/wooden"
+  },
+  "result": {
+    "id": "goety:marsh_chest",
+    "count": 2
+  }
+}

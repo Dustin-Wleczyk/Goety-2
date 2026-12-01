@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.config.SpellConfig;
@@ -7,8 +9,6 @@ import com.Polarice3.Goety.utils.*;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -17,9 +17,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.network.NetworkHooks;
 
 public class IceStorm extends SpellHurtingProjectile {
     private static final EntityDataAccessor<Float> ID_SIZE = SynchedEntityData.defineId(IceStorm.class, EntityDataSerializers.FLOAT);
@@ -41,9 +40,9 @@ public class IceStorm extends SpellHurtingProjectile {
         this.noPhysics = true;
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ID_SIZE, 0.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ID_SIZE, 0.0F);
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_33134_) {
@@ -54,30 +53,33 @@ public class IceStorm extends SpellHurtingProjectile {
         super.onSyncedDataUpdated(p_33134_);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putFloat("Size", this.getSize());
         pCompound.putInt("Duration", this.getDuration());
         pCompound.putInt("Range", this.getRange());
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("Size")) {
-            this.setSize(pCompound.getFloat("Size"));
+            this.setSize(pCompound.getFloatOr("Size", 0.0F));
         }
         if (pCompound.contains("Duration")) {
-            this.setDuration(pCompound.getInt("Duration"));
+            this.setDuration(pCompound.getIntOr("Duration", 0));
         }
         if (pCompound.contains("Range")) {
-            this.setRange(pCompound.getInt("Range"));
+            this.setRange(pCompound.getIntOr("Range", 0));
         }
     }
 
     public EntityDimensions getDimensions(Pose p_33113_) {
         float i = this.getSize();
         EntityDimensions entitydimensions = super.getDimensions(p_33113_);
-        float f = (entitydimensions.width + (0.2F * i)) / entitydimensions.width;
+        float f = (entitydimensions.width() + (0.2F * i)) / entitydimensions.width();
         return entitydimensions.scale(f);
     }
 
@@ -113,8 +115,8 @@ public class IceStorm extends SpellHurtingProjectile {
     public void tick() {
         super.tick();
         Entity owner = this.getOwner();
-        if (!this.level.isClientSide){
-            if (this.level instanceof ServerLevel serverLevel){
+        if (!this.level().isClientSide()){
+            if (this.level() instanceof ServerLevel serverLevel){
                 ServerParticleUtil.addAuraParticles(serverLevel, ParticleTypes.SNOWFLAKE, this.getX(), (this.getY() - 0.5F)+ (this.getSize() / 4.0F), this.getZ(), (this.getSize() / 4.0F) + 0.5F);
                 ServerParticleUtil.addAuraParticles(serverLevel, ParticleTypes.SNOWFLAKE, this.getX(), (this.getY() + 1.0F) + (this.getSize() / 4.0F), this.getZ(), (this.getSize() / 4.0F) + 0.5F);
                 ServerParticleUtil.addAuraParticles(serverLevel, ParticleTypes.SNOWFLAKE, this.getX(), (this.getY() + 0.5F) + (this.getSize() / 4.0F), this.getZ(), (this.getSize() / 2.0F) + 1.0F);
@@ -124,18 +126,18 @@ public class IceStorm extends SpellHurtingProjectile {
                 this.discard();
             }
             float baseDamage = SpellConfig.IceStormDamage.get().floatValue() * WandUtil.damageMultiply();
-            for (Entity entity : this.level.getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(1.0F), EntitySelector.NO_CREATIVE_OR_SPECTATOR)){
+            for (Entity entity : this.level().getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(1.0F), EntitySelector.NO_CREATIVE_OR_SPECTATOR)){
                 LivingEntity livingEntity = MobUtil.getLivingTarget(entity);
                 if (livingEntity != null) {
                     if (owner != null) {
                         if (!MobUtil.areAllies(owner, livingEntity) && livingEntity != owner) {
-                            if (livingEntity.hurt(ModDamageSource.indirectFreeze(this, owner), baseDamage + this.getExtraDamage())) {
-                                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.FREEZING.get(), MathHelper.secondsToTicks(1 + this.getDuration())));
+                            if (livingEntity.hurtOrSimulate(ModDamageSource.indirectFreeze(this, owner), baseDamage + this.getExtraDamage())) {
+                                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.FREEZING, MathHelper.secondsToTicks(1 + this.getDuration())));
                             }
                         }
                     } else {
-                        if (livingEntity.hurt(ModDamageSource.indirectFreeze(this, this), baseDamage + this.getExtraDamage())) {
-                            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.FREEZING.get(), MathHelper.secondsToTicks(1 + this.getDuration())));
+                        if (livingEntity.hurtOrSimulate(ModDamageSource.indirectFreeze(this, this), baseDamage + this.getExtraDamage())) {
+                            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.FREEZING, MathHelper.secondsToTicks(1 + this.getDuration())));
                         }
                     }
                 }
@@ -156,16 +158,11 @@ public class IceStorm extends SpellHurtingProjectile {
         return false;
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         return false;
     }
 
     protected boolean canHitEntity(Entity p_36842_) {
         return super.canHitEntity(p_36842_) && !p_36842_.noPhysics;
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

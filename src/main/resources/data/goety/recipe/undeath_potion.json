@@ -1,0 +1,30 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "minecraft:glass_bottle",
+  "craftType": "necroturgy",
+  "research": "forbidden",
+  "entity_to_sacrifice": {
+    "tag": "goety:villagers",
+    "display_name": "entity.minecraft.villager"
+  },
+  "soulCost": 1000,
+  "duration": 60,
+  "ingredients": [
+    "goety:unholy_blood",
+    "minecraft:wither_rose",
+    "minecraft:honey_bottle",
+    "minecraft:echo_shard",
+    "minecraft:totem_of_undying",
+    "minecraft:end_crystal",
+    "minecraft:nether_wart",
+    "goety:ectoplasm",
+    "minecraft:enchanted_golden_apple",
+    "goety:nightshade_blossom",
+    "minecraft:fermented_spider_eye",
+    "minecraft:glowstone"
+  ],
+  "result": {
+    "id": "goety:undeath_potion"
+  }
+}

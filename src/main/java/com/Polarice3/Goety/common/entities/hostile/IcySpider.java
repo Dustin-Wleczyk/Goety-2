@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.hostile;
 
+import net.minecraft.server.level.ServerLevel;
 import com.Polarice3.Goety.common.entities.ally.spider.SpiderServant;
 import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.init.ModSounds;
@@ -14,7 +15,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.Spider;
+import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.level.Level;
 
 public class IcySpider extends Spider {
@@ -45,8 +46,8 @@ public class IcySpider extends Spider {
         return ModSounds.ICY_SPIDER_DEATH.get();
     }
 
-    public boolean doHurtTarget(Entity target) {
-        if (super.doHurtTarget(target)) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity target) {
+        if (super.doHurtTarget(attackLevel, target)) {
             if (target instanceof LivingEntity livingEntity) {
                 int i = 0;
                 if (this.level().getDifficulty() == Difficulty.NORMAL) {
@@ -56,7 +57,7 @@ public class IcySpider extends Spider {
                 }
 
                 if (i > 0) {
-                    livingEntity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, i * 20, 0), this);
+                    livingEntity.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, i * 20, 0), this);
                 }
             }
 

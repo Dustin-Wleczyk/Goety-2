@@ -38,8 +38,8 @@ public class SnarelingGoop extends TangleEntity {
     }
 
     @Override
-    protected void defineSynchedData() {
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(ANIM_STATE, 0);
     }
 
     public void setAnimationState(String input) {
@@ -77,7 +77,7 @@ public class SnarelingGoop extends TangleEntity {
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)) {
                     case 0 -> {
                     }
@@ -104,7 +104,7 @@ public class SnarelingGoop extends TangleEntity {
     public void tangleTarget(){
         super.tangleTarget();
         if (this.getTarget() != null) {
-            this.getTarget().addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, MathHelper.secondsToTicks(5), 0, false, false));
+            this.getTarget().addEffect(new MobEffectInstance(MobEffects.SLOWNESS, MathHelper.secondsToTicks(5), 0, false, false));
         }
         this.setAnimationState("hold");
     }

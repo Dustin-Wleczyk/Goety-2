@@ -1,30 +1,17 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.EntangleVinesAnimations;
-import com.Polarice3.Goety.common.entities.projectiles.EntangleVines;
-import com.Polarice3.Goety.common.entities.projectiles.SnarelingGoop;
-import com.Polarice3.Goety.common.entities.projectiles.SpiderWeb;
-import com.Polarice3.Goety.common.entities.projectiles.TangleEntity;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.HierarchicalModel;
+import com.Polarice3.Goety.client.render.EntangleVinesRenderer;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class EntangleVinesModel<T extends TangleEntity> extends HierarchicalModel<T> {
-	private final ModelPart root;
-	private final ModelPart vine;
-	private final ModelPart vine2;
-	private final ModelPart vine3;
-	private final ModelPart vine4;
+public class EntangleVinesModel extends EntityModel<EntangleVinesRenderer.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 
 	public EntangleVinesModel(ModelPart root) {
-		this.root = root;
-		this.vine = root.getChild("vine");
-		this.vine2 = root.getChild("vine2");
-		this.vine3 = root.getChild("vine3");
-		this.vine4 = root.getChild("vine4");
+		super(root);
 	}
 
 	public static LayerDefinition createBodyLayer() {
@@ -103,32 +90,11 @@ public class EntangleVinesModel<T extends TangleEntity> extends HierarchicalMode
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (entity instanceof EntangleVines entangleVines) {
-			this.animate(entangleVines.hiddenAnimationState, EntangleVinesAnimations.HIDDEN, ageInTicks);
-			this.animate(entangleVines.holdAnimationState, EntangleVinesAnimations.HOLD, ageInTicks);
-			this.animate(entangleVines.burstAnimationState, EntangleVinesAnimations.BURST, ageInTicks);
-			this.animate(entangleVines.burrowAnimationState, EntangleVinesAnimations.BURROW, ageInTicks);
-		} else if (entity instanceof SpiderWeb spiderWeb){
-			this.animate(spiderWeb.holdAnimationState, EntangleVinesAnimations.HOLD, ageInTicks);
-			this.animate(spiderWeb.burrowAnimationState, EntangleVinesAnimations.BURROW, ageInTicks);
-		} else if (entity instanceof SnarelingGoop spiderWeb){
-			this.animate(spiderWeb.holdAnimationState, EntangleVinesAnimations.HOLD, ageInTicks);
-			this.animate(spiderWeb.burrowAnimationState, EntangleVinesAnimations.BURROW, ageInTicks);
-		}
-	}
-
-	@Override
-	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-		vine.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-		vine2.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-		vine3.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-		vine4.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public void setupAnim(EntangleVinesRenderer.State state) {
+		super.setupAnim(state);
+		this.keyframes.get(EntangleVinesAnimations.HIDDEN).apply(state.hidden, state.ageInTicks);
+		this.keyframes.get(EntangleVinesAnimations.HOLD).apply(state.hold, state.ageInTicks);
+		this.keyframes.get(EntangleVinesAnimations.BURST).apply(state.burst, state.ageInTicks);
+		this.keyframes.get(EntangleVinesAnimations.BURROW).apply(state.burrow, state.ageInTicks);
 	}
 }

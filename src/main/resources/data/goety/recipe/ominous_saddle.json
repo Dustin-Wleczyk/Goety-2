@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PSP",
+    "CBC",
+    "C C"
+  ],
+  "key": {
+    "B": "#goety:ominous_metal_block",
+    "P": "#goety:ominous_metal_ingot",
+    "S": "minecraft:saddle",
+    "C": "minecraft:iron_chain"
+  },
+  "result": {
+    "id": "goety:ominous_saddle"
+  }
+}

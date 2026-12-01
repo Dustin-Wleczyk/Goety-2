@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.effects;
 
+import net.minecraft.resources.Identifier;
+import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.utils.ModDamageSource;
 import net.minecraft.server.level.ServerLevel;
@@ -9,33 +11,33 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 
 public class HysteriaEffect extends GoetyBaseEffect{
 
     public HysteriaEffect() {
         super(MobEffectCategory.NEUTRAL, 0);
         this.addAttributeModifier(Attributes.ATTACK_DAMAGE,
-                "08cdfeab-dca7-40a1-ad22-ae8909c2c7a3",
-                0.75D, AttributeModifier.Operation.MULTIPLY_TOTAL);
+                Identifier.withDefaultNamespace("08cdfeab-dca7-40a1-ad22-ae8909c2c7a3"),
+                0.75D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         this.addAttributeModifier(Attributes.MOVEMENT_SPEED,
-                "da84b2ce-6812-4d03-bae5-7052e80e439b",
-                0.25D, AttributeModifier.Operation.MULTIPLY_TOTAL);
+                Identifier.withDefaultNamespace("da84b2ce-6812-4d03-bae5-7052e80e439b"),
+                0.25D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
     }
 
-    public void applyEffectTick(LivingEntity living, int amplify) {
+    public boolean applyEffectTick(ServerLevel effectLevel, LivingEntity living, int amplify) {
         if (living.tickCount % 20 == 0) {
             float amp = (amplify + 1.0F) / 10.0F;
             float damage = living.getMaxHealth() * amp;
             if (living.getHealth() <= damage || living instanceof Player) {
-                living.hurt(ModDamageSource.getDamageSource(living.level, ModDamageSource.RAGE), damage);
+                living.hurt(ModDamageSource.getDamageSource(living.level(), ModDamageSource.RAGE), damage);
             } else if (EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(living)) {
                 living.setHealth(living.getHealth() - damage);
             }
         }
-        if (living.level instanceof ServerLevel serverLevel) {
-            if (living.canChangeDimensions()
-                    && !living.getType().is(Tags.EntityTypes.BOSSES)
+        if (living.level() instanceof ServerLevel serverLevel) {
+            if (MobUtil.canBeAffectedByDoom(living)
+                    && !living.getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES)
                     && !living.isDeadOrDying()) {
                 int i1 = living.isInvisible() ? 15 : 4;
                 int j = 1;
@@ -44,9 +46,10 @@ public class HysteriaEffect extends GoetyBaseEffect{
                 }
             }
         }
+        return true;
     }
 
-    public boolean isDurationEffectTick(int tick, int amplify) {
+    public boolean shouldApplyEffectTickThisTick(int tick, int amplify) {
         return true;
     }
 }

@@ -1,11 +1,12 @@
 package com.Polarice3.Goety.common.entities.hostile;
 
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.neutral.AbstractNecromancer;
 import com.Polarice3.Goety.common.entities.neutral.DrownedNecromancer;
 import com.Polarice3.Goety.common.network.ModServerBossInfo;
 import com.Polarice3.Goety.config.MainConfig;
 import com.Polarice3.Goety.utils.MobUtil;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.BossEvent;
@@ -15,11 +16,11 @@ import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.Drowned;
+import net.minecraft.world.entity.monster.zombie.Drowned;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -33,8 +34,8 @@ public class HostileDrownedNecromancer extends DrownedNecromancer implements Ene
         this.setHostile(true);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
         if (this.hasCustomName()) {
             this.bossInfo.setName(this.getDisplayName());
         }
@@ -66,19 +67,19 @@ public class HostileDrownedNecromancer extends DrownedNecromancer implements Ene
         this.bossInfo.setProgress(this.getHealth() / this.getMaxHealth());
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         this.alertDrowned();
-        return super.hurt(pSource, pAmount);
+        return super.hurtServer(damageLevel, pSource, pAmount);
     }
 
     protected void alertDrowned(){
         double d0 = this.getAttributeValue(Attributes.FOLLOW_RANGE);
         AABB axisalignedbb = AABB.unitCubeFromLowerCorner(this.position()).inflate(d0, 10.0D, d0);
-        List<Mob> list = this.level.getEntitiesOfClass(Mob.class, axisalignedbb);
+        List<Mob> list = this.level().getEntitiesOfClass(Mob.class, axisalignedbb);
 
         for (Mob mob : list){
             if (mob.getTarget() == null && this.getLastHurtByMob() != null && !MobUtil.areAllies(this.getLastHurtByMob(), this)) {
-                if (mob instanceof Drowned && !mob.getType().is(Tags.EntityTypes.BOSSES) && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(this.getLastHurtByMob())) {
+                if (mob instanceof Drowned && !mob.getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES) && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(this.getLastHurtByMob())) {
                     mob.setTarget(this.getLastHurtByMob());
                 }
             }
@@ -86,8 +87,8 @@ public class HostileDrownedNecromancer extends DrownedNecromancer implements Ene
     }
 
     @Override
-    public boolean isAlliedTo(Entity pEntity) {
-        if (super.isAlliedTo(pEntity)) {
+    protected boolean considersEntityAsAlly(Entity pEntity) {
+        if (super.considersEntityAsAlly(pEntity)) {
             return true;
         } else if (pEntity instanceof Drowned) {
             return this.getTeam() == null && pEntity.getTeam() == null;

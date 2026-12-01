@@ -1,0 +1,22 @@
+{
+  "parent": "goety:goety/root",
+  "criteria": {
+    "kill_a_crypt_slime": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "predicate": {
+            "minecraft:entity_type": "goety:crypt_slime"
+          },
+          "entity": "this"
+        }
+      }
+    }
+  },
+  "requirements": [
+    [
+      "kill_a_crypt_slime"
+    ]
+  ]
+}

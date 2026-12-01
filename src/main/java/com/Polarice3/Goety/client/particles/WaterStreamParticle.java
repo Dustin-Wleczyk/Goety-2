@@ -1,23 +1,18 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.Polarice3.Goety.Goety;
-import com.Polarice3.Goety.client.render.ModRenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Camera;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.ParticleRenderType;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.core.particles.ParticleGroup;
+import net.minecraft.core.particles.ParticleLimit;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 import java.util.Optional;
@@ -25,9 +20,8 @@ import java.util.Optional;
 import static net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
 
 //Based on Rainbow Particle by @AlexModGuy: https://github.com/AlexModGuy/AlexsCaves/blob/main/src/main/java/com/github/alexmodguy/alexscaves/client/particle/RainbowParticle.java
-public class WaterStreamParticle extends Particle {
-    public static final ParticleGroup PARTICLE_GROUP = new ParticleGroup(100);
-    private static final RenderType RENDER_TYPE = ModRenderType.getWaterStream(Goety.location("textures/particle/water_stream.png"));
+public class WaterStreamParticle extends GoetyGeometryParticle {
+    private static final ParticleLimit PARTICLE_LIMIT = new ParticleLimit(100);
     public int vecCount;
     public int fadeSpeed = 10;
     public int fillSpeed = 10;
@@ -45,7 +39,7 @@ public class WaterStreamParticle extends Particle {
     private float prevAlpha;
 
     public WaterStreamParticle(ClientLevel world, double x, double y, double z, double xd, double yd, double zd) {
-        super(world, x, y, z, 0, 0, 0);
+        super(world, x, y, z);
         this.origin = new Vec3(x, y, z);
         this.target = new Vec3(xd, yd, zd);
         this.totalDistance = this.origin.distanceTo(this.target);
@@ -73,15 +67,13 @@ public class WaterStreamParticle extends Particle {
     }
 
     public void render(VertexConsumer consumer, Camera camera, float partialTick) {
-        MultiBufferSource.BufferSource multibuffersource$buffersource = Minecraft.getInstance().renderBuffers().bufferSource();
-        VertexConsumer vertexconsumer = multibuffersource$buffersource.getBuffer(RENDER_TYPE);
-        Vec3 cameraPos = camera.getPosition();
+        Vec3 cameraPos = camera.position();
         PoseStack posestack = new PoseStack();
         posestack.pushPose();
         posestack.translate(this.origin.x - cameraPos.x, this.origin.y - cameraPos.y, this.origin.z - cameraPos.z);
         float f = (float) this.angle;
-        posestack.mulPose(Axis.YP.rotation(f  - Mth.HALF_PI));
-        int j = this.getLightColor(partialTick);
+        posestack.rotate(Axis.YP, f  - Mth.HALF_PI);
+        int j = this.getLightCoords(partialTick);
         int vertIndex = 0;
         float width = this.getWidth();
         float alphaLerped = this.prevAlpha + (this.alpha - this.prevAlpha) * partialTick;
@@ -95,17 +87,15 @@ public class WaterStreamParticle extends Particle {
             Vec3 draw2 = this.bakedVecs[vertIndex + 1];
             PoseStack.Pose posestack$pose = posestack.last();
             Matrix4f matrix4f = posestack$pose.pose();
-            Matrix3f matrix3f = posestack$pose.normal();
             float alpha0 = calcAlphaForVertex(vertIndex, alphaProgressionLerped) * alphaLerped;
             float alpha1 = calcAlphaForVertex(vertIndex + 1, alphaProgressionLerped) * alphaLerped;
-            vertexconsumer.vertex(matrix4f, (float) draw1.x, (float) draw1.y, (float) draw1.z + width).color(1F, 1F, 1F, alpha0).uv(u1, 1F).overlayCoords(NO_OVERLAY).uv2(j).normal(matrix3f, 0.0F, 1.0F, 0.0F).endVertex();
-            vertexconsumer.vertex(matrix4f, (float) draw2.x, (float) draw2.y, (float) draw1.z + width).color(1F, 1F, 1F, alpha1).uv(u2, 1F).overlayCoords(NO_OVERLAY).uv2(j).normal(matrix3f, 0.0F, 1.0F, 0.0F).endVertex();
-            vertexconsumer.vertex(matrix4f, (float) draw2.x, (float) draw2.y, (float) draw2.z - width).color(1F, 1F, 1F, alpha1).uv(u2, 0).overlayCoords(NO_OVERLAY).uv2(j).normal(matrix3f, 0.0F, 1.0F, 0.0F).endVertex();
-            vertexconsumer.vertex(matrix4f, (float) draw1.x, (float) draw1.y, (float) draw2.z - width).color(1F, 1F, 1F, alpha0).uv(u1, 0).overlayCoords(NO_OVERLAY).uv2(j).normal(matrix3f, 0.0F, 1.0F, 0.0F).endVertex();
+            consumer.addVertex(matrix4f, (float) draw1.x, (float) draw1.y, (float) draw1.z + width).setColor(1F, 1F, 1F, alpha0).setUv(u1, 1F).setOverlay(NO_OVERLAY).setLight(j).setNormal(posestack$pose, 0.0F, 1.0F, 0.0F);
+            consumer.addVertex(matrix4f, (float) draw2.x, (float) draw2.y, (float) draw1.z + width).setColor(1F, 1F, 1F, alpha1).setUv(u2, 1F).setOverlay(NO_OVERLAY).setLight(j).setNormal(posestack$pose, 0.0F, 1.0F, 0.0F);
+            consumer.addVertex(matrix4f, (float) draw2.x, (float) draw2.y, (float) draw2.z - width).setColor(1F, 1F, 1F, alpha1).setUv(u2, 0).setOverlay(NO_OVERLAY).setLight(j).setNormal(posestack$pose, 0.0F, 1.0F, 0.0F);
+            consumer.addVertex(matrix4f, (float) draw1.x, (float) draw1.y, (float) draw2.z - width).setColor(1F, 1F, 1F, alpha0).setUv(u1, 0).setOverlay(NO_OVERLAY).setLight(j).setNormal(posestack$pose, 0.0F, 1.0F, 0.0F);
             vertIndex++;
             posestack.popPose();
         }
-        multibuffersource$buffersource.endBatch();
         posestack.popPose();
 
     }
@@ -119,8 +109,8 @@ public class WaterStreamParticle extends Particle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.CUSTOM;
+    public ParticleRenderType getGroup() {
+        return GoetyGeometryParticleGroup.WATER_STREAM;
     }
 
     public void tick() {
@@ -138,8 +128,8 @@ public class WaterStreamParticle extends Particle {
     }
 
     @Override
-    public Optional<ParticleGroup> getParticleGroup() {
-        return Optional.of(PARTICLE_GROUP);
+    public Optional<ParticleLimit> getParticleLimit() {
+        return Optional.of(PARTICLE_LIMIT);
     }
 
     public static class Provider implements ParticleProvider<SimpleParticleType> {
@@ -147,7 +137,7 @@ public class WaterStreamParticle extends Particle {
         public Provider() {
         }
 
-        public Particle createParticle(SimpleParticleType typeIn, ClientLevel worldIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
+        public Particle createParticle(SimpleParticleType typeIn, ClientLevel worldIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, RandomSource providerRandom) {
             return new WaterStreamParticle(worldIn, x, y, z, xSpeed, ySpeed, zSpeed);
         }
     }

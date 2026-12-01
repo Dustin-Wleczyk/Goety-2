@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "goety:end_mud",
+  "result": {
+    "id": "goety:end_mud_slab",
+    "count": 2
+  }
+}

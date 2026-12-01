@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "minecraft:iron_ingot",
+  "craftType": "geoturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:cactus",
+    "goety:occult_fabric",
+    "minecraft:sweet_berries",
+    "#c:leathers"
+  ],
+  "result": {
+    "id": "goety:spiteful_belt"
+  }
+}

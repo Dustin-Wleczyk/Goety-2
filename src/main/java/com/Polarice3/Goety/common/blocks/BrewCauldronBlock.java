@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
 import com.Polarice3.Goety.common.blocks.entities.BrewCauldronBlockEntity;
 import com.Polarice3.Goety.common.blocks.properties.ModStateProperties;
 import com.Polarice3.Goety.common.effects.brew.BrewEffect;
@@ -27,7 +29,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.BlockGetter;
@@ -98,7 +100,7 @@ public class BrewCauldronBlock extends BaseEntityBlock{
     public static final BooleanProperty CRAFTING = ModStateProperties.CRAFTING;
 
     public BrewCauldronBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.COLOR_PURPLE)
                 .requiresCorrectToolForDrops()
                 .strength(2.0F)
@@ -117,13 +119,22 @@ public class BrewCauldronBlock extends BaseEntityBlock{
     }
 
     @Override
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                          Player player, InteractionHand hand, BlockHitResult hit) {
+        return interact(stack, state, level, pos, player, hand);
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        return interact(ItemStack.EMPTY, state, level, pos, player, InteractionHand.MAIN_HAND);
+    }
+
+    private InteractionResult interact(ItemStack stack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand) {
         if (pLevel.getBlockEntity(pPos) instanceof BrewCauldronBlockEntity cauldron) {
-            ItemStack stack = pPlayer.getItemInHand(pHand);
-            boolean bucket = ItemHelper.isValidFluidContainerToFill(stack, Fluids.WATER), waterBucket = ItemHelper.isValidFluidContainerToDrain(stack, Fluids.WATER), glassBottle = stack.getItem() == Items.GLASS_BOTTLE, waterBottle = (stack.getItem() == Items.POTION || stack.getItem() == ModItems.BREW.get()) && PotionUtils.getPotion(stack) == Potions.WATER, apple = BrewUtils.brewableFood(stack), waystone = stack.getItem() instanceof WaystoneItem, ladle = stack.getItem() == ModItems.CAULDRON_LADLE.get();
+            boolean bucket = ItemHelper.isValidFluidContainerToFill(stack, Fluids.WATER), waterBucket = ItemHelper.isValidFluidContainerToDrain(stack, Fluids.WATER), glassBottle = stack.getItem() == Items.GLASS_BOTTLE, waterBottle = (stack.getItem() == Items.POTION || stack.getItem() == ModItems.BREW.get()) && BrewPotionData.hasWaterBase(stack), apple = BrewUtils.brewableFood(stack), waystone = stack.getItem() instanceof WaystoneItem, ladle = stack.getItem() == ModItems.CAULDRON_LADLE.get();
             boolean taglock = stack.getItem() instanceof TaglockKit && TaglockKit.hasEntity(stack);
             boolean playSound = false;
-            if (!pLevel.isClientSide) {
+            if (!pLevel.isClientSide()) {
                 int targetLevel = cauldron.getTargetLevel(stack, pPlayer);
                 if (cauldron.mode == BrewCauldronBlockEntity.Mode.CRAFTED) {
                     if (targetLevel > -1) {
@@ -149,15 +160,16 @@ public class BrewCauldronBlock extends BaseEntityBlock{
                     }
                 } else if (bucket || waterBucket || apple || taglock || glassBottle || waterBottle || waystone || ladle) {
                     if (targetLevel > -1) {
-                        if (bucket) {
-                            ItemHelper.addAndConsumeItem(pPlayer, pHand, ItemHelper.fill(Fluids.WATER, stack.copyWithCount(1)), false);
-                            playSound = true;
-                        } else if (waterBucket) {
-                            ItemHelper.addAndConsumeItem(pPlayer, pHand, ItemHelper.drain(Fluids.WATER, stack.copyWithCount(1)), false);
+                        if (bucket || waterBucket) {
+                            var exchanged = ItemHelper.exchangeBucket(stack, Fluids.WATER, bucket);
+                            if (exchanged.isEmpty()) {
+                                return InteractionResult.FAIL;
+                            }
+                            ItemHelper.addAndConsumeItem(pPlayer, pHand, exchanged.get(), false);
                             playSound = true;
                         } else if (apple){
                             if (cauldron.mode == BrewCauldronBlockEntity.Mode.COMPLETED) {
-                                ItemStack itemStack = BrewUtils.setCustomEffects(stack.copyWithCount(1), PotionUtils.getCustomEffects(cauldron.getBrew()), BrewUtils.getBrewEffects(cauldron.getBrew()));
+                                ItemStack itemStack = BrewUtils.setCustomEffects(stack.copyWithCount(1), BrewPotionData.customEffects(cauldron.getBrew()), BrewUtils.getBrewEffects(cauldron.getBrew()));
                                 ItemHelper.addAndConsumeItem(pPlayer, pHand, itemStack);
                                 SEHelper.increaseBottling(pPlayer);
                                 playSound = true;
@@ -167,17 +179,17 @@ public class BrewCauldronBlock extends BaseEntityBlock{
                                 LivingEntity target = TaglockKit.getEntity(stack);
                                 if (target != null){
                                     if (TaglockKit.isSameDimension(pPlayer, stack) && (TaglockKit.isInRange(Vec3.atCenterOf(pPos), stack, BrewCauldronBlockEntity.getWitchPoles(cauldron))) || BrewCauldronBlockEntity.getWitchPoles(cauldron) >= 3) {
-                                        List<MobEffectInstance> list = PotionUtils.getMobEffects(cauldron.getBrew());
+                                        List<MobEffectInstance> list = BrewPotionData.effects(cauldron.getBrew());
                                         List<BrewEffectInstance> list1 = BrewUtils.getBrewEffects(cauldron.getBrew());
                                         if (!list.isEmpty()) {
                                             for (MobEffectInstance mobeffectinstance : list) {
-                                                MobEffect mobeffect = mobeffectinstance.getEffect();
-                                                if (mobeffect.isInstantenous()) {
-                                                    mobeffect.applyInstantenousEffect(pPlayer, pPlayer, target, mobeffectinstance.getAmplifier(), 1.0F);
+                                                MobEffect mobeffect = mobeffectinstance.getEffect().value();
+                                                if (mobeffect.isInstantaneous()) {
+                                                    BrewPotionData.applyInstant(mobeffectinstance, pPlayer, pPlayer, target, 1.0F);
                                                 } else {
                                                     int i = (int) (1.0F * (double) mobeffectinstance.getDuration() + 0.5D);
                                                     if (i > 20) {
-                                                        target.addEffect(new MobEffectInstance(mobeffect, i, mobeffectinstance.getAmplifier(), mobeffectinstance.isAmbient(), mobeffectinstance.isVisible()), pPlayer);
+                                                        target.addEffect(new MobEffectInstance(mobeffectinstance.getEffect(), i, mobeffectinstance.getAmplifier(), mobeffectinstance.isAmbient(), mobeffectinstance.isVisible()), pPlayer);
                                                     }
                                                 }
                                             }
@@ -196,7 +208,7 @@ public class BrewCauldronBlock extends BaseEntityBlock{
                                         playSound = true;
                                     } else {
                                         pLevel.playSound(null, pPos, ModSounds.SPELL_FAIL.get(), SoundSource.BLOCKS, 1.0F, 1.0F);
-                                        pPlayer.displayClientMessage(Component.translatable("info.goety.taglock.difDimension"), true);
+                                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.taglock.difDimension"));
                                     }
                                 }
                             }
@@ -212,14 +224,14 @@ public class BrewCauldronBlock extends BaseEntityBlock{
                                         playSound = true;
                                     } else {
                                         pLevel.playSound(null, pPos, ModSounds.SPELL_FAIL.get(), SoundSource.BLOCKS, 1.0F, 1.0F);
-                                        pPlayer.displayClientMessage(Component.translatable("info.goety.waystone.difDimension"), true);
+                                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.waystone.difDimension"));
                                     }
                                 }
                             }
                         } else if (glassBottle) {
                             ItemStack bottle = null;
                             if (cauldron.mode == BrewCauldronBlockEntity.Mode.IDLE) {
-                                bottle = PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.WATER);
+                                bottle = PotionContents.createItemStack(Items.POTION, Potions.WATER);
                             } else if (cauldron.mode == BrewCauldronBlockEntity.Mode.COMPLETED) {
                                 SEHelper.increaseBottling(pPlayer);
                                 bottle = cauldron.getBrew();
@@ -252,9 +264,9 @@ public class BrewCauldronBlock extends BaseEntityBlock{
                 }
                 cauldron.markUpdated();
             }
-            return InteractionResult.sidedSuccess(pLevel.isClientSide);
+            return (pLevel.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
         }
-        return super.use(pState, pLevel, pPos, pPlayer, pHand, pHit);
+        return InteractionResult.PASS;
     }
 
     public RenderShape getRenderShape(BlockState p_222219_) {
@@ -277,13 +289,13 @@ public class BrewCauldronBlock extends BaseEntityBlock{
         return p_151982_.getY() < (double)p_151981_.getY() + this.getContentHeight(p_151980_) && p_151982_.getBoundingBox().maxY > (double)p_151981_.getY() + 0.25D;
     }
 
-    public void entityInside(BlockState pState, Level pLevel, BlockPos pPos, Entity pEntity) {
+    public void entityInside(BlockState pState, Level pLevel, BlockPos pPos, Entity pEntity, InsideBlockEffectApplier effectApplier, boolean isPrecise) {
         BrewCauldronBlockEntity blockEntity = (BrewCauldronBlockEntity) pLevel.getBlockEntity(pPos);
-        if (!pLevel.isClientSide) {
+        if (!pLevel.isClientSide()) {
             if (blockEntity != null) {
                 if (pLevel.getBlockState(pPos).getValue(LEVEL) > 0 && pEntity instanceof LivingEntity && this.isEntityInsideContent(pState, pPos, pEntity)) {
                     if (blockEntity.isHeated() && !pEntity.fireImmune()) {
-                        boolean flag = pEntity.hurt(ModDamageSource.getDamageSource(pLevel, ModDamageSource.BOILING), 1.0F);
+                        boolean flag = pEntity.hurtOrSimulate(ModDamageSource.getDamageSource(pLevel, ModDamageSource.BOILING), 1.0F);
                         if (flag && pLevel.getBlockState(pPos).getValue(LEVEL) == 3 && !pEntity.isAlive()){
                             blockEntity.mode = blockEntity.addSacrifice(pEntity);
                             blockEntity.markUpdated();
@@ -291,14 +303,14 @@ public class BrewCauldronBlock extends BaseEntityBlock{
                     }
                 }
                 if (pLevel.getBlockState(pPos).getValue(LEVEL) == 3 && blockEntity.mode != BrewCauldronBlockEntity.Mode.COMPLETED && pEntity instanceof ItemEntity itemEntity) {
-                    if (!itemEntity.getItem().isEmpty() && !itemEntity.getTags().contains(ConstantPaths.resultItem())) {
+                    if (!itemEntity.getItem().isEmpty() && !itemEntity.entityTags().contains(ConstantPaths.resultItem())) {
                         pLevel.playSound(null, pPos, SoundEvents.GENERIC_SPLASH, SoundSource.BLOCKS, 0.33F, 1.0F);
                         ItemStack stack = itemEntity.getItem();
-                        ItemStack remain = stack.getCraftingRemainingItem();
+                        ItemStack remain = ItemHelper.craftingRemainder(stack);
                         if (stack.is(Items.POWDER_SNOW_BUCKET)) {
                             remain = new ItemStack(Items.BUCKET);
                         }
-                        if (remain != null) {
+                        if (!remain.isEmpty()) {
                             ItemEntity remainder = new ItemEntity(pLevel, pPos.getX() + 0.5, pPos.getY() + 1, pPos.getZ() + 0.5, remain);
                             remainder.setDeltaMovement(Vec3.ZERO);
                             remainder.setNoGravity(true);
@@ -311,7 +323,7 @@ public class BrewCauldronBlock extends BaseEntityBlock{
                 }
             }
         }
-        super.entityInside(pState, pLevel, pPos, pEntity);
+        super.entityInside(pState, pLevel, pPos, pEntity, effectApplier, isPrecise);
     }
 
     @Override
@@ -332,7 +344,7 @@ public class BrewCauldronBlock extends BaseEntityBlock{
         pBuilder.add(LEVEL, FAILED, CRAFTING);
     }
 
-    public boolean isPathfindable(BlockState pState, BlockGetter pLevel, BlockPos pPos, PathComputationType pType) {
+    public boolean isPathfindable(BlockState pState, PathComputationType pType) {
         return false;
     }
 
@@ -356,7 +368,7 @@ public class BrewCauldronBlock extends BaseEntityBlock{
     }
 
     @Override
-    public int getAnalogOutputSignal(BlockState state, Level world, BlockPos pos) {
+    public int getAnalogOutputSignal(BlockState state, Level world, BlockPos pos, Direction direction) {
         return state.getValue(LEVEL) == 3 ? 15 : state.getValue(LEVEL) == 2 ? 10 : state.getValue(LEVEL) == 1 ? 5 : 0;
     }
 
@@ -370,7 +382,7 @@ public class BrewCauldronBlock extends BaseEntityBlock{
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level p_153212_, BlockState p_153213_, BlockEntityType<T> p_153214_) {
         return (world, pos, state, blockEntity) -> {
-            if (!world.isClientSide) {
+            if (!world.isClientSide()) {
                 if (blockEntity instanceof BrewCauldronBlockEntity blockEntity1) {
                     blockEntity1.tick();
                 }

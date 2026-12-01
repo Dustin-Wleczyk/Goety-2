@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sfs",
+    "fef",
+    "sfs"
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "f": "#minecraft:wool",
+    "s": "minecraft:hay_block"
+  },
+  "result": {
+    "id": "goety:cushion_focus",
+    "count": 1
+  }
+}

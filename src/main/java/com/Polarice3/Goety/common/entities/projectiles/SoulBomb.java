@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.NecroVFXPalette;
 import com.Polarice3.Goety.client.particles.SmashParticleOption;
 import com.Polarice3.Goety.client.particles.SoulSummonVFX;
@@ -12,8 +15,6 @@ import com.Polarice3.Goety.utils.MathHelper;
 import com.Polarice3.Goety.utils.SpellExplosion;
 import com.Polarice3.Goety.utils.TrailEffect;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -29,7 +30,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
 public class SoulBomb extends ThrowableProjectile {
     public static final EntityDataAccessor<Boolean> DATA_NECRO = SynchedEntityData.defineId(SoulBomb.class, EntityDataSerializers.BOOLEAN);
@@ -47,29 +47,33 @@ public class SoulBomb extends ThrowableProjectile {
     }
 
     public SoulBomb(LivingEntity p_37463_, Level p_37464_) {
-        super(ModEntityType.SOUL_BOMB.get(), p_37463_, p_37464_);
+        this(p_37463_.getX(), p_37463_.getEyeY() - 0.1F, p_37463_.getZ(), p_37464_);
+        this.setOwner(p_37463_);
     }
 
     @Override
-    protected void defineSynchedData() {
-        this.entityData.define(DATA_NECRO, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_NECRO, false);
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag p_37265_) {
-        super.addAdditionalSaveData(p_37265_);
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_37265_ = new CompoundTag();
         p_37265_.putBoolean("Necro", this.isNecro());
         p_37265_.putFloat("Damage", this.damage);
+        saveOutput.store(p_37265_);
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag p_37262_) {
-        super.readAdditionalSaveData(p_37262_);
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_37262_ = EntitySaveData.read(saveInput);
         if (p_37262_.contains("Necro")) {
-            this.setNecro(p_37262_.getBoolean("Necro"));
+            this.setNecro(p_37262_.getBooleanOr("Necro", false));
         }
         if (p_37262_.contains("Damage")) {
-            this.damage = p_37262_.getFloat("Damage");
+            this.damage = p_37262_.getFloatOr("Damage", 0.0F);
         }
     }
 
@@ -98,7 +102,7 @@ public class SoulBomb extends ThrowableProjectile {
 
         this.setYRot(-((float) Mth.atan2(this.getDeltaMovement().x, this.getDeltaMovement().z)) * (180F / (float)Math.PI)) ;
 
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             Vec3 oldPos = new Vec3(this.xOld, this.yOld + getBbHeight() / 2, this.zOld);
             this.trail.update(oldPos);
         }
@@ -111,7 +115,7 @@ public class SoulBomb extends ThrowableProjectile {
             vec3 = entityHitResult.getEntity().position();
         }
         this.playSound(ModSounds.SOUL_BOMB_EXPLODE.get());
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             LivingEntity owner = null;
             if (this.getOwner() instanceof LivingEntity livingEntity) {
                 owner = livingEntity;
@@ -122,38 +126,33 @@ public class SoulBomb extends ThrowableProjectile {
                 colorUtil = new ColorUtil(NecroVFXPalette.BRIGHT_HEX);
                 style = Ripple.RippleStyle.NECRO;
             }
-            if (this.level instanceof ServerLevel serverLevel) {
+            if (this.level() instanceof ServerLevel serverLevel) {
                 SoulSummonVFX.emitter(serverLevel, vec3, SoulSummonVFX.Emitter.SOUL_BOMB, 0.0F, this.isNecro());
                 serverLevel.sendParticles(new SmashParticleOption(colorUtil, 3, 3 * 0.06F, 2, 10), vec3.x(), vec3.y(), vec3.z(), 0, 0, 0, 0, 0);
                 serverLevel.sendParticles(new SphereExplodeParticleOption(colorUtil, 3, 2), vec3.x(), vec3.y(), vec3.z(), 1, 0, 0, 0, 0);
             }
-            new SpellExplosion(this.level, this, this.damageSources().explosion(this, owner), vec3.x(), vec3.y(), vec3.z(), 3.0F, this.getDamage()) {
+            new SpellExplosion(this.level(), this, this.damageSources().explosion(this, owner), vec3.x(), vec3.y(), vec3.z(), 3.0F, this.getDamage()) {
                 @Override
                 public void postHurtEffect(Entity target, DamageSource damageSource, float actualDamage) {
                     super.postHurtEffect(target, damageSource, actualDamage);
                     if (target instanceof LivingEntity living) {
-                        living.addEffect(new MobEffectInstance(GoetyEffects.SOUL_BURN.get(), MathHelper.secondsToTicks(5)));
+                        living.addEffect(new MobEffectInstance(GoetyEffects.SOUL_BURN, MathHelper.secondsToTicks(5)));
                     }
                 }
             };
-            Ripple ripple = new Ripple(this.level, owner, vec3.x(), vec3.y(), vec3.z(), Ripple.Preset.REDSTONE);
+            Ripple ripple = new Ripple(this.level(), owner, vec3.x(), vec3.y(), vec3.z(), Ripple.Preset.REDSTONE);
             ripple = ripple.setStyle(style);
             ripple = ripple.setDamageType(Ripple.RippleDamage.SOUL);
             ripple = ripple.setDamage(this.getDamage());
             ripple = ripple.setFireSeconds(0);
-            ripple = ripple.addEffect(new MobEffectInstance(GoetyEffects.SOUL_BURN.get(), MathHelper.secondsToTicks(5)));
-            this.level.addFreshEntity(ripple);
+            ripple = ripple.addEffect(new MobEffectInstance(GoetyEffects.SOUL_BURN, MathHelper.secondsToTicks(5)));
+            this.level().addFreshEntity(ripple);
             this.discard();
         }
     }
 
     @Override
-    protected float getGravity() {
+    protected double getDefaultGravity() {
         return 0.15F;
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

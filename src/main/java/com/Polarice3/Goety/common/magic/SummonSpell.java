@@ -8,7 +8,7 @@ import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.CuriosFinder;
 import com.Polarice3.Goety.utils.EffectsUtil;
 import com.Polarice3.Goety.utils.SEHelper;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -72,7 +72,7 @@ public abstract class SummonSpell extends Spell implements ISummonSpell {
         }
         if (count >= this.summonLimit() && !this.isShifting(caster)){
             if (caster instanceof Player player) {
-                player.displayClientMessage(Component.translatable("info.goety.summon.limit"), true);
+                player.sendOverlayMessage(Component.translatable("info.goety.summon.limit"));
             }
             return false;
         } else {
@@ -93,7 +93,7 @@ public abstract class SummonSpell extends Spell implements ISummonSpell {
     }
 
     public void commonResultHit(ServerLevel worldIn, LivingEntity caster){
-        for (int i = 0; i < caster.level.random.nextInt(35) + 10; ++i) {
+        for (int i = 0; i < caster.level().getRandom().nextInt(35) + 10; ++i) {
             worldIn.sendParticles(ParticleTypes.POOF, caster.getX(), caster.getEyeY(), caster.getZ(), 1, 0.0F, 0.0F, 0.0F, 0);
         }
         this.playSound(worldIn, caster, ModSounds.SUMMON_SPELL.get());
@@ -108,7 +108,7 @@ public abstract class SummonSpell extends Spell implements ISummonSpell {
     public void buffSummon(LivingEntity caster, LivingEntity summoned, int potency){
         if (potency > 0 && !this.hasSummonDown(caster)){
             int boost = Mth.clamp(potency - 1, 0, 10);
-            summoned.addEffect(new MobEffectInstance(GoetyEffects.BUFF.get(), EffectsUtil.infiniteEffect(), boost, false, false));
+            summoned.addEffect(new MobEffectInstance(GoetyEffects.BUFF, EffectsUtil.infiniteEffect(), boost, false, false));
         }
     }
 
@@ -121,7 +121,7 @@ public abstract class SummonSpell extends Spell implements ISummonSpell {
     public void teleportServants(LivingEntity owner, Entity servant){
         if (servant instanceof IOwned servant1 && servant instanceof LivingEntity servant2) {
             if (servant1.getTrueOwner() == owner && !SEHelper.isGrounded(owner, servant2)) {
-                servant.moveTo(owner.position());
+                servant.snapTo(owner.position());
             }
         }
     }

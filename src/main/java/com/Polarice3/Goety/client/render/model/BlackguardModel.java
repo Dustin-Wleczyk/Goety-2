@@ -1,14 +1,15 @@
 package com.Polarice3.Goety.client.render.model;
 
+import com.Polarice3.Goety.client.render.BlackguardRenderer;
 import com.Polarice3.Goety.client.render.animation.BlackguardAnimations;
 import com.Polarice3.Goety.common.entities.ally.undead.zombie.BlackguardServant;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class BlackguardModel<T extends BlackguardServant> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class BlackguardModel extends EntityModel<BlackguardRenderer.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart blackguard;
 	private final ModelPart right_leg;
 	private final ModelPart left_leg;
@@ -19,7 +20,7 @@ public class BlackguardModel<T extends BlackguardServant> extends HierarchicalMo
 	private final ModelPart head;
 
 	public BlackguardModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.blackguard = root.getChild("blackguard");
 		this.right_leg = this.blackguard.getChild("right_leg");
 		this.left_leg = this.blackguard.getChild("left_leg");
@@ -134,16 +135,16 @@ public class BlackguardModel<T extends BlackguardServant> extends HierarchicalMo
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
+	public void setupAnim(BlackguardRenderer.State state) {
+		super.setupAnim(state);
+		if (!state.deadOrDying){
+			this.animateHeadLookTarget(state.yRot, state.xRot);
 		}
-		this.animate(entity.idleAnimationState, BlackguardAnimations.IDLE, ageInTicks);
-		this.animate(entity.standAnimationState, BlackguardAnimations.STAND, ageInTicks);
-		this.animate(entity.attackAnimationState, BlackguardAnimations.ATTACK, ageInTicks);
-		this.animateWalk(BlackguardAnimations.WALK, limbSwing, limbSwingAmount, 1.5F, 2.5F);
-		this.shield.visible = entity.hasShield();
+		this.keyframes.get(BlackguardAnimations.IDLE).apply(state.idleAnimation, state.ageInTicks);
+		this.keyframes.get(BlackguardAnimations.STAND).apply(state.standAnimation, state.ageInTicks);
+		this.keyframes.get(BlackguardAnimations.ATTACK).apply(state.attackAnimation, state.ageInTicks);
+		this.keyframes.get(BlackguardAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 1.5F, 2.5F);
+		this.shield.visible = state.shield;
 	}
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
@@ -151,8 +152,4 @@ public class BlackguardModel<T extends BlackguardServant> extends HierarchicalMo
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
 }

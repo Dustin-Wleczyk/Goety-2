@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "goety:polished_highrock",
+  "result": {
+    "id": "goety:highrock_bricks"
+  }
+}

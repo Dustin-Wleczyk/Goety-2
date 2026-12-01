@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import net.minecraft.util.Prediction;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -125,12 +128,12 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.NecromancerDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(SPELL, (byte)0);
-        this.entityData.define(FLAGS, (byte)0);
-        this.entityData.define(LEVEL, 0);
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(SPELL, (byte)0);
+        builder.define(FLAGS, (byte)0);
+        builder.define(LEVEL, 0);
+        builder.define(ANIM_STATE, 0);
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_33609_) {
@@ -140,7 +143,7 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
             this.yBodyRot = this.yHeadRot;
         }
         if (ANIM_STATE.equals(p_33609_)) {
-            if (this.level.isClientSide) {
+            if (this.level().isClientSide()) {
                 switch (this.entityData.get(ANIM_STATE)) {
                     case 0:
                         this.stopAllAnimations();
@@ -164,41 +167,40 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
         super.onSyncedDataUpdated(p_33609_);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("SpellCoolDown")) {
-            this.spellCooldown = compound.getInt("SpellCoolDown");
+            this.spellCooldown = compound.getIntOr("SpellCoolDown", 0);
         }
         if (compound.contains("IdleSpellCool")) {
-            this.idleSpellCool = compound.getInt("IdleSpellCool");
+            this.idleSpellCool = compound.getIntOr("IdleSpellCool", 0);
         }
         if (compound.contains("MultiShot")) {
-            this.setNecroLevel(compound.getInt("MultiShot"));
+            this.setNecroLevel(compound.getIntOr("MultiShot", 0));
         } else if (compound.contains("NecroLevel")){
-            this.setNecroLevel(compound.getInt("NecroLevel"));
+            this.setNecroLevel(compound.getIntOr("NecroLevel", 0));
         }
         if (compound.contains("AttackSpeed")){
-            this.setAttackSpeed(compound.getFloat("AttackSpeed"));
+            this.setAttackSpeed(compound.getFloatOr("AttackSpeed", 0.0F));
         }
-        if (compound.contains("HasAlternate") && compound.getBoolean("HasAlternate")) {
+        if (compound.contains("HasAlternate") && compound.getBooleanOr("HasAlternate", false)) {
             this.addSummon(ModEntityType.SKELETON_SERVANT.get());
         }
         if (compound.contains("SpawnUndeadIdle")) {
-            this.setUndeadIdle(compound.getBoolean("SpawnUndeadIdle"));
+            this.setUndeadIdle(compound.getBooleanOr("SpawnUndeadIdle", false));
         }
-        if (compound.contains("SummonList", Tag.TAG_LIST)) {
-            ListTag listTag = compound.getList("SummonList", Tag.TAG_COMPOUND);
+        if (EntitySaveData.contains(compound, "SummonList", Tag.TAG_LIST)) {
+            ListTag listTag = compound.getListOrEmpty("SummonList");
             for (int i = 0; i < listTag.size(); ++i){
-                String string = listTag.getCompound(i).getString("id");
-                if (EntityType.byString(string).isPresent()){
-                    this.addSummon(EntityType.byString(string).get());
-                }
+                listTag.getCompoundOrEmpty(i).read("id", EntityType.CODEC).ifPresent(this::addSummon);
             }
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putInt("SpellCoolDown", this.spellCooldown);
         compound.putInt("IdleSpellCool", this.idleSpellCool);
         compound.putInt("NecroLevel", this.getNecroLevel());
@@ -215,6 +217,7 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
         if (!listTag.isEmpty()){
             compound.put("SummonList", listTag);
         }
+        saveOutput.store(compound);
     }
 
     @Override
@@ -311,13 +314,7 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
     }
 
     protected NecromancerSpellType getNecromancerSpellType() {
-        return !this.level.isClientSide ? this.activeSpell : NecromancerSpellType.getFromId(this.entityData.get(SPELL));
-    }
-
-    protected float getStandingEyeHeight(Pose poseIn, EntityDimensions sizeIn) {
-        float f1 = (float)this.getNecroLevel();
-        float size = 1.0F + Math.max(f1 * 0.15F, 0);
-        return 2.17F * size;
+        return !this.level().isClientSide() ? this.activeSpell : NecromancerSpellType.getFromId(this.entityData.get(SPELL));
     }
 
     public void reassessWeaponGoal() {
@@ -368,13 +365,13 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
         this.spellCooldown = cooldown;
     }
 
-    public @NotNull EntityDimensions getDimensions(@NotNull Pose p_33597_) {
+    protected @NotNull EntityDimensions getDefaultDimensions(@NotNull Pose p_33597_) {
         if (this.getNecroLevel() > 0) {
             float f1 = (float)this.getNecroLevel();
             float size = 1.0F + Math.max(f1 * 0.15F, 0);
-            return super.getDimensions(p_33597_).scale(size);
+            return super.getDefaultDimensions(p_33597_).scale(size).withEyeHeight(2.17F * size);
         } else {
-            return super.getDimensions(p_33597_);
+            return super.getDefaultDimensions(p_33597_).withEyeHeight(2.17F);
         }
     }
 
@@ -386,7 +383,7 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
 
     public void soulJar() {
         if (this.getTrueOwner() instanceof Player player && MobsConfig.NecromancerSoulJar.get()){
-            Optional<ItemStack> optional = player.getInventory().items.stream().filter(itemStack1 -> itemStack1.is(ModItems.EMPTY_SOUL_JAR.get())).findFirst();
+            Optional<ItemStack> optional = player.getInventory().getNonEquipmentItems().stream().filter(itemStack1 -> itemStack1.is(ModItems.EMPTY_SOUL_JAR.get())).findFirst();
             if (optional.isPresent()){
                 ItemStack original = optional.get();
                 if (original.is(ModItems.EMPTY_SOUL_JAR.get())){
@@ -403,11 +400,11 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
                     } else if (this instanceof DrownedNecromancer){
                         SoulJar.setDrowned(itemStack);
                     } else if (this instanceof AbstractWitherNecromancer){
-                        SoulJar.setWither(itemStack);
+                        SoulJar.setWither(itemStack, this.registryAccess());
                     }
                     SEHelper.addSpecificCooldown(player, itemStack, MathHelper.secondsToTicks(ItemConfig.ReviveSecondsCool.get()));
                     if (!player.getInventory().add(itemStack)) {
-                        player.drop(itemStack, false, true);
+                        player.drop(itemStack, true, Prediction.SERVER_ONLY);
                     }
                 }
             }
@@ -480,7 +477,7 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
         if (this.cantDo > 0){
             --this.cantDo;
         }
-        if (this.level.isClientSide){
+        if (this.level().isClientSide()){
             if (this.isAlive()){
                 if (this.isSpellCasting()){
                     this.spellCastParticles();
@@ -512,18 +509,18 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
         } else {
             for (int i = -this.getNecroLevel(); i <= this.getNecroLevel(); i++) {
                 Vec3 vector3d = this.getViewVector(1.0F);
-                SoulBolt soulBolt = new SoulBolt(this, vector3d.x + (i / 10.0F), vector3d.y, vector3d.z + (i / 10.0F), this.level);
+                SoulBolt soulBolt = new SoulBolt(this, vector3d.x + (i / 10.0F), vector3d.y, vector3d.z + (i / 10.0F), this.level());
                 soulBolt.setPos(this.getX() + vector3d.x / 2, this.getEyeY() - 0.2, this.getZ() + vector3d.z / 2);
-                if (this.level.addFreshEntity(soulBolt)) {
+                if (this.level().addFreshEntity(soulBolt)) {
                     SoundUtil.playSoulBolt(this);
-                    this.swing(InteractionHand.MAIN_HAND);
+                    this.swing(InteractionHand.MAIN_HAND, this.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation());
                 }
             }
         }
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             ItemStack itemstack = pPlayer.getItemInHand(pHand);
             Item item = itemstack.getItem();
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
@@ -533,7 +530,7 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
                     } else {
                         SoundEvent soundEvent = this.getHurtSound(this.damageSources().generic());
                         this.playSound(Objects.requireNonNullElseGet(soundEvent, ModSounds.NECROMANCER_HURT));
-                        this.level.broadcastEntityEvent(this, (byte) 9);
+                        this.level().broadcastEntityEvent(this, (byte) 9);
                     }
                     return InteractionResult.SUCCESS;
                 } else if (item == Items.BONE && this.getHealth() < this.getMaxHealth()) {
@@ -542,7 +539,7 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
                     }
                     this.playSound(ModSounds.NECROMANCER_STEP.get(), 1.0F, 1.25F);
                     this.heal(2.0F);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -551,14 +548,14 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
                         }
                     }
                     return InteractionResult.SUCCESS;
-                } else if (this.getSummonList().stream().noneMatch(entityType -> entityType.is(ModTags.EntityTypes.ZOMBIE_SERVANTS) && entityType != ModEntityType.BLACKGUARD_SERVANT.get()) && item == ModItems.ROTTING_FOCUS.get()){
+                } else if (this.getSummonList().stream().noneMatch(entityType -> entityType.builtInRegistryHolder().is(ModTags.EntityTypes.ZOMBIE_SERVANTS) && entityType != ModEntityType.BLACKGUARD_SERVANT.get()) && item == ModItems.ROTTING_FOCUS.get()){
                     if (!pPlayer.getAbilities().instabuild) {
                         itemstack.shrink(1);
                     }
                     this.addSummon(ModEntityType.ZOMBIE_SERVANT.get());
                     this.playLaughSound();
                     return InteractionResult.SUCCESS;
-                } else if (this.getSummonList().stream().noneMatch(entityType -> entityType.is(ModTags.EntityTypes.SKELETON_SERVANTS) && entityType != ModEntityType.VANGUARD_SERVANT.get()) && item == ModItems.OSSEOUS_FOCUS.get()){
+                } else if (this.getSummonList().stream().noneMatch(entityType -> entityType.builtInRegistryHolder().is(ModTags.EntityTypes.SKELETON_SERVANTS) && entityType != ModEntityType.VANGUARD_SERVANT.get()) && item == ModItems.OSSEOUS_FOCUS.get()){
                     if (!pPlayer.getAbilities().instabuild) {
                         itemstack.shrink(1);
                     }
@@ -601,7 +598,7 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
                         this.setNecroLevel(this.getNecroLevel() + 1);
                     }
                     this.heal(AttributesConfig.NecromancerHealth.get().floatValue());
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -624,39 +621,39 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
     }
 
     public Summoned getDefaultSummon(){
-        return new ZombieServant(ModEntityType.ZOMBIE_SERVANT.get(), this.level);
+        return new ZombieServant(ModEntityType.ZOMBIE_SERVANT.get(), this.level());
     }
 
     public Summoned getSummon(){
         Summoned summoned = getDefaultSummon();
         if (this.getSummonList().contains(ModEntityType.ZOMBIE_SERVANT.get())) {
-            if (this.level.random.nextBoolean()) {
-                summoned = new ZombieServant(ModEntityType.ZOMBIE_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextBoolean()) {
+                summoned = new ZombieServant(ModEntityType.ZOMBIE_SERVANT.get(), this.level());
             }
         }
         if (this.getSummonList().contains(ModEntityType.SKELETON_SERVANT.get())) {
-            if (this.level.random.nextBoolean()) {
-                summoned = new SkeletonServant(ModEntityType.SKELETON_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextBoolean()) {
+                summoned = new SkeletonServant(ModEntityType.SKELETON_SERVANT.get(), this.level());
             }
         }
         if (this.getSummonList().contains(ModEntityType.WRAITH_SERVANT.get())) {
-            if (this.level.random.nextFloat() <= 0.05F) {
-                summoned = new WraithServant(ModEntityType.WRAITH_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextFloat() <= 0.05F) {
+                summoned = new WraithServant(ModEntityType.WRAITH_SERVANT.get(), this.level());
             }
         }
         if (this.getSummonList().contains(ModEntityType.REAPER_SERVANT.get())) {
-            if (this.level.random.nextFloat() <= 0.05F) {
-                summoned = new ReaperServant(ModEntityType.REAPER_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextFloat() <= 0.05F) {
+                summoned = new ReaperServant(ModEntityType.REAPER_SERVANT.get(), this.level());
             }
         }
         if (this.getSummonList().contains(ModEntityType.VANGUARD_SERVANT.get())){
-            if (this.level.random.nextFloat() <= 0.15F) {
-                summoned = new VanguardServant(ModEntityType.VANGUARD_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextFloat() <= 0.15F) {
+                summoned = new VanguardServant(ModEntityType.VANGUARD_SERVANT.get(), this.level());
             }
         }
         if (this.getSummonList().contains(ModEntityType.BLACKGUARD_SERVANT.get())) {
-            if (this.level.random.nextFloat() <= 0.05F) {
-                summoned = new BlackguardServant(ModEntityType.BLACKGUARD_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextFloat() <= 0.05F) {
+                summoned = new BlackguardServant(ModEntityType.BLACKGUARD_SERVANT.get(), this.level());
             }
         }
         return summoned;
@@ -847,30 +844,30 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
 
         public boolean canUse() {
             Predicate<Entity> predicate = entity -> entity.isAlive() && entity instanceof IOwned owned && owned.getTrueOwner() == AbstractNecromancer.this;
-            int i = AbstractNecromancer.this.level.getEntitiesOfClass(LivingEntity.class, AbstractNecromancer.this.getBoundingBox().inflate(64.0D, 16.0D, 64.0D)
+            int i = AbstractNecromancer.this.level().getEntitiesOfClass(LivingEntity.class, AbstractNecromancer.this.getBoundingBox().inflate(64.0D, 16.0D, 64.0D)
             , predicate).size();
             return super.canUse() && i < 7;
         }
 
         protected void castSpell(){
-            if (AbstractNecromancer.this.level instanceof ServerLevel serverLevel) {
+            if (AbstractNecromancer.this.level() instanceof ServerLevel serverLevel) {
                 Predicate<Entity> predicate = entity -> entity.isAlive() && entity instanceof IOwned owned && owned.getTrueOwner() == AbstractNecromancer.this;
-                int i = AbstractNecromancer.this.level.getEntitiesOfClass(LivingEntity.class, AbstractNecromancer.this.getBoundingBox().inflate(64.0D, 16.0D, 64.0D)
+                int i = AbstractNecromancer.this.level().getEntitiesOfClass(LivingEntity.class, AbstractNecromancer.this.getBoundingBox().inflate(64.0D, 16.0D, 64.0D)
                         , predicate).size();
                 if (i < 7) {
                     int j = 7 - i;
-                    for (int i1 = 0; i1 < 1 + serverLevel.random.nextInt(j); ++i1) {
+                    for (int i1 = 0; i1 < 1 + serverLevel.getRandom().nextInt(j); ++i1) {
                         Summoned summonedentity = AbstractNecromancer.this.getSummon();
                         BlockPos blockPos = BlockFinder.SummonRadius(AbstractNecromancer.this.blockPosition(), summonedentity, serverLevel);
                         summonedentity.setTrueOwner(AbstractNecromancer.this);
-                        summonedentity.moveTo(blockPos, AbstractNecromancer.this.getYRot(), AbstractNecromancer.this.getXRot());
+                        summonedentity.snapTo(blockPos, AbstractNecromancer.this.getYRot(), AbstractNecromancer.this.getXRot());
                         if (MobsConfig.NecromancerSummonsLife.get()) {
                             summonedentity.setLimitedLife(MobUtil.getSummonLifespan(serverLevel));
                         }
                         summonedentity.setPersistenceRequired();
-                        summonedentity.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(AbstractNecromancer.this.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+                        summonedentity.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(AbstractNecromancer.this.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
                         summonedentity.setBaby(false);
-                        this.populateDefaultEquipmentSlots(summonedentity, serverLevel.random);
+                        this.populateDefaultEquipmentSlots(summonedentity, serverLevel.getRandom());
                         if (serverLevel.addFreshEntity(summonedentity)) {
                             SoundUtil.playNecromancerSummon(summonedentity);
                             ServerParticleUtil.summonUndeadParticles(serverLevel, summonedentity);
@@ -890,7 +887,7 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
                 boolean flag = true;
 
                 for(EquipmentSlot equipmentslot : EquipmentSlot.values()) {
-                    if (equipmentslot.getType() == EquipmentSlot.Type.ARMOR) {
+                    if (equipmentslot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
                         ItemStack itemstack = livingEntity.getItemBySlot(equipmentslot);
                         if (!flag && p_217055_.nextFloat() < 0.1F) {
                             break;
@@ -962,26 +959,26 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
             if (this.spellTime == 0) {
                 this.playLaughSound();
                 AbstractNecromancer.this.setNecromancerSpellType(NecromancerSpellType.NONE);
-                int i = 2 + AbstractNecromancer.this.level.random.nextInt(4);
+                int i = 2 + AbstractNecromancer.this.level().getRandom().nextInt(4);
                 for (int i1 = 0; i1 < i; ++i1) {
-                    if (AbstractNecromancer.this.level instanceof ServerLevel serverLevel) {
+                    if (AbstractNecromancer.this.level() instanceof ServerLevel serverLevel) {
                         Summoned summonedentity = AbstractNecromancer.this.getSummon();
                         if (AbstractNecromancer.this.summonVariants()) {
                             EntityType<?> entityType = summonedentity.getVariant(null, serverLevel, AbstractNecromancer.this.blockPosition());
-                            if (entityType != null && entityType.create(serverLevel) instanceof Summoned summoned) {
+                            if (entityType != null && entityType.create(serverLevel, EntitySpawnReason.MOB_SUMMONED) instanceof Summoned summoned) {
                                 summonedentity = summoned;
                             }
                         }
                         BlockPos blockPos = BlockFinder.SummonRadius(AbstractNecromancer.this.blockPosition(), summonedentity, serverLevel);
                         LivingEntity owner = AbstractNecromancer.this.getTrueOwner() != null ? AbstractNecromancer.this.getTrueOwner() : AbstractNecromancer.this;
                         summonedentity.setTrueOwner(owner);
-                        summonedentity.moveTo(blockPos, AbstractNecromancer.this.getYRot(), AbstractNecromancer.this.getXRot());
+                        summonedentity.snapTo(blockPos, AbstractNecromancer.this.getYRot(), AbstractNecromancer.this.getXRot());
                         if (MobsConfig.NecromancerSummonsLife.get()) {
                             summonedentity.setLimitedLife(MobUtil.getSummonLifespan(serverLevel));
                         }
                         summonedentity.setPersistenceRequired();
-                        summonedentity.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(AbstractNecromancer.this.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
-                        this.populateDefaultEquipmentSlots(summonedentity, serverLevel.random);
+                        summonedentity.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(AbstractNecromancer.this.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
+                        this.populateDefaultEquipmentSlots(summonedentity, serverLevel.getRandom());
                         if (serverLevel.addFreshEntity(summonedentity)){
                             SoundUtil.playNecromancerSummon(summonedentity);
                             this.summonUndeadParticles(serverLevel, summonedentity);
@@ -1003,7 +1000,7 @@ public abstract class AbstractNecromancer extends AbstractSkeletonServant implem
                 boolean flag = true;
 
                 for(EquipmentSlot equipmentslot : EquipmentSlot.values()) {
-                    if (equipmentslot.getType() == EquipmentSlot.Type.ARMOR) {
+                    if (equipmentslot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
                         ItemStack itemstack = livingEntity.getItemBySlot(equipmentslot);
                         if (!flag && p_217055_.nextFloat() < 0.1F) {
                             break;

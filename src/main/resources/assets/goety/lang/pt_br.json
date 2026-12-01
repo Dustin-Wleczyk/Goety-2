@@ -1468,25 +1468,25 @@
   "enchantment.goety.duration.desc": "Aumenta a duração dos Feitiços.",
   "enchantment.goety.velocity.desc": "Aumenta a velocidade e trajetória dos projéteis mágicos.",
 
-  "key.goety.category": "Goety",
+  "key.category.goety.general": "Goety",
   "key.goety.wand": "Abrir Slot de Foco da Varinha",
   "key.goety.focusCircle": "Abrir Círculo de Focos",
   "key.goety.bag": "Abrir Bolsa de Focos",
   "key.goety.ceaseFire": "Cessar Fogo/Comandar Ataque",
 
-  "key.goety.lich.category": "Goety Lich",
+  "key.category.goety.lich": "Goety Lich",
   "key.goety.lich.lichForm": "Forma de Lich",
   "key.goety.lich.nightVision": "Visão Noturna de Lich",
   "key.goety.lich.magnet": "Íman de Lich",
   "key.goety.lich.laugh": "Riso de Lich",
   
-  "key.goety.witch.category": "Goety Bruxa",
+  "key.category.goety.witch": "Goety Bruxa",
   "key.goety.witch.robe": "Abrir Túnica de Bruxa",
   "key.goety.witch.extractPotions": "Extrair Poções",
   "key.goety.witch.brewBag": "Abrir Bolsa de Preparação",
   "key.goety.witch.brewCircle": "Abrir Círculo de Preparação",
   
-  "key.goety.mount.category": "Goety Montarias",
+  "key.category.goety.mount": "Goety Montarias",
   "key.goety.mount.freeRoam": "Montaria Autónoma",
 
   "info.goety.totem_of_souls.souls": "§aEnergia de Alma: %d/%d§a",

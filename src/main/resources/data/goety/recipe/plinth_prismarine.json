@@ -1,0 +1,20 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:animation_core",
+  "craftType": "forge",
+  "soulCost": 5,
+  "duration": 20,
+  "research": "haunting",
+  "ingredients": [
+    "minecraft:prismarine_brick_slab",
+    "minecraft:prismarine_brick_slab",
+    "minecraft:prismarine_brick_slab",
+    "goety:ectoplasm",
+    "goety:ectoplasm"
+  ],
+  "result": {
+    "id": "goety:plinth_prismarine",
+    "count": 3
+  }
+}

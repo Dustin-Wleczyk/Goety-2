@@ -1,17 +1,15 @@
 package com.Polarice3.Goety.client.render.model;
 
+import com.Polarice3.Goety.client.render.IrkRenderer;
 import com.Polarice3.Goety.common.entities.neutral.Minion;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.AnimationUtils;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
 
-public class IrkModel<T extends Minion> extends HierarchicalModel<T> {
-    private final ModelPart root;
+public class IrkModel extends EntityModel<IrkRenderer.State> {
     private final ModelPart head;
     private final ModelPart body;
     private final ModelPart right_arm;
@@ -20,7 +18,7 @@ public class IrkModel<T extends Minion> extends HierarchicalModel<T> {
     private final ModelPart right_wing;
 
     public IrkModel(ModelPart root) {
-        this.root = root.getChild("root");
+        super(root.getChild("root"));
         this.head = this.root.getChild("head");
         this.body = this.root.getChild("body");
         this.right_arm = this.body.getChild("right_arm");
@@ -43,33 +41,26 @@ public class IrkModel<T extends Minion> extends HierarchicalModel<T> {
     }
 
     @Override
-    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        float f = ageInTicks * 20.0F * ((float)Math.PI / 180F) + limbSwingAmount;
+    public void setupAnim(IrkRenderer.State state) {
+        super.setupAnim(state);
+        float f = state.ageInTicks * 20.0F * ((float)Math.PI / 180F) + state.walkAnimationSpeed;
         float f1 = Mth.cos(f) * (float)Math.PI * 0.15F;
-        this.head.xRot = headPitch * ((float)Math.PI / 180F);
-        this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
-        this.right_arm.xRot = Mth.cos(limbSwing * 0.6662F + (float)Math.PI) * 2.0F * limbSwingAmount * 0.5F;
+        this.head.xRot = state.xRot * ((float)Math.PI / 180F);
+        this.head.yRot = state.yRot * ((float)Math.PI / 180F);
+        this.right_arm.xRot = Mth.cos(state.walkAnimationPos * 0.6662F + (float)Math.PI) * 2.0F * state.walkAnimationSpeed * 0.5F;
         this.right_arm.yRot = 0.0F;
         this.right_arm.zRot = 0.0F;
-        this.left_arm.xRot = Mth.cos(limbSwing * 0.6662F) * 2.0F * limbSwingAmount * 0.5F;
+        this.left_arm.xRot = Mth.cos(state.walkAnimationPos * 0.6662F) * 2.0F * state.walkAnimationSpeed * 0.5F;
         this.left_arm.yRot = 0.0F;
         this.left_arm.zRot = 0.0F;
         this.right_wing.xRot = 0.43633232F;
         this.right_wing.yRot = -0.61086524F + f1;
         this.left_wing.xRot = 0.43633232F;
         this.left_wing.yRot = 0.61086524F - f1;
-        if (entity.isCharging()){
-            AnimationUtils.animateZombieArms(this.left_arm, this.right_arm, true, this.attackTime, ageInTicks);
+        if (state.charging){
+            AnimationUtils.animateZombieArms(this.left_arm, this.right_arm, true, state);
         }
     }
 
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-        root.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-    }
 
-    @Override
-    public ModelPart root() {
-        return this.root;
-    }
 }

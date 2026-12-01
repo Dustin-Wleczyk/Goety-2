@@ -1,0 +1,20 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:animation_core",
+  "craftType": "forge",
+  "soulCost": 5,
+  "duration": 20,
+  "research": "haunting",
+  "ingredients": [
+    "#goety:slab_blackstone_craft",
+    "#goety:slab_blackstone_craft",
+    "#goety:slab_blackstone_craft",
+    "goety:ectoplasm",
+    "goety:ectoplasm"
+  ],
+  "result": {
+    "id": "goety:plinth_blackstone",
+    "count": 3
+  }
+}

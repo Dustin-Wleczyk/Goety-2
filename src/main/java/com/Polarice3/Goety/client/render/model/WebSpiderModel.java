@@ -1,17 +1,15 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.WebSpiderAnimations;
-import com.Polarice3.Goety.common.entities.ally.spider.WebSpiderServant;
-import com.Polarice3.Goety.common.entities.hostile.WebSpider;
-import net.minecraft.client.model.HierarchicalModel;
+import com.Polarice3.Goety.client.render.GoetySpiderRenderer.State;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
 
-public class WebSpiderModel<T extends Entity> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class WebSpiderModel extends EntityModel<State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart main_body;
 	private final ModelPart head;
 	private final ModelPart mid;
@@ -26,7 +24,7 @@ public class WebSpiderModel<T extends Entity> extends HierarchicalModel<T> {
 	private final ModelPart abdomen;
 
 	public WebSpiderModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.main_body = root.getChild("main_body");
 		this.head = this.main_body.getChild("head");
 		this.mid = this.main_body.getChild("mid");
@@ -73,20 +71,14 @@ public class WebSpiderModel<T extends Entity> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.head.xRot = headPitch * ((float)Math.PI / 180F);
-		boolean flag = true;
-		if (entity instanceof WebSpider webSpider){
-			flag = !webSpider.shootAnimationState.isStarted();
-			this.animate(webSpider.shootAnimationState, WebSpiderAnimations.SHOOT, ageInTicks);
-		}
-		if (entity instanceof WebSpiderServant webSpiderServant){
-			flag = !webSpiderServant.shootAnimationState.isStarted();
-			this.animate(webSpiderServant.shootAnimationState, WebSpiderAnimations.SHOOT, ageInTicks);
-		}
-		if (flag) {
+	public void setupAnim(State state) {
+        super.setupAnim(state);
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
+        this.head.yRot = state.yRot * Mth.DEG_TO_RAD;
+        this.head.xRot = state.xRot * Mth.DEG_TO_RAD;
+        this.keyframes.get(WebSpiderAnimations.SHOOT).apply(state.attack, state.ageInTicks);
+        if (!state.attack.isStarted()) {
 			this.rightHindLeg.zRot = (-(float) Math.PI / 4F);
 			this.leftHindLeg.zRot = ((float) Math.PI / 4F);
 			this.rightMiddleHindLeg.zRot = -0.58119464F;
@@ -128,9 +120,5 @@ public class WebSpiderModel<T extends Entity> extends HierarchicalModel<T> {
 			this.rightFrontLeg.zRot += f10;
 			this.leftFrontLeg.zRot += -f10;
 		}
-	}
-
-	public ModelPart root() {
-		return this.root;
 	}
 }

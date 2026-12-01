@@ -3,11 +3,11 @@ package com.Polarice3.Goety.common.effects.brew;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.common.IForgeShearable;
+import net.neoforged.neoforge.common.IShearable;
 
 import javax.annotation.Nullable;
 
@@ -26,18 +26,16 @@ public class ShearBrewEffect extends BrewEffect {
         return true;
     }
 
-    public void applyEntityEffect(LivingEntity pTarget, @Nullable Entity pSource, @Nullable Entity pIndirectSource, int pAmplifier){
-        if (pTarget instanceof IForgeShearable shearable){
-            if (shearable.isShearable(new ItemStack(Items.SHEARS), pTarget.level, pTarget.blockPosition())){
-                Player player = pIndirectSource instanceof Player ? (Player) pIndirectSource : null;
-                java.util.List<ItemStack> drops = shearable.onSheared(player, new ItemStack(Items.SHEARS), pTarget.level, pTarget.blockPosition(), pAmplifier);
-                java.util.Random rand = new java.util.Random();
-                drops.forEach(d -> {
-                    ItemEntity ent = pTarget.spawnAtLocation(d, 1.0F);
-                    if (ent != null){
-                        ent.setDeltaMovement(ent.getDeltaMovement().add((double)((rand.nextFloat() - rand.nextFloat()) * 0.1F), (double)(rand.nextFloat() * 0.05F), (double)((rand.nextFloat() - rand.nextFloat()) * 0.1F)));
-                    }
-                });
+    @Override
+    public void applyEntityEffect(LivingEntity target, @Nullable Entity source, @Nullable Entity indirectSource, int amplifier) {
+        if (target.level() instanceof ServerLevel level && target instanceof IShearable shearable) {
+            Player player = indirectSource instanceof Player owner ? owner : null;
+            ItemStack shears = new ItemStack(Items.SHEARS);
+            var pos = target.blockPosition();
+            if (shearable.isShearable(player, shears, level, pos)) {
+                for (ItemStack drop : shearable.onSheared(player, shears, level, pos)) {
+                    shearable.spawnShearedDrop(level, pos, drop);
+                }
             }
         }
     }

@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "goety:potency",
+    "goety:radius",
+    "goety:burning",
+    "goety:range",
+    "goety:absorb",
+    "goety:magnet",
+    "goety:duration",
+    "goety:velocity"
+  ]
+}

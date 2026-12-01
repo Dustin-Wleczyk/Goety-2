@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "goety:shade_stone_polished"
+  },
+  "result": {
+    "id": "goety:shade_stone_bricks",
+    "count": 4
+  }
+}

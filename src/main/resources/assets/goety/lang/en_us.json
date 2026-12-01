@@ -2463,7 +2463,7 @@
   "enchantment.goety.fealty.desc": "Returns broom to placer's inventory when broken. Prevents other players from riding it as well.",
   "enchantment.goety.hardy.desc": "Causes brooms to have a higher threshold of the amount of damage it can receive before breaking.",
 
-  "key.goety.category": "Goety",
+  "key.category.goety.general": "Goety",
   "key.goety.wand": "Open Wand Focus Slot",
   "key.goety.focusCircle": "Open Focus Circle",
   "key.goety.bag": "Open Focus Bag",
@@ -2471,19 +2471,19 @@
   "key.goety.dismiss": "Dismiss Temporary Servants",
   "key.goety.activate_curio": "Activate Curio",
 
-  "key.goety.lich.category": "Goety Lich",
+  "key.category.goety.lich": "Goety Lich",
   "key.goety.lich.lichForm": "Lich Form",
   "key.goety.lich.nightVision": "Lich Night Vision",
   "key.goety.lich.magnet": "Lich Magnet",
   "key.goety.lich.laugh": "Lich Laugh",
 
-  "key.goety.witch.category": "Goety Witch",
+  "key.category.goety.witch": "Goety Witch",
   "key.goety.witch.robe": "Open Witches Robe",
   "key.goety.witch.extractPotions": "Extract Potions",
   "key.goety.witch.brewBag": "Open Brew Bag",
   "key.goety.witch.brewCircle": "Open Brew Circle",
 
-  "key.goety.mount.category": "Goety Mounts",
+  "key.category.goety.mount": "Goety Mounts",
   "key.goety.mount.roar": "Ravager Roar",
   "key.goety.mount.freeRoam": "Mount Autonomous",
 
@@ -3015,6 +3015,7 @@
   "subtitle.goety.cryologer_ambient": "Cryologer cries",
   "subtitle.goety.cryologer_hurt": "Cryologer hurts",
   "subtitle.goety.cryologer_hail": "Cryologer summons",
+  "subtitle.goety.cryologer_chunk": "Cryologer prepares ice",
   "subtitle.goety.cryologer_wall": "Cryologer summons walls",
   "subtitle.goety.cryologer_celebrate": "Cryologer cheers",
   "subtitle.goety.cryologer_death": "Cryologer dies",
@@ -3223,6 +3224,7 @@
   "subtitle.goety.wavewhisperer_summon": "Wavewhisperer calls forth vines",
   "subtitle.goety.wavewhisperer_summon_poison": "Wavewhisperer summons vines",
   "subtitle.goety.wavewhisperer_summon_thorns": "Wavewhisperer entangles",
+  "subtitle.goety.wavewhisperer_cast_thorns": "Wavewhisperer casts thorns",
   "subtitle.goety.wavewhisperer_step": "Wavewhisperer moves",
   "subtitle.goety.wavewhisperer_death": "Wavewhisperer dies",
 
@@ -3414,6 +3416,7 @@
   "subtitle.goety.poison_anemone_death": "Poison Anemone dies",
 
   "subtitle.goety.poison_quill_impact": "Poison Quill impact",
+  "subtitle.goety.poison_quill_aqua_whoosh": "Poison quill whooshes",
 
   "subtitle.goety.bone_shard_impact": "Bone Shard impact",
 
@@ -3478,6 +3481,7 @@
   "subtitle.goety.hell_blast_shoot": "Hell Blast Shoot",
   "subtitle.goety.hell_blast_impact": "Hell Blast Impact",
   "subtitle.goety.soul_explode": "Soul Explosion",
+  "subtitle.goety.soul_bomb_explode": "Soul bomb explodes",
   "subtitle.goety.heal_spell": "Heal Spell",
   "subtitle.goety.leeching": "Leeching",
   "subtitle.goety.wind": "Wind Blast",
@@ -3499,7 +3503,10 @@
   "subtitle.goety.fire_tornado_ambient": "Flaming Tornado",
   "subtitle.goety.vhoe_charge": "Charging",
   "subtitle.goety.thunder_strike_fast": "Thunder strike",
+  "subtitle.goety.thunder_strike_epic": "Thunder strike",
   "subtitle.goety.soul_eat": "Leeching",
+  "subtitle.goety.soul_leech_start": "Soul leech begins",
+  "subtitle.goety.soul_leech_end": "Soul leech ends",
   "subtitle.goety.book": "Book opens",
   "subtitle.goety.book_bladder": "Book bladders",
   "subtitle.goety.book_close": "Book closes",

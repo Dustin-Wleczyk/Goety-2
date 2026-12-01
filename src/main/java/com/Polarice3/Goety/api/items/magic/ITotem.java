@@ -27,9 +27,9 @@ public interface ITotem extends ISoulContainer {
     static boolean UndyingEffect(Player player){
         ItemStack itemStack = TotemFinder.FindTotem(player);
         if (!itemStack.isEmpty()) {
-            if (itemStack.getTag() != null) {
+            if (ISoulContainer.hasSoulData(itemStack)) {
                 if (MainConfig.TotemUndying.get()) {
-                    return itemStack.getTag().getInt(SOULS_AMOUNT) == MAX_SOULS;
+                    return currentSouls(itemStack) == MAX_SOULS;
                 }
             }
         }

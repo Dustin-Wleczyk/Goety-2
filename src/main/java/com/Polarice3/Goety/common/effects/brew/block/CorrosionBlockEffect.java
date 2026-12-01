@@ -17,8 +17,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.event.EventHooks;
 
 import javax.annotation.Nullable;
 
@@ -36,7 +36,7 @@ public class CorrosionBlockEffect extends BrewEffect {
                         && !state.hasBlockEntity()
                         && this.canEntityBreak(serverLevel, state, blockPos, pSource)
                         && state.getDestroySpeed(serverLevel, blockPos) != -1.0F){
-                    serverLevel.destroyBlock(blockPos, state.is(Tags.Blocks.OBSIDIAN));
+                    serverLevel.destroyBlock(blockPos, state.is(Tags.BlockItems.OBSIDIANS.block()));
                 }
                 for (LivingEntity livingEntity : pLevel.getEntitiesOfClass(LivingEntity.class, new AABB(blockPos))){
                     this.applyEntityEffect(livingEntity, pSource, pSource, pAmplifier);
@@ -50,21 +50,21 @@ public class CorrosionBlockEffect extends BrewEffect {
         if (pSource == null) {
             return true;
         } else {
-            return state.canEntityDestroy(pLevel, blockPos, pSource) && ForgeEventFactory.onEntityDestroyBlock(pSource, blockPos, state);
+            return state.canEntityDestroy(pLevel, blockPos, pSource) && EventHooks.onEntityDestroyBlock(pSource, blockPos, state);
         }
     }
 
     @Override
     public void applyEntityEffect(LivingEntity pTarget, @Nullable Entity source, @Nullable Entity pIndirectSource, int pAmplifier){
         pAmplifier += 1;
-        if(pTarget.level.random.nextInt(Mth.floor(5.0F / Mth.clamp(pAmplifier, 1, 5))) == 0) {
+        if(pTarget.level().getRandom().nextInt(Mth.floor(5.0F / Mth.clamp(pAmplifier, 1, 5))) == 0) {
             pTarget.hurt(pTarget.damageSources().thrown(pTarget, pIndirectSource), 8.0F * pAmplifier);
         }
 
         for(EquipmentSlot equipmentSlot : EquipmentSlot.values()) {
             ItemStack stack = pTarget.getItemBySlot(equipmentSlot);
             if(stack.isDamageableItem()) {
-                ItemHelper.hurtAndBreak(stack, 50 + (pTarget.level.random.nextInt(25) * pAmplifier), pIndirectSource instanceof LivingEntity entity ? entity : null);
+                ItemHelper.hurtAndBreak(stack, 50 + (pTarget.level().getRandom().nextInt(25) * pAmplifier), pIndirectSource instanceof LivingEntity entity ? entity : null);
             }
         }
     }

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#S",
+    "S#"
+  ],
+  "key": {
+    "#": "goety:jade_tiles",
+    "S": "minecraft:snowball"
+  },
+  "result": {
+    "id": "goety:snowy_jade_tiles",
+    "count": 2
+  }
+}

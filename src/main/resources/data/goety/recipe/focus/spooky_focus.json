@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:osseous_focus",
+  "craftType": "necroturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#minecraft:soul_fire_base_blocks",
+    "goety:spirit_fabric",
+    "goety:spirit_fabric",
+    "goety:ghost_fire_focus"
+  ],
+  "result": {
+    "id": "goety:spooky_focus"
+  }
+}

@@ -1,13 +1,15 @@
 package com.Polarice3.Goety.common.entities.ally;
 
+import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.resources.Identifier;
 import com.Polarice3.Goety.client.particles.CircleExplodeParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.client.particles.SmashParticleOption;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
 import com.Polarice3.Goety.config.AttributesConfig;
-import com.Polarice3.Goety.init.ModMobType;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.*;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -45,10 +47,10 @@ import java.util.*;
 public class Leapleaf extends Summoned{
     private static final EntityDataAccessor<Integer> ANIM_STATE = SynchedEntityData.defineId(Leapleaf.class, EntityDataSerializers.INT);
     protected static final EntityDataAccessor<Byte> DATA_FLAGS_ID = SynchedEntityData.defineId(Leapleaf.class, EntityDataSerializers.BYTE);
-    private static final UUID LEAP_ATTACK_MODIFIER_UUID = UUID.fromString("c8724bee-d7fe-46e5-9319-980ea1146ebb");
-    private static final AttributeModifier LEAP_ATTACK_MODIFIER = new AttributeModifier(LEAP_ATTACK_MODIFIER_UUID, "Leap Attack Bonus", 1.25D, AttributeModifier.Operation.MULTIPLY_TOTAL);
-    private static final UUID LEAP_KNOCKBACK_MODIFIER_UUID = UUID.fromString("ad8d395e-7773-4138-bdc4-ea80768a2101");
-    private static final AttributeModifier LEAP_KNOCKBACK_MODIFIER = new AttributeModifier(LEAP_KNOCKBACK_MODIFIER_UUID, "Leap Knockback Bonus", 2.0D, AttributeModifier.Operation.ADDITION);
+    private static final Identifier LEAP_ATTACK_MODIFIER_ID = Identifier.withDefaultNamespace("c8724bee-d7fe-46e5-9319-980ea1146ebb");
+    private static final AttributeModifier LEAP_ATTACK_MODIFIER = new AttributeModifier(LEAP_ATTACK_MODIFIER_ID, 1.25D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+    private static final Identifier LEAP_KNOCKBACK_MODIFIER_ID = Identifier.withDefaultNamespace("ad8d395e-7773-4138-bdc4-ea80768a2101");
+    private static final AttributeModifier LEAP_KNOCKBACK_MODIFIER = new AttributeModifier(LEAP_KNOCKBACK_MODIFIER_ID, 2.0D, AttributeModifier.Operation.ADD_VALUE);
     public static final int REST_TIME = MathHelper.secondsToTicks(4);
     public static String IDLE = "idle";
     public static String WALK = "walk";
@@ -111,19 +113,15 @@ public class Leapleaf extends Summoned{
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.LeapleafDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
+        builder.define(ANIM_STATE, 0);
     }
 
-    @Override
-    public MobType getMobType() {
-        return ModMobType.NATURAL;
-    }
 
     @Override
-    public float getStepHeight() {
+    public float maxUpStep() {
         return 1.0F;
     }
 
@@ -164,7 +162,7 @@ public class Leapleaf extends Summoned{
 
     @Override
     public void push(Entity p_21294_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (!this.isLeaping()) {
                 super.push(p_21294_);
             }
@@ -172,7 +170,7 @@ public class Leapleaf extends Summoned{
     }
 
     protected void doPush(Entity p_20971_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (!this.isLeaping()) {
                 super.doPush(p_20971_);
             }
@@ -247,7 +245,7 @@ public class Leapleaf extends Summoned{
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         this.stopAllAnimations();
@@ -335,7 +333,7 @@ public class Leapleaf extends Summoned{
     public void setMeleeAttacking(boolean leaping) {
         this.setFlag(4, leaping);
         this.attackTick = 0;
-        this.level.broadcastEntityEvent(this, (byte) 5);
+        this.level().broadcastEntityEvent(this, (byte) 5);
     }
 
     public boolean isResting(){
@@ -347,13 +345,13 @@ public class Leapleaf extends Summoned{
     }
 
     @Override
-    public boolean causeFallDamage(float p_225503_1_, float p_225503_2_, DamageSource p_147189_) {
+    public boolean causeFallDamage(double p_225503_1_, float p_225503_2_, DamageSource p_147189_) {
         return false;
     }
 
     @Override
-    public boolean canBeCollidedWith() {
-        return this.isAlive() && this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(0.5D)).stream().noneMatch(living -> living == this.getTrueOwner() && CuriosFinder.hasWildRobe(living));
+    public boolean canBeCollidedWith(Entity other) {
+        return this.isAlive() && this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(0.5D)).stream().noneMatch(living -> living == this.getTrueOwner() && CuriosFinder.hasWildRobe(living));
     }
 
     public boolean canAnimateMove(){
@@ -364,7 +362,7 @@ public class Leapleaf extends Summoned{
     public void tick() {
         super.tick();
         if (this.isAlive()){
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 AttributeInstance modifiableattributeinstance = this.getAttribute(Attributes.ATTACK_DAMAGE);
                 AttributeInstance modifiableattributeinstance2 = this.getAttribute(Attributes.ATTACK_KNOCKBACK);
                 if (modifiableattributeinstance != null) {
@@ -374,7 +372,7 @@ public class Leapleaf extends Summoned{
                             modifiableattributeinstance.addTransientModifier(LEAP_ATTACK_MODIFIER);
                         }
                     } else {
-                        if (modifiableattributeinstance.hasModifier(LEAP_ATTACK_MODIFIER)) {
+                        if (modifiableattributeinstance.hasModifier(LEAP_ATTACK_MODIFIER.id())) {
                             modifiableattributeinstance.removeModifier(LEAP_ATTACK_MODIFIER);
                         }
                     }
@@ -386,7 +384,7 @@ public class Leapleaf extends Summoned{
                             modifiableattributeinstance2.addTransientModifier(LEAP_KNOCKBACK_MODIFIER);
                         }
                     } else {
-                        if (modifiableattributeinstance2.hasModifier(LEAP_KNOCKBACK_MODIFIER)) {
+                        if (modifiableattributeinstance2.hasModifier(LEAP_KNOCKBACK_MODIFIER.id())) {
                             modifiableattributeinstance2.removeModifier(LEAP_KNOCKBACK_MODIFIER);
                         }
                     }
@@ -401,10 +399,10 @@ public class Leapleaf extends Summoned{
                 } else {
                     if (!this.isMeleeAttacking() && !this.isChestPound() && !this.isLeaping()) {
                         ++this.idleTime;
-                        if (this.level.random.nextFloat() <= 0.05F && !this.isMoving() && this.hurtTime <= 0 && (this.getTarget() == null || this.getTarget().isDeadOrDying()) && !this.isNovelty && this.idleTime >= MathHelper.secondsToTicks(10)) {
+                        if (this.level().getRandom().nextFloat() <= 0.05F && !this.isMoving() && this.hurtTime <= 0 && (this.getTarget() == null || this.getTarget().isDeadOrDying()) && !this.isNovelty && this.idleTime >= MathHelper.secondsToTicks(10)) {
                             this.idleTime = 0;
                             this.isNovelty = true;
-                            this.level.broadcastEntityEvent(this, (byte) 22);
+                            this.level().broadcastEntityEvent(this, (byte) 22);
                         }
                         if (this.isNovelty){
                             this.setAnimationState(ALERT);
@@ -414,7 +412,7 @@ public class Leapleaf extends Summoned{
                     } else {
                         this.isNovelty = false;
                         this.noveltyTick = 0;
-                        this.level.broadcastEntityEvent(this, (byte) 23);
+                        this.level().broadcastEntityEvent(this, (byte) 23);
                     }
                     if (this.isMeleeAttacking()) {
                         ++this.attackTick;
@@ -435,11 +433,11 @@ public class Leapleaf extends Summoned{
                     }
                     if (this.isNovelty){
                         ++noveltyTick;
-                        this.level.broadcastEntityEvent(this, (byte) 24);
+                        this.level().broadcastEntityEvent(this, (byte) 24);
                         if (this.noveltyTick >= MathHelper.secondsToTicks(5.75F) || this.isMoving() || this.getTarget() != null || this.hurtTime > 0){
                             this.isNovelty = false;
                             this.noveltyTick = 0;
-                            this.level.broadcastEntityEvent(this, (byte) 23);
+                            this.level().broadcastEntityEvent(this, (byte) 23);
                         }
                     }
                 }
@@ -488,7 +486,7 @@ public class Leapleaf extends Summoned{
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand p_230254_2_) {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             ItemStack itemstack = pPlayer.getItemInHand(p_230254_2_);
             Item item = itemstack.getItem();
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
@@ -498,7 +496,7 @@ public class Leapleaf extends Summoned{
                     }
                     this.playSound(ModSounds.LEAPLEAF_AMBIENT.get(), 1.0F, 1.25F);
                     this.heal(5.0F);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -506,7 +504,7 @@ public class Leapleaf extends Summoned{
                             serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                         }
                     }
-                    pPlayer.swing(p_230254_2_);
+                    pPlayer.swing(p_230254_2_, SwingAnimation.DEFAULT, false);
                     return InteractionResult.CONSUME;
                 }
             }
@@ -535,14 +533,14 @@ public class Leapleaf extends Summoned{
         public void start() {
             Leapleaf.this.setMeleeAttacking(true);
             Leapleaf.this.setAggressive(true);
-            Leapleaf.this.level.broadcastEntityEvent(Leapleaf.this, (byte) 6);
+            Leapleaf.this.level().broadcastEntityEvent(Leapleaf.this, (byte) 6);
         }
 
         @Override
         public void stop() {
             Leapleaf.this.setMeleeAttacking(false);
             Leapleaf.this.setAggressive(false);
-            Leapleaf.this.level.broadcastEntityEvent(Leapleaf.this, (byte) 7);
+            Leapleaf.this.level().broadcastEntityEvent(Leapleaf.this, (byte) 7);
         }
 
         @Override
@@ -562,12 +560,12 @@ public class Leapleaf extends Summoned{
                 double z = Leapleaf.this.getZ() + Leapleaf.this.getHorizontalLookAngle().z * 2;
                 Vec3 vec3 = MobUtil.getFrontPos(Leapleaf.this, 1);
                 AABB aabb = new AABB(vec3, vec3).inflate(1.0F);
-                for (LivingEntity target : Leapleaf.this.level.getEntitiesOfClass(LivingEntity.class, aabb)) {
+                for (LivingEntity target : Leapleaf.this.level().getEntitiesOfClass(LivingEntity.class, aabb)) {
                     if (target != Leapleaf.this && !target.isAlliedTo(Leapleaf.this) && !Leapleaf.this.isAlliedTo(target)) {
-                        Leapleaf.this.doHurtTarget(target);
+                        MobUtil.tryMeleeAttack(Leapleaf.this, target);
                     }
                 }
-                if (Leapleaf.this.level instanceof ServerLevel serverLevel){
+                if (Leapleaf.this.level() instanceof ServerLevel serverLevel){
                     BlockPos blockPos = BlockPos.containing(x, Leapleaf.this.getY() - 1.0F, z);
                     BlockParticleOption option = new BlockParticleOption(ParticleTypes.BLOCK, serverLevel.getBlockState(blockPos));
                     for (int i = 0; i < 8; ++i) {
@@ -757,19 +755,19 @@ public class Leapleaf extends Summoned{
                 Vec3 vec3 = MobUtil.getFrontPos(this.leapleaf, 1);
                 AABB aabb = new AABB(vec3, vec3).inflate(3.0D);
                 boolean random = this.leapleaf.random.nextFloat() <= 0.25F;
-                for (LivingEntity target : this.leapleaf.level.getEntitiesOfClass(LivingEntity.class, aabb)) {
+                for (LivingEntity target : this.leapleaf.level().getEntitiesOfClass(LivingEntity.class, aabb)) {
                     if (target != this.leapleaf && !target.isAlliedTo(this.leapleaf) && !this.leapleaf.isAlliedTo(target)) {
-                        if (target.isDamageSourceBlocked(ModDamageSource.summonAttack(this.leapleaf, this.leapleaf.getTrueOwner()))) {
+                        if (MobUtil.wouldBlock(target, ModDamageSource.summonAttack(this.leapleaf, this.leapleaf.getTrueOwner()))) {
                             MobUtil.disableShield(target, 100);
                         }
-                        if (this.leapleaf.doHurtTarget(target) && (random || !target.isAlive())){
+                        if (MobUtil.tryMeleeAttack(this.leapleaf, target) && (random || !target.isAlive())){
                             this.leapleaf.restTick = REST_TIME;
                         }
                     }
                 }
                 this.leapleaf.setLeaping(false);
                 this.leapleaf.coolTick = MathHelper.secondsToTicks(2);
-                if (this.leapleaf.level instanceof ServerLevel serverLevel){
+                if (this.leapleaf.level() instanceof ServerLevel serverLevel){
                     BlockPos leftPos = BlockPos.containing(xLeft, this.leapleaf.getY() - 1.0F, zLeft);
                     BlockPos rightPos = BlockPos.containing(xRight, this.leapleaf.getY() - 1.0F, zRight);
                     BlockState leftState = serverLevel.getBlockState(leftPos);

@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:soul_bolt_focus",
+  "craftType": "magic",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:occult_fabric",
+    "minecraft:fire_charge",
+    "minecraft:fire_charge",
+    "minecraft:creeper_head",
+    "minecraft:fire_charge",
+    "goety:mystic_core",
+    "goety:occult_fabric",
+    "minecraft:enchanted_golden_apple"
+  ],
+  "result": {
+    "id": "goety:magic_bolt_focus"
+  }
+}

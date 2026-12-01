@@ -1,0 +1,294 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:alternatives",
+              "children": [
+                {
+                  "type": "minecraft:item",
+                  "name": "goety:detritus_dust",
+                  "condition": {
+                    "type": "minecraft:match_block",
+                    "blocks": "goety:detritus_dust",
+                    "state": {
+                      "layers": "1"
+                    }
+                  },
+                  "modifier": {
+                    "add": false,
+                    "count": 1,
+                    "type": "minecraft:set_count"
+                  }
+                },
+                {
+                  "type": "minecraft:item",
+                  "name": "goety:detritus_dust",
+                  "condition": {
+                    "type": "minecraft:match_block",
+                    "blocks": "goety:detritus_dust",
+                    "state": {
+                      "layers": "2"
+                    }
+                  },
+                  "modifier": {
+                    "add": false,
+                    "count": 2,
+                    "type": "minecraft:set_count"
+                  }
+                },
+                {
+                  "type": "minecraft:item",
+                  "name": "goety:detritus_dust",
+                  "condition": {
+                    "type": "minecraft:match_block",
+                    "blocks": "goety:detritus_dust",
+                    "state": {
+                      "layers": "3"
+                    }
+                  },
+                  "modifier": {
+                    "add": false,
+                    "count": 3,
+                    "type": "minecraft:set_count"
+                  }
+                },
+                {
+                  "type": "minecraft:item",
+                  "name": "goety:detritus_dust",
+                  "condition": {
+                    "type": "minecraft:match_block",
+                    "blocks": "goety:detritus_dust",
+                    "state": {
+                      "layers": "4"
+                    }
+                  },
+                  "modifier": {
+                    "add": false,
+                    "count": 4,
+                    "type": "minecraft:set_count"
+                  }
+                },
+                {
+                  "type": "minecraft:item",
+                  "name": "goety:detritus_dust",
+                  "condition": {
+                    "type": "minecraft:match_block",
+                    "blocks": "goety:detritus_dust",
+                    "state": {
+                      "layers": "5"
+                    }
+                  },
+                  "modifier": {
+                    "add": false,
+                    "count": 5,
+                    "type": "minecraft:set_count"
+                  }
+                },
+                {
+                  "type": "minecraft:item",
+                  "name": "goety:detritus_dust",
+                  "condition": {
+                    "type": "minecraft:match_block",
+                    "blocks": "goety:detritus_dust",
+                    "state": {
+                      "layers": "6"
+                    }
+                  },
+                  "modifier": {
+                    "add": false,
+                    "count": 6,
+                    "type": "minecraft:set_count"
+                  }
+                },
+                {
+                  "type": "minecraft:item",
+                  "name": "goety:detritus_dust",
+                  "condition": {
+                    "type": "minecraft:match_block",
+                    "blocks": "goety:detritus_dust",
+                    "state": {
+                      "layers": "7"
+                    }
+                  },
+                  "modifier": {
+                    "add": false,
+                    "count": 7,
+                    "type": "minecraft:set_count"
+                  }
+                },
+                {
+                  "type": "minecraft:item",
+                  "name": "goety:detritus_dust",
+                  "condition": {
+                    "type": "minecraft:match_block",
+                    "blocks": "goety:detritus_dust",
+                    "state": {
+                      "layers": "8"
+                    }
+                  },
+                  "modifier": {
+                    "add": false,
+                    "count": 8,
+                    "type": "minecraft:set_count"
+                  }
+                }
+              ],
+              "condition": {
+                "term": {
+                  "predicate": {
+                    "predicates": {
+                      "minecraft:enchantments": [
+                        {
+                          "levels": {
+                            "min": 1
+                          },
+                          "enchantments": "minecraft:silk_touch"
+                        }
+                      ]
+                    }
+                  },
+                  "type": "minecraft:match_tool"
+                },
+                "type": "minecraft:inverted"
+              }
+            },
+            {
+              "type": "minecraft:alternatives",
+              "children": [
+                {
+                  "type": "minecraft:item",
+                  "name": "goety:detritus_dust",
+                  "condition": {
+                    "type": "minecraft:match_block",
+                    "blocks": "goety:detritus_dust",
+                    "state": {
+                      "layers": "1"
+                    }
+                  },
+                  "modifier": {
+                    "add": false,
+                    "count": 1,
+                    "type": "minecraft:set_count"
+                  }
+                },
+                {
+                  "type": "minecraft:item",
+                  "name": "goety:detritus_dust",
+                  "condition": {
+                    "type": "minecraft:match_block",
+                    "blocks": "goety:detritus_dust",
+                    "state": {
+                      "layers": "2"
+                    }
+                  },
+                  "modifier": {
+                    "add": false,
+                    "count": 2,
+                    "type": "minecraft:set_count"
+                  }
+                },
+                {
+                  "type": "minecraft:item",
+                  "name": "goety:detritus_dust",
+                  "condition": {
+                    "type": "minecraft:match_block",
+                    "blocks": "goety:detritus_dust",
+                    "state": {
+                      "layers": "3"
+                    }
+                  },
+                  "modifier": {
+                    "add": false,
+                    "count": 3,
+                    "type": "minecraft:set_count"
+                  }
+                },
+                {
+                  "type": "minecraft:item",
+                  "name": "goety:detritus_dust",
+                  "condition": {
+                    "type": "minecraft:match_block",
+                    "blocks": "goety:detritus_dust",
+                    "state": {
+                      "layers": "4"
+                    }
+                  },
+                  "modifier": {
+                    "add": false,
+                    "count": 4,
+                    "type": "minecraft:set_count"
+                  }
+                },
+                {
+                  "type": "minecraft:item",
+                  "name": "goety:detritus_dust",
+                  "condition": {
+                    "type": "minecraft:match_block",
+                    "blocks": "goety:detritus_dust",
+                    "state": {
+                      "layers": "5"
+                    }
+                  },
+                  "modifier": {
+                    "add": false,
+                    "count": 5,
+                    "type": "minecraft:set_count"
+                  }
+                },
+                {
+                  "type": "minecraft:item",
+                  "name": "goety:detritus_dust",
+                  "condition": {
+                    "type": "minecraft:match_block",
+                    "blocks": "goety:detritus_dust",
+                    "state": {
+                      "layers": "6"
+                    }
+                  },
+                  "modifier": {
+                    "add": false,
+                    "count": 6,
+                    "type": "minecraft:set_count"
+                  }
+                },
+                {
+                  "type": "minecraft:item",
+                  "name": "goety:detritus_dust",
+                  "condition": {
+                    "type": "minecraft:match_block",
+                    "blocks": "goety:detritus_dust",
+                    "state": {
+                      "layers": "7"
+                    }
+                  },
+                  "modifier": {
+                    "add": false,
+                    "count": 7,
+                    "type": "minecraft:set_count"
+                  }
+                },
+                {
+                  "type": "minecraft:item",
+                  "name": "goety:detritus"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "rolls": 1,
+      "condition": {
+        "entity": "this",
+        "predicate": {},
+        "type": "minecraft:entity_properties"
+      }
+    }
+  ],
+  "random_sequence": "goety:blocks/detritus_dust"
+}

@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.network;
 
+import java.util.UUID;
+
 import com.Polarice3.Goety.common.network.server.SUpdateBossBar;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,7 +16,7 @@ public class ModServerBossInfo extends ServerBossEvent {
     private final Set<ServerPlayer> players = new HashSet<>();
 
     public ModServerBossInfo(Mob boss, BossBarColor bossBarColor, boolean dark, boolean fog) {
-        super(boss.getDisplayName(), bossBarColor, BossBarOverlay.PROGRESS);
+        super(UUID.randomUUID(), boss.getDisplayName(), bossBarColor, BossBarOverlay.PROGRESS);
         this.setVisible(true);
         this.setDarkenScreen(dark);
         this.setCreateWorldFog(fog);

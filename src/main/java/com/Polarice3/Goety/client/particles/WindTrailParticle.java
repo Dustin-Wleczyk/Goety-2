@@ -1,29 +1,24 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.Polarice3.Goety.Goety;
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleRenderType;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
 
 import java.util.Arrays;
 
 /**
  * Based on AbstractTrailParticle code from L_Ender's Cataclysm:<a href="https://github.com/lender544/new1.20.1/blob/master/src/main/java/com/github/L_Ender/cataclysm/client/particle/AbstractTrailParticle.java">...</a>;
  */
-public abstract class WindTrailParticle extends Particle {
-    private static final ResourceLocation TEXTURE = Goety.location("textures/particle/trail.png");
+public abstract class WindTrailParticle extends Particle implements GoetyGeometryParticleGroup.Drawable {
+    private final float red;
+    private final float green;
+    private final float blue;
     public final Vec3[] trailPositions = new Vec3[64];
     public int trailPointer = -1;
     public float trailA = 1.0F;
@@ -33,9 +28,9 @@ public abstract class WindTrailParticle extends Particle {
         this.xd = xd;
         this.yd = yd;
         this.zd = zd;
-        this.rCol = red;
-        this.gCol = green;
-        this.bCol = blue;
+        this.red = red;
+        this.green = green;
+        this.blue = blue;
     }
 
     public void tick() {
@@ -67,55 +62,38 @@ public abstract class WindTrailParticle extends Particle {
         this.trailPositions[this.trailPointer] = trailAt;
     }
 
-    public void render(VertexConsumer consumer, Camera camera, float partialTick) {
-        if (this.trailPointer > -1) {
-            MultiBufferSource.BufferSource bufferSource = Minecraft.getInstance().renderBuffers().bufferSource();
-            VertexConsumer vertexConsumer = bufferSource.getBuffer(RenderType.entityTranslucent(this.getTexture()));
-            Vec3 cameraPos = camera.getPosition();
-            double x = Mth.lerp(partialTick, this.xo, this.x);
-            double y = Mth.lerp(partialTick, this.yo, this.y);
-            double z = Mth.lerp(partialTick, this.zo, this.z);
-            PoseStack poseStack = new PoseStack();
-            poseStack.pushPose();
-            poseStack.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
-            int samples = 0;
-            Vec3 drawFrom = new Vec3(x, y, z);
-            float zRot = this.getCameraRot(camera);
-            Vec3 topAngleVec = (new Vec3(0.0, this.getTrailHeight() / 2.0D, 0.0)).zRot(zRot);
-            Vec3 bottomAngleVec = (new Vec3(0.0, this.getTrailHeight() / -2.0D, 0.0)).zRot(zRot);
-
-            while (samples < this.sampleSize()){
-                Vec3 sample = this.getTrailPosition(samples * this.sampleStep(), partialTick);
-                Vec3 draw1 = drawFrom;
-                float u1 = (float)samples / (float)this.sampleSize();
-                float u2 = u1 + 1.0F / (float)this.sampleSize();
-                PoseStack.Pose last = poseStack.last();
-                Matrix4f matrix4f = last.pose();
-                Matrix3f matrix3f = last.normal();
-                vertexConsumer.vertex(matrix4f, (float)draw1.x + (float)bottomAngleVec.x, (float)draw1.y + (float)bottomAngleVec.y, (float)draw1.z + (float)bottomAngleVec.z).color(this.rCol, this.gCol, this.bCol, this.trailA).uv(u1, 1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(this.getLightColor(partialTick)).normal(matrix3f, 0.0F, 1.0F, 0.0F).endVertex();
-                vertexConsumer.vertex(matrix4f, (float)sample.x + (float)bottomAngleVec.x, (float)sample.y + (float)bottomAngleVec.y, (float)sample.z + (float)bottomAngleVec.z).color(this.rCol, this.gCol, this.bCol, this.trailA).uv(u2, 1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(this.getLightColor(partialTick)).normal(matrix3f, 0.0F, 1.0F, 0.0F).endVertex();
-                vertexConsumer.vertex(matrix4f, (float)sample.x + (float)topAngleVec.x, (float)sample.y + (float)topAngleVec.y, (float)sample.z + (float)topAngleVec.z).color(this.rCol, this.gCol, this.bCol, this.trailA).uv(u2, 0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(this.getLightColor(partialTick)).normal(matrix3f, 0.0F, 1.0F, 0.0F).endVertex();
-                vertexConsumer.vertex(matrix4f, (float)draw1.x + (float)topAngleVec.x, (float)draw1.y + (float)topAngleVec.y, (float)draw1.z + (float)topAngleVec.z).color(this.rCol, this.gCol, this.bCol, this.trailA).uv(u1, 0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(this.getLightColor(partialTick)).normal(matrix3f, 0.0F, 1.0F, 0.0F).endVertex();
-                ++samples;
-                drawFrom = sample;
-            }
-
-            bufferSource.endBatch();
-            poseStack.popPose();
+    @Override
+    public void render(VertexConsumer vertices, Camera camera, float partialTick) {
+        if (this.trailPointer < 0) {
+            return;
         }
-
+        Vec3 origin = camera.position();
+        Vec3 start = new Vec3(Mth.lerp(partialTick, this.xo, this.x),
+                Mth.lerp(partialTick, this.yo, this.y), Mth.lerp(partialTick, this.zo, this.z)).subtract(origin);
+        Vec3 top = new Vec3(0.0, this.getTrailHeight() / 2.0, 0.0).zRot(-camera.xRot() * Mth.DEG_TO_RAD);
+        int samples = this.sampleSize();
+        int step = this.sampleStep();
+        int light = this.getLightCoords(partialTick);
+        int color = ARGB.colorFromFloat(Mth.clamp(this.trailA, 0.0F, 1.0F), this.red, this.green, this.blue);
+        for (int index = 0; index < samples; index++) {
+            Vec3 end = this.getTrailPosition(index * step, partialTick).subtract(origin);
+            float u0 = (float) index / samples;
+            float u1 = (float) (index + 1) / samples;
+            vertex(vertices, start.subtract(top), u0, 1.0F, color, light);
+            vertex(vertices, end.subtract(top), u1, 1.0F, color, light);
+            vertex(vertices, end.add(top), u1, 0.0F, color, light);
+            vertex(vertices, start.add(top), u0, 0.0F, color, light);
+            start = end;
+        }
     }
 
-    public float getCameraRot(Camera camera) {
-        return (float) (-(Math.PI / 180.0F) * camera.getXRot());
+    private static void vertex(VertexConsumer vertices, Vec3 point, float u, float v, int color, int light) {
+        vertices.addVertex((float) point.x, (float) point.y, (float) point.z).setColor(color).setUv(u, v)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0.0F, 1.0F, 0.0F);
     }
 
     public float getTrailHeight() {
         return 0.5F;
-    }
-
-    public ResourceLocation getTexture() {
-        return TEXTURE;
     }
 
     public int sampleSize() {
@@ -143,7 +121,8 @@ public abstract class WindTrailParticle extends Particle {
         return false;
     }
 
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.CUSTOM;
+    @Override
+    public ParticleRenderType getGroup() {
+        return GoetyGeometryParticleGroup.WIND_TRAIL;
     }
 }

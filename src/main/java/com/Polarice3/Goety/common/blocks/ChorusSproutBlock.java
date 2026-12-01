@@ -1,6 +1,8 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.level.block.BonemealSource;
 import com.Polarice3.Goety.init.ModTags;
+import net.minecraft.util.TriState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -18,21 +20,20 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.common.IForgeShearable;
-import net.minecraftforge.common.IPlantable;
+import net.neoforged.neoforge.common.IShearable;
 
-public class ChorusSproutBlock extends BushBlock implements BonemealableBlock, IForgeShearable {
+public class ChorusSproutBlock extends BushBlock implements BonemealableBlock, IShearable {
    protected static final VoxelShape SHAPE = Block.box(4.0D, 0.0D, 4.0D, 12.0D, 10.0D, 12.0D);
 
    public ChorusSproutBlock() {
-      super(BlockBehaviour.Properties.of()
+      super(ModBlocks.properties()
               .mapColor(MapColor.COLOR_PURPLE)
               .replaceable()
-              .noCollission()
+              .noCollision()
               .instabreak()
               .sound(SoundType.STEM)
               .offsetType(BlockBehaviour.OffsetType.XYZ)
-              .pushReaction(PushReaction.DESTROY));
+              .pushReaction(PushReaction.POPPED));
    }
 
    public VoxelShape getShape(BlockState p_52419_, BlockGetter p_52420_, BlockPos p_52421_, CollisionContext p_52422_) {
@@ -40,22 +41,23 @@ public class ChorusSproutBlock extends BushBlock implements BonemealableBlock, I
    }
 
    protected boolean mayPlaceOn(BlockState state, BlockGetter world, BlockPos pos) {
-      return state.is(ModTags.Blocks.CHORUS_GROW) || state.isSolidRender(world, pos);
+      return state.is(ModTags.Blocks.CHORUS_GROW) || state.isSolidRender();
    }
 
-   public boolean canSustainPlant(BlockState state, BlockGetter world, BlockPos pos, Direction facing, IPlantable plantable) {
-      return state.is(ModTags.Blocks.CHORUS_GROW) || state.isSolidRender(world, pos);
+   @Override
+   public TriState canSustainPlant(BlockState state, BlockGetter world, BlockPos pos, Direction facing, BlockState plant) {
+       return (state.is(ModTags.Blocks.CHORUS_GROW) || state.isSolidRender()) ? TriState.TRUE : TriState.FALSE;
    }
 
-   public boolean isValidBonemealTarget(LevelReader p_255692_, BlockPos p_57326_, BlockState p_57327_, boolean p_57328_) {
+   public boolean isValidBonemealTarget(LevelReader p_255692_, BlockPos p_57326_, BlockState p_57327_, BonemealSource source) {
       return true;
    }
 
-   public boolean isBonemealSuccess(Level p_222583_, RandomSource p_222584_, BlockPos p_222585_, BlockState p_222586_) {
+   public boolean isBonemealSuccess(Level p_222583_, RandomSource p_222584_, BlockPos p_222585_, BlockState p_222586_, BonemealSource source) {
       return true;
    }
 
-   public void performBonemeal(ServerLevel p_222578_, RandomSource p_222579_, BlockPos p_222580_, BlockState p_222581_) {
+   public void performBonemeal(ServerLevel p_222578_, RandomSource p_222579_, BlockPos p_222580_, BlockState p_222581_, BonemealSource source) {
       Block block = ModBlocks.CHORUS_STALK.get();
       if (block.defaultBlockState().canSurvive(p_222578_, p_222580_)) {
          p_222578_.setBlock(p_222580_, block.defaultBlockState(), 2);

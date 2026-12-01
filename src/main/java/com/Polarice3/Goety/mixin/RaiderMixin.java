@@ -22,7 +22,7 @@ public abstract class RaiderMixin extends PatrollingMonster {
         super(p_33046_, p_33047_);
     }
 
-    @Inject(method = "die", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/GameRules;getBoolean(Lnet/minecraft/world/level/GameRules$Key;)Z", shift = At.Shift.AFTER), cancellable = true)
+    @Inject(method = "die", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/gamerules/GameRules;getBoolean(Lnet/minecraft/world/level/GameRules$Key;)Z", shift = At.Shift.AFTER), cancellable = true)
     private void cancelBadOmenEffect(DamageSource source, CallbackInfo info) {
         Entity entity = source.getEntity();
         if (entity instanceof Player player) {

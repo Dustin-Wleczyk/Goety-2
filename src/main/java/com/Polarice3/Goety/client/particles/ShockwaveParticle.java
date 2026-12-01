@@ -1,11 +1,12 @@
 package com.Polarice3.Goety.client.particles;
 
 import com.Polarice3.Goety.utils.MathHelper;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import org.joml.Quaternionf;
 
@@ -15,8 +16,8 @@ public class ShockwaveParticle extends GroundCircleParticle {
    private boolean fade;
    private final boolean reverse;
 
-   ShockwaveParticle(ClientLevel p_233976_, double p_233977_, double p_233978_, double p_233979_, float red, float green, float blue, int life, boolean reverse) {
-      super(p_233976_, p_233977_, p_233978_, p_233979_, 0.0D, 0.0D, 0.0D);
+   ShockwaveParticle(ClientLevel p_233976_, double p_233977_, double p_233978_, double p_233979_, float red, float green, float blue, int life, boolean reverse, SpriteSet sprites) {
+      super(p_233976_, p_233977_, p_233978_, p_233979_, 0.0D, 0.0D, 0.0D, sprites);
       this.quadSize = 10.0F;
       this.originSize = this.quadSize * 2.0F;
       this.lifetime = life;
@@ -30,8 +31,8 @@ public class ShockwaveParticle extends GroundCircleParticle {
       this.reverse = reverse;
    }
 
-   ShockwaveParticle(ClientLevel p_233976_, double p_233977_, double p_233978_, double p_233979_, float red, float green, float blue, int life){
-      this(p_233976_, p_233977_, p_233978_, p_233979_, red, green, blue, life, false);
+   ShockwaveParticle(ClientLevel p_233976_, double p_233977_, double p_233978_, double p_233979_, float red, float green, float blue, int life, SpriteSet sprites){
+      this(p_233976_, p_233977_, p_233978_, p_233979_, red, green, blue, life, false, sprites);
    }
 
    public float getQuadSize(float partialTicks) {
@@ -42,24 +43,24 @@ public class ShockwaveParticle extends GroundCircleParticle {
       }
    }
 
-   public void render(VertexConsumer p_233985_, Camera p_233986_, float p_233987_) {
+   public void extract(QuadParticleRenderState p_233985_, Camera p_233986_, float p_233987_) {
       if (this.fade) {
          this.alpha = 1.0F - Mth.clamp(((float) this.age + p_233987_) / (float) this.lifetime, 0.0F, 1.0F);
       }
-      this.renderRotatedParticle(p_233985_, p_233986_, p_233987_, (p_234005_) -> {
+      this.extractRotatedParticle(p_233985_, p_233986_, p_233987_, (p_234005_) -> {
          p_234005_.mul(new Quaternionf()).rotationX(-MathHelper.modelDegrees(90));
       });
-      this.renderRotatedParticle(p_233985_, p_233986_, p_233987_, (p_234000_) -> {
+      this.extractRotatedParticle(p_233985_, p_233986_, p_233987_, (p_234000_) -> {
          p_234000_.mul((new Quaternionf()).rotationYXZ(-(float)Math.PI, MathHelper.modelDegrees(90), 0.0F));
       });
    }
 
-   public int getLightColor(float p_233983_) {
-      return LightTexture.FULL_BRIGHT;
+   public int getLightCoords(float p_233983_) {
+      return LightCoordsUtil.FULL_BRIGHT;
    }
 
-   public ParticleRenderType getRenderType() {
-      return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+   protected Layer getLayer() {
+      return Layer.TRANSLUCENT;
    }
 
    public void tick() {
@@ -74,13 +75,13 @@ public class ShockwaveParticle extends GroundCircleParticle {
          this.sprite = p_234008_;
       }
 
-      public Particle createParticle(ShockwaveParticleOption p_234019_, ClientLevel p_234020_, double p_234021_, double p_234022_, double p_234023_, double p_234024_, double p_234025_, double p_234026_) {
-         ShockwaveParticle shockwaveParticle = new ShockwaveParticle(p_234020_, p_234021_, p_234022_, p_234023_, p_234019_.getRed(), p_234019_.getGreen(), p_234019_.getBlue(), p_234019_.getLife());
+      public Particle createParticle(ShockwaveParticleOption p_234019_, ClientLevel p_234020_, double p_234021_, double p_234022_, double p_234023_, double p_234024_, double p_234025_, double p_234026_, RandomSource providerRandom) {
+         ShockwaveParticle shockwaveParticle = new ShockwaveParticle(p_234020_, p_234021_, p_234022_, p_234023_, p_234019_.getRed(), p_234019_.getGreen(), p_234019_.getBlue(), p_234019_.getLife(), this.sprite);
          shockwaveParticle.speed = p_234019_.getSpeed();
          shockwaveParticle.fade = p_234019_.isFade();
          shockwaveParticle.originSize = p_234019_.getOriginSize();
          shockwaveParticle.quadSize = p_234019_.getSize();
-         shockwaveParticle.pickSprite(this.sprite);
+         shockwaveParticle.setSprite(this.sprite.get(shockwaveParticle.random));
          shockwaveParticle.setAlpha(1.0F);
          return shockwaveParticle;
       }
@@ -93,13 +94,13 @@ public class ShockwaveParticle extends GroundCircleParticle {
          this.sprite = p_234008_;
       }
 
-      public Particle createParticle(ShockwaveParticleOption p_234019_, ClientLevel p_234020_, double p_234021_, double p_234022_, double p_234023_, double p_234024_, double p_234025_, double p_234026_) {
-         ShockwaveParticle shockwaveParticle = new ShockwaveParticle(p_234020_, p_234021_, p_234022_, p_234023_, p_234019_.getRed(), p_234019_.getGreen(), p_234019_.getBlue(), p_234019_.getLife(), true);
+      public Particle createParticle(ShockwaveParticleOption p_234019_, ClientLevel p_234020_, double p_234021_, double p_234022_, double p_234023_, double p_234024_, double p_234025_, double p_234026_, RandomSource providerRandom) {
+         ShockwaveParticle shockwaveParticle = new ShockwaveParticle(p_234020_, p_234021_, p_234022_, p_234023_, p_234019_.getRed(), p_234019_.getGreen(), p_234019_.getBlue(), p_234019_.getLife(), true, this.sprite);
          shockwaveParticle.speed = p_234019_.getSpeed();
          shockwaveParticle.fade = p_234019_.isFade();
          shockwaveParticle.originSize = p_234019_.getOriginSize();
          shockwaveParticle.quadSize = p_234019_.getSize();
-         shockwaveParticle.pickSprite(this.sprite);
+         shockwaveParticle.setSprite(this.sprite.get(shockwaveParticle.random));
          shockwaveParticle.setAlpha(1.0F);
          return shockwaveParticle;
       }

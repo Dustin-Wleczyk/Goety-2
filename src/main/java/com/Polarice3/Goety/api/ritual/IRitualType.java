@@ -39,7 +39,7 @@ public interface IRitualType {
                                Player castingPlayer, ItemStack activationItem) {
         if (world instanceof ServerLevel serverLevel) {
             ColorUtil colorUtil = new ColorUtil(0x8FE6DF);
-            Vec3 vec3 = darkAltarPos.getCenter();
+            Vec3 vec3 = Vec3.atCenterOf(darkAltarPos);
             ServerParticleUtil.sendStretchedGodRay(serverLevel, vec3.x, vec3.y, vec3.z, colorUtil);
         }
     }

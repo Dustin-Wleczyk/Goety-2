@@ -1,0 +1,6 @@
+{
+  "type": "goety:cursed_infuser_recipes",
+  "ingredient": "goety:witch_robe",
+  "result": "goety:witch_robe_hedge",
+  "cookingTime": 60
+}

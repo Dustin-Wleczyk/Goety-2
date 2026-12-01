@@ -18,21 +18,24 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.phys.Vec3;
 
-public class BoneheadHammerItem extends HammerItem{
+public class BoneheadHammerItem extends HammerItem {
+    public BoneheadHammerItem(Properties properties) {
+        super(properties, true);
+    }
 
     @Override
     public void smash(ItemStack pStack, LivingEntity pTarget, Player player) {
-        player.level.playSound((Player) null, player.getX(), player.getY(), player.getZ(), ModSounds.HAMMER_SWING.get(), player.getSoundSource(), 1.0F, 1.0F);
-        player.level.playSound((Player) null, player.getX(), player.getY(), player.getZ(), ModSounds.BONEHEAD_HAMMER_HIT.get(), player.getSoundSource(), 1.0F, 1.0F);
-        player.level.playSound((Player) null, pTarget.getX(), pTarget.getY(), pTarget.getZ(), ModSounds.DIRT_DEBRIS.get(), player.getSoundSource(), 1.0F, 1.0F);
-        if (player.level instanceof ServerLevel serverLevel){
+        player.level().playSound((Player) null, player.getX(), player.getY(), player.getZ(), ModSounds.HAMMER_SWING.get(), player.getSoundSource(), 1.0F, 1.0F);
+        player.level().playSound((Player) null, player.getX(), player.getY(), player.getZ(), ModSounds.BONEHEAD_HAMMER_HIT.get(), player.getSoundSource(), 1.0F, 1.0F);
+        player.level().playSound((Player) null, pTarget.getX(), pTarget.getY(), pTarget.getZ(), ModSounds.DIRT_DEBRIS.get(), player.getSoundSource(), 1.0F, 1.0F);
+        if (player.level() instanceof ServerLevel serverLevel){
             BlockPos blockPos = BlockPos.containing(pTarget.getX(), pTarget.getY() - 1.0F, pTarget.getZ());
             BlockParticleOption option = new BlockParticleOption(ParticleTypes.BLOCK, serverLevel.getBlockState(blockPos));
             float area = 1.75F;
-            area += pStack.getEnchantmentLevel(ModEnchantments.RADIUS.get());
+            area += ModEnchantments.level(pStack, ModEnchantments.RADIUS);
             for (int i = 0; i < 8; ++i) {
                 ServerParticleUtil.circularParticles(serverLevel, option, pTarget.getX(), pTarget.getY() + 0.25D, pTarget.getZ(), area);
             }
@@ -44,39 +47,31 @@ public class BoneheadHammerItem extends HammerItem{
 
     public void attackMobs(LivingEntity pTarget, Player pPlayer, ItemStack pStack){
         float f = (float)pPlayer.getAttributeValue(Attributes.ATTACK_DAMAGE);
-        float f1 = EnchantmentHelper.getDamageBonus(pStack, pTarget.getMobType());
-        int j = EnchantmentHelper.getFireAspect(pPlayer);
+        float f1 = MobUtil.enchantedDamage(pStack, pTarget, pPlayer.damageSources().playerAttack(pPlayer), f) - f;
+        DamageSource source = pPlayer.damageSources().playerAttack(pPlayer);
         double area = 1.75D;
-        area += pStack.getEnchantmentLevel(ModEnchantments.RADIUS.get());
-        for (LivingEntity livingentity : pPlayer.level.getEntitiesOfClass(LivingEntity.class, pTarget.getBoundingBox().inflate(area, 0.25D, area))) {
+        area += ModEnchantments.level(pStack, ModEnchantments.RADIUS);
+        for (LivingEntity livingentity : pPlayer.level().getEntitiesOfClass(LivingEntity.class, pTarget.getBoundingBox().inflate(area, 0.25D, area))) {
             if (livingentity != pPlayer && livingentity != pTarget && !MobUtil.areAllies(pPlayer, livingentity) && (!(livingentity instanceof ArmorStand) || !((ArmorStand) livingentity).isMarker()) && livingentity != pPlayer.getVehicle()) {
-                livingentity.knockback(0.4F, (double) Mth.sin(pPlayer.getYRot() * ((float) Math.PI / 180F)), (double) (-Mth.cos(pPlayer.getYRot() * ((float) Math.PI / 180F))));
-                if (livingentity.hurt(pPlayer.damageSources().playerAttack(pPlayer), f + f1)) {
-                    if (j > 0) {
-                        livingentity.setSecondsOnFire(j * 4);
-                    }
-                    EnchantmentHelper.doPostHurtEffects(livingentity, pPlayer);
-                    EnchantmentHelper.doPostDamageEffects(pPlayer, livingentity);
+                livingentity.knockback(0.4F, (double) Mth.sin(pPlayer.getYRot() * ((float) Math.PI / 180F)), (double) (-Mth.cos(pPlayer.getYRot() * ((float) Math.PI / 180F))), livingentity.damageSources().generic(), 0.0F);
+                if (livingentity.hurtOrSimulate(source, f + f1)) {
+                    MobUtil.applyPostAttackEnchantments(pPlayer.level(), livingentity, source);
                 }
             }
         }
-        for (LivingEntity livingentity : pPlayer.level.getEntitiesOfClass(LivingEntity.class, pTarget.getBoundingBox().inflate(area * 2.0D, 1.0D, area * 2.0D))) {
+        for (LivingEntity livingentity : pPlayer.level().getEntitiesOfClass(LivingEntity.class, pTarget.getBoundingBox().inflate(area * 2.0D, 1.0D, area * 2.0D))) {
             if (livingentity != pPlayer && livingentity != pTarget && !MobUtil.areAllies(pPlayer, livingentity) && (!(livingentity instanceof ArmorStand) || !((ArmorStand) livingentity).isMarker()) && livingentity != pPlayer.getVehicle()) {
                 Vec3 vec3 = livingentity.position().subtract(pTarget.position());
                 vec3 = vec3.normalize();
-                livingentity.level.playSound((Player) null, livingentity.getX(), livingentity.getY(), livingentity.getZ(), ModSounds.GRAVITY.get(), pPlayer.getSoundSource(), 1.0F, 1.0F);
+                livingentity.level().playSound((Player) null, livingentity.getX(), livingentity.getY(), livingentity.getZ(), ModSounds.GRAVITY.get(), pPlayer.getSoundSource(), 1.0F, 1.0F);
                 MobUtil.pull(livingentity, vec3.x, vec3.y, vec3.z);
-                if (livingentity.level instanceof ServerLevel serverLevel) {
+                if (livingentity.level() instanceof ServerLevel serverLevel) {
                     serverLevel.sendParticles(new TeleportInShockwaveParticleOption(), livingentity.getX(), livingentity.getY() + 0.25F, livingentity.getZ(), 0, 0, 0, 0, 0.5F);
                 }
             }
         }
 
-        pPlayer.level.playSound((Player) null, pPlayer.getX(), pPlayer.getY(), pPlayer.getZ(), ModSounds.BONEHEAD_HAMMER_IMPACT.get(), pPlayer.getSoundSource(), 1.0F, 1.0F);
+        pPlayer.level().playSound((Player) null, pPlayer.getX(), pPlayer.getY(), pPlayer.getZ(), ModSounds.BONEHEAD_HAMMER_IMPACT.get(), pPlayer.getSoundSource(), 1.0F, 1.0F);
     }
 
-    @Override
-    public boolean isValidRepairItem(ItemStack pToRepair, ItemStack pRepair) {
-        return pRepair.getItem() == ModItems.CURSED_METAL_INGOT.get();
-    }
 }

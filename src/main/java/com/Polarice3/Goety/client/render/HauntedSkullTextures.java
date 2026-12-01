@@ -2,13 +2,13 @@ package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.Goety;
 import com.google.common.collect.Maps;
-import net.minecraft.Util;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Util;
+import net.minecraft.resources.Identifier;
 
 import java.util.Map;
 
 public class HauntedSkullTextures {
-    public static final Map<Integer, ResourceLocation> TEXTURES = Util.make(Maps.newHashMap(), (map) -> {
+    public static final Map<Integer, Identifier> TEXTURES = Util.make(Maps.newHashMap(), (map) -> {
         map.put(0, location("skull.png"));
         map.put(1, location("skull1.png"));
         map.put(2, location("skull2.png"));
@@ -28,7 +28,7 @@ public class HauntedSkullTextures {
         map.put(16, location("attack/skull8.png"));
     });
 
-    public static ResourceLocation location(String path) {
+    public static Identifier location(String path) {
         return Goety.location("textures/entity/servants/haunted_skull/" + path);
     }
 }

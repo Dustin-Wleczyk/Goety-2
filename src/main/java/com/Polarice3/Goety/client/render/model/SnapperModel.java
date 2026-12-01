@@ -1,15 +1,15 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.utils.MathHelper;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Mob;
 
-public class SnapperModel<T extends Mob> extends HierarchicalModel<T> {
-    private final ModelPart root;
+public class SnapperModel extends EntityModel<SnapperModel.State> {
+
     private final ModelPart snapper;
     private final ModelPart bottom;
     private final ModelPart right_fin;
@@ -18,7 +18,7 @@ public class SnapperModel<T extends Mob> extends HierarchicalModel<T> {
     private final ModelPart tail_fin;
 
     public SnapperModel(ModelPart root) {
-        this.root = root;
+        super(root);
         this.snapper = root.getChild("snapper");
         ModelPart jaw = this.snapper.getChild("jaw");
         this.bottom = jaw.getChild("bottom");
@@ -67,38 +67,38 @@ public class SnapperModel<T extends Mob> extends HierarchicalModel<T> {
         return LayerDefinition.create(meshdefinition, 64, 32);
     }
 
-    public ModelPart root() {
-        return this.root;
-    }
-
-    public void setupAnim(T pEntity, float pLimbSwing, float pLimbSwingAmount, float pAgeInTicks, float pNetHeadYaw, float pHeadPitch) {
+    @Override
+    public void setupAnim(State state) {
+        super.setupAnim(state);
         float f = 1.0F;
         float f1 = 1.0F;
-        if (!pEntity.isInWater()) {
+        if (!state.inWater) {
             f = 1.3F;
             f1 = 1.7F;
         }
-        this.snapper.yRot = pNetHeadYaw * ((float)Math.PI / 180F);
-        this.snapper.xRot = pHeadPitch * ((float)Math.PI / 180F);
+        this.snapper.yRot = state.yRot * ((float)Math.PI / 180F);
+        this.snapper.xRot = state.xRot * ((float)Math.PI / 180F);
 
-        this.right_fin.yRot = -0.2F + 0.4F * Mth.sin(pAgeInTicks * 0.2F);
-        this.left_fin.yRot = 0.2F - 0.4F * Mth.sin(pAgeInTicks * 0.2F);
+        this.right_fin.yRot = -0.2F + 0.4F * Mth.sin(state.ageInTicks * 0.2F);
+        this.left_fin.yRot = 0.2F - 0.4F * Mth.sin(state.ageInTicks * 0.2F);
 
-        this.bottom.xRot = this.isAggressive(pEntity) ? MathHelper.modelDegrees(45.0F) : 0.0F;
+        this.bottom.xRot = state.aggressive ? MathHelper.modelDegrees(45.0F) : 0.0F;
 
-        float f2 = Mth.sin(this.attackTime * (float)Math.PI);
-        float f3 = Mth.sin((1.0F - (1.0F - this.attackTime) * (1.0F - this.attackTime)) * (float)Math.PI);
+        float f2 = Mth.sin(state.swing * (float)Math.PI);
+        float f3 = Mth.sin((1.0F - (1.0F - state.swing) * (1.0F - state.swing)) * (float)Math.PI);
 
-        if (this.isAggressive(pEntity)){
+        if (state.aggressive){
             this.bottom.xRot -= f2 * 1.2F - f3 * 0.4F;
         }
 
-        this.tail.yRot = -f * 0.25F * Mth.sin(f1 * 0.6F * pAgeInTicks);
-        this.tail_fin.yRot = -f * 0.45F * Mth.sin(0.6F * pAgeInTicks);
+        this.tail.yRot = -f * 0.25F * Mth.sin(f1 * 0.6F * state.ageInTicks);
+        this.tail_fin.yRot = -f * 0.45F * Mth.sin(0.6F * state.ageInTicks);
     }
 
-    public boolean isAggressive(T entityIn) {
-        return entityIn.isAggressive();
+    public static class State extends LivingEntityRenderState {
+        public boolean inWater;
+        public boolean aggressive;
+        public boolean upgraded;
+        public float swing;
     }
-
 }

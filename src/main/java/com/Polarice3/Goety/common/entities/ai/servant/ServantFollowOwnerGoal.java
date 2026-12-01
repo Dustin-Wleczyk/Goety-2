@@ -13,7 +13,7 @@ import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 
 import java.util.EnumSet;
@@ -31,7 +31,7 @@ public class ServantFollowOwnerGoal<T extends Mob & IServant> extends Goal {
 
     public ServantFollowOwnerGoal(T summonedEntity, double speed, float startDistance, float stopDistance) {
         this.summonedEntity = summonedEntity;
-        this.level = summonedEntity.level;
+        this.level = summonedEntity.level();
         this.followSpeed = speed;
         this.navigation = summonedEntity.getNavigation();
         this.startDistance = startDistance;
@@ -72,14 +72,14 @@ public class ServantFollowOwnerGoal<T extends Mob & IServant> extends Goal {
 
     public void start() {
         this.timeToRecalcPath = 0;
-        this.oldWaterCost = this.summonedEntity.getPathfindingMalus(BlockPathTypes.WATER);
-        this.summonedEntity.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
+        this.oldWaterCost = this.summonedEntity.getPathfindingMalus(PathType.WATER);
+        this.summonedEntity.setPathfindingMalus(PathType.WATER, 0.0F);
     }
 
     public void stop() {
         this.owner = null;
         this.navigation.stop();
-        this.summonedEntity.setPathfindingMalus(BlockPathTypes.WATER, this.oldWaterCost);
+        this.summonedEntity.setPathfindingMalus(PathType.WATER, this.oldWaterCost);
     }
 
     public void tick() {
@@ -135,15 +135,15 @@ public class ServantFollowOwnerGoal<T extends Mob & IServant> extends Goal {
         } else if (!this.isTeleportFriendlyBlock(new BlockPos(x, y, z))) {
             return false;
         } else {
-            this.summonedEntity.moveTo((double)x + 0.5D, (double)y, (double)z + 0.5D, this.summonedEntity.getYRot(), this.summonedEntity.getXRot());
+            this.summonedEntity.snapTo((double)x + 0.5D, (double)y, (double)z + 0.5D, this.summonedEntity.getYRot(), this.summonedEntity.getXRot());
             this.navigation.stop();
             return true;
         }
     }
 
     protected boolean isTeleportFriendlyBlock(BlockPos pos) {
-        BlockPathTypes pathnodetype = WalkNodeEvaluator.getBlockPathTypeStatic(this.level, pos.mutable());
-        if (pathnodetype != BlockPathTypes.WALKABLE) {
+        PathType pathnodetype = WalkNodeEvaluator.getPathTypeStatic(this.summonedEntity, pos);
+        if (pathnodetype != PathType.WALKABLE) {
             return false;
         } else {
             BlockState blockstate = this.level.getBlockState(pos.below());

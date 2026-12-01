@@ -26,9 +26,9 @@ public class BlazingCageBlockEntity extends TrainingBlockEntity {
         if (blockEntity.isTraining()){
             if (blockEntity.trainTime != blockEntity.getMaxTrainTime()){
                 if (level instanceof ServerLevel serverLevel) {
-                    double d0 = (double)blockPos.getX() + level.random.nextDouble();
-                    double d1 = (double)blockPos.getY() + level.random.nextDouble();
-                    double d2 = (double)blockPos.getZ() + level.random.nextDouble();
+                    double d0 = (double)blockPos.getX() + level.getRandom().nextDouble();
+                    double d1 = (double)blockPos.getY() + level.getRandom().nextDouble();
+                    double d2 = (double)blockPos.getZ() + level.getRandom().nextDouble();
                     serverLevel.sendParticles(ParticleTypes.SMOKE, d0, d1, d2, 1, 0.0D, 0.0D, 0.0D, 0.0D);
                     serverLevel.sendParticles(ParticleTypes.FLAME, d0, d1, d2, 1, 0.0D, 0.0D, 0.0D, 0.0D);
                 }
@@ -37,9 +37,9 @@ public class BlazingCageBlockEntity extends TrainingBlockEntity {
                 }
             } else {
                 if (level instanceof ServerLevel serverLevel) {
-                    double d0 = (double)blockPos.getX() + level.random.nextDouble();
-                    double d1 = (double)blockPos.getY() + level.random.nextDouble();
-                    double d2 = (double)blockPos.getZ() + level.random.nextDouble();
+                    double d0 = (double)blockPos.getX() + level.getRandom().nextDouble();
+                    double d1 = (double)blockPos.getY() + level.getRandom().nextDouble();
+                    double d2 = (double)blockPos.getZ() + level.getRandom().nextDouble();
                     serverLevel.sendParticles(ParticleTypes.SMOKE, d0, d1, d2, 1, 0.0D, 0.0D, 0.0D, 0.0D);
                     serverLevel.sendParticles(ParticleTypes.FLAME, d0, d1, d2, 1, 0.0D, 0.0D, 0.0D, 0.0D);
                 }

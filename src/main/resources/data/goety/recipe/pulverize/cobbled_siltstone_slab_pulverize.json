@@ -1,0 +1,10 @@
+{
+  "type": "goety:pulverize",
+  "ingredient": {
+    "neoforge:ingredient_type": "neoforge:compound",
+    "children": [
+      "goety:smooth_siltstone_slab"
+    ]
+  },
+  "block_result": "goety:cobbled_siltstone_slab"
+}

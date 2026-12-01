@@ -1,19 +1,17 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.projectiles.SoulStar;
-import com.Polarice3.Goety.common.entities.projectiles.VoidShock;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import com.Polarice3.Goety.client.render.ProjectileRotationState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.util.Mth;
 
-public class VoidShockModel<T extends Entity> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class VoidShockModel extends EntityModel<VoidShockModel.State> {
 	private final ModelPart bolt;
 
 	public VoidShockModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.bolt = root.getChild("bolt");
 	}
 
@@ -27,27 +25,16 @@ public class VoidShockModel<T extends Entity> extends HierarchicalModel<T> {
 		return LayerDefinition.create(meshdefinition, 16, 16);
 	}
 
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+    @Override
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        if (state.hasTarget) {
+            this.bolt.yRot = state.yaw * Mth.DEG_TO_RAD;
+            this.bolt.xRot = state.pitch * Mth.DEG_TO_RAD;
+        }
+    }
 
-	}
-
-	public void setupAnim(T entity, float p_103812_, float p_103813_) {
-		if (entity instanceof VoidShock shock) {
-			if (shock.hasTarget) {
-				this.bolt.yRot = p_103812_ * ((float) Math.PI / 180F);
-				this.bolt.xRot = p_103813_ * ((float) Math.PI / 180F);
-			}
-		} else if (entity instanceof SoulStar star) {
-			if (star.hasTarget) {
-				this.bolt.yRot = p_103812_ * ((float) Math.PI / 180F);
-				this.bolt.xRot = p_103813_ * ((float) Math.PI / 180F);
-			}
-		}
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
+    public static class State extends ProjectileRotationState {
+        public boolean hasTarget;
+    }
 }

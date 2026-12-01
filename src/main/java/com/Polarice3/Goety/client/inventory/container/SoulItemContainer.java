@@ -8,7 +8,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.items.SlotItemHandler;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 
 public class SoulItemContainer extends AbstractContainerMenu {
     private final ItemStack stack;
@@ -23,7 +23,7 @@ public class SoulItemContainer extends AbstractContainerMenu {
         super(ModContainerType.WAND.get(), id);
         this.stack = stack;
         this.hand = hand;
-        this.addSlot(new SlotItemHandler(handler, 0, 80, 35));
+        this.addSlot(new ResourceHandlerSlot(handler, handler::setSlotContents, 0, 80, 35));
 
         for(int i = 0; i < 3; ++i) {
             for(int j = 0; j < 9; ++j) {

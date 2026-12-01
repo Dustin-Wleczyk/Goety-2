@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "bcd",
+    "rer",
+    "dwb"
+  ],
+  "key": {
+    "b": "minecraft:comparator",
+    "e": "goety:electrocute_focus",
+    "d": "minecraft:dispenser",
+    "w": "goety:wind_core",
+    "r": "#c:rods/blaze",
+    "c": "minecraft:crossbow"
+  },
+  "result": {
+    "id": "goety:surging_focus"
+  }
+}

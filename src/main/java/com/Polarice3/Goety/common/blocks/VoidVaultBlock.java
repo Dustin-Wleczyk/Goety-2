@@ -20,7 +20,6 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
@@ -29,10 +28,10 @@ import org.jetbrains.annotations.Nullable;
 
 public class VoidVaultBlock extends BaseEntityBlock {
     public static final EnumProperty<VoidVaultState> STATE = ModStateProperties.VOID_VAULT_STATE;
-    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
 
     public VoidVaultBlock() {
-        super(BlockBehaviour.Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.COLOR_PURPLE)
                 .instrument(NoteBlockInstrument.BASEDRUM)
                 .requiresCorrectToolForDrops()
@@ -45,8 +44,8 @@ public class VoidVaultBlock extends BaseEntityBlock {
     }
 
     @Override
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
-        ItemStack itemStack = pPlayer.getItemInHand(pHand);
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
+        ItemStack itemStack = heldStack;
         if (itemStack.isEmpty() || pState.getValue(STATE) != VoidVaultState.ACTIVE) {
             return InteractionResult.PASS;
         } else if (pLevel instanceof ServerLevel serverLevel) {

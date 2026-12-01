@@ -1,8 +1,10 @@
 package com.Polarice3.Goety.api.magic;
 
 import net.minecraft.network.chat.Component;
+import net.neoforged.fml.common.asm.enumextension.ExtensionInfo;
+import net.neoforged.fml.common.asm.enumextension.IExtensibleEnum;
 
-public enum SpellType implements net.minecraftforge.common.IExtensibleEnum {
+public enum SpellType implements IExtensibleEnum {
     NONE("none"),
     NECROMANCY("necromancy"),
     NETHER("nether"),
@@ -25,6 +27,10 @@ public enum SpellType implements net.minecraftforge.common.IExtensibleEnum {
 
     public static SpellType create(String name, String translation){
         throw new IllegalStateException("Enum not extended");
+    }
+
+    public static ExtensionInfo getExtensionInfo() {
+        return ExtensionInfo.nonExtended(SpellType.class);
     }
 
     public String getBaseName() {

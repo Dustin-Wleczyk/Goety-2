@@ -1,7 +1,9 @@
 package com.Polarice3.Goety.utils;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.util.FastColor;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
+
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.Vec3;
@@ -56,7 +58,12 @@ public class ColorUtil {
     }
 
     public ColorUtil(ChatFormatting format){
-        this(format.getColor() != null ? format.getColor() : 0);
+        this(formatColor(format));
+    }
+
+    private static int formatColor(ChatFormatting format) {
+        TextColor color = Style.EMPTY.applyFormat(format).getColor();
+        return color == null ? 0 : color.getValue();
     }
 
     public float red() {
@@ -76,7 +83,7 @@ public class ColorUtil {
     }
 
     public int colorCode(float alpha) {
-        return FastColor.ARGB32.color(Math.round(alpha * 255.0F), Math.round(red * 255.0F), Math.round(green * 255.0F), Math.round(blue * 255.0F));
+        return net.minecraft.util.ARGB.color(Math.round(alpha * 255.0F), Math.round(red * 255.0F), Math.round(green * 255.0F), Math.round(blue * 255.0F));
     }
 
     public static float sample(float[] curve, float t) {
@@ -160,15 +167,15 @@ public class ColorUtil {
         }
 
         public static int lerp(float partialTick, int colorFrom, int colorTo) {
-            return FastColor.ARGB32.lerp(partialTick, colorFrom, colorTo);
+            return net.minecraft.util.ARGB.srgbLerp(partialTick, colorFrom, colorTo);
         }
 
         public static int opaque(int color) {
-            return FastColor.ABGR32.opaque(color);
+            return net.minecraft.util.ARGB.opaque(color);
         }
 
         public static int transparent(int color) {
-            return FastColor.ABGR32.transparent(color);
+            return net.minecraft.util.ARGB.transparent(color);
         }
 
         public static int color(int alpha, int color) {

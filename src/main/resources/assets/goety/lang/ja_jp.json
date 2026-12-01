@@ -844,23 +844,23 @@
   "enchantment.goety.absorb.desc": "呪文がモブにダメージを与えたときにプレイヤーを回復させます。",
   "enchantment.goety.duration.desc": "呪文の持続時間を延長します。",
 
-  "key.goety.category": "Goety",
+  "key.category.goety.general": "Goety",
   "key.goety.wand": "杖のフォーカススロットを開く",
   "key.goety.focusCircle": "フォーカスサークルを開く",
   "key.goety.bag": "フォーカスバッグを開く",
   "key.goety.ceaseFire": "停戦",
 
-  "key.goety.lich.category": "ゴエティリッチ",
+  "key.category.goety.lich": "ゴエティリッチ",
   "key.goety.lich.lichForm": "リッチモード",
   "key.goety.lich.magnet": "リッチマグネット",
 
-  "key.goety.witch.category": "goetyウィッチ",
+  "key.category.goety.witch": "goetyウィッチ",
   "key.goety.witch.robe": "魔女スイッチのローブを開く",
   "key.goety.witch.extractPotions": "ポーションを抽出",
   "key.goety.witch.brewBag": "ブリューバッグを開く",
   "key.goety.witch.brewCircle": "ブリューサークルを開く",
 
-  "key.goety.mount.category": "goetyラヴェジャー",
+  "key.category.goety.mount": "goetyラヴェジャー",
   "key.goety.mount.roar": "ラヴェジャーの咆哮",
   "key.goety.mount.freeRoam": "ラヴェジャーの自律",
 

@@ -1,38 +1,33 @@
 package com.Polarice3.Goety.common.items.curios;
 
+import top.theillusivec4.curios.api.CurioAttributeModifiers;
+import net.minecraft.resources.Identifier;
 import com.Polarice3.Goety.compat.iron.IronAttributes;
 import com.Polarice3.Goety.compat.iron.IronLoaded;
 import com.Polarice3.Goety.config.MainConfig;
 import com.Polarice3.Goety.utils.CuriosFinder;
-import com.google.common.collect.HashMultimap;
-import com.google.common.collect.Multimap;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import top.theillusivec4.curios.api.SlotContext;
 
-import java.util.UUID;
 
 public class NetherRobeItem extends SingleStackItem{
 
-    public NetherRobeItem() {
-        super(new Properties().fireResistant().stacksTo(1));
+    public NetherRobeItem(Properties properties) {
+        super(properties.fireResistant().stacksTo(1));
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, Level worldIn, Entity entityIn, int itemSlot, boolean isSelected) {
-        if (entityIn instanceof LivingEntity livingEntity) {
-            if (CuriosFinder.hasCurio(livingEntity, this)) {
-                if (livingEntity.isOnFire()){
-                    livingEntity.setRemainingFireTicks(livingEntity.getRemainingFireTicks() - 2);
-                }
+    public void curioTick(SlotContext context, ItemStack stack) {
+        LivingEntity livingEntity = context.entity();
+        if (CuriosFinder.hasCurio(livingEntity, this)) {
+            if (livingEntity.isOnFire()){
+                livingEntity.setRemainingFireTicks(livingEntity.getRemainingFireTicks() - 2);
             }
         }
 
-        super.inventoryTick(stack, worldIn, entityIn, itemSlot, isSelected);
+        super.curioTick(context, stack);
     }
 
     @Override
@@ -41,14 +36,13 @@ public class NetherRobeItem extends SingleStackItem{
     }
 
     @Override
-    public Multimap<Attribute, AttributeModifier> getAttributeModifiers(SlotContext slotContext,
-                                                                        UUID uuid, ItemStack stack) {
-        Multimap<Attribute, AttributeModifier> map = HashMultimap.create();
+    public CurioAttributeModifiers getDefaultCurioAttributeModifiers(ItemStack stack) {
+        var modifiers = CurioAttributeModifiers.builder();
         if (IronLoaded.IRON_SPELLBOOKS.isLoaded()){
             if (MainConfig.RobesIronResist.get()) {
-                map.put(IronAttributes.FIRE_MAGIC_RESIST, new AttributeModifier(UUID.fromString("c4bc990e-a8b4-4e6e-8055-e8ba88d90e55"), "Robes Iron Spell Resist", 0.5F, AttributeModifier.Operation.ADDITION));
+                IronAttributes.addModifier(modifiers, IronAttributes.FIRE_MAGIC_RESIST, new AttributeModifier(Identifier.withDefaultNamespace("c4bc990e-a8b4-4e6e-8055-e8ba88d90e55"), 0.5F, AttributeModifier.Operation.ADD_VALUE));
             }
         }
-        return map;
+        return modifiers.build();
     }
 }

@@ -1,15 +1,16 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.core.particles.SimpleParticleType;
 
-public class ElectricExplosionParticle extends TextureSheetParticle {
+public class ElectricExplosionParticle extends SingleQuadParticle {
    private final SpriteSet sprites;
 
    protected ElectricExplosionParticle(ClientLevel level, double x, double y, double z, float xSpeed, float ySpeed, float zSpeed, SpriteSet spriteSet) {
-      super(level, x, y, z, 0.0D, 0.0D, 0.0D);
+      super(level, x, y, z, 0.0D, 0.0D, 0.0D, spriteSet.first());
       this.lifetime = 6 + this.random.nextInt(4);
       this.rCol = xSpeed;
       this.gCol = ySpeed;
@@ -19,8 +20,8 @@ public class ElectricExplosionParticle extends TextureSheetParticle {
       this.setSpriteFromAge(spriteSet);
    }
 
-   public int getLightColor(float p_106921_) {
-      return LightTexture.FULL_BRIGHT;
+   public int getLightCoords(float p_106921_) {
+      return LightCoordsUtil.FULL_BRIGHT;
    }
 
    public void tick() {
@@ -34,8 +35,8 @@ public class ElectricExplosionParticle extends TextureSheetParticle {
       }
    }
 
-   public ParticleRenderType getRenderType() {
-      return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+   protected Layer getLayer() {
+      return Layer.TRANSLUCENT;
    }
 
    public static class Provider implements ParticleProvider<SimpleParticleType> {
@@ -45,7 +46,7 @@ public class ElectricExplosionParticle extends TextureSheetParticle {
          this.sprites = p_106925_;
       }
 
-      public Particle createParticle(SimpleParticleType p_106936_, ClientLevel p_106937_, double p_106938_, double p_106939_, double p_106940_, double p_106941_, double p_106942_, double p_106943_) {
+      public Particle createParticle(SimpleParticleType p_106936_, ClientLevel p_106937_, double p_106938_, double p_106939_, double p_106940_, double p_106941_, double p_106942_, double p_106943_, RandomSource providerRandom) {
          return new ElectricExplosionParticle(p_106937_, p_106938_, p_106939_, p_106940_, (float) p_106941_, (float) p_106942_, (float) p_106943_, this.sprites);
       }
    }

@@ -1,0 +1,16 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "minecraft:nether_star",
+  "craftType": "geoturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:strings",
+    "#c:strings",
+    "#c:gems/lapis"
+  ],
+  "result": {
+    "id": "goety:star_amulet"
+  }
+}

@@ -5,12 +5,12 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.neoforged.neoforge.event.EventHooks;
 
 public class SpiderMotherDenBlockEntity extends ModBlockEntity{
     private int spawnDelay = 20;
@@ -38,17 +38,17 @@ public class SpiderMotherDenBlockEntity extends ModBlockEntity{
                     --this.spawnDelay;
                 } else {
                     boolean flag = false;
-                    if (serverLevel.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)) {
+                    if (serverLevel.getGameRules().get(GameRules.SPAWN_MOBS)) {
                         for (int i = 0; i < serverLevel.getRandom().nextInt(4) + 1; ++i) {
                             double d0 = (double) this.worldPosition.getX() + (serverLevel.getRandom().nextDouble() - serverLevel.getRandom().nextDouble()) * 4.0D + 0.5D;
                             double d1 = this.worldPosition.getY() + serverLevel.getRandom().nextInt(3) - 1;
                             double d2 = (double) this.worldPosition.getZ() + (serverLevel.getRandom().nextDouble() - serverLevel.getRandom().nextDouble()) * 4.0D + 0.5D;
-                            if (serverLevel.noCollision(EntityType.SPIDER.getAABB(d0, d1, d2))) {
+                            if (serverLevel.noCollision(EntityTypes.SPIDER.getSpawnAABB(d0, d1, d2))) {
                                 BlockPos blockpos = BlockPos.containing(d0, d1, d2);
-                                if (SpawnPlacements.checkSpawnRules(EntityType.SPIDER, serverLevel, MobSpawnType.SPAWNER, blockpos, serverLevel.getRandom())) {
-                                    Entity entity = EntityType.SPIDER.create(serverLevel);
+                                if (SpawnPlacements.checkSpawnRules(EntityTypes.SPIDER, serverLevel, EntitySpawnReason.SPAWNER, blockpos, serverLevel.getRandom())) {
+                                    Entity entity = EntityTypes.SPIDER.create(serverLevel, EntitySpawnReason.SPAWNER);
                                     if (serverLevel.getRandom().nextInt(4) == 0) {
-                                        entity = EntityType.CAVE_SPIDER.create(serverLevel);
+                                        entity = EntityTypes.CAVE_SPIDER.create(serverLevel, EntitySpawnReason.SPAWNER);
                                     }
                                     if (entity == null) {
                                         this.delay(serverLevel);
@@ -59,9 +59,9 @@ public class SpiderMotherDenBlockEntity extends ModBlockEntity{
                                         this.delay(serverLevel);
                                         return;
                                     }
-                                    entity.moveTo(blockpos.getX(), blockpos.getY(), blockpos.getZ(), serverLevel.getRandom().nextFloat() * 360.0F, 0.0F);
+                                    entity.snapTo(blockpos.getX(), blockpos.getY(), blockpos.getZ(), serverLevel.getRandom().nextFloat() * 360.0F, 0.0F);
                                     if (entity instanceof Mob mob) {
-                                        ForgeEventFactory.onFinalizeSpawn(mob, serverLevel, serverLevel.getCurrentDifficultyAt(this.worldPosition), MobSpawnType.SPAWNER, null, null);
+                                        EventHooks.finalizeMobSpawn(mob, serverLevel, serverLevel.getCurrentDifficultyAt(this.worldPosition), EntitySpawnReason.SPAWNER, null);
                                         mob.spawnAnim();
                                     }
                                     if (!serverLevel.tryAddFreshEntityWithPassengers(entity)) {
@@ -86,7 +86,7 @@ public class SpiderMotherDenBlockEntity extends ModBlockEntity{
     }
 
     private void delay(Level p_151351_) {
-        RandomSource randomsource = p_151351_.random;
+        RandomSource randomsource = p_151351_.getRandom();
         if (this.maxSpawnDelay <= this.minSpawnDelay) {
             this.spawnDelay = this.minSpawnDelay;
         } else {
@@ -96,12 +96,12 @@ public class SpiderMotherDenBlockEntity extends ModBlockEntity{
 
     @Override
     public void readNetwork(CompoundTag compoundNBT) {
-        this.spawnDelay = compoundNBT.getShort("Delay");
+        this.spawnDelay = compoundNBT.getShortOr("Delay", (short) 0);
         if (compoundNBT.contains("MinSpawnDelay")) {
-            this.minSpawnDelay = compoundNBT.getShort("MinSpawnDelay");
+            this.minSpawnDelay = compoundNBT.getShortOr("MinSpawnDelay", (short) 0);
         }
         if (compoundNBT.contains("MaxSpawnDelay")) {
-            this.maxSpawnDelay = compoundNBT.getShort("MaxSpawnDelay");
+            this.maxSpawnDelay = compoundNBT.getShortOr("MaxSpawnDelay", (short) 0);
         }
     }
 

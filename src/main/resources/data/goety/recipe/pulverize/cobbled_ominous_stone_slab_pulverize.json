@@ -1,0 +1,14 @@
+{
+  "type": "goety:pulverize",
+  "ingredient": {
+    "neoforge:ingredient_type": "neoforge:compound",
+    "children": [
+      "goety:ominous_stone_slab",
+      "goety:polished_ominous_stone_slab",
+      "goety:ominous_stone_brick_slab",
+      "goety:ominous_stone_tile_slab",
+      "goety:ominous_stone_pillar_slab"
+    ]
+  },
+  "block_result": "goety:cobbled_ominous_stone_slab"
+}

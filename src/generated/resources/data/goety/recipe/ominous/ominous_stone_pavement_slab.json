@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "goety:ominous_stone_pavement"
+  },
+  "pattern": [
+    "###"
+  ],
+  "result": {
+    "id": "goety:ominous_stone_pavement_slab",
+    "count": 6
+  },
+  "show_notification": true
+}

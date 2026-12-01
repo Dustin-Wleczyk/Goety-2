@@ -1,6 +1,10 @@
 package com.Polarice3.Goety.mixin;
 
+import net.minecraft.world.phys.Vec3;
+
 import com.Polarice3.Goety.Goety;
+import com.Polarice3.Goety.common.capabilities.soulenergy.SEProvider;
+import com.Polarice3.Goety.common.capabilities.lichdom.LichProvider;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.LichdomHelper;
 import net.minecraft.core.BlockPos;
@@ -10,12 +14,13 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
-import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -30,14 +35,21 @@ public abstract class PlayerMixin extends LivingEntity {
         super(p_20966_, p_20967_);
     }
 
-    @Inject(at = @At("HEAD"), method = "interactOn(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;", cancellable = true)
-    public void goetyInteractOn(Entity entity, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+    @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+    private void goetyLoadLegacySoulEnergy(ValueInput input, CallbackInfo callback) {
+        Player player = (Player) (Object) this;
+        SEProvider.loadLegacy(player, input);
+        LichProvider.loadLegacy(player, input);
+    }
+
+    @Inject(at = @At("HEAD"), method = "interactOn", cancellable = true)
+    public void goetyInteractOn(Entity entity, InteractionHand hand, Vec3 location, CallbackInfoReturnable<InteractionResult> cir) {
         Player player = (Player) (Object) this;
         ItemStack itemstack = player.getItemInHand(hand);
         Item item = itemstack.getItem();
         if (entity instanceof LivingEntity livingEntity) {
             if (livingEntity instanceof AbstractVillager || livingEntity instanceof AbstractHorse) {
-                if (itemstack.getDescriptionId().contains(Goety.MOD_ID)) {
+                if (item.builtInRegistryHolder().key().identifier().getNamespace().equals(Goety.MOD_ID)) {
                     InteractionResult result = itemstack.interactLivingEntity(player, livingEntity, hand);
                     if (result.consumesAction()) {
                         cir.setReturnValue(result);

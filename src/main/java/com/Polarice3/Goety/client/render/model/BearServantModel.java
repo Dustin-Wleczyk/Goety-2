@@ -1,6 +1,10 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.ally.BearServant;
+import net.minecraft.client.model.BabyModelTransform;
+import net.minecraft.client.renderer.entity.state.PolarBearRenderState;
+import net.minecraft.resources.Identifier;
+
+import java.util.Set;
 import net.minecraft.client.model.QuadrupedModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -9,9 +13,13 @@ import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 
-public class BearServantModel<T extends BearServant> extends QuadrupedModel<T> {
+public class BearServantModel extends QuadrupedModel<BearServantModel.State> {
+   private static final float BABY_HEAD_SCALE = 2.25F;
+   private static final float BABY_BODY_SCALE = 2.0F;
+   private static final BabyModelTransform BABY = new BabyModelTransform(true, 16.0F, 4.0F,
+           BABY_HEAD_SCALE, BABY_BODY_SCALE, 24.0F, Set.of("head"));
    public BearServantModel(ModelPart p_170829_) {
-      super(p_170829_, true, 16.0F, 4.0F, 2.25F, 2.0F, 24);
+      super(p_170829_);
    }
 
    public static LayerDefinition createBodyLayer() {
@@ -29,28 +37,31 @@ public class BearServantModel<T extends BearServant> extends QuadrupedModel<T> {
       return LayerDefinition.create(meshdefinition, 128, 64);
    }
 
-   public void setupAnim(T p_103429_, float p_103430_, float p_103431_, float p_103432_, float p_103433_, float p_103434_) {
-      super.setupAnim(p_103429_, p_103430_, p_103431_, p_103432_, p_103433_, p_103434_);
-      float f = p_103432_ - (float)p_103429_.tickCount;
-      float f1 = p_103429_.getStandingAnimationScale(f);
-      f1 *= f1;
-      float f2 = 1.0F - f1;
-      this.body.xRot = ((float)Math.PI / 2F) - f1 * (float)Math.PI * 0.35F;
-      this.body.y = 9.0F * f2 + 11.0F * f1;
-      this.rightFrontLeg.y = 14.0F * f2 - 6.0F * f1;
-      this.rightFrontLeg.z = -8.0F * f2 - 4.0F * f1;
-      this.rightFrontLeg.xRot -= f1 * (float)Math.PI * 0.45F;
+   public static LayerDefinition createBabyLayer() {
+      return createBodyLayer().apply(BABY);
+   }
+
+   @Override
+   public void setupAnim(State state) {
+      super.setupAnim(state);
+      float stand = state.standScale * state.standScale;
+      float bodyScale = state.isBaby ? 1.0F / BABY_BODY_SCALE : 1.0F;
+      float headScale = state.isBaby ? 1.5F / BABY_HEAD_SCALE : 1.0F;
+      this.body.xRot -= stand * (float) Math.PI * 0.35F;
+      this.body.y += 2.0F * stand * bodyScale;
+      this.rightFrontLeg.y -= 20.0F * stand * bodyScale;
+      this.rightFrontLeg.z += 4.0F * stand * bodyScale;
+      this.rightFrontLeg.xRot -= stand * (float) Math.PI * 0.45F;
       this.leftFrontLeg.y = this.rightFrontLeg.y;
       this.leftFrontLeg.z = this.rightFrontLeg.z;
-      this.leftFrontLeg.xRot -= f1 * (float)Math.PI * 0.45F;
-      if (this.young) {
-         this.head.y = 10.0F * f2 - 9.0F * f1;
-         this.head.z = -16.0F * f2 - 7.0F * f1;
-      } else {
-         this.head.y = 10.0F * f2 - 14.0F * f1;
-         this.head.z = -16.0F * f2 - 3.0F * f1;
-      }
+      this.leftFrontLeg.xRot -= stand * (float) Math.PI * 0.45F;
+      this.head.y -= (state.isBaby ? 19.0F : 24.0F) * stand * headScale;
+      this.head.z += (state.isBaby ? 9.0F : 13.0F) * stand * headScale;
+      this.head.xRot += stand * (float) Math.PI * 0.15F;
+   }
 
-      this.head.xRot += f1 * (float)Math.PI * 0.15F;
+   public static final class State extends PolarBearRenderState {
+      public Identifier texture;
+      public boolean upgraded;
    }
 }

@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -49,10 +50,10 @@ public class LightningSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
         return list;
     }
 
@@ -71,7 +72,7 @@ public class LightningSpell extends Spell {
             BlockPos blockPos = lightningRod.get();
             SpellLightningBolt lightningBolt = new SpellLightningBolt(ModEntityType.SPELL_LIGHTNING_BOLT.get(), worldIn);
             lightningBolt.setDamage(damage);
-            lightningBolt.moveTo(Vec3.atBottomCenterOf(blockPos));
+            lightningBolt.snapTo(Vec3.atBottomCenterOf(blockPos));
             lightningBolt.setOwner(caster);
             worldIn.addFreshEntity(lightningBolt);
         } else {
@@ -86,7 +87,7 @@ public class LightningSpell extends Spell {
                 BlockPos blockPos = blockHitResult.getBlockPos();
                 SpellLightningBolt lightningBolt = new SpellLightningBolt(ModEntityType.SPELL_LIGHTNING_BOLT.get(), worldIn);
                 lightningBolt.setDamage(damage);
-                lightningBolt.moveTo(Vec3.atBottomCenterOf(blockPos));
+                lightningBolt.snapTo(Vec3.atBottomCenterOf(blockPos));
                 lightningBolt.setOwner(caster);
                 worldIn.addFreshEntity(lightningBolt);
             }

@@ -2,17 +2,19 @@ package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.api.entities.IHeretic;
 import com.Polarice3.Goety.utils.MathHelper;
-import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.HeadedModel;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.VillagerLikeModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.entity.state.HoldingEntityRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 
-public class HereticModel<T extends LivingEntity & IHeretic> extends HierarchicalModel<T> implements HeadedModel {
-	private final ModelPart root;
+public class HereticModel extends EntityModel<HereticModel.State> implements HeadedModel, VillagerLikeModel<HereticModel.State> {
 	private final ModelPart heretic;
 	private final ModelPart head;
 	private final ModelPart nose;
@@ -20,7 +22,7 @@ public class HereticModel<T extends LivingEntity & IHeretic> extends Hierarchica
 	private final ModelPart arms;
 
 	public HereticModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.heretic = root.getChild("heretic");
 		this.head = this.heretic.getChild("head");
 		this.nose = this.head.getChild("nose");
@@ -78,19 +80,20 @@ public class HereticModel<T extends LivingEntity & IHeretic> extends Hierarchica
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.head.xRot = headPitch * ((float) Math.PI / 180F);
-		float f = 0.01F * (float)(entity.getId() % 10);
-		this.nose.xRot = Mth.sin((float)entity.tickCount * f) * 4.5F * ((float)Math.PI / 180F);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		this.head.yRot = state.yRot * ((float)Math.PI / 180F);
+		this.head.xRot = state.xRot * ((float) Math.PI / 180F);
+		float f = 0.01F * (float)(state.entityId % 10);
+		this.nose.xRot = Mth.sin((float)state.tickCount * f) * 4.5F * ((float)Math.PI / 180F);
 		this.nose.yRot = 0.0F;
-		this.nose.zRot = Mth.cos((float)entity.tickCount * f) * 2.5F * ((float)Math.PI / 180F);
-		if (entity.isChanting()) {
+		this.nose.zRot = Mth.cos((float)state.tickCount * f) * 2.5F * ((float)Math.PI / 180F);
+		if (state.chanting) {
 			this.nose.xRot = -0.9F;
 		}
-		float f4 = Math.min(limbSwingAmount / 0.3F, 1.0F);
+		float f4 = Math.min(state.walkAnimationSpeed / 0.3F, 1.0F);
 		this.body.xRot = f4 * MathHelper.modelDegrees(7.5F);
-		float f5 = entity.getCast(Minecraft.getInstance().getPartialTick());
+		float f5 = state.castProgress;
 		this.arms.xRot = (f5 * MathHelper.modelDegrees(-25.0F)) + MathHelper.modelDegrees(-45.0F);
 	}
 
@@ -99,12 +102,27 @@ public class HereticModel<T extends LivingEntity & IHeretic> extends Hierarchica
 	}
 
 	@Override
-	public ModelPart root() {
-		return this.root;
+	public void translateToArms(State state, PoseStack pose) {
+		pose.translate(0.0F, 0.4F, -0.4F);
 	}
 
 	@Override
 	public ModelPart getHead() {
 		return this.head;
+	}
+
+	public static class State extends HoldingEntityRenderState {
+		public int entityId;
+		public int tickCount;
+		public boolean chanting;
+		public float castProgress;
+		public Identifier texture;
+
+		public <T extends LivingEntity & IHeretic> void extractPose(T entity, float partialTick) {
+			this.entityId = entity.getId();
+			this.tickCount = entity.tickCount;
+			this.chanting = entity.isChanting();
+			this.castProgress = entity.getCast(partialTick);
+		}
 	}
 }

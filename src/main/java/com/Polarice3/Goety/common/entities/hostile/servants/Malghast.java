@@ -1,12 +1,19 @@
 package com.Polarice3.Goety.common.entities.hostile.servants;
 
+import java.util.Optional;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.api.entities.GoetyMobLoot;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ai.FloatAroundGoal;
 import com.Polarice3.Goety.common.entities.neutral.SummonedFlying;
 import com.Polarice3.Goety.common.entities.projectiles.HellBlast;
 import com.Polarice3.Goety.common.entities.projectiles.Lavaball;
 import com.Polarice3.Goety.config.AttributesConfig;
-import com.Polarice3.Goety.init.ModMobType;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.CuriosFinder;
 import com.Polarice3.Goety.utils.MobUtil;
@@ -18,7 +25,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
@@ -31,18 +38,17 @@ import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
-import net.minecraft.world.entity.projectile.LargeFireball;
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.ForgeEventFactory;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
 
-public class Malghast extends SummonedFlying {
+public class Malghast extends SummonedFlying implements GoetyMobLoot {
     private static final EntityDataAccessor<Boolean> DATA_IS_CHARGING = SynchedEntityData.defineId(Malghast.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> DATA_SWELL_DIR = SynchedEntityData.defineId(Malghast.class, EntityDataSerializers.INT);
     private float explosionPower = 1.0F;
@@ -75,10 +81,6 @@ public class Malghast extends SummonedFlying {
         this.goalSelector.addGoal(7, new FireballAttackGoal(this));
     }
 
-    @Override
-    public MobType getMobType() {
-        return ModMobType.NETHER;
-    }
 
     @Nullable
     @Override
@@ -116,7 +118,7 @@ public class Malghast extends SummonedFlying {
             }
         }
         super.tick();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.isStaying()) {
                 this.getMoveControl().strafe(0.0F, 0.0F);
             }
@@ -159,34 +161,35 @@ public class Malghast extends SummonedFlying {
         this.fireBallDamage = damage;
     }
 
-    protected float getStandingEyeHeight(Pose pPose, EntityDimensions pSize) {
-        return 1.3F;
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        return super.getDefaultDimensions(pose).withEyeHeight(1.3F);
     }
 
     private static boolean isReflectedFireball(DamageSource p_238408_) {
         return p_238408_.getDirectEntity() instanceof LargeFireball && p_238408_.getEntity() instanceof Player;
     }
 
-    public boolean isInvulnerableTo(DamageSource p_238289_) {
-        return !isReflectedFireball(p_238289_) && super.isInvulnerableTo(p_238289_);
+    public boolean isInvulnerableTo(ServerLevel damageLevel, DamageSource p_238289_) {
+        return !isReflectedFireball(p_238289_) && super.isInvulnerableTo(damageLevel, p_238289_);
     }
 
-    public boolean hurt(DamageSource p_32730_, float p_32731_) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_32730_, float p_32731_) {
         if (isReflectedFireball(p_32730_)) {
-            super.hurt(p_32730_, 1000.0F);
+            super.hurtServer(damageLevel, p_32730_, 1000.0F);
             return true;
         } else {
             if (p_32730_.is(ModDamageSource.DISMISSED)) {
                 this.lifeSpanDamage();
             }
-            return !this.isInvulnerableTo(p_32730_) && super.hurt(p_32730_, p_32731_);
+            return !this.isInvulnerableTo(damageLevel, p_32730_) && super.hurtServer(damageLevel, p_32730_, p_32731_);
         }
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_IS_CHARGING, false);
-        this.entityData.define(DATA_SWELL_DIR, -1);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_IS_CHARGING, false);
+        builder.define(DATA_SWELL_DIR, -1);
     }
 
     public static AttributeSupplier.Builder setCustomAttributes() {
@@ -218,27 +221,30 @@ public class Malghast extends SummonedFlying {
         return 0.75F;
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putFloat("ExplosionPower", this.explosionPower);
         pCompound.putFloat("FireballDamage", this.getFireBallDamage());
         pCompound.putInt("Stun", this.stun);
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        if (pCompound.contains("ExplosionPower", 99)) {
-            this.explosionPower = pCompound.getFloat("ExplosionPower");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        if (EntitySaveData.contains(pCompound, "ExplosionPower", 99)) {
+            this.explosionPower = pCompound.getFloatOr("ExplosionPower", 0.0F);
         }
         if (pCompound.contains("FireballDamage")) {
-            this.setFireBallDamage(pCompound.getFloat("FireballDamage"));
+            this.setFireBallDamage(pCompound.getFloatOr("FireballDamage", 0.0F));
         }
-        this.stun = pCompound.getInt("Stun");
+        this.stun = pCompound.getIntOr("Stun", 0);
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         this.setGhastSpawn();
         return pSpawnData;
     }
@@ -261,9 +267,9 @@ public class Malghast extends SummonedFlying {
 
     @Override
     public void dismiss() {
-        if (!this.level.isClientSide){
-            for(int i = 0; i < this.level.random.nextInt(35) + 10; ++i) {
-                ServerParticleUtil.smokeParticles(ParticleTypes.POOF, this.getX(), this.getEyeY(), this.getZ(), this.level);
+        if (!this.level().isClientSide()){
+            for(int i = 0; i < this.level().getRandom().nextInt(35) + 10; ++i) {
+                ServerParticleUtil.smokeParticles(ParticleTypes.POOF, this.getX(), this.getEyeY(), this.getZ(), this.level());
             }
         }
         this.playSound(ModSounds.GHAST_DISAPPEAR.get(), this.getSoundVolume(), this.getVoicePitch());
@@ -276,11 +282,11 @@ public class Malghast extends SummonedFlying {
     }
 
     @Override
-    protected ResourceLocation getDefaultLootTable() {
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
         if (this.isNatural()){
-            return EntityType.GHAST.getDefaultLootTable();
+            return EntityTypes.GHAST.getDefaultLootTable();
         } else {
-            return super.getDefaultLootTable();
+            return this.getType().getDefaultLootTable();
         }
     }
 
@@ -314,7 +320,7 @@ public class Malghast extends SummonedFlying {
             LivingEntity livingentity = this.ghast.getTarget();
             float d0 = 64.0F;
             if (livingentity != null && livingentity.distanceToSqr(this.ghast) < Mth.square(d0) && this.ghast.hasLineOfSight(livingentity)) {
-                Level world = this.ghast.level;
+                Level world = this.ghast.level();
                 ++this.chargeTime;
                 if (this.chargeTime == 10) {
                     this.shotTimes = this.ghast.random.nextFloat() >= 0.25F;
@@ -341,7 +347,7 @@ public class Malghast extends SummonedFlying {
                         }
                     }
 
-                    int power = (int) (this.ghast.getExplosionPower() + this.ghast.level.getCurrentDifficultyAt(this.ghast.blockPosition()).getSpecialMultiplier());
+                    int power = (int) (this.ghast.getExplosionPower() + MobUtil.localDifficulty(this.ghast.level(), this.ghast.blockPosition()).getSpecialMultiplier());
 
                     AbstractHurtingProjectile fireballentity;
                     int charge = -40;
@@ -357,13 +363,13 @@ public class Malghast extends SummonedFlying {
                         if (fireballentity instanceof Lavaball lavaball){
                             lavaball.setDamage(AttributesConfig.MalghastDamage.get().floatValue() + this.ghast.getFireBallDamage());
                             lavaball.setExplosionPower(power);
-                            lavaball.setDangerous(ForgeEventFactory.getMobGriefingEvent(world, this.ghast));
+                            lavaball.setDangerous(MobUtil.canEntityGrief(world, this.ghast));
                         }
                     }
                     double y = this.ghast.getY() <= livingentity.getEyeY() ? this.ghast.getY(0.5D) : this.ghast.getY();
                     fireballentity.setPos(this.ghast.getX() + vector3d.x * d1, y, fireballentity.getZ() + vector3d.z * d1);
                     world.addFreshEntity(fireballentity);
-                    this.ghast.knockback(1.0F, livingentity.getX() - this.ghast.getX(), livingentity.getZ() - this.ghast.getZ());
+                    this.ghast.knockback(1.0F, livingentity.getX() - this.ghast.getX(), livingentity.getZ() - this.ghast.getZ(), this.ghast.damageSources().generic(), 0.0F);
                     this.chargeTime = charge;
                 }
             } else if (this.chargeTime > 0) {
@@ -441,7 +447,7 @@ public class Malghast extends SummonedFlying {
 
             for(int i = 1; i < p_220673_2_; ++i) {
                 axisalignedbb = axisalignedbb.move(p_220673_1_);
-                if (!this.ghast.level.noCollision(this.ghast, axisalignedbb)) {
+                if (!this.ghast.level().noCollision(this.ghast, axisalignedbb)) {
                     return false;
                 }
             }

@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.api.blocks.entities.ISoulCandle;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.blocks.NecroBrazierBlock;
@@ -9,14 +10,20 @@ import com.Polarice3.Goety.common.network.ModNetwork;
 import com.Polarice3.Goety.common.network.server.SPlayWorldSoundPacket;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.ConstantPaths;
+import com.Polarice3.Goety.utils.ItemSaveData;
 import com.google.common.collect.Lists;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.util.Prediction;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -25,26 +32,35 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.wrapper.InvWrapper;
-import org.jetbrains.annotations.NotNull;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.transfer.DelegatingResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 import javax.annotation.Nullable;
 import java.util.List;
-import java.util.Optional;
 
-public class NecroBrazierBlockEntity extends ModBlockEntity implements Clearable {
+@EventBusSubscriber(modid = Goety.MOD_ID)
+public class NecroBrazierBlockEntity extends ChunkLoadBlockEntity implements Clearable {
     private final List<BlockEntity> candlestickBlockEntityList = Lists.newArrayList();
     public BrazierRecipe recipe;
-    public ResourceLocation recipeId;
+    public Identifier recipeId;
     public final SimpleContainer inventory = new SimpleContainer(5){
         @Override
         public int getMaxStackSize() {
@@ -59,17 +75,22 @@ public class NecroBrazierBlockEntity extends ModBlockEntity implements Clearable
         @Override
         public void setChanged() {
             super.setChanged();
-            if (NecroBrazierBlockEntity.this.level != null && !NecroBrazierBlockEntity.this.level.isClientSide) {
+            if (NecroBrazierBlockEntity.this.level != null && !NecroBrazierBlockEntity.this.level.isClientSide()) {
                 NecroBrazierBlockEntity.this.markUpdated();
             }
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new InvWrapper(this.inventory) {
+    private final DelegatingResourceHandler<ItemResource> itemInput = new DelegatingResourceHandler<>(VanillaContainerWrapper.of(this.inventory)) {
         @Override
-        public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return ItemStack.EMPTY;
+        public int extract(int slot, ItemResource resource, int amount, TransactionContext transaction) {
+            return 0;
         }
-    });
+
+        @Override
+        public int extract(ItemResource resource, int amount, TransactionContext transaction) {
+            return 0;
+        }
+    };
     public boolean playSound = false;
     public int currentTime;
 
@@ -105,22 +126,80 @@ public class NecroBrazierBlockEntity extends ModBlockEntity implements Clearable
         return i <= 0;
     }
 
-    public void readNetwork(CompoundTag compoundNBT) {
-        NonNullList<ItemStack> items = NonNullList.withSize(this.getContainer().getContainerSize(), ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(compoundNBT, items);
-        this.setItems(items);
-        this.currentTime = compoundNBT.getInt("currentTime");
+    @SubscribeEvent
+    public static void registerCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.NECRO_BRAZIER.get(),
+                (brazier, side) -> brazier.itemInput);
     }
 
-    public CompoundTag writeNetwork(CompoundTag pCompound) {
-        this.saveMetadataAndItems(pCompound);
-        pCompound.putInt("currentTime", this.currentTime);
-        return pCompound;
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        this.readInventory(input);
     }
 
-    private CompoundTag saveMetadataAndItems(CompoundTag pCompound) {
-        ContainerHelper.saveAllItems(pCompound, this.getItems(), true);
-        return pCompound;
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        this.writeInventory(output);
+    }
+
+    @Override
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
+        this.writeInventory(output);
+        return super.getUpdateTag(registries).merge(output.buildResult());
+    }
+
+    @Override
+    public void handleUpdateTag(ValueInput input) {
+        super.handleUpdateTag(input);
+        this.readInventory(input);
+    }
+
+    @Override
+    public void onDataPacket(Connection connection, ValueInput input) {
+        super.onDataPacket(connection, input);
+        this.readInventory(input);
+    }
+
+    private void readInventory(ValueInput input) {
+        var items = ItemSaveData.readItems(input, this.inventory.getContainerSize());
+        for (int slot = 0; slot < items.size(); ++slot) {
+            this.inventory.setItem(slot, items.get(slot), true);
+        }
+        this.currentTime = input.getIntOr("currentTime", 0);
+        this.recipeId = input.read("recipe", Identifier.CODEC).orElse(null);
+        this.recipe = null;
+    }
+
+    private void writeInventory(ValueOutput output) {
+        ContainerHelper.saveAllItems(output, this.getItems(), true);
+        output.putInt("currentTime", this.currentTime);
+        if (this.recipeId != null) {
+            output.store("recipe", Identifier.CODEC, this.recipeId);
+        }
+    }
+
+    private void markUpdated() {
+        this.setChanged();
+        if (this.level instanceof ServerLevel level) {
+            level.sendBlockUpdated(this.getBlockPos(), this.getBlockState(), this.getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (this.level instanceof ServerLevel level) {
+            Containers.dropContents(level, pos, this.getItems());
+            this.inventory.clearContent();
+        }
+        super.preRemoveSideEffects(pos, state);
     }
 
     public boolean canAccept(int slot, ItemStack stack) {
@@ -157,7 +236,7 @@ public class NecroBrazierBlockEntity extends ModBlockEntity implements Clearable
         }
         if (did) {
             if (player != null && this.level != null){
-                this.level.playSound(null, this.getBlockPos(), SoundEvents.ARMOR_EQUIP_GENERIC, SoundSource.BLOCKS, 1.0F, 1.0F);
+                this.level.playSound(null, this.getBlockPos(), SoundEvents.ARMOR_EQUIP_GENERIC.value(), SoundSource.BLOCKS, 1.0F, 1.0F);
             }
             this.markUpdated();
         }
@@ -169,7 +248,7 @@ public class NecroBrazierBlockEntity extends ModBlockEntity implements Clearable
             ItemStack stackAt = this.getContainer().getItem(i);
             if (!stackAt.isEmpty()) {
                 ItemStack copy = stackAt.copy();
-                player.getInventory().placeItemBackInInventory(copy);
+                player.getInventory().placeItemBackInInventory(copy, Prediction.SERVER_ONLY);
                 this.getContainer().setItem(i, ItemStack.EMPTY);
                 break;
             }
@@ -185,37 +264,36 @@ public class NecroBrazierBlockEntity extends ModBlockEntity implements Clearable
         }
     }
 
-    public void updateRecipe(Level world){
-        if (this.getRecipe() != null){
-            if (!this.getRecipe().matches(this.getContainer(), world)){
-                this.stopBrazier(false);
-            }
-        } else {
+    private CraftingInput craftInput() {
+        List<ItemStack> items = this.getItems();
+        return CraftingInput.of(items.size(), 1, items);
+    }
+
+    public void updateRecipe(Level world) {
+        BrazierRecipe current = this.getRecipe();
+        if (current == null || !current.matches(this.craftInput(), world)) {
             this.stopBrazier(false);
         }
     }
 
     public boolean activate(Level world) {
-        if (this.getRecipe() == null) {
-            BrazierRecipe brazierRecipe = world.getRecipeManager().getAllRecipesFor(ModRecipeSerializer.BRAZIER_TYPE.get()).stream().filter(
-                    r -> r.matches(this.getContainer(), world)
-            ).findFirst().orElse(null);
-            if (brazierRecipe != null) {
-                this.recipe = brazierRecipe;
-            } else {
-                return false;
-            }
+        if (this.getRecipe() == null && world instanceof ServerLevel serverLevel) {
+            var match = serverLevel.getServer().getRecipeManager()
+                    .getRecipeFor(ModRecipeSerializer.BRAZIER_TYPE.get(), this.craftInput(), serverLevel);
+            match.ifPresent(entry -> {
+                this.recipe = entry.value();
+                this.recipeId = entry.id().identifier();
+            });
         }
-        return true;
+        return this.recipe != null;
     }
 
-    public BrazierRecipe getRecipe(){
-        if(this.recipeId != null){
-            if(this.level != null) {
-                Optional<? extends Recipe<?>> recipe = this.level.getRecipeManager().byKey(this.recipeId);
-                recipe.map(r -> (BrazierRecipe) r).ifPresent(r -> this.recipe = r);
-                this.recipeId = null;
-            }
+    public BrazierRecipe getRecipe() {
+        if (this.recipe == null && this.recipeId != null && this.level instanceof ServerLevel serverLevel) {
+            this.recipe = serverLevel.getServer().getRecipeManager()
+                    .byKey(ResourceKey.create(Registries.RECIPE, this.recipeId))
+                    .map(RecipeHolder::value).filter(BrazierRecipe.class::isInstance).map(BrazierRecipe.class::cast)
+                    .orElse(null);
         }
         return this.recipe;
     }
@@ -225,19 +303,19 @@ public class NecroBrazierBlockEntity extends ModBlockEntity implements Clearable
             boolean flag = this.level.getBiome(this.getBlockPos()).is(Biomes.DEEP_DARK);
             if (flag) {
                 this.findCandlesticks();
-                if (!this.level.isClientSide) {
-                    if (this.level.random.nextFloat() < 0.3F) {
-                        if (this.level.random.nextFloat() < 0.17F) {
-                            ModNetwork.sendToALL(new SPlayWorldSoundPacket(this.worldPosition, SoundEvents.FURNACE_FIRE_CRACKLE, 0.5F + this.level.random.nextFloat(), this.level.random.nextFloat() * 0.7F + 0.3F));
+                if (!this.level.isClientSide()) {
+                    if (this.level.getRandom().nextFloat() < 0.3F) {
+                        if (this.level.getRandom().nextFloat() < 0.17F) {
+                            ModNetwork.sendToALL(new SPlayWorldSoundPacket(this.worldPosition, SoundEvents.FURNACE_FIRE_CRACKLE, 0.5F + this.level.getRandom().nextFloat(), this.level.getRandom().nextFloat() * 0.7F + 0.3F));
                         }
                     }
                 }
                 if (!this.candlestickBlockEntityList.isEmpty()){
                     BrazierRecipe recipe = this.getRecipe();
-                    double d0 = (double)this.worldPosition.getX() + this.level.random.nextDouble();
-                    double d1 = (double)this.worldPosition.getY() + 0.5D + this.level.random.nextDouble();
-                    double d2 = (double)this.worldPosition.getZ() + this.level.random.nextDouble();
-                    if (!this.level.isClientSide) {
+                    double d0 = (double)this.worldPosition.getX() + this.level.getRandom().nextDouble();
+                    double d1 = (double)this.worldPosition.getY() + 0.5D + this.level.getRandom().nextDouble();
+                    double d2 = (double)this.worldPosition.getZ() + this.level.getRandom().nextDouble();
+                    if (!this.level.isClientSide()) {
                         ServerLevel serverWorld = (ServerLevel) this.level;
                         this.makeParticles();
                         if (this.activate(this.level)) {
@@ -256,12 +334,12 @@ public class NecroBrazierBlockEntity extends ModBlockEntity implements Clearable
                                     }
                                 }
                                 if (!this.playSound) {
-                                    ModNetwork.sendToALL(new SPlayWorldSoundPacket(this.worldPosition, SoundEvents.BLAZE_AMBIENT, 1.0F, this.level.random.nextFloat() * 0.1F + 0.9F));
+                                    ModNetwork.sendToALL(new SPlayWorldSoundPacket(this.worldPosition, SoundEvents.BLAZE_AMBIENT, 1.0F, this.level.getRandom().nextFloat() * 0.1F + 0.9F));
                                     this.playSound = true;
                                 }
                                 if (this.level.getGameTime() % 20 == 0) {
-                                    ModNetwork.sendToALL(new SPlayWorldSoundPacket(this.worldPosition, SoundEvents.FIRE_AMBIENT, 1.0F + this.level.random.nextFloat(), this.level.random.nextFloat() * 0.7F + 0.3F));
-                                    ModNetwork.sendToALL(new SPlayWorldSoundPacket(this.worldPosition, SoundEvents.SCULK_CATALYST_BLOOM, 1.0F, this.level.random.nextFloat() * 0.1F + 0.9F));
+                                    ModNetwork.sendToALL(new SPlayWorldSoundPacket(this.worldPosition, SoundEvents.FIRE_AMBIENT, 1.0F + this.level.getRandom().nextFloat(), this.level.getRandom().nextFloat() * 0.7F + 0.3F));
+                                    ModNetwork.sendToALL(new SPlayWorldSoundPacket(this.worldPosition, SoundEvents.SCULK_CATALYST_BLOOM, 1.0F, this.level.getRandom().nextFloat() * 0.1F + 0.9F));
                                     serverWorld.sendParticles(ParticleTypes.SCULK_SOUL, (double) this.worldPosition.getX() + 0.5D, (double) this.worldPosition.getY() + 1.15D, (double) this.worldPosition.getZ() + 0.5D, 2, 0.2D, 0.0D, 0.2D, 0.0D);
                                 }
 
@@ -274,12 +352,12 @@ public class NecroBrazierBlockEntity extends ModBlockEntity implements Clearable
                         }
                     }
                 } else {
-                    if (!this.level.isClientSide) {
+                    if (!this.level.isClientSide()) {
                         this.stopBrazier(false);
                     }
                 }
             } else {
-                if (!this.level.isClientSide) {
+                if (!this.level.isClientSide()) {
                     this.stopBrazier(false);
                 }
             }
@@ -289,14 +367,13 @@ public class NecroBrazierBlockEntity extends ModBlockEntity implements Clearable
 
     public void stopBrazier(boolean finished) {
         if (this.level != null) {
-            if (!this.level.isClientSide) {
+            if (!this.level.isClientSide()) {
                 BrazierRecipe recipe = this.getRecipe();
                 if (recipe != null) {
                     this.level.playSound(null, this.getBlockPos(), SoundEvents.GENERIC_EXTINGUISH_FIRE, SoundSource.BLOCKS, 1.0F, 1.0F);
                     if (finished) {
-                        ItemStack itemstack1 = this.level.getRecipeManager()
-                                .getRecipeFor(ModRecipeSerializer.BRAZIER_TYPE.get(), this.getContainer(), this.level)
-                                .map((recipes) -> recipes.assemble(this.getContainer(), this.level.registryAccess())).orElse(ItemStack.EMPTY);
+                        CraftingInput input = this.craftInput();
+                        ItemStack itemstack1 = recipe.matches(input, this.level) ? recipe.assemble(input) : ItemStack.EMPTY;
                         BlockPos blockpos = this.getBlockPos();
                         dropItemStack(this.level, blockpos.getX(), blockpos.getY() + 1, blockpos.getZ(), itemstack1);
                         this.level.playSound(null, this.getBlockPos(), ModSounds.CAST_SPELL.get(), SoundSource.BLOCKS, 2.0F, 0.5F);
@@ -315,6 +392,7 @@ public class NecroBrazierBlockEntity extends ModBlockEntity implements Clearable
                 this.removeAllItems();
                 this.clearContent();
                 this.recipe = null;
+                this.recipeId = null;
                 this.currentTime = 0;
                 this.playSound = false;
                 this.markUpdated();
@@ -323,17 +401,17 @@ public class NecroBrazierBlockEntity extends ModBlockEntity implements Clearable
     }
 
     public static void dropItemStack(Level pLevel, double pX, double pY, double pZ, ItemStack pStack) {
-        double d0 = (double) EntityType.ITEM.getWidth();
+        double d0 = (double) EntityTypes.ITEM.getWidth();
         double d1 = 1.0D - d0;
         double d2 = d0 / 2.0D;
-        double d3 = Math.floor(pX) + pLevel.random.nextDouble() * d1 + d2;
-        double d4 = Math.floor(pY) + pLevel.random.nextDouble() * d1;
-        double d5 = Math.floor(pZ) + pLevel.random.nextDouble() * d1 + d2;
+        double d3 = Math.floor(pX) + pLevel.getRandom().nextDouble() * d1 + d2;
+        double d4 = Math.floor(pY) + pLevel.getRandom().nextDouble() * d1;
+        double d5 = Math.floor(pZ) + pLevel.getRandom().nextDouble() * d1 + d2;
 
         while(!pStack.isEmpty()) {
-            ItemEntity itementity = new ItemEntity(pLevel, d3, d4, d5, pStack.split(pLevel.random.nextInt(21) + 10));
+            ItemEntity itementity = new ItemEntity(pLevel, d3, d4, d5, pStack.split(pLevel.getRandom().nextInt(21) + 10));
             itementity.addTag(ConstantPaths.resultItem());
-            itementity.setDeltaMovement(pLevel.random.triangle(0.0D, 0.11485000171139836D), pLevel.random.triangle(0.2D, 0.11485000171139836D), pLevel.random.triangle(0.0D, 0.11485000171139836D));
+            itementity.setDeltaMovement(pLevel.getRandom().triangle(0.0D, 0.11485000171139836D), pLevel.getRandom().triangle(0.2D, 0.11485000171139836D), pLevel.getRandom().triangle(0.0D, 0.11485000171139836D));
             pLevel.addFreshEntity(itementity);
         }
 
@@ -341,7 +419,7 @@ public class NecroBrazierBlockEntity extends ModBlockEntity implements Clearable
 
     @Override
     public void clearContent() {
-        this.getItems().clear();
+        this.inventory.clearContent();
     }
 
     private void makeParticles() {
@@ -395,19 +473,5 @@ public class NecroBrazierBlockEntity extends ModBlockEntity implements Clearable
                 }
             }
         }
-    }
-
-    @Override
-    public <T> @NotNull LazyOptional<T> getCapability(@NotNull Capability<T> cap, @Nullable Direction side) {
-        if (cap == ForgeCapabilities.ITEM_HANDLER) {
-            return this.itemHandler.cast();
-        }
-        return super.getCapability(cap, side);
-    }
-
-    @Override
-    public void invalidateCaps() {
-        super.invalidateCaps();
-        this.itemHandler.invalidate();
     }
 }

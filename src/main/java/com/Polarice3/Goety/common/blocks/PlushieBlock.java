@@ -1,16 +1,18 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.item.ItemStack;
 import com.Polarice3.Goety.common.blocks.entities.PlushieBlockEntity;
 import com.Polarice3.Goety.init.ModSounds;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -35,7 +37,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-public class PlushieBlock extends BaseEntityBlock implements SimpleWaterloggedBlock, Equipable {
+public class PlushieBlock extends BaseEntityBlock implements SimpleWaterloggedBlock {
     public static final IntegerProperty ROTATION = BlockStateProperties.ROTATION_16;
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     protected static final VoxelShape SHAPE = Block.box(3.0D, 0.0D, 3.0D,
@@ -47,7 +49,7 @@ public class PlushieBlock extends BaseEntityBlock implements SimpleWaterloggedBl
     }
 
     public PlushieBlock(int type) {
-        this(Properties.of()
+        this(ModBlocks.properties()
                 .mapColor(MapColor.SNOW)
                 .instrument(NoteBlockInstrument.GUITAR)
                 .strength(0.8F)
@@ -62,19 +64,15 @@ public class PlushieBlock extends BaseEntityBlock implements SimpleWaterloggedBl
         this(0);
     }
 
-    public EquipmentSlot getEquipmentSlot() {
-        return EquipmentSlot.HEAD;
-    }
-
     public int getPlushieType() {
         return this.type;
     }
 
-    public InteractionResult use(BlockState p_48804_, Level p_48805_, BlockPos p_48806_, Player p_48807_, InteractionHand p_48808_, BlockHitResult p_48809_) {
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState p_48804_, Level p_48805_, BlockPos p_48806_, Player p_48807_, InteractionHand p_48808_, BlockHitResult p_48809_) {
         if (p_48805_.getBlockEntity(p_48806_) instanceof PlushieBlockEntity entity) {
             PlushieBlockEntity.startAnimating(entity);
         }
-        if (p_48805_.isClientSide) {
+        if (p_48805_.isClientSide()) {
             return InteractionResult.SUCCESS;
         } else {
             p_48805_.playSound(null, p_48806_, ModSounds.PLUSHIE_SQUEEZE.get(), SoundSource.BLOCKS, 1.0F, 1.0F);
@@ -98,12 +96,13 @@ public class PlushieBlock extends BaseEntityBlock implements SimpleWaterloggedBl
         return p_56323_.setValue(ROTATION, Integer.valueOf(p_56324_.mirror(p_56323_.getValue(ROTATION), 16)));
     }
 
-    public BlockState updateShape(BlockState pState, Direction pFacing, BlockState pFacingState, LevelAccessor pLevel, BlockPos pCurrentPos, BlockPos pFacingPos) {
+    public BlockState updateShape(BlockState pState, LevelReader pLevel, ScheduledTickAccess scheduledTicks, BlockPos pCurrentPos,
+            Direction pFacing, BlockPos pFacingPos, BlockState pFacingState, RandomSource shapeRandom) {
         if (pState.getValue(WATERLOGGED)) {
-            pLevel.scheduleTick(pCurrentPos, Fluids.WATER, Fluids.WATER.getTickDelay(pLevel));
+            scheduledTicks.scheduleTick(pCurrentPos, Fluids.WATER, Fluids.WATER.getTickDelay(pLevel));
         }
 
-        return super.updateShape(pState, pFacing, pFacingState, pLevel, pCurrentPos, pFacingPos);
+        return super.updateShape(pState, pLevel, scheduledTicks, pCurrentPos, pFacing, pFacingPos, pFacingState, shapeRandom);
     }
 
     public boolean placeLiquid(LevelAccessor pLevel, BlockPos pPos, BlockState pState, FluidState pFluidState) {
@@ -117,7 +116,7 @@ public class PlushieBlock extends BaseEntityBlock implements SimpleWaterloggedBl
     }
 
     public RenderShape getRenderShape(BlockState p_49753_) {
-        return RenderShape.ENTITYBLOCK_ANIMATED;
+        return RenderShape.INVISIBLE;
     }
 
     public VoxelShape getShape(BlockState pState, BlockGetter pLevel, BlockPos pPos, CollisionContext pContext) {
@@ -128,7 +127,7 @@ public class PlushieBlock extends BaseEntityBlock implements SimpleWaterloggedBl
         return pState.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(pState);
     }
 
-    public boolean isPathfindable(BlockState pState, BlockGetter pLevel, BlockPos pPos, PathComputationType pType) {
+    public boolean isPathfindable(BlockState pState, PathComputationType pType) {
         return false;
     }
 

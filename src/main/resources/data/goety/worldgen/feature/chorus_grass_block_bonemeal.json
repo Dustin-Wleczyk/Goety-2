@@ -1,0 +1,34 @@
+{
+  "type": "goety:end_vegetation",
+  "spread_height": 1,
+  "spread_width": 3,
+  "state_provider": {
+    "type": "minecraft:weighted",
+    "entries": [
+      {
+        "data": {
+          "id": "goety:chorus_tall_grass"
+        },
+        "weight": 45
+      },
+      {
+        "data": {
+          "id": "goety:chorus_fern_sprout"
+        },
+        "weight": 35
+      },
+      {
+        "data": {
+          "id": "goety:chorus_fern"
+        },
+        "weight": 15
+      },
+      {
+        "data": {
+          "id": "goety:chorus_sapling"
+        },
+        "weight": 5
+      }
+    ]
+  }
+}

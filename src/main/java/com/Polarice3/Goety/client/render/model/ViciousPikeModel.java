@@ -1,27 +1,18 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.MinisterAnimations;
-import com.Polarice3.Goety.common.entities.projectiles.ViciousPike;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.HierarchicalModel;
+import com.Polarice3.Goety.client.render.ViciousPikeRenderer;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class ViciousPikeModel<T extends ViciousPike> extends HierarchicalModel<T> {
-	private final ModelPart fakeBase;
-	private final ModelPart base;
-	private final ModelPart bone;
-	private final ModelPart bone2;
-	private final ModelPart bone3;
+public class ViciousPikeModel extends Model<ViciousPikeRenderer.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 
 	public ViciousPikeModel(ModelPart root) {
-		this.fakeBase = root.getChild("fakeBase");
-		this.base = this.fakeBase.getChild("base");
-		this.bone = this.base.getChild("bone");
-		this.bone2 = this.bone.getChild("bone2");
-		this.bone3 = this.bone2.getChild("bone3");
+		super(root.getChild("fakeBase"), RenderTypes::entityCutout);
 	}
 
 	public static LayerDefinition createBodyLayer() {
@@ -42,26 +33,8 @@ public class ViciousPikeModel<T extends ViciousPike> extends HierarchicalModel<T
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		this.animate(entity.mainAnimationState, MinisterAnimations.SPIKE, ageInTicks);
-	}
-
-	private void resetArmPoses() {
-		this.fakeBase.y = 24.0F;
-		this.base.y = 0.0F;
-		this.bone.y = -12.0F;
-		this.bone2.y = -10.0F;
-		this.bone3.y = -10.0F;
-	}
-
-	@Override
-	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-		fakeBase.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.fakeBase;
+	public void setupAnim(ViciousPikeRenderer.State state) {
+		super.setupAnim(state);
+		this.keyframes.get(MinisterAnimations.SPIKE).apply(state.animation, state.ageInTicks);
 	}
 }

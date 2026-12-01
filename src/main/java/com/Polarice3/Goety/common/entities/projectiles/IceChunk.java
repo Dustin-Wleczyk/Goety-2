@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.client.particles.CircleExplodeParticleOption;
 import com.Polarice3.Goety.client.particles.GatherFrostParticleOption;
@@ -55,15 +57,18 @@ public class IceChunk extends SpellEntity {
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        this.hovering = pCompound.getInt("hovering");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        this.hovering = pCompound.getIntOr("hovering", 0);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("hovering", this.hovering);
+        saveOutput.store(pCompound);
     }
 
     //Makes it no longer collide with entities so that they go through Totemic Walls/Bombs.
@@ -75,10 +80,10 @@ public class IceChunk extends SpellEntity {
         boolean flag1 = p_20273_.y != vec3.y;
         boolean flag2 = p_20273_.z != vec3.z;
         boolean flag3 = this.onGround() || flag1 && p_20273_.y < 0.0D;
-        float stepHeight = getStepHeight();
+        float stepHeight = maxUpStep();
         if (stepHeight > 0.0F && flag3 && (flag || flag2)) {
-            Vec3 vec31 = collideBoundingBox(this, new Vec3(p_20273_.x, (double)stepHeight, p_20273_.z), aabb, this.level, list);
-            Vec3 vec32 = collideBoundingBox(this, new Vec3(0.0D, (double)stepHeight, 0.0D), aabb.expandTowards(p_20273_.x, 0.0D, p_20273_.z), this.level, list);
+            Vec3 vec31 = collideBoundingBox(this, new Vec3(p_20273_.x, (double)stepHeight, p_20273_.z), aabb, this.level(), list);
+            Vec3 vec32 = collideBoundingBox(this, new Vec3(0.0D, (double)stepHeight, 0.0D), aabb.expandTowards(p_20273_.x, 0.0D, p_20273_.z), this.level(), list);
             if (vec32.y < (double)stepHeight) {
                 Vec3 vec33 = collideBoundingBox(this, new Vec3(p_20273_.x, 0.0D, p_20273_.z), aabb.move(vec32), this.level(), list).add(vec32);
                 if (vec33.horizontalDistanceSqr() > vec31.horizontalDistanceSqr()) {
@@ -95,8 +100,8 @@ public class IceChunk extends SpellEntity {
     }
 
     private void onHit(HitResult hitResult) {
-        if (!this.level.isClientSide()) {
-            ServerLevel serverWorld = (ServerLevel) this.level;
+        if (!this.level().isClientSide()) {
+            ServerLevel serverWorld = (ServerLevel) this.level();
             BlockState blockState = Blocks.PACKED_ICE.defaultBlockState();
             double y = this.getY();
             if (hitResult instanceof EntityHitResult entityHitResult){
@@ -119,7 +124,7 @@ public class IceChunk extends SpellEntity {
                 serverWorld.sendParticles(ParticleTypes.POOF, this.getX() + d1 * 0.1D, this.getY() + 0.3D, this.getZ() + d3 * 0.1D, 0, d1, d2, d3, 0.25F);
             }
             if (this.isDropping){
-                for (LivingEntity livingEntity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(2.5D, 1.0D, 2.5D), this::canHitEntity)){
+                for (LivingEntity livingEntity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(2.5D, 1.0D, 2.5D), this::canHitEntity)){
                     this.damageTargets(livingEntity);
                 }
             }
@@ -132,18 +137,18 @@ public class IceChunk extends SpellEntity {
         damage += this.getExtraDamage();
         if (livingEntity != null) {
             DamageSource damageSource = ModDamageSource.indirectFreeze(this, this.getOwner());
-            if (livingEntity.isDamageSourceBlocked(damageSource)) {
+            if (MobUtil.wouldBlock(livingEntity, damageSource)) {
                 MobUtil.disableShield(livingEntity, 100);
             }
-            if (livingEntity.hurt(damageSource, damage)) {
-                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.STUNNED.get(), MathHelper.secondsToTicks(2)));
+            if (livingEntity.hurtOrSimulate(damageSource, damage)) {
+                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.STUNNED, MathHelper.secondsToTicks(2)));
             }
         }
     }
 
     public void setParticleAura(ParticleOptions particleAura, float radius, double pX, double pY, double pZ){
-        if (!this.level.isClientSide){
-            ServerLevel serverWorld = (ServerLevel) this.level;
+        if (!this.level().isClientSide()){
+            ServerLevel serverWorld = (ServerLevel) this.level();
             float f5 = (float) Math.PI * radius * radius;
             for (int k1 = 0; (float) k1 < f5; ++k1) {
                 float f6 = this.random.nextFloat() * ((float) Math.PI * 2F);
@@ -158,9 +163,9 @@ public class IceChunk extends SpellEntity {
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             ++this.hovering;
-            ServerLevel serverWorld = (ServerLevel) this.level;
+            ServerLevel serverWorld = (ServerLevel) this.level();
             HitResult result = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
             if (result.getType() != HitResult.Type.MISS) {
                 if (result.getType() == HitResult.Type.ENTITY){
@@ -188,7 +193,7 @@ public class IceChunk extends SpellEntity {
                 ServerParticleUtil.outerCircleParticles(serverWorld, new GatherFrostParticleOption(this.position().add(0, 1, 0)), this, 4);
             }
             if (this.hovering == 20){
-                for (int i = 0; i < serverWorld.random.nextInt(10) + 10; ++i) {
+                for (int i = 0; i < serverWorld.getRandom().nextInt(10) + 10; ++i) {
                     serverWorld.sendParticles(ModParticleTypes.SUMMON.get(), this.getRandomX(1.0D), this.getRandomY(), this.getRandomZ(1.0D), 0, 0.0F, 0.0F, 0.0F, 1.0F);
                 }
             }
@@ -222,7 +227,7 @@ public class IceChunk extends SpellEntity {
                     this.setDeltaMovement(this.getDeltaMovement().add(d0 / d3, d1 / d3, d2 / d3).scale(speed));
                 }
             } else {
-                for (Entity entity : this.level.getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(16.0F))) {
+                for (Entity entity : this.level().getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(16.0F))) {
                     LivingEntity livingEntity = MobUtil.getLivingTarget(entity);
                     if (livingEntity != null) {
                         if (MobUtil.ownedPredicate(this).test(livingEntity)){
@@ -269,7 +274,7 @@ public class IceChunk extends SpellEntity {
     }
 
     @Override
-    public boolean canBeCollidedWith() {
+    public boolean canBeCollidedWith(Entity other) {
         return true;
     }
 

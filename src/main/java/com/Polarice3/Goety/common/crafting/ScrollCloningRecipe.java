@@ -1,89 +1,78 @@
 package com.Polarice3.Goety.common.crafting;
 
 import com.Polarice3.Goety.init.ModTags;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 
 public class ScrollCloningRecipe extends CustomRecipe {
-   public ScrollCloningRecipe(ResourceLocation p_252235_, CraftingBookCategory p_251090_) {
-      super(p_252235_, p_251090_);
-   }
+    private static final MapCodec<ScrollCloningRecipe> CODEC = CraftingBookCategory.CODEC
+            .optionalFieldOf("category", CraftingBookCategory.MISC)
+            .xmap(ScrollCloningRecipe::new, ScrollCloningRecipe::category);
+    private static final StreamCodec<RegistryFriendlyByteBuf, ScrollCloningRecipe> STREAM_CODEC =
+            CraftingBookCategory.STREAM_CODEC.map(ScrollCloningRecipe::new, ScrollCloningRecipe::category).cast();
+    public static final RecipeSerializer<ScrollCloningRecipe> SERIALIZER = new RecipeSerializer<>(CODEC, STREAM_CODEC);
 
-   public boolean matches(CraftingContainer p_272882_, Level p_272812_) {
-      if (!this.canCraftInDimensions(p_272882_.getWidth(), p_272882_.getHeight())) {
-         return false;
-      } else {
-         for(int i = 0; i < p_272882_.getContainerSize(); ++i) {
-            ItemStack itemstack = p_272882_.getItem(i);
-             if (i == 4) {
-                 if (!itemstack.is(ModTags.Items.REPLICABLE_SCROLLS)) {
-                     return false;
-                 }
-             } else {
-                 if (!itemstack.is(Items.PAPER)) {
-                     return false;
-                 }
-             }
-         }
+    private final CraftingBookCategory category;
 
-         return true;
-      }
-   }
+    public ScrollCloningRecipe(CraftingBookCategory category) {
+        this.category = category;
+    }
 
-   public ItemStack assemble(CraftingContainer p_43812_, RegistryAccess p_267039_) {
-       ItemStack itemstack = ItemStack.EMPTY;
+    @Override
+    public boolean matches(CraftingInput input, Level level) {
+        return input.width() >= 3 && input.height() >= 3 && !findScroll(input).isEmpty();
+    }
 
-      for(int j = 0; j < p_43812_.getContainerSize(); ++j) {
-         ItemStack itemstack1 = p_43812_.getItem(j);
-         if (j == 4) {
-            if (!itemstack1.is(ModTags.Items.REPLICABLE_SCROLLS)) {
-               return ItemStack.EMPTY;
-            } else {
-               itemstack = itemstack1;
+    @Override
+    public ItemStack assemble(CraftingInput input) {
+        return findScroll(input).copyWithCount(1);
+    }
+
+    private static ItemStack findScroll(CraftingInput input) {
+        if (input.size() <= 4) {
+            return ItemStack.EMPTY;
+        }
+        for (int slot = 0; slot < input.size(); slot++) {
+            ItemStack item = input.getItem(slot);
+            if (slot == 4 ? !item.is(ModTags.Items.REPLICABLE_SCROLLS) : !item.is(Items.PAPER)) {
+                return ItemStack.EMPTY;
             }
-         } else {
-            if (!itemstack1.is(Items.PAPER)) {
-               return ItemStack.EMPTY;
+        }
+        return input.getItem(4);
+    }
+
+    @Override
+    public NonNullList<ItemStack> getRemainingItems(CraftingInput input) {
+        NonNullList<ItemStack> remaining = NonNullList.withSize(input.size(), ItemStack.EMPTY);
+        for (int slot = 0; slot < input.size(); slot++) {
+            ItemStack item = input.getItem(slot);
+            var remainder = item.getItem().getCraftingRemainder(item);
+            if (remainder != null) {
+                remaining.set(slot, remainder.create());
+            } else if (item.is(ModTags.Items.REPLICABLE_SCROLLS)) {
+                remaining.set(slot, item.copyWithCount(1));
+                break;
             }
-         }
-      }
+        }
+        return remaining;
+    }
 
-      if (!itemstack.isEmpty()) {
-         return itemstack.copyWithCount(1);
-      } else {
-         return ItemStack.EMPTY;
-      }
-   }
+    @Override
+    public CraftingBookCategory category() {
+        return this.category;
+    }
 
-   public NonNullList<ItemStack> getRemainingItems(CraftingContainer p_43820_) {
-      NonNullList<ItemStack> nonnulllist = NonNullList.withSize(p_43820_.getContainerSize(), ItemStack.EMPTY);
-
-      for(int i = 0; i < nonnulllist.size(); ++i) {
-         ItemStack itemstack = p_43820_.getItem(i);
-         if (itemstack.hasCraftingRemainingItem()) {
-            nonnulllist.set(i, itemstack.getCraftingRemainingItem());
-         } else if (itemstack.is(ModTags.Items.REPLICABLE_SCROLLS)) {
-            nonnulllist.set(i, itemstack.copyWithCount(1));
-            break;
-         }
-      }
-
-      return nonnulllist;
-   }
-
-   public RecipeSerializer<?> getSerializer() {
-      return ModRecipeSerializer.SCROLL_CLONING.get();
-   }
-
-   public boolean canCraftInDimensions(int p_43804_, int p_43805_) {
-      return p_43804_ >= 3 && p_43805_ >= 3;
-   }
+    @Override
+    public RecipeSerializer<ScrollCloningRecipe> getSerializer() {
+        return SERIALIZER;
+    }
 }

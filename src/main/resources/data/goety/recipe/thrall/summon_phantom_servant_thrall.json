@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:summon_tamed",
+  "activation_item": "minecraft:phantom_membrane",
+  "craftType": "necroturgy",
+  "entity_to_summon": "goety:phantom_servant",
+  "soulCost": 5,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:phantom_membrane",
+    "goety:ectoplasm",
+    "#c:bones"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

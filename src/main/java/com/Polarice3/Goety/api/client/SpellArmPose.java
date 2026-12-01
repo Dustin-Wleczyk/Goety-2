@@ -1,6 +1,15 @@
 package com.Polarice3.Goety.api.client;
 
-public enum SpellArmPose implements net.minecraftforge.common.IExtensibleEnum {
+import net.neoforged.fml.common.asm.enumextension.ExtensionInfo;
+import net.neoforged.fml.common.asm.enumextension.IExtensibleEnum;
+
+public enum SpellArmPose implements IExtensibleEnum {
+    ;
+
+    public static ExtensionInfo getExtensionInfo() {
+        return ExtensionInfo.nonExtended(SpellArmPose.class);
+    }
+
     /*DEFAULT(SpellPoseType.DEFAULT, HumanoidModel.ArmPose.create(SpellPoseType.DEFAULT.getName(), false, (model, entity, arm) -> {
         float f5 = entity.walkAnimation.position(Minecraft.getInstance().getPartialTick());
         if (arm == HumanoidArm.RIGHT) {

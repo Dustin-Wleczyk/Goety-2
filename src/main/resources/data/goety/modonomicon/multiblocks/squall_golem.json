@@ -1,0 +1,53 @@
+{
+  "type": "modonomicon:dense",
+  "pattern": [
+    [
+      "_________",
+      "___HHH___",
+      "__HSGSH__",
+      "__HGJGH__",
+      "__HSGSH__",
+      "___HHH___",
+      "_________"
+    ],
+    [
+      "_________",
+      "_________",
+      "___III___",
+      "___I0I___",
+      "___III___",
+      "_________",
+      "_________"
+    ]
+  ],
+  "mapping": {
+    "H": {
+      "type": "modonomicon:block",
+      "block": "goety:polished_highrock"
+    },
+    "S": {
+      "type": "modonomicon:block",
+      "block": "minecraft:stone_bricks"
+    },
+    "G": {
+      "type": "modonomicon:tag",
+      "tag": "goety:indented_gold_blocks",
+      "display": "goety:indented_gold"
+    },
+    "J": {
+      "type": "modonomicon:block",
+      "block": "goety:jade_block"
+    },
+    "I": {
+      "type": "modonomicon:block",
+      "block": "goety:rusty_iron_grate"
+    },
+    "0": {
+      "type": "modonomicon:block",
+      "block": "goety:rusty_iron_grate"
+    },
+    "_": {
+      "type": "modonomicon:any"
+    }
+  }
+}

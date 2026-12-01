@@ -1,12 +1,13 @@
 package com.Polarice3.Goety.common.blocks.entities.void_spawner;
 
+import com.Polarice3.Goety.utils.ModLootTables;
 import com.Polarice3.Goety.api.entities.ally.IServant;
 import com.Polarice3.Goety.client.particles.MagicAshSmokeParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.config.MobsConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.PlayerDetector;
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.core.BlockPos;
@@ -14,7 +15,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.dispenser.DefaultDispenseItemBehavior;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -23,7 +24,8 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -35,7 +37,8 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.neoforged.neoforge.event.EventHooks;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -53,8 +56,8 @@ public class VoidSpawner {
     private final PlayerDetector.EntitySelector entitySelector;
     private boolean overridePeacefulAndMobSpawnRule;
 
-    public Codec<VoidSpawner> codec() {
-        return RecordCodecBuilder.create(
+    public MapCodec<VoidSpawner> mapCodec() {
+        return RecordCodecBuilder.mapCodec(
                 instance -> instance.group(VoidSpawnerConfig.MAP_CODEC.forGetter(VoidSpawner::getConfig), VoidSpawnerData.MAP_CODEC.forGetter(VoidSpawner::getData))
                         .apply(instance, (trialSpawnerConfig, trialSpawnerData) -> new VoidSpawner(trialSpawnerConfig, trialSpawnerData, this.stateAccessor, this.playerDetector, this.entitySelector))
         );
@@ -121,30 +124,30 @@ public class VoidSpawner {
         RandomSource randomSource = serverLevel.getRandom();
         SpawnData spawnData = this.data.getOrCreateNextSpawnData(this, serverLevel.getRandom());
         CompoundTag compoundTag = spawnData.entityToSpawn();
-        ListTag listTag = compoundTag.getList("Pos", 6);
-        Optional<EntityType<?>> optional = EntityType.by(compoundTag);
+        ListTag listTag = compoundTag.getListOrEmpty("Pos");
+        Optional<EntityType<?>> optional = compoundTag.read("id", EntityType.CODEC);
         if (optional.isEmpty()) {
             return Optional.empty();
         } else {
             int i = listTag.size();
-            double d = i >= 1 ? listTag.getDouble(0) : blockPos.getX() + (randomSource.nextDouble() - randomSource.nextDouble()) * this.config.spawnRange() + 0.5;
-            double e = i >= 2 ? listTag.getDouble(1) : blockPos.getY() + randomSource.nextInt(3) - 1;
-            double f = i >= 3 ? listTag.getDouble(2) : blockPos.getZ() + (randomSource.nextDouble() - randomSource.nextDouble()) * this.config.spawnRange() + 0.5;
-            if (!serverLevel.noCollision(optional.get().getAABB(d, e, f))) {
+            double d = i >= 1 ? listTag.getDoubleOr(0, 0.0D) : blockPos.getX() + (randomSource.nextDouble() - randomSource.nextDouble()) * this.config.spawnRange() + 0.5;
+            double e = i >= 2 ? listTag.getDoubleOr(1, 0.0D) : blockPos.getY() + randomSource.nextInt(3) - 1;
+            double f = i >= 3 ? listTag.getDoubleOr(2, 0.0D) : blockPos.getZ() + (randomSource.nextDouble() - randomSource.nextDouble()) * this.config.spawnRange() + 0.5;
+            if (!serverLevel.noCollision(optional.get().getSpawnAABB(d, e, f))) {
                 return Optional.empty();
             } else {
                 Vec3 vec3 = new Vec3(d, e, f);
-                if (!inLineOfSight(serverLevel, blockPos.getCenter(), vec3)) {
+                if (!inLineOfSight(serverLevel, Vec3.atCenterOf(blockPos), vec3)) {
                     return Optional.empty();
                 } else {
                     BlockPos blockPos2 = BlockPos.containing(vec3);
-                    /*if (!SpawnPlacements.checkSpawnRules(optional.get(), serverLevel, MobSpawnType.SPAWNER, blockPos2, serverLevel.getRandom())) {
+                    /*if (!SpawnPlacements.checkSpawnRules(optional.get(), serverLevel, EntitySpawnReason.SPAWNER, blockPos2, serverLevel.getRandom())) {
                         return Optional.empty();
                     } else {
 
                     }*/
-                    Entity entity = EntityType.loadEntityRecursive(compoundTag, serverLevel, entityx -> {
-                        entityx.moveTo(d, e, f, randomSource.nextFloat() * 360.0F, 0.0F);
+                    Entity entity = EntityType.loadEntityRecursive(compoundTag, serverLevel, new EntitySpawnRequest(EntitySpawnReason.SPAWNER, false), entityx -> {
+                        entityx.snapTo(d, e, f, randomSource.nextFloat() * 360.0F, 0.0F);
                         return entityx;
                     });
                     if (entity == null) {
@@ -155,13 +158,13 @@ public class VoidSpawner {
                                 return Optional.empty();
                             }
 
-                            if (spawnData.getEntityToSpawn().size() == 1 && spawnData.getEntityToSpawn().contains("id", 8)) {
-                                ForgeEventFactory.onFinalizeSpawn(mob, serverLevel, serverLevel.getCurrentDifficultyAt(mob.blockPosition()), MobSpawnType.SPAWNER, null, null);
+                            if (spawnData.getEntityToSpawn().size() == 1 && spawnData.getEntityToSpawn().getString("id").isPresent()) {
+                                EventHooks.finalizeMobSpawn(mob, serverLevel, serverLevel.getCurrentDifficultyAt(mob.blockPosition()), EntitySpawnReason.SPAWNER, null);
                                 mob.setPersistenceRequired();
                                 if (mob instanceof IServant servant) {
                                     servant.setBoundPos(blockPos);
                                 }
-                                mob.restrictTo(blockPos, MobsConfig.ServantGuardingRange.get());
+                                mob.setHomeTo(blockPos, MobsConfig.ServantGuardingRange.get());
                             }
                         }
 
@@ -180,8 +183,8 @@ public class VoidSpawner {
         }
     }
 
-    public void ejectReward(ServerLevel serverLevel, BlockPos blockPos, ResourceLocation resourceLocation) {
-        LootTable lootTable = serverLevel.getServer().getLootData().getLootTable(resourceLocation);
+    public void ejectReward(ServerLevel serverLevel, BlockPos blockPos, Identifier resourceLocation) {
+        LootTable lootTable = ModLootTables.get(serverLevel.getServer(), resourceLocation);
         LootParams lootParams = new LootParams.Builder(serverLevel).create(LootContextParamSets.EMPTY);
         ObjectArrayList<ItemStack> objectArrayList = lootTable.getRandomItems(lootParams);
         if (!objectArrayList.isEmpty()) {
@@ -242,7 +245,7 @@ public class VoidSpawner {
     }
 
     private static boolean inLineOfSight(Level level, Vec3 vec3, Vec3 vec32) {
-        BlockHitResult blockHitResult = level.clip(new ClipContext(vec32, vec3, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, null));
+        BlockHitResult blockHitResult = level.clip(new ClipContext(vec32, vec3, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, CollisionContext.empty()));
         return blockHitResult.getBlockPos().equals(BlockPos.containing(vec3)) || blockHitResult.getType() == HitResult.Type.MISS;
     }
 

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ccc",
+    "chc",
+    " e "
+  ],
+  "key": {
+    "e": "goety:savage_tooth",
+    "c": "goety:pale_steel_ingot",
+    "h": "minecraft:goat_horn"
+  },
+  "result": {
+    "id": "goety:raiding_horn",
+    "count": 1
+  }
+}

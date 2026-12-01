@@ -1,7 +1,13 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.server.level.ServerLevel;
+
+import net.minecraft.world.item.ItemStack;
 import com.Polarice3.Goety.common.blocks.entities.CryptChestBlockEntity;
 import com.Polarice3.Goety.common.blocks.entities.ModBlockEntities;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvents;
@@ -14,7 +20,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DoubleBlockCombiner;
 import net.minecraft.world.level.block.Mirror;
@@ -44,12 +49,13 @@ public class CryptChestBlock extends ModChestBlock {
         return DoubleBlockCombiner.Combiner::acceptNone;
     }
 
-    public BlockState updateShape(BlockState p_51555_, Direction p_51556_, BlockState p_51557_, LevelAccessor p_51558_, BlockPos p_51559_, BlockPos p_51560_) {
+    public BlockState updateShape(BlockState p_51555_, LevelReader p_51558_, ScheduledTickAccess scheduledTicks, BlockPos p_51559_,
+            Direction p_51556_, BlockPos p_51560_, BlockState p_51557_, RandomSource shapeRandom) {
         if (p_51555_.getValue(WATERLOGGED)) {
-            p_51558_.scheduleTick(p_51559_, Fluids.WATER, Fluids.WATER.getTickDelay(p_51558_));
+            scheduledTicks.scheduleTick(p_51559_, Fluids.WATER, Fluids.WATER.getTickDelay(p_51558_));
         }
 
-        return super.updateShape(p_51555_, p_51556_, p_51557_, p_51558_, p_51559_, p_51560_);
+        return super.updateShape(p_51555_, p_51558_, scheduledTicks, p_51559_, p_51556_, p_51560_, p_51557_, shapeRandom);
     }
 
     public BlockState getStateForPlacement(BlockPlaceContext p_53128_) {
@@ -57,8 +63,8 @@ public class CryptChestBlock extends ModChestBlock {
         return this.defaultBlockState().setValue(FACING, p_53128_.getHorizontalDirection().getOpposite()).setValue(WATERLOGGED, Boolean.valueOf(fluidstate.getType() == Fluids.WATER)).setValue(LOCKED, false);
     }
 
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pResult) {
-        if (pLevel.isClientSide) {
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pResult) {
+        if (pLevel.isClientSide()) {
             return InteractionResult.SUCCESS;
         } else if (pState.getValue(LOCKED)){
             if (pLevel.getDifficulty() == Difficulty.PEACEFUL){
@@ -72,7 +78,9 @@ public class CryptChestBlock extends ModChestBlock {
             if (blockentity instanceof CryptChestBlockEntity blockEntity) {
                 pPlayer.openMenu(blockEntity);
                 pPlayer.awardStat(this.getOpenChestStat());
-                PiglinAi.angerNearbyPiglins(pPlayer, true);
+                if (pLevel instanceof ServerLevel serverLevel) {
+                    PiglinAi.angerNearbyPiglins(serverLevel, pPlayer, true);
+                }
             }
 
             return InteractionResult.CONSUME;

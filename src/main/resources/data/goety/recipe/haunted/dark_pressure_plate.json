@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "planks",
+  "ingredients": [
+    "goety:haunted_pressure_plate",
+    "goety:ectoplasm"
+  ],
+  "result": {
+    "id": "goety:dark_pressure_plate"
+  }
+}

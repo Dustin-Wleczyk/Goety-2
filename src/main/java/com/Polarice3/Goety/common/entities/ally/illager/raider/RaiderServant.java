@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.ally.illager.raider;
 
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.init.ModEntityDataSerializers;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.api.entities.ITrainable;
 import com.Polarice3.Goety.api.entities.ally.illager.ICharmUser;
@@ -30,14 +36,13 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -61,8 +66,8 @@ import net.minecraft.world.entity.ai.util.LandRandomPos;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.npc.AbstractVillager;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BannerItem;
 import net.minecraft.world.item.BlockItem;
@@ -77,8 +82,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.common.util.ITeleporter;
+import net.neoforged.neoforge.common.Tags;
+import net.minecraft.world.level.portal.TeleportTransition;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -87,14 +92,14 @@ import java.util.stream.Stream;
 public abstract class RaiderServant extends Summoned {
     protected static final EntityDataAccessor<Boolean> IS_CELEBRATING = SynchedEntityData.defineId(RaiderServant.class, EntityDataSerializers.BOOLEAN);
     protected static final EntityDataAccessor<Boolean> CAPTURE_MODE = SynchedEntityData.defineId(RaiderServant.class, EntityDataSerializers.BOOLEAN);
-    protected static final EntityDataAccessor<Optional<UUID>> MARKED_ID = SynchedEntityData.defineId(RaiderServant.class, EntityDataSerializers.OPTIONAL_UUID);
-    protected static final EntityDataAccessor<Optional<UUID>> LEADER_ID = SynchedEntityData.defineId(RaiderServant.class, EntityDataSerializers.OPTIONAL_UUID);
+    protected static final EntityDataAccessor<Optional<UUID>> MARKED_ID = SynchedEntityData.defineId(RaiderServant.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
+    protected static final EntityDataAccessor<Optional<UUID>> LEADER_ID = SynchedEntityData.defineId(RaiderServant.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
     protected static final EntityDataAccessor<Integer> LEADER_CLIENT_ID = SynchedEntityData.defineId(RaiderServant.class, EntityDataSerializers.INT);
     protected static final EntityDataAccessor<Optional<BlockPos>> RAID_POS = SynchedEntityData.defineId(RaiderServant.class, EntityDataSerializers.OPTIONAL_BLOCK_POS);
     protected static final EntityDataAccessor<String> RAID_DIM = SynchedEntityData.defineId(RaiderServant.class, EntityDataSerializers.STRING);
     @Nullable
     public BlockPos revivePos;
-    public String reviveDim = Level.OVERWORLD.location().toString();
+    public String reviveDim = Level.OVERWORLD.identifier().toString();
     public int traderId;
     private int celebrationTime;
     private int raidTime;
@@ -166,8 +171,8 @@ public abstract class RaiderServant extends Summoned {
 
     @Override
     public void targetSelectGoal() {
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, AbstractVillager.class, false, livingEntity -> this.isRaiding() && !livingEntity.isBaby()));
-        this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Mob.class, false, livingEntity -> this.isRaiding() && !livingEntity.isBaby() && livingEntity.getType().is(ModTags.EntityTypes.VILLAGE_GUARDS)));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, AbstractVillager.class, false, (livingEntity, level) -> this.isRaiding() && !livingEntity.isBaby()));
+        this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Mob.class, false, (livingEntity, level) -> this.isRaiding() && !livingEntity.isBaby() && livingEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.VILLAGE_GUARDS)));
         super.targetSelectGoal();
     }
 
@@ -178,30 +183,31 @@ public abstract class RaiderServant extends Summoned {
         this.goalSelector.addGoal(10, new LookAtPlayerGoal(this, Mob.class, 8.0F));
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(IS_CELEBRATING, false);
-        this.entityData.define(CAPTURE_MODE, false);
-        this.entityData.define(MARKED_ID, Optional.empty());
-        this.entityData.define(LEADER_ID, Optional.empty());
-        this.entityData.define(LEADER_CLIENT_ID, -1);
-        this.entityData.define(RAID_POS, Optional.empty());
-        this.entityData.define(RAID_DIM, Level.OVERWORLD.location().toString());
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(IS_CELEBRATING, false);
+        builder.define(CAPTURE_MODE, false);
+        builder.define(MARKED_ID, Optional.empty());
+        builder.define(LEADER_ID, Optional.empty());
+        builder.define(LEADER_CLIENT_ID, -1);
+        builder.define(RAID_POS, Optional.empty());
+        builder.define(RAID_DIM, Level.OVERWORLD.identifier().toString());
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         if (this.getMarkedId() != null) {
-            compound.putUUID("Marked", this.getMarkedId());
+            compound.store("Marked", UUIDUtil.CODEC, this.getMarkedId());
         }
         if (this.getLeaderId() != null) {
-            compound.putUUID("Leader", this.getLeaderId());
+            compound.store("Leader", UUIDUtil.CODEC, this.getLeaderId());
         }
         if (this.getLeaderClientId() > -1) {
             compound.putInt("LeaderClient", this.getLeaderClientId());
         }
         if (this.getRaidPos() != null) {
-            compound.put("RaidPos", NbtUtils.writeBlockPos(this.getRaidPos()));
+            compound.store("RaidPos", EntitySaveData.SAVED_BLOCK_POS, this.getRaidPos());
             compound.putString("RaidDim", this.getRaidDim());
         }
         compound.putInt("CelebrationTime", this.celebrationTime);
@@ -209,37 +215,39 @@ public abstract class RaiderServant extends Summoned {
         compound.putInt("TraderId", this.traderId);
         compound.putBoolean("MissionComplete", this.missionComplete);
         compound.putBoolean("Capturing", this.isCapturing());
+        saveOutput.store(compound);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("Marked")) {
-            this.setMarkedId(compound.getUUID("Marked"));
+            this.setMarkedId(compound.read("Marked", UUIDUtil.CODEC).orElseThrow());
         }
         if (compound.contains("Leader")) {
-            this.setLeaderId(compound.getUUID("Leader"));
+            this.setLeaderId(compound.read("Leader", UUIDUtil.CODEC).orElseThrow());
         }
         if (compound.contains("LeaderClient")) {
-            this.setLeaderClientId(compound.getInt("LeaderClient"));
+            this.setLeaderClientId(compound.getIntOr("LeaderClient", 0));
         }
         if (compound.contains("RaidPos")) {
-            this.setRaidPos(NbtUtils.readBlockPos(compound.getCompound("RaidPos")));
-            this.setRaidDim(compound.getString("RaidDim"));
+            compound.read("RaidPos", EntitySaveData.SAVED_BLOCK_POS).ifPresent(this::setRaidPos);
+            compound.getString("RaidDim").filter(dim -> Identifier.tryParse(dim) != null).ifPresent(this::setRaidDim);
         }
         if (compound.contains("CelebrationTime")) {
-            this.celebrationTime = compound.getInt("CelebrationTime");
+            this.celebrationTime = compound.getIntOr("CelebrationTime", 0);
         }
         if (compound.contains("RaidTime")) {
-            this.raidTime = compound.getInt("RaidTime");
+            this.raidTime = compound.getIntOr("RaidTime", 0);
         }
         if (compound.contains("TraderId")) {
-            this.traderId = compound.getInt("TraderId");
+            this.traderId = compound.getIntOr("TraderId", 0);
         }
         if (compound.contains("MissionComplete")) {
-            this.missionComplete = compound.getBoolean("MissionComplete");
+            this.missionComplete = compound.getBooleanOr("MissionComplete", false);
         }
         if (compound.contains("Capturing")) {
-            this.setCaptureMode(compound.getBoolean("Capturing"));
+            this.setCaptureMode(compound.getBooleanOr("Capturing", false));
         }
     }
 
@@ -268,12 +276,12 @@ public abstract class RaiderServant extends Summoned {
 
     @Nullable
     public RaiderServant getLeader() {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             UUID uuid = this.getLeaderId();
             return uuid == null ? null : EntityFinder.getLivingEntityByUuiD(uuid) instanceof RaiderServant servant && servant.isAlive() && servant.canBeLeader() && servant != this ? servant : null;
         } else {
             int id = this.getLeaderClientId();
-            return id <= -1 ? null : this.level.getEntity(this.getLeaderClientId()) instanceof RaiderServant servant && servant.isAlive() && servant.canBeLeader() && servant != this ? servant : null;
+            return id <= -1 ? null : this.level().getEntity(this.getLeaderClientId()) instanceof RaiderServant servant && servant.isAlive() && servant.canBeLeader() && servant != this ? servant : null;
         }
     }
 
@@ -330,7 +338,7 @@ public abstract class RaiderServant extends Summoned {
 
     @Nullable
     public LivingEntity getTrader() {
-        Entity entity = this.level.getEntity(this.getTraderId());
+        Entity entity = this.level().getEntity(this.getTraderId());
         if (entity instanceof LivingEntity livingEntity) {
             return livingEntity;
         }
@@ -355,7 +363,7 @@ public abstract class RaiderServant extends Summoned {
     }
 
     public ResourceKey<Level> getRaidLevel() {
-        ResourceLocation resourcelocation = new ResourceLocation(this.getRaidDim());
+        Identifier resourcelocation = Identifier.parse(this.getRaidDim());
         return ResourceKey.create(Registries.DIMENSION, resourcelocation);
     }
 
@@ -364,7 +372,7 @@ public abstract class RaiderServant extends Summoned {
     }
 
     public void setRaidDim(ResourceKey<Level> resourceKey) {
-        this.setRaidDim(resourceKey.location().toString());
+        this.setRaidDim(resourceKey.identifier().toString());
     }
 
     public void setRaidDim(String string) {
@@ -383,26 +391,27 @@ public abstract class RaiderServant extends Summoned {
         return this.entityData.get(CAPTURE_MODE);
     }
 
-    public double getMyRidingOffset() {
-        return -0.45D;
+    @Override
+    public Vec3 getVehicleAttachmentPoint(Entity vehicle) {
+        return new Vec3(0.0D, -(-0.45D), 0.0D);
     }
 
     @Nullable
     public BlockPos findRandomSpawnPos(int p_37708_, int p_37709_) {
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             if (this.getRaidPos() != null) {
                 int i = p_37708_ == 0 ? 2 : 2 - p_37708_;
                 BlockPos.MutableBlockPos blockpos$mutableblockpos = new BlockPos.MutableBlockPos();
 
                 for (int i1 = 0; i1 < p_37709_; ++i1) {
-                    float f = this.level.random.nextFloat() * ((float) Math.PI * 2F);
-                    int j = this.getRaidPos().getX() + Mth.floor(Mth.cos(f) * 32.0F * (float) i) + this.level.random.nextInt(5);
-                    int l = this.getRaidPos().getZ() + Mth.floor(Mth.sin(f) * 32.0F * (float) i) + this.level.random.nextInt(5);
-                    int k = this.level.getHeight(Heightmap.Types.WORLD_SURFACE, j, l);
+                    float f = this.level().getRandom().nextFloat() * ((float) Math.PI * 2F);
+                    int j = this.getRaidPos().getX() + Mth.floor(Mth.cos(f) * 32.0F * (float) i) + this.level().getRandom().nextInt(5);
+                    int l = this.getRaidPos().getZ() + Mth.floor(Mth.sin(f) * 32.0F * (float) i) + this.level().getRandom().nextInt(5);
+                    int k = this.level().getHeight(Heightmap.Types.WORLD_SURFACE, j, l);
                     blockpos$mutableblockpos.set(j, k, l);
                     if (!serverLevel.isVillage(blockpos$mutableblockpos) || p_37708_ >= 2) {
                         int j1 = 10;
-                        if (this.level.hasChunksAt(blockpos$mutableblockpos.getX() - j1, blockpos$mutableblockpos.getZ() - j1, blockpos$mutableblockpos.getX() + j1, blockpos$mutableblockpos.getZ() + j1) && serverLevel.isPositionEntityTicking(blockpos$mutableblockpos) && (NaturalSpawner.isSpawnPositionOk(SpawnPlacements.Type.ON_GROUND, this.level, blockpos$mutableblockpos, EntityType.RAVAGER) || this.level.getBlockState(blockpos$mutableblockpos.below()).is(Blocks.SNOW) && this.level.getBlockState(blockpos$mutableblockpos).isAir())) {
+                        if (this.level().hasChunksAt(blockpos$mutableblockpos.getX() - j1, blockpos$mutableblockpos.getZ() - j1, blockpos$mutableblockpos.getX() + j1, blockpos$mutableblockpos.getZ() + j1) && serverLevel.isPositionEntityTicking(blockpos$mutableblockpos) && (SpawnPlacementTypes.ON_GROUND.isSpawnPositionOk(this.level(), blockpos$mutableblockpos, EntityTypes.RAVAGER) || this.level().getBlockState(blockpos$mutableblockpos.below()).is(Blocks.SNOW) && this.level().getBlockState(blockpos$mutableblockpos).isAir())) {
                             return blockpos$mutableblockpos;
                         }
                     }
@@ -428,7 +437,7 @@ public abstract class RaiderServant extends Summoned {
     @Override
     public void updateMoveMode(Player player) {
         if (this.getLeader() != null){
-            player.displayClientMessage(Component.translatable("info.goety.servant.removeLeader", this.getDisplayName(), this.getLeader().getDisplayName()), true);
+            player.sendOverlayMessage(Component.translatable("info.goety.servant.removeLeader", this.getDisplayName(), this.getLeader().getDisplayName()));
             this.setLeader(null);
             this.playSound(SoundEvents.ZOMBIE_VILLAGER_CONVERTED, 1.0f, 1.0f);
         } else {
@@ -450,7 +459,7 @@ public abstract class RaiderServant extends Summoned {
                 this.setLeader(leader);
                 this.setFollowing();
                 if (this.getTrueOwner() instanceof Player player) {
-                    player.displayClientMessage(Component.translatable("info.goety.servant.setLeaderGroup", leader.getDisplayName()), true);
+                    player.sendOverlayMessage(Component.translatable("info.goety.servant.setLeaderGroup", leader.getDisplayName()));
                 }
             } else {
                 super.setCommandPosEntity(living);
@@ -474,7 +483,7 @@ public abstract class RaiderServant extends Summoned {
                 this.setLeader(leader);
                 this.setFollowing();
                 if (this.getTrueOwner() instanceof Player player) {
-                    player.displayClientMessage(Component.translatable("info.goety.servant.setLeader", this.getDisplayName(), leader.getDisplayName()), true);
+                    player.sendOverlayMessage(Component.translatable("info.goety.servant.setLeader", this.getDisplayName(), leader.getDisplayName()));
                 }
             } else {
                 super.setCommandPosEntity(living);
@@ -498,18 +507,18 @@ public abstract class RaiderServant extends Summoned {
 
     public void necroRevive() {
         if (this.getNecroConvert() != null) {
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 if (this.getIdol() == null) {
                     if (this.getTrueOwner() != null) {
                         if (CuriosFinder.hasNamelessSet(this.getTrueOwner())) {
-                            Mob mob = this.convertTo(this.getNecroConvert(), true);
+                            Mob mob = MobUtil.convertMob(this, this.getNecroConvert(), true);
                             if (mob != null) {
                                 if (mob instanceof IOwned owned) {
                                     owned.setTrueOwner(this.getTrueOwner());
                                 }
-                                net.minecraftforge.event.ForgeEventFactory.onLivingConvert(this, mob);
+                                net.neoforged.neoforge.event.EventHooks.onLivingConvert(this, mob);
                                 if (!this.isSilent()) {
-                                    this.level.levelEvent((Player) null, 1026, this.blockPosition(), 0);
+                                    this.level().levelEvent((Player) null, 1026, this.blockPosition(), 0);
                                 }
                             }
                         }
@@ -530,7 +539,7 @@ public abstract class RaiderServant extends Summoned {
         if (player.getMainHandItem().is(ItemTags.BANNERS) || player.getOffhandItem().is(ItemTags.BANNERS)){
             if (this.getRaidPos() != null) {
                 if (this.isLeader()) {
-                    player.displayClientMessage(Component.translatable("info.goety.servant.stopRaid", this.getRaidPos().getX(), this.getRaidPos().getY(), this.getRaidPos().getZ()), false);
+                    player.sendSystemMessage(Component.translatable("info.goety.servant.stopRaid", this.getRaidPos().getX(), this.getRaidPos().getY(), this.getRaidPos().getZ()));
                 }
                 this.setRaidPos(null);
             }
@@ -559,9 +568,10 @@ public abstract class RaiderServant extends Summoned {
     }
 
     @Override
-    public Entity changeDimension(ServerLevel destination, ITeleporter teleporter) {
-        Entity moved = super.changeDimension(destination, teleporter);
-        if (moved instanceof RaiderServant raider) {
+    public Entity teleport(TeleportTransition transition) {
+        boolean changingDimension = transition.newLevel() != this.level();
+        Entity moved = super.teleport(transition);
+        if (changingDimension && moved instanceof RaiderServant raider) {
             raider.setRaidPos(null);
         }
         return moved;
@@ -570,7 +580,7 @@ public abstract class RaiderServant extends Summoned {
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.celebrationTime > 0) {
                 --this.celebrationTime;
             } else {
@@ -588,7 +598,7 @@ public abstract class RaiderServant extends Summoned {
                     this.setLeader(null);
                 } else {
                     if (this.getLeader().tickCount < 20) {
-                        Entity entity = this.level.getEntity(this.getOwnerClientId());
+                        Entity entity = this.level().getEntity(this.getOwnerClientId());
                         if (entity instanceof RaiderServant raiderServant) {
                             if (raiderServant != this.getLeader()) {
                                 this.setLeaderClientId(this.getLeader().getId());
@@ -645,13 +655,13 @@ public abstract class RaiderServant extends Summoned {
 
     public void aiStep() {
         super.aiStep();
-        if (!net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(this.level(), this)) {
+        if (!MobUtil.canEntityGrief(this.level(), this)) {
             Vec3i vec3i = this.getPickupReach();
 
-            if (!this.level.isClientSide && this.getTrueOwner() != null && this.canPickUpLoot() && this.isAlive() && !this.dead) {
+            if (this.level() instanceof ServerLevel pickupLevel && this.getTrueOwner() != null && this.canPickUpLoot() && this.isAlive() && !this.dead) {
                 for (ItemEntity itementity : this.level().getEntitiesOfClass(ItemEntity.class, this.getBoundingBox().inflate(vec3i.getX(), vec3i.getY(), vec3i.getZ()))) {
-                    if (!itementity.isRemoved() && !itementity.getItem().isEmpty() && !itementity.hasPickUpDelay() && this.wantsToPickUp(itementity.getItem())) {
-                        this.pickUpItem(itementity);
+                    if (!itementity.isRemoved() && !itementity.getItem().isEmpty() && !itementity.hasPickUpDelay() && this.wantsToPickUp(pickupLevel, itementity.getItem())) {
+                        this.pickUpItem(pickupLevel, itementity);
                     }
                 }
             }
@@ -672,7 +682,7 @@ public abstract class RaiderServant extends Summoned {
                 if (this.getTarget() == null) {
                     if (EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(this.getMarked())
                             && MobUtil.sameDimension(this, this.getMarked())
-                            && this.level.isLoaded(this.getMarked().blockPosition())) {
+                            && this.level().isLoaded(this.getMarked().blockPosition())) {
                         this.setTarget(this.getMarked());
                         if (this.getControlledVehicle() instanceof Mob mob) {
                             mob.setTarget(this.getMarked());
@@ -721,10 +731,10 @@ public abstract class RaiderServant extends Summoned {
     }
 
     public void raidTick(){
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             BlockPos raidPos = this.getRaidPos();
             if (raidPos != null) {
-                if (this.level.dimension() != this.getRaidLevel()){
+                if (this.level().dimension() != this.getRaidLevel()){
                     this.setRaidPos(null);
                     if (this.getTrueOwner() != null
                             && this.getTrueOwner().distanceTo(this) > 32.0D
@@ -742,7 +752,7 @@ public abstract class RaiderServant extends Summoned {
                     this.missionComplete = true;
                     this.setRaidPos(null);
                     if (this.getTrueOwner() instanceof ServerPlayer serverPlayer){
-                        ModCriteriaTriggers.SERVANT_RAID_VICTORY.trigger(serverPlayer);
+                        ModCriteriaTriggers.SERVANT_RAID_VICTORY.get().trigger(serverPlayer);
                     }
                 }
                 ++this.raidTime;
@@ -757,7 +767,7 @@ public abstract class RaiderServant extends Summoned {
                         this.teleportTowards(this.getTrueOwner());
                     }
                 }
-                boolean raidFlag = this.isAllyWithType(EntityType.VILLAGER);
+                boolean raidFlag = this.isAllyWithType(EntityTypes.VILLAGER);
                 if (raidFlag) {
                     this.setRaidPos(null);
                     if (this.getTrueOwner() != null) {
@@ -786,7 +796,7 @@ public abstract class RaiderServant extends Summoned {
     @Override
     public void teleportTowards(Entity entity) {
         if (this.getControlledVehicle() instanceof LivingEntity livingEntity && !(livingEntity instanceof RaiderServant)){
-            if (!this.level.isClientSide() && livingEntity.isAlive()) {
+            if (!this.level().isClientSide() && livingEntity.isAlive()) {
                 for (int i = 0; i < 128; ++i) {
                     Vec3 vector3d = new Vec3(livingEntity.getX() - entity.getX(), livingEntity.getY(0.5D) - entity.getEyeY(), livingEntity.getZ() - entity.getZ());
                     vector3d = vector3d.normalize();
@@ -794,11 +804,11 @@ public abstract class RaiderServant extends Summoned {
                     double d1 = livingEntity.getX() + (livingEntity.getRandom().nextDouble() - 0.5D) * 8.0D - vector3d.x * d0;
                     double d2 = livingEntity.getY() + (double) (livingEntity.getRandom().nextInt(16) - 8) - vector3d.y * d0;
                     double d3 = livingEntity.getZ() + (livingEntity.getRandom().nextDouble() - 0.5D) * 8.0D - vector3d.z * d0;
-                    net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(livingEntity, d1, d2, d3);
+                    net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(livingEntity, d1, d2, d3);
                     if (event.isCanceled()) {
                         break;
                     }
-                    if (livingEntity.randomTeleport(event.getTargetX(), event.getTargetY(), event.getTargetZ(), false)) {
+                    if (livingEntity.randomTeleport(event.getTargetX(), event.getTargetY(), event.getTargetZ(), false, state -> false)) {
                         this.teleportHits();
                         break;
                     }
@@ -813,7 +823,7 @@ public abstract class RaiderServant extends Summoned {
     }
 
     private void moveRaidCenterToNearbyVillageSection() {
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             if (this.getRaidPos() != null) {
                 Stream<SectionPos> stream = SectionPos.cube(SectionPos.of(this.getRaidPos()), 2);
                 stream.filter(serverLevel::isVillage).map(SectionPos::center).min(Comparator.comparingDouble((p_37766_) -> {
@@ -825,7 +835,7 @@ public abstract class RaiderServant extends Summoned {
 
     private List<Villager> getRaidVillagers() {
         List<Villager> list = new ArrayList<>();
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             if (this.getRaidPos() != null) {
                 AABB aabb = new AABB(this.getRaidPos()).inflate(256.0D);
                 list = serverLevel.getEntitiesOfClass(Villager.class, aabb, villager -> !villager.isBaby());
@@ -853,10 +863,10 @@ public abstract class RaiderServant extends Summoned {
     }
 
     public boolean isWoundedOrCrippled() {
-        if (this.hasEffect(GoetyEffects.CRIPPLED.get())) {
+        if (this.hasEffect(GoetyEffects.CRIPPLED)) {
             return true;
         }
-        if (this.hasEffect(GoetyEffects.WOUNDED.get())) {
+        if (this.hasEffect(GoetyEffects.WOUNDED)) {
             return this.getIdol() != null;
         }
         return false;
@@ -864,20 +874,19 @@ public abstract class RaiderServant extends Summoned {
 
     public ItemStack getBannerPatternInstance() {
         if (this.getTrueOwner() instanceof Player player) {
-            ListTag listTag = SEHelper.getBannerPattern(player);
-            if (listTag != null) {
-                ItemStack itemstack = new ItemStack(BannerBlock.byColor(SEHelper.getBannerBaseColor(player)));
-                CompoundTag compoundtag = new CompoundTag();
-                compoundtag.put("Patterns", listTag);
-                BlockItem.setBlockEntityData(itemstack, BlockEntityType.BANNER, compoundtag);
-                return itemstack;
+            var layers = SEHelper.getBannerLayers(player);
+            if (layers.isPresent()) {
+                var itemId = Identifier.withDefaultNamespace(SEHelper.getBannerBaseColor(player).getName() + "_banner");
+                ItemStack banner = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(itemId));
+                banner.set(DataComponents.BANNER_PATTERNS, layers.get());
+                return banner;
             }
         }
         return ItemStack.EMPTY;
     }
 
     public ItemStack getLeaderBannerInstance() {
-        long now = this.level.getGameTime();
+        long now = this.level().getGameTime();
         if (this.cachedBanner != null && now < this.bannerCacheExpiry) {
             return this.cachedBanner;
         }
@@ -890,8 +899,9 @@ public abstract class RaiderServant extends Summoned {
         if (this.getTrueOwner() instanceof Player player) {
             ItemStack itemstack = this.getBannerPatternInstance();
             if (!itemstack.isEmpty()) {
-                itemstack.hideTooltipPart(ItemStack.TooltipPart.ADDITIONAL);
-                itemstack.setHoverName(Component.translatable("block.goety.player_banner", player.getDisplayName()).withStyle(ChatFormatting.GOLD));
+                itemstack.update(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT,
+                        display -> display.withHidden(DataComponents.BANNER_PATTERNS, true));
+                itemstack.set(DataComponents.CUSTOM_NAME, Component.translatable("block.goety.player_banner", player.getDisplayName()).withStyle(ChatFormatting.GOLD));
             }
             return itemstack;
         }
@@ -900,20 +910,21 @@ public abstract class RaiderServant extends Summoned {
 
     @Nullable
     @Override
-    public <T extends Mob> T convertTo(EntityType<T> p_21407_, boolean p_21408_) {
-        T convert = super.convertTo(p_21407_, p_21408_);
+    public <T extends Mob> T convertTo(EntityType<T> type, ConversionParams params, EntitySpawnReason reason,
+                                      ConversionParams.AfterConversion<T> afterConversion) {
+        T convert = super.convertTo(type, params, reason, afterConversion);
         if (convert instanceof RaiderServant servant) {
             if (this.getLeader() != null) {
                 servant.setLeader(this.getLeader());
             }
         }
-        if (convert != null && p_21408_) {
+        if (convert != null && params.keepEquipment()) {
             if (this instanceof ICharmUser charmUser) {
                 if (!charmUser.getCharm().isEmpty()) {
                     if (convert instanceof ICharmUser charmUser1) {
                         charmUser1.setCharm(charmUser.getCharm());
                     } else {
-                        convert.spawnAtLocation(charmUser.getCharm().copyAndClear());
+                        MobUtil.dropItem(convert, charmUser.getCharm().copyAndClear());
                     }
 
                     charmUser.setCharm(ItemStack.EMPTY);
@@ -926,15 +937,12 @@ public abstract class RaiderServant extends Summoned {
                     if (stack.isEmpty()) {
                         continue;
                     }
+                    ItemStack remaining = stack.copyAndClear();
                     if (convert instanceof ILooter toLooter) {
-                        SimpleContainer dest = toLooter.getInventory();
-                        if (dest.canAddItem(stack)) {
-                            dest.addItem(stack.copyAndClear());
-                        } else {
-                            convert.spawnAtLocation(stack.copyAndClear());
-                        }
-                    } else {
-                        convert.spawnAtLocation(stack.copyAndClear());
+                        remaining = toLooter.getInventory().addItem(remaining);
+                    }
+                    if (!remaining.isEmpty()) {
+                        MobUtil.dropItem(convert, remaining);
                     }
                 }
                 source.setChanged();
@@ -945,9 +953,9 @@ public abstract class RaiderServant extends Summoned {
 
     @Nullable
     public OminousIdolBlockEntity getIdol() {
-        if (this.getServer() != null) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             if (this.revivePos != null) {
-                for (Level level1 : this.getServer().getAllLevels()) {
+                for (Level level1 : serverLevel.getServer().getAllLevels()) {
                     if (level1.dimension() == this.getReviveLevel()) {
                         BlockEntity blockEntity = level1.getBlockEntity(this.revivePos);
                         if (blockEntity instanceof OminousIdolBlockEntity idol) {
@@ -975,8 +983,8 @@ public abstract class RaiderServant extends Summoned {
     public boolean canRevive(DamageSource damageSource) {
         if (!damageSource.is(ModDamageSource.DISMISSED)) {
             if (MainConfig.OminousIdolRevive.get()) {
-                if (!this.hasEffect(GoetyEffects.WOUNDED.get())) {
-                    if (this.getIdol() != null && this.level.dimension() == this.getReviveLevel()) {
+                if (!this.hasEffect(GoetyEffects.WOUNDED)) {
+                    if (this.getIdol() != null && this.level().dimension() == this.getReviveLevel()) {
                         if (this.getIdol().getSoulEnergy() >= MainConfig.OminousIdolReviveCost.get()) {
                             return this.getIdol().getIllagers().contains(this);
                         }
@@ -991,16 +999,16 @@ public abstract class RaiderServant extends Summoned {
     public void reviveOwned() {
         super.reviveOwned();
         if (this.isLeader()) {
-            this.spawnAtLocation(this.getItemBySlot(EquipmentSlot.HEAD));
+            MobUtil.dropItem(this, this.getItemBySlot(EquipmentSlot.HEAD));
             this.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
         }
         this.setTarget(null);
         this.setMarked(null);
         this.setRaidPos(null);
-        this.level.broadcastEntityEvent(this, (byte) 35);
-        this.addEffect(new MobEffectInstance(GoetyEffects.WOUNDED.get(), MathHelper.minecraftDayToTicks(1)));
-        this.addEffect(new MobEffectInstance(GoetyEffects.CRIPPLED.get(), MathHelper.minutesToTicks(5)));
-        for (Entity entity : this.level.getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(16))) {
+        this.level().broadcastEntityEvent(this, (byte) 35);
+        this.addEffect(new MobEffectInstance(GoetyEffects.WOUNDED, MathHelper.minecraftDayToTicks(1)));
+        this.addEffect(new MobEffectInstance(GoetyEffects.CRIPPLED, MathHelper.minutesToTicks(5)));
+        for (Entity entity : this.level().getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(16))) {
             if (entity instanceof Hellfire || entity instanceof SpellEntity) {
                 if (!MobUtil.areAllies(this, entity)) {
                     entity.discard();
@@ -1015,7 +1023,7 @@ public abstract class RaiderServant extends Summoned {
     @Override
     public void reviveTick() {
         super.reviveTick();
-        this.getActiveEffects().removeIf(instance -> instance.getEffect() != GoetyEffects.WOUNDED.get() && instance.getEffect() != GoetyEffects.CRIPPLED.get());
+        this.getActiveEffects().removeIf(instance -> instance.getEffect() != GoetyEffects.WOUNDED && instance.getEffect() != GoetyEffects.CRIPPLED);
     }
 
     @Nullable
@@ -1054,7 +1062,7 @@ public abstract class RaiderServant extends Summoned {
     }
 
     public List<RaiderServant> getNearbyCompanions() {
-        return this.level.getEntitiesOfClass(RaiderServant.class, this.getBoundingBox().inflate(8.0D), (illager) ->
+        return this.level().getEntitiesOfClass(RaiderServant.class, this.getBoundingBox().inflate(8.0D), (illager) ->
                 illager != this && illager.getTrueOwner() == this.getTrueOwner() && illager.canJoinPatrol() && (illager.getLeader() == null || illager.getLeader() == this));
     }
 
@@ -1068,7 +1076,7 @@ public abstract class RaiderServant extends Summoned {
                     && ItemHelper.sameBanner(itemstack, leaderBanner)
                     && !ItemHelper.sameBanner(this.getItemBySlot(EquipmentSlot.HEAD), leaderBanner)) {
                 ItemStack helmet = this.getItemBySlot(EquipmentSlot.HEAD);
-                this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC, 1.0F, 1.0F);
+                this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), 1.0F, 1.0F);
                 this.playSound(this.getCelebrateSound(), 1.0F, this.getVoicePitch());
                 this.dropEquipment(EquipmentSlot.HEAD, helmet);
                 this.setItemSlot(EquipmentSlot.HEAD, this.getLeaderBannerWithNameInstance());
@@ -1080,7 +1088,7 @@ public abstract class RaiderServant extends Summoned {
                     double d0 = this.random.nextGaussian() * 0.02D;
                     double d1 = this.random.nextGaussian() * 0.02D;
                     double d2 = this.random.nextGaussian() * 0.02D;
-                    this.level.addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), d0, d1, d2);
+                    this.level().addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), d0, d1, d2);
                 }
                 return InteractionResult.SUCCESS;
             } else if (pPlayer.getMainHandItem().getItem() instanceof TaglockKit
@@ -1092,11 +1100,11 @@ public abstract class RaiderServant extends Summoned {
                 if (!pPlayer.getAbilities().instabuild) {
                     TaglockKit.removeEntity(pPlayer.getMainHandItem());
                 }
-                if (!this.level.isClientSide) {
+                if (!this.level().isClientSide()) {
                     if (this.getMarked() instanceof ServerPlayer player) {
                         if (CuriosFinder.hasCurio(player, ModItems.ALARMING_CHARM.get())) {
-                            player.displayClientMessage(Component.translatable("info.goety.summon.hunt").withStyle(ChatFormatting.RED), true);
-                            ModNetwork.sendToClient(player, new SPlayPlayerSoundPacket(SoundEvents.RAID_HORN.get(), 64.0F, 1.0F));
+                            player.sendOverlayMessage(Component.translatable("info.goety.summon.hunt").withStyle(ChatFormatting.RED));
+                            ModNetwork.sendToClient(player, new SPlayPlayerSoundPacket(SoundEvents.RAID_HORN.value(), 64.0F, 1.0F));
                         }
                     }
                 }
@@ -1128,16 +1136,16 @@ public abstract class RaiderServant extends Summoned {
                     && (pPlayer.getOffhandItem().is(Items.GOAT_HORN) || pPlayer.getOffhandItem().is(ModItems.RAIDING_HORN.get()))
                     && !SEHelper.getFocusCoolDown(pPlayer).isOnCooldown(ModItems.WAYSTONE.get())
                     && this.isLeader()){
-                if (this.level instanceof ServerLevel serverLevel) {
+                if (this.level() instanceof ServerLevel serverLevel) {
                     GlobalPos globalPos = WaystoneItem.getPosition(pPlayer.getMainHandItem());
                     if (globalPos != null){
                         BlockPos blockPos = globalPos.pos();
                         if (!serverLevel.isLoaded(blockPos)){
-                            pPlayer.displayClientMessage(Component.translatable("info.goety.waystone.unloaded"), true);
+                            pPlayer.sendOverlayMessage(Component.translatable("info.goety.waystone.unloaded"));
                             return InteractionResult.FAIL;
                         }
                         if (serverLevel.isVillage(blockPos)){
-                            if (this.isAllyWithType(EntityType.VILLAGER)) {
+                            if (this.isAllyWithType(EntityTypes.VILLAGER)) {
                                 return InteractionResult.FAIL;
                             }
                             this.setRaidPos(blockPos);
@@ -1148,7 +1156,7 @@ public abstract class RaiderServant extends Summoned {
                             if (this.isGuardingArea()){
                                 this.setBoundPos(null);
                             }
-                            boolean flag = this.position().distanceToSqr(blockPos.getCenter()) <= Mth.square(32);
+                            boolean flag = this.position().distanceToSqr(Vec3.atCenterOf(blockPos)) <= Mth.square(32);
                             if (!flag) {
                                 int k = 0;
                                 BlockPos blockPos1 = this.findRandomSpawnPos(k, 20);
@@ -1160,9 +1168,9 @@ public abstract class RaiderServant extends Summoned {
                                             servant.setLeader(this);
                                             servant.setFollowing();
                                         }
-                                        servant.moveTo(blockPos1, 0.0F, 0.0F);
+                                        servant.snapTo(blockPos1, 0.0F, 0.0F);
                                     }
-                                    this.moveTo(blockPos1, 0.0F, 0.0F);
+                                    this.snapTo(blockPos1, 0.0F, 0.0F);
                                     flag = true;
                                 } else {
                                     ++k;
@@ -1192,16 +1200,16 @@ public abstract class RaiderServant extends Summoned {
             } else if (pPlayer.getMainHandItem().is(ModItems.OMINOUS_SHACKLES.get())
                     && !this.isCapturing()
                     && !this.isFollower()){
-                if (!this.level.isClientSide) {
+                if (!this.level().isClientSide()) {
                     this.setCaptureMode(true);
                     this.playSound(SoundEvents.CHAIN_PLACE, 1.0F, 1.0F);
                 }
 
                 return InteractionResult.SUCCESS;
-            } else if (pPlayer.getMainHandItem().is(Tags.Items.SHEARS)
+            } else if (pPlayer.getMainHandItem().is(Tags.Items.TOOLS_SHEAR)
                     && this.isCapturing()
                     && !this.isFollower()){
-                if (!this.level.isClientSide) {
+                if (!this.level().isClientSide()) {
                     this.setCaptureMode(false);
                     this.playSound(SoundEvents.CHAIN_BREAK, 1.0F, 0.5F);
                 }
@@ -1226,16 +1234,16 @@ public abstract class RaiderServant extends Summoned {
     }
 
     public List<Prisoner> getBindPrisoners() {
-        return this.level.getEntitiesOfClass(Prisoner.class, this.getBoundingBox().inflate(10.0D), prisoner -> prisoner.isFollowing() && prisoner.getMasterOwner() == this.getMasterOwner());
+        return this.level().getEntitiesOfClass(Prisoner.class, this.getBoundingBox().inflate(10.0D), prisoner -> prisoner.isFollowing() && prisoner.getMasterOwner() == this.getMasterOwner());
     }
 
     public InteractionResult linkToIdol(Player pPlayer, InteractionHand pHand) {
         if (pPlayer.getMainHandItem().is(ModItems.WAYSTONE.get())) {
             if (WaystoneItem.isSameDimension(this, pPlayer.getMainHandItem())) {
-                if (WaystoneItem.getBlockEntity(pPlayer.getMainHandItem(), this.level) instanceof OminousIdolBlockEntity idol
+                if (WaystoneItem.getBlockEntity(pPlayer.getMainHandItem(), this.level()) instanceof OminousIdolBlockEntity idol
                         && idol.getTrueOwner() == this.getTrueOwner()
                         && idol.hasSpace()) {
-                    if (!this.level.isClientSide) {
+                    if (!this.level().isClientSide()) {
                         if (this.getIdol() != null) {
                             this.getIdol().removeIllager(this);
                             this.getIdol().markUpdated();
@@ -1243,7 +1251,7 @@ public abstract class RaiderServant extends Summoned {
                         BlockPos blockPos = idol.getBlockPos();
                         idol.addIllager(this);
                         this.playSound(SoundEvents.ARROW_HIT_PLAYER, 1.0F, 0.45F);
-                        if (this.level instanceof ServerLevel serverLevel) {
+                        if (this.level() instanceof ServerLevel serverLevel) {
                             for (int i = 0; i < 7; ++i) {
                                 double d0 = this.random.nextGaussian() * 0.02D;
                                 double d1 = this.random.nextGaussian() * 0.02D;
@@ -1252,7 +1260,7 @@ public abstract class RaiderServant extends Summoned {
                             }
                         }
                         this.setRevivePos(blockPos);
-                        this.setReviveDim(this.level.dimension());
+                        this.setReviveDim(this.level().dimension());
                         return InteractionResult.SUCCESS;
                     }
                 }
@@ -1278,7 +1286,7 @@ public abstract class RaiderServant extends Summoned {
         @Nullable
         @Override
         protected Vec3 getPosition() {
-            if (this.mob.isInWaterOrBubble()) {
+            if (this.mob.isInWater()) {
                 Vec3 vec3 = this.landRandomPos(15, 7);
                 return vec3 == null ? this.defaultRandomPos() : vec3;
             } else if (this.summonedEntity instanceof ITrainable trainable && trainable.isTraining()) {
@@ -1336,7 +1344,7 @@ public abstract class RaiderServant extends Summoned {
             if ((this.mob.getMarked() != null || this.mob.isRaiding()) && this.mob.canBeLeader() && !leaderBanner.isEmpty() && !ItemHelper.sameBanner(this.mob.getItemBySlot(EquipmentSlot.HEAD), leaderBanner)) {
                 RaiderServant raider = this.mob.getLeader();
                 if (raider == null || !raider.isAlive()) {
-                    List<ItemEntity> list = this.mob.level.getEntitiesOfClass(ItemEntity.class, this.mob.getBoundingBox().inflate(16.0D, 8.0D, 16.0D), itemEntity -> !itemEntity.hasPickUpDelay() && itemEntity.isAlive() && ItemHelper.sameBanner(itemEntity.getItem(), leaderBanner));
+                    List<ItemEntity> list = this.mob.level().getEntitiesOfClass(ItemEntity.class, this.mob.getBoundingBox().inflate(16.0D, 8.0D, 16.0D), itemEntity -> !itemEntity.hasPickUpDelay() && itemEntity.isAlive() && ItemHelper.sameBanner(itemEntity.getItem(), leaderBanner));
                     if (!list.isEmpty()) {
                         Optional<ItemEntity> optional = list.stream().findFirst();
                         if (optional.isPresent()) {
@@ -1349,11 +1357,11 @@ public abstract class RaiderServant extends Summoned {
         }
 
         public void tick() {
-            List<ItemEntity> list = this.mob.level.getEntitiesOfClass(ItemEntity.class, this.mob.getBoundingBox().inflate(4.0D, 4.0D, 4.0D), itemEntity -> !itemEntity.hasPickUpDelay() && itemEntity.isAlive() && ItemHelper.sameBanner(itemEntity.getItem(), this.mob.getBannerPatternInstance()));
+            List<ItemEntity> list = this.mob.level().getEntitiesOfClass(ItemEntity.class, this.mob.getBoundingBox().inflate(4.0D, 4.0D, 4.0D), itemEntity -> !itemEntity.hasPickUpDelay() && itemEntity.isAlive() && ItemHelper.sameBanner(itemEntity.getItem(), this.mob.getBannerPatternInstance()));
             if (!list.isEmpty()) {
                 Optional<ItemEntity> optional = list.stream().findFirst();
-                if (optional.isPresent()) {
-                    this.mob.pickUpItem(optional.get());
+                if (optional.isPresent() && this.mob.level() instanceof ServerLevel pickupLevel) {
+                    this.mob.pickUpItem(pickupLevel, optional.get());
                 }
             }
         }
@@ -1373,11 +1381,11 @@ public abstract class RaiderServant extends Summoned {
         }
 
         public boolean canUse() {
-            return this.mob.getTarget() == null && !this.mob.isVehicle() && this.mob.isRaiding() && this.mob.level instanceof ServerLevel serverLevel && !serverLevel.isVillage(this.mob.blockPosition());
+            return this.mob.getTarget() == null && !this.mob.isVehicle() && this.mob.isRaiding() && this.mob.level() instanceof ServerLevel serverLevel && !serverLevel.isVillage(this.mob.blockPosition());
         }
 
         public boolean canContinueToUse() {
-            return this.mob.isRaiding() && this.mob.level instanceof ServerLevel serverLevel && !serverLevel.isVillage(this.mob.blockPosition());
+            return this.mob.isRaiding() && this.mob.level() instanceof ServerLevel serverLevel && !serverLevel.isVillage(this.mob.blockPosition());
         }
 
         public void tick() {

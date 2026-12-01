@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "#$#",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:grass_block",
+    "$": "goety:forbidden_piece"
+  },
+  "result": {
+    "id": "goety:forbidden_grass",
+    "count": 8
+  }
+}

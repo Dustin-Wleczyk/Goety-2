@@ -1,25 +1,23 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.neutral.BeastHead;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.Polarice3.Goety.client.render.BeastHeadRenderer;
 import net.minecraft.client.animation.AnimationChannel;
 import net.minecraft.client.animation.AnimationDefinition;
 import net.minecraft.client.animation.Keyframe;
 import net.minecraft.client.animation.KeyframeAnimations;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class BeastHeadModel<T extends BeastHead> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class BeastHeadModel extends EntityModel<BeastHeadRenderer.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart baseHead;
 	private final ModelPart head;
 	private final ModelPart jaw;
 
 	public BeastHeadModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.baseHead = root.getChild("baseHead");
 		this.head = this.baseHead.getChild("head");
 		this.jaw = this.head.getChild("jaw");
@@ -44,27 +42,12 @@ public class BeastHeadModel<T extends BeastHead> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		this.baseHead.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.baseHead.xRot = headPitch * ((float)Math.PI / 180F);
-		this.animate(entity.spawnAnimationState, SPAWN, ageInTicks);
-		this.animate(entity.attackAnimationState, ATTACK, ageInTicks);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
-
-	private float alpha = 1.0F;
-
-	public void setAlpha(float alpha){
-		this.alpha = alpha;
-	}
-
-	public void renderToBuffer(PoseStack p_102424_, VertexConsumer p_102425_, int p_102426_, int p_102427_, float p_102428_, float p_102429_, float p_102430_, float p_102431_) {
-		super.renderToBuffer(p_102424_, p_102425_, p_102426_, p_102427_, p_102428_, p_102429_, p_102430_, this.alpha);
+	public void setupAnim(BeastHeadRenderer.State state) {
+		super.setupAnim(state);
+		this.baseHead.yRot = state.yRot * ((float)Math.PI / 180F);
+		this.baseHead.xRot = state.xRot * ((float)Math.PI / 180F);
+		this.keyframes.get(SPAWN).apply(state.spawnAnimation, state.ageInTicks);
+		this.keyframes.get(ATTACK).apply(state.attackAnimation, state.ageInTicks);
 	}
 
 	public static final AnimationDefinition SPAWN = AnimationDefinition.Builder.withLength(1.0F)

@@ -1,0 +1,18 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:skull_focus",
+  "craftType": "expert_nether",
+  "soulCost": 5,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:wither_skeleton_skull",
+    "goety:unholy_blood",
+    "goety:lavaball_focus",
+    "minecraft:wither_skeleton_skull",
+    "minecraft:wither_skeleton_skull"
+  ],
+  "result": {
+    "id": "goety:wither_skull_focus"
+  }
+}

@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(ChorusFlowerBlock.class)
 public abstract class ChorusFlowerBlockMixin extends Block {
 
-    @Shadow @Final private ChorusPlantBlock plant;
+    @Shadow @Final private Block plant;
 
     public ChorusFlowerBlockMixin(Properties p_49795_) {
         super(p_49795_);
@@ -41,7 +41,7 @@ public abstract class ChorusFlowerBlockMixin extends Block {
         BlockState blockState = world.getBlockState(pos.below());
         if (blockState.is(ModTags.Blocks.CHORUS_GROW)) {
             BlockPos up = pos.above();
-            if (world.isEmptyBlock(up) && up.getY() < world.getMaxBuildHeight()) {
+            if (world.isEmptyBlock(up) && up.getY() < (world.getMaxY() + 1)) {
                 int i = state.getValue(ChorusFlowerBlock.AGE);
                 if (i < 5) {
                     this.placeGrownFlower(world, up, i + 1);

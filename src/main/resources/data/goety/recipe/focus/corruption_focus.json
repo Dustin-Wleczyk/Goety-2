@@ -1,0 +1,16 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:night_beacon",
+  "craftType": "magic",
+  "soulCost": 10,
+  "duration": 10,
+  "ingredients": [
+    "goety:ectoplasm",
+    "goety:ectoplasm",
+    "goety:ectoplasm"
+  ],
+  "result": {
+    "id": "goety:corruption_focus"
+  }
+}

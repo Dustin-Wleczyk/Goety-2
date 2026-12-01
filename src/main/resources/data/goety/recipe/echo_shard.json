@@ -1,0 +1,12 @@
+{
+  "type": "goety:brazier",
+  "soulCost": 250,
+  "ingredients": [
+    "minecraft:amethyst_shard",
+    "minecraft:sculk_sensor",
+    "goety:grave_dust"
+  ],
+  "result": {
+    "id": "minecraft:echo_shard"
+  }
+}

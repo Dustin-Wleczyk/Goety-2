@@ -1,0 +1,51 @@
+{
+  "type": "modonomicon:dense",
+  "pattern": [
+    [
+      "_____",
+      "_____",
+      "__O__",
+      "_____",
+      "_____"
+    ],
+    [
+      "_____",
+      "_SSS_",
+      "_SCS_",
+      "_SSS_",
+      "_____"
+    ],
+    [
+      "SSSSS",
+      "SFFFS",
+      "SF0FS",
+      "SFFFS",
+      "SSSSS"
+    ]
+  ],
+  "mapping": {
+    "O": {
+      "type": "modonomicon:block",
+      "block": "goety:shriek_obelisk"
+    },
+    "C": {
+      "type": "modonomicon:block",
+      "block": "goety:cursed_cage"
+    },
+    "S": {
+      "type": "modonomicon:block",
+      "block": "goety:tall_skull"
+    },
+    "F": {
+      "type": "modonomicon:block",
+      "block": "minecraft:cobblestone"
+    },
+    "0": {
+      "type": "modonomicon:block",
+      "block": "minecraft:air"
+    },
+    "_": {
+      "type": "modonomicon:any"
+    }
+  }
+}

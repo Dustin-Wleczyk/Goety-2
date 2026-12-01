@@ -75,7 +75,7 @@ public enum VoidSpawnerState implements StringRepresentable {
                             ++data.totalMobsSpawned;
                             data.nextMobSpawnsAt = serverLevel.getGameTime() + (long)config.ticksBetweenSpawn();
                             data.spawnPotentials.getRandom(serverLevel.getRandom()).ifPresent(data1 -> {
-                                data.nextSpawnData = Optional.of(data1.getData());
+                                data.nextSpawnData = Optional.of(data1);
                                 spawner.markUpdated();
                             });
                         });
@@ -101,7 +101,7 @@ public enum VoidSpawnerState implements StringRepresentable {
                     state = COOLDOWN;
                 } else {
                     if (data.ejectingLootTable.isEmpty()) {
-                        data.ejectingLootTable = config.lootTablesToEject().getRandomValue(serverLevel.getRandom());
+                        data.ejectingLootTable = config.lootTablesToEject().getRandom(serverLevel.getRandom());
                     }
 
                     data.ejectingLootTable.ifPresent(location -> spawner.ejectReward(serverLevel, blockPos, location));
@@ -162,24 +162,24 @@ public enum VoidSpawnerState implements StringRepresentable {
         ParticleEmission NONE = (level, randomSource, blockPos) -> {};
         ParticleEmission SMALL_FLAMES = (level, randomSource, blockPos) -> {
             if (randomSource.nextInt(2) == 0) {
-                Vec3 vec3 = blockPos.getCenter().offsetRandom(randomSource, 0.9F);
+                Vec3 vec3 = Vec3.atCenterOf(blockPos).offsetRandom(randomSource, 0.9F);
                 addParticle(ModParticleTypes.SMALL_END_FIRE.get(), vec3, level);
             }
         };
         ParticleEmission FLAMES_AND_SMOKE = (level, randomSource, blockPos) -> {
-            Vec3 vec3 = blockPos.getCenter().offsetRandom(randomSource, 1.0F);
+            Vec3 vec3 = Vec3.atCenterOf(blockPos).offsetRandom(randomSource, 1.0F);
             addParticle(new MagicAshSmokeParticleOption(0x3a0637, 0x691575), vec3, level);
             addParticle(ModParticleTypes.END_FIRE.get(), vec3, level);
             addParticle(ModParticleTypes.END_FIRE_DROP.get(), vec3, level);
         };
         ParticleEmission SMOKE_INSIDE_AND_TOP_FACE = (level, randomSource, blockPos) -> {
-            Vec3 vec3 = blockPos.getCenter().offsetRandom(randomSource, 0.9F);
+            Vec3 vec3 = Vec3.atCenterOf(blockPos).offsetRandom(randomSource, 0.9F);
             if (randomSource.nextInt(3) == 0) {
                 addParticle(new MagicAshSmokeParticleOption(0x3a0637, 0x691575), vec3, level);
             }
 
             if (level.getGameTime() % 20L == 0L) {
-                Vec3 vec32 = blockPos.getCenter().add(0.0, 0.5, 0.0);
+                Vec3 vec32 = Vec3.atCenterOf(blockPos).add(0.0, 0.5, 0.0);
                 int i = level.getRandom().nextInt(4) + 20;
 
                 for (int j = 0; j < i; j++) {

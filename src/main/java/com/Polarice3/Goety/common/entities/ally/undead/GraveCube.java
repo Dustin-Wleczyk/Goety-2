@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.ally.undead;
 
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
 import com.Polarice3.Goety.client.particles.LichShockwaveParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.client.particles.NecroVFXPalette;
@@ -15,6 +16,7 @@ import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.ColorUtil;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.Polarice3.Goety.utils.MobUtil;
+import com.Polarice3.Goety.mixin.LivingEntityAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -40,16 +42,15 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.common.Tags;
+import net.minecraft.world.level.pathfinder.PathType;
+import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-public class GraveCube extends AbstractGolemServant {
+public class GraveCube extends AbstractGolemServant  implements MagicDamageModifier {
     private static final EntityDataAccessor<Integer> ANIM_STATE = SynchedEntityData.defineId(GraveCube.class, EntityDataSerializers.INT);
     protected static final EntityDataAccessor<Byte> DATA_FLAGS_ID = SynchedEntityData.defineId(GraveCube.class, EntityDataSerializers.BYTE);
     public static int POST_DEATH_COLOR = 0x2f4e17;
@@ -64,9 +65,9 @@ public class GraveCube extends AbstractGolemServant {
 
     public GraveCube(EntityType<? extends Owned> type, Level worldIn) {
         super(type, worldIn);
-        this.setPathfindingMalus(BlockPathTypes.DANGER_FIRE, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.UNPASSABLE_RAIL, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.DAMAGE_FIRE, 0.0F);
+        this.setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, 0.0F);
+        this.setPathfindingMalus(PathType.UNPASSABLE_RAIL, 0.0F);
+        this.setPathfindingMalus(PathType.FIRE, 0.0F);
     }
 
     protected void registerGoals() {
@@ -81,7 +82,7 @@ public class GraveCube extends AbstractGolemServant {
                 .add(Attributes.MOVEMENT_SPEED, 0.3D)
                 .add(Attributes.ATTACK_DAMAGE, AttributesConfig.GraveCubeDamage.get())
                 .add(Attributes.ARMOR, AttributesConfig.GraveCubeArmor.get())
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 1.0D)
+                .add(Attributes.STEP_HEIGHT, 1.6D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.75D)
                 .add(Attributes.FOLLOW_RANGE, AttributesConfig.GraveCubeFollowRange.get());
     }
@@ -93,10 +94,10 @@ public class GraveCube extends AbstractGolemServant {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.FOLLOW_RANGE), AttributesConfig.GraveCubeFollowRange.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
+        builder.define(ANIM_STATE, 0);
     }
 
     @Nullable
@@ -127,43 +128,38 @@ public class GraveCube extends AbstractGolemServant {
     }
 
     @Override
-    public boolean doHurtTarget(Entity entityIn) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
         if (entityIn instanceof Mob mob){
             if (mob.getTarget() != this){
                 mob.setTarget(this);
             }
         }
 
-        return super.doHurtTarget(entityIn);
+        return super.doHurtTarget(attackLevel, entityIn);
     }
 
     @Override
-    protected float getDamageAfterMagicAbsorb(DamageSource damageSource, float damage) {
-        damage = super.getDamageAfterMagicAbsorb(damageSource, damage);
-        if (damageSource.getEntity() == this) {
+    public float adjustMagicDamage(DamageSource source, float damage, boolean applyEffects) {
+        if (source.getEntity() == this) {
             damage = 0.0F;
         }
 
-        if (damageSource.is(ModTags.DamageTypes.SOUL)) {
+        if (source.is(ModTags.DamageTypes.SOUL)) {
             damage *= 0.65F;
         }
 
-        if (damageSource.is(DamageTypeTags.IS_FIRE) || damageSource.is(ModTags.DamageTypes.FIRE_ATTACKS)) {
+        if (source.is(DamageTypeTags.IS_FIRE) || source.is(ModTags.DamageTypes.FIRE_ATTACKS)) {
             damage *= 1.5F;
         }
 
         return damage;
     }
 
-    @Override
-    public MobType getMobType() {
-        return MobType.UNDEAD;
-    }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
-        if (pReason == MobSpawnType.MOB_SUMMONED){
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
+        if (pReason == EntitySpawnReason.MOB_SUMMONED){
             if (pLevel instanceof ServerLevel serverLevel){
                 SoulSummonVFX.emitter(serverLevel, this.getBoundingBox().getCenter(), SoulSummonVFX.Emitter.CUBE_SPAWN, 0.0F, true);
                 serverLevel.sendParticles(new LichShockwaveParticleOption(SUMMON_COLOR, 8, 6, 2, 40), this.getX(), this.getY() + 0.5F, this.getZ(), 0, 0, 0, 0, 0.5F);
@@ -174,7 +170,7 @@ public class GraveCube extends AbstractGolemServant {
     }
 
     public void handleDamageEvent(DamageSource p_270229_) {
-        this.invulnerableTime = 20;
+        this.setInvulnerableTime(20);
         this.hurtDuration = 10;
         this.hurtTime = this.hurtDuration;
         SoundEvent soundevent = this.getHurtSound(p_270229_);
@@ -183,8 +179,9 @@ public class GraveCube extends AbstractGolemServant {
         }
 
         this.hurt(this.damageSources().generic(), 0.0F);
-        this.lastDamageSource = p_270229_;
-        this.lastDamageStamp = this.level().getGameTime();
+        LivingEntityAccessor damageState = (LivingEntityAccessor) this;
+        damageState.goety$setLastDamageSource(p_270229_);
+        damageState.goety$setLastDamageStamp(this.level().getGameTime());
     }
 
     public void setAnimationState(String input) {
@@ -230,7 +227,7 @@ public class GraveCube extends AbstractGolemServant {
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         break;
@@ -269,17 +266,17 @@ public class GraveCube extends AbstractGolemServant {
     public void setMeleeAttacking(boolean attack) {
         this.setFlag(1, attack);
         this.attackTick = 0;
-        this.level.broadcastEntityEvent(this, (byte) 5);
+        this.level().broadcastEntityEvent(this, (byte) 5);
     }
 
     @Override
-    protected boolean isAffectedByFluids() {
+    public boolean isAffectedByFluids() {
         return false;
     }
 
     @Override
     public boolean canBeAffected(MobEffectInstance instance) {
-        if (instance.getEffect() == GoetyEffects.SOUL_BURN.get()) {
+        if (instance.getEffect() == GoetyEffects.SOUL_BURN) {
             return false;
         }
         return super.canBeAffected(instance);
@@ -294,14 +291,14 @@ public class GraveCube extends AbstractGolemServant {
     @Override
     protected void tickDeath() {
         ++this.deathTime;
-        if (this.deathTime == 20 && !this.level.isClientSide() && !this.isRemoved()) {
+        if (this.deathTime == 20 && !this.level().isClientSide() && !this.isRemoved()) {
             if (this.deathReason != null && !this.deathReason.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
                 for (int i = 0; i < 6; i++) {
-                    SoulSummonVFX.cubeFloatingSpark(this.level, this.position(), this.random, true);
-                    SoulSummonVFX.cubeDust(this.level, this.position(), this.random, true);
-                    SoulSummonVFX.soulLava(this.level, this.position(), this.random, true);
+                    SoulSummonVFX.cubeFloatingSpark(this.level(), this.position(), this.random, true);
+                    SoulSummonVFX.cubeDust(this.level(), this.position(), this.random, true);
+                    SoulSummonVFX.soulLava(this.level(), this.position(), this.random, true);
                 }
-                NecroticPool pool = new NecroticPool(ModEntityType.NECROTIC_POOL.get(), this.level);
+                NecroticPool pool = new NecroticPool(ModEntityType.NECROTIC_POOL.get(), this.level());
                 pool.setWarmupDelayTicks(0);
                 if (this.deathReason == this.damageSources().generic()) {
                     pool.setRadius(pool.radius() * 1.5F);
@@ -313,9 +310,9 @@ public class GraveCube extends AbstractGolemServant {
                 pool.setWarmupColor(POST_DEATH_COLOR);
                 pool.setColor(POST_DEATH_COLOR);
                 pool.setPos(this.position().add(0, 0.25F, 0));
-                this.level.addFreshEntity(pool);
+                this.level().addFreshEntity(pool);
             } else {
-                this.level.broadcastEntityEvent(this, (byte)60);
+                this.level().broadcastEntityEvent(this, (byte)60);
             }
             this.remove(Entity.RemovalReason.KILLED);
         }
@@ -324,13 +321,13 @@ public class GraveCube extends AbstractGolemServant {
     @Override
     public void tick() {
         super.tick();
-        if (this.level.isClientSide()) {
+        if (this.level().isClientSide()) {
             if (this.isAlive()) {
                 this.idleAnimationState.animateWhen(!this.walkAnimation.isMoving() && this.isCurrentAnimation(IDLE), this.tickCount);
             }
         }
         if (this.isAlive()) {
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 if (this.isMeleeAttacking()) {
                     this.getNavigation().stop();
                     ++this.attackTick;
@@ -351,7 +348,7 @@ public class GraveCube extends AbstractGolemServant {
                                     this.setMeleeAttacking(true);
                                 }
                                 if (this.attackTick == 8) {
-                                    this.doHurtTarget(this.getTarget());
+                                    MobUtil.tryMeleeAttack(this, this.getTarget());
                                     this.playSound(ModSounds.GRAVE_CUBE_ATTACK.get(), 0.6F, 1.0F);
                                 }
                             } else {
@@ -386,7 +383,7 @@ public class GraveCube extends AbstractGolemServant {
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             ItemStack itemstack = pPlayer.getItemInHand(pHand);
             Item item = itemstack.getItem();
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
@@ -401,11 +398,11 @@ public class GraveCube extends AbstractGolemServant {
                         this.heal(this.getMaxHealth() / 4.0F);
                         this.playSound(SoundEvents.IRON_GOLEM_REPAIR, 0.25F, 1.0F);
                     }
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
-                            double d0 = serverLevel.random.nextGaussian() * 0.02D;
-                            double d1 = serverLevel.random.nextGaussian() * 0.02D;
-                            double d2 = serverLevel.random.nextGaussian() * 0.02D;
+                            double d0 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                            double d1 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                            double d2 = serverLevel.getRandom().nextGaussian() * 0.02D;
                             serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY(), this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                         }
                     }

@@ -2263,7 +2263,7 @@
   "enchantment.goety.velocity.desc": "Увеличивает скорость полёта магических снарядов.",
   "enchantment.goety.royalty.desc": "Перераспределяет урон, получаемый сидящим на троне, на 4-ёх ближайших союзников. Не позволяет садиться на трон никому, кроме владельца и его союзников.",
 
-  "key.goety.category": "Goety",
+  "key.category.goety.general": "Goety",
   "key.goety.wand": "Открыть слот фокуса палочки",
   "key.goety.focusCircle": "Выбор фокуса",
   "key.goety.bag": "Мешок для фокусов",
@@ -2271,19 +2271,19 @@
   "key.goety.dismiss": "Отозвать временных прислужников",
   "key.goety.activate_curio": "Активировать слот Curios",
 
-  "key.goety.lich.category": "Лич Goety",
+  "key.category.goety.lich": "Лич Goety",
   "key.goety.lich.lichForm": "Облик лича",
   "key.goety.lich.nightVision": "Ночное зрение лича",
   "key.goety.lich.magnet": "Магнит лича",
   "key.goety.lich.laugh": "Смех лича",
 
-  "key.goety.witch.category": "Ведьма Goety",
+  "key.category.goety.witch": "Ведьма Goety",
   "key.goety.witch.robe": "Открыть ведьмину мантию",
   "key.goety.witch.extractPotions": "Достать зелья",
   "key.goety.witch.brewBag": "Мешок для варева",
   "key.goety.witch.brewCircle": "Выбор варева",
 
-  "key.goety.mount.category": "Ездовые существа Goety",
+  "key.category.goety.mount": "Ездовые существа Goety",
   "key.goety.mount.roar": "Рёв разорителя",
   "key.goety.mount.freeRoam": "Автономный режим ездового существа",
 

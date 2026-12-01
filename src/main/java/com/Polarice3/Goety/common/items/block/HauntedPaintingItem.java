@@ -4,7 +4,6 @@ import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.deco.HauntedPainting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.decoration.HangingEntity;
@@ -17,10 +16,11 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import java.util.Optional;
 
 public class HauntedPaintingItem extends ModHangingEntityItem {
-    public HauntedPaintingItem() {
-        super(ModEntityType.MOD_PAINTING::get, new Properties());
+    public HauntedPaintingItem(Properties properties) {
+        super(ModEntityType.MOD_PAINTING::get, properties);
     }
 
+    @Override
     public InteractionResult useOn(UseOnContext p_41331_) {
         BlockPos blockpos = p_41331_.getClickedPos();
         Direction direction = p_41331_.getClickedFace();
@@ -39,26 +39,24 @@ public class HauntedPaintingItem extends ModHangingEntityItem {
 
             hangingentity = optional.get();
 
-            CompoundTag compoundtag = itemstack.getTag();
-            if (compoundtag != null) {
-                EntityType.updateCustomEntityTag(level, player, hangingentity, compoundtag);
-            }
+            EntityType.<HangingEntity>createDefaultStackConfig(level, itemstack, player).apply(hangingentity);
 
             if (hangingentity.survives()) {
-                if (!level.isClientSide) {
+                if (!level.isClientSide()) {
                     hangingentity.playPlacementSound();
                     level.gameEvent(player, GameEvent.ENTITY_PLACE, hangingentity.position());
                     level.addFreshEntity(hangingentity);
                 }
 
                 itemstack.shrink(1);
-                return InteractionResult.sidedSuccess(level.isClientSide);
+                return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
             } else {
                 return InteractionResult.CONSUME;
             }
         }
     }
 
+    @Override
     protected boolean mayPlace(Player p_41326_, Direction p_41327_, ItemStack p_41328_, BlockPos p_41329_) {
         return !p_41327_.getAxis().isVertical() && p_41326_.mayUseItemAt(p_41329_, p_41327_, p_41328_);
     }

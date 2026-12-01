@@ -1,0 +1,18 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:wild_robe",
+  "craftType": "deep",
+  "soulCost": 5,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:nautilus_shell",
+    "minecraft:kelp",
+    "minecraft:kelp",
+    "minecraft:nautilus_shell",
+    "minecraft:prismarine"
+  ],
+  "result": {
+    "id": "goety:abyss_robe"
+  }
+}

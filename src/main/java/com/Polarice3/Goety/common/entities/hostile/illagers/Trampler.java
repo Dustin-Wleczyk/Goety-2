@@ -1,5 +1,12 @@
 package com.Polarice3.Goety.common.entities.hostile.illagers;
 
+import net.minecraft.world.phys.Vec3;
+import com.Polarice3.Goety.utils.LegacySaveData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.Identifier;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.ICharger;
 import com.Polarice3.Goety.api.entities.ICustomAttributes;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
@@ -32,11 +39,11 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
-import net.minecraft.world.entity.animal.IronGolem;
-import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.raid.Raider;
-import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.entity.vehicle.boat.Boat;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -47,14 +54,13 @@ import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.common.ForgeMod;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
 
 public class Trampler extends Raider implements ICharger, ICustomAttributes {
-    private static final UUID ARMOR_MODIFIER_UUID = ModUUIDUtil.createUUID("entity.goety.trampler.armor");
+    private static final Identifier ARMOR_MODIFIER_ID = Identifier.withDefaultNamespace(ModUUIDUtil.uuidString("entity.goety.trampler.armor"));
     private static final EntityDataAccessor<Boolean> DATA_STANDING_ID = SynchedEntityData.defineId(Trampler.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_CHARGING = SynchedEntityData.defineId(Trampler.class, EntityDataSerializers.BOOLEAN);
     private float clientSideStandAnimationO;
@@ -80,14 +86,14 @@ public class Trampler extends Raider implements ICharger, ICustomAttributes {
         this.goalSelector.addGoal(10, new LookAtPlayerGoal(this, Mob.class, 8.0F));
         this.targetSelector.addGoal(2, (new HurtByTargetGoal(this, Raider.class)).setAlertOthers());
         this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Player.class, true));
-        this.targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, AbstractVillager.class, true, (p_199899_) -> {
+        this.targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, AbstractVillager.class, true, (p_199899_, level) -> {
             return !p_199899_.isBaby();
         }));
         this.targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, IronGolem.class, true));
     }
 
     protected void updateControlFlags() {
-        boolean flag = !(this.getControllingPassenger() instanceof Mob) || this.getControllingPassenger().getType().is(EntityTypeTags.RAIDERS);
+        boolean flag = !(this.getControllingPassenger() instanceof Mob) || this.getControllingPassenger().getType().builtInRegistryHolder().is(EntityTypeTags.RAIDERS);
         boolean flag1 = !(this.getVehicle() instanceof Boat);
         this.goalSelector.setControlFlag(Goal.Flag.MOVE, flag);
         this.goalSelector.setControlFlag(Goal.Flag.JUMP, flag && flag1);
@@ -99,7 +105,7 @@ public class Trampler extends Raider implements ICharger, ICustomAttributes {
         return Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, AttributesConfig.TramplerHealth.get())
                 .add(Attributes.ARMOR, AttributesConfig.TramplerArmor.get())
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 1.0D)
+                .add(Attributes.STEP_HEIGHT, 1.6D)
                 .add(Attributes.FOLLOW_RANGE, 32.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.35D)
                 .add(Attributes.ATTACK_DAMAGE, AttributesConfig.TramplerDamage.get());
@@ -111,27 +117,28 @@ public class Trampler extends Raider implements ICharger, ICustomAttributes {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.TramplerDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_STANDING_ID, false);
-        this.entityData.define(DATA_CHARGING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_STANDING_ID, false);
+        builder.define(DATA_CHARGING, false);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         ItemStack itemStack = this.getItemBySlot(EquipmentSlot.CHEST);
         if(!itemStack.isEmpty()) {
-            CompoundTag compoundTag = new CompoundTag();
-            itemStack.save(compoundTag);
-            pCompound.put("ArmorItem", compoundTag);
+            saveOutput.store("ArmorItem", ItemStack.CODEC, itemStack);
         }
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        CompoundTag armorItem = pCompound.getCompound("ArmorItem");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        ItemStack armorItem = LegacySaveData.readItem(saveInput, "ArmorItem");
         if(!armorItem.isEmpty()) {
-            this.setArmorEquipment(ItemStack.of(armorItem));
+            this.setArmorEquipment(armorItem);
         }
         this.setConfigurableAttributes();
     }
@@ -145,8 +152,8 @@ public class Trampler extends Raider implements ICharger, ICustomAttributes {
     }
 
     @Override
-    public double getPassengersRidingOffset() {
-        return 1.6D * 0.75D;
+    protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
+        return new Vec3(0.0D, 1.6D * 0.75D, 0.0D);
     }
 
     public void positionRider(Entity rider, Entity.MoveFunction p_19958_) {
@@ -156,7 +163,7 @@ public class Trampler extends Raider implements ICharger, ICustomAttributes {
             float f = Mth.cos(this.yBodyRot * ((float)Math.PI / 180F));
             float f1 = 0.7F * this.standAnimO;
             float f2 = 0.15F * this.standAnimO;
-            rider.setPos(this.getX() + (double)(f1 * f3), this.getY() + this.getPassengersRidingOffset() + rider.getMyRidingOffset() + (double)f2, this.getZ() - (double)(f1 * f));
+            rider.setPos(this.getX() + (double)(f1 * f3), this.getPassengerRidingPosition(rider).y - rider.getVehicleAttachmentPoint(this).y + (double)f2, this.getZ() - (double)(f1 * f));
         }
         if (rider instanceof LivingEntity living) {
             living.yBodyRot = this.yBodyRot;
@@ -233,7 +240,7 @@ public class Trampler extends Raider implements ICharger, ICustomAttributes {
     }
 
     public void setArmorEquipment(ItemStack armor) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.setItemSlot(EquipmentSlot.CHEST, armor);
             this.setDropChance(EquipmentSlot.CHEST, 0.0F);
             this.updateArmor();
@@ -243,11 +250,11 @@ public class Trampler extends Raider implements ICharger, ICustomAttributes {
     public void updateArmor(){
         AttributeInstance attribute = this.getAttribute(Attributes.ARMOR);
         if (attribute != null) {
-            attribute.removeModifier(ARMOR_MODIFIER_UUID);
+            attribute.removeModifier(ARMOR_MODIFIER_ID);
             if (this.isArmor(this.getArmor())) {
                 int i = ((TramplerArmorItem) this.getArmor().getItem()).getProtection();
                 if (i != 0) {
-                    attribute.addTransientModifier(new AttributeModifier(ARMOR_MODIFIER_UUID, "Ravager armor bonus", (double) i, AttributeModifier.Operation.ADDITION));
+                    attribute.addTransientModifier(new AttributeModifier(ARMOR_MODIFIER_ID, (double) i, AttributeModifier.Operation.ADD_VALUE));
                 }
             }
         }
@@ -258,20 +265,20 @@ public class Trampler extends Raider implements ICharger, ICustomAttributes {
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         if (MobsConfig.ArmoredTramplerRaid.get() && this.getCurrentRaid() != null) {
-            int i = pLevel.getLevel().random.nextInt(2);
+            int i = pLevel.getLevel().getRandom().nextInt(2);
             float f = pLevel.getLevel().getDifficulty() == Difficulty.HARD ? 0.75F : 0.45F;
-            if (pLevel.getLevel().random.nextFloat() < f) {
+            if (pLevel.getLevel().getRandom().nextFloat() < f) {
                 ++i;
             }
 
-            if (pLevel.getLevel().random.nextFloat() < f) {
+            if (pLevel.getLevel().getRandom().nextFloat() < f) {
                 ++i;
             }
 
-            if (pLevel.getLevel().random.nextFloat() < f) {
+            if (pLevel.getLevel().getRandom().nextFloat() < f) {
                 ++i;
             }
 
@@ -297,7 +304,7 @@ public class Trampler extends Raider implements ICharger, ICustomAttributes {
 
     public void tick() {
         super.tick();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             if (this.clientSideStandAnimation != this.clientSideStandAnimationO) {
                 this.refreshDimensions();
             }
@@ -343,15 +350,15 @@ public class Trampler extends Raider implements ICharger, ICustomAttributes {
                 this.walkAnimation.setSpeed(this.walkAnimation.speed() + 0.8F);
             }
 
-            if (this.horizontalCollision && net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(this.level, this)) {
+            if (this.horizontalCollision && MobUtil.canEntityGrief(this.level(), this)) {
                 boolean flag = false;
                 AABB aabb = this.getBoundingBox().inflate(0.2D);
 
                 for(BlockPos blockpos : BlockPos.betweenClosed(Mth.floor(aabb.minX), Mth.floor(aabb.minY), Mth.floor(aabb.minZ), Mth.floor(aabb.maxX), Mth.floor(aabb.maxY), Mth.floor(aabb.maxZ))) {
-                    BlockState blockstate = this.level.getBlockState(blockpos);
+                    BlockState blockstate = this.level().getBlockState(blockpos);
                     Block block = blockstate.getBlock();
                     if (block instanceof CropBlock) {
-                        flag = this.level.destroyBlock(blockpos, true, this) || flag;
+                        flag = this.level().destroyBlock(blockpos, true, this) || flag;
                     }
                 }
 
@@ -363,13 +370,13 @@ public class Trampler extends Raider implements ICharger, ICustomAttributes {
         }
     }
 
-    public EntityDimensions getDimensions(Pose p_29531_) {
+    protected EntityDimensions getDefaultDimensions(Pose p_29531_) {
         if (this.clientSideStandAnimation > 0.0F) {
             float f = this.clientSideStandAnimation / 6.0F;
             float f1 = 1.0F + f;
-            return super.getDimensions(p_29531_).scale(1.0F, f1);
+            return super.getDefaultDimensions(p_29531_).scale(1.0F, f1);
         } else {
-            return super.getDimensions(p_29531_);
+            return super.getDefaultDimensions(p_29531_);
         }
     }
 
@@ -390,7 +397,7 @@ public class Trampler extends Raider implements ICharger, ICustomAttributes {
     }
 
     @Override
-    public void applyRaidBuffs(int p_37844_, boolean p_37845_) {
+    public void applyRaidBuffs(ServerLevel raidLevel, int p_37844_, boolean p_37845_) {
     }
 
     @Override
@@ -404,7 +411,7 @@ public class Trampler extends Raider implements ICharger, ICustomAttributes {
     }
 
     @Override
-    public boolean hurt(DamageSource p_37849_, float p_37850_) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_37849_, float p_37850_) {
         if (this.isVehicle()) {
             if (p_37849_.getEntity() != null && this.getControllingPassenger() != null) {
                 if (p_37849_.getEntity() == this.getControllingPassenger()) {
@@ -412,7 +419,7 @@ public class Trampler extends Raider implements ICharger, ICustomAttributes {
                 }
             }
         }
-        return super.hurt(p_37849_, p_37850_);
+        return super.hurtServer(damageLevel, p_37849_, p_37850_);
     }
 
     @Override
@@ -427,8 +434,8 @@ public class Trampler extends Raider implements ICharger, ICustomAttributes {
 
     protected void blockedByShield(LivingEntity p_33361_) {
         if (this.isCharging()) {
-            this.addEffect(new MobEffectInstance(GoetyEffects.STUNNED.get(), 100, 0, false, false));
-            p_33361_.hurtMarked = true;
+            this.addEffect(new MobEffectInstance(GoetyEffects.STUNNED, 100, 0, false, false));
+            p_33361_.syncVelocity = true;
         }
     }
 
@@ -446,7 +453,7 @@ public class Trampler extends Raider implements ICharger, ICustomAttributes {
             double d0 = this.getAttackReachSqr(p_29589_);
             if (p_29590_ <= d0 && this.isTimeToAttack()) {
                 this.resetAttackCooldown();
-                this.mob.doHurtTarget(p_29589_);
+                MobUtil.tryMeleeAttack(this.mob, p_29589_);
                 Trampler.this.setStanding(false);
             } else if (p_29590_ <= d0 * 2.0D) {
                 if (this.isTimeToAttack()) {

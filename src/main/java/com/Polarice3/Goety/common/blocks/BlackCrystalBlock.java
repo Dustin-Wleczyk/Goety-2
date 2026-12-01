@@ -27,14 +27,14 @@ public class BlackCrystalBlock extends EnchanteableBlock {
             13.0D, 20.0D, 13.0D);
 
     public BlackCrystalBlock() {
-        super(BlockBehaviour.Properties.of()
+        super(ModBlocks.properties()
                 .instrument(NoteBlockInstrument.HAT)
                 .mapColor(MapColor.COLOR_PURPLE)
                 .noOcclusion()
                 .requiresCorrectToolForDrops()
                 .strength(25.0F, 1200.0F)
                 .sound(SoundType.AMETHYST_CLUSTER)
-                .pushReaction(PushReaction.BLOCK)
+                .pushReaction(PushReaction.IMMOVEABLE)
                 .isValidSpawn(ModBlocks::never)
                 .isSuffocating(ModBlocks::never));
     }
@@ -51,7 +51,7 @@ public class BlackCrystalBlock extends EnchanteableBlock {
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        return RenderShape.ENTITYBLOCK_ANIMATED;
+        return RenderShape.INVISIBLE;
     }
 
     public VoxelShape getShape(BlockState pState, BlockGetter pLevel, BlockPos pPos, CollisionContext pContext) {

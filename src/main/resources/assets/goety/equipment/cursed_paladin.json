@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "goety:cursed_paladin"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "goety:cursed_paladin"
+      }
+    ]
+  }
+}

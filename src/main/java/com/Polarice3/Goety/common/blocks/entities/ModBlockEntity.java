@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
@@ -14,34 +20,49 @@ public abstract class ModBlockEntity extends ChunkLoadBlockEntity {
         super(p_155228_, p_155229_, p_155230_);
     }
 
-    public abstract void readNetwork(CompoundTag compoundNBT);
+    public void readNetwork(CompoundTag compoundNBT) {
+    }
 
-    public abstract CompoundTag writeNetwork(CompoundTag pCompound);
+    public CompoundTag writeNetwork(CompoundTag tag) {
+        return tag;
+    }
 
-    @Override
-    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt) {
-        this.readNetwork(pkt.getTag());
+    protected void readNetworkFields(ValueInput input) {
+        this.readNetwork(EntitySaveData.read(input));
+    }
+
+    protected void writeNetworkFields(ValueOutput output) {
+        output.store(this.writeNetwork(new CompoundTag()));
     }
 
     @Override
-    public void handleUpdateTag(CompoundTag tag) {
-        super.load(tag);
-        this.readNetwork(tag);
+    public void onDataPacket(Connection connection, ValueInput input) {
+        this.readNetworkFields(input);
     }
 
     @Override
-    public @NotNull CompoundTag getUpdateTag() {
-        return this.writeNetwork(super.getUpdateTag());
+    public void handleUpdateTag(ValueInput input) {
+        super.loadAdditional(input);
+        this.readNetworkFields(input);
     }
 
-    public void load(@NotNull CompoundTag nbt) {
-        this.readNetwork(nbt);
-        super.load(nbt);
+    @Override
+    public @NotNull CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
+        this.writeNetworkFields(output);
+        return super.getUpdateTag(registries).merge(output.buildResult());
     }
 
-    public void saveAdditional(@NotNull CompoundTag compound) {
-        this.writeNetwork(compound);
-        super.saveAdditional(compound);
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        this.readNetworkFields(input);
+        super.loadAdditional(input);
+    }
+
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        this.writeNetworkFields(output);
+        super.saveAdditional(output);
     }
 
     @Override

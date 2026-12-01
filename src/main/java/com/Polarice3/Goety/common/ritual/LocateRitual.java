@@ -3,6 +3,7 @@ package com.Polarice3.Goety.common.ritual;
 import com.Polarice3.Goety.common.blocks.entities.DarkAltarBlockEntity;
 import com.Polarice3.Goety.common.crafting.RitualRecipe;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
@@ -12,9 +13,8 @@ import net.minecraft.world.item.MapItem;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.Structure;
-import net.minecraft.world.level.saveddata.maps.MapDecoration;
+import net.minecraft.world.level.saveddata.maps.MapDecorationTypes;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
-import net.minecraftforge.items.IItemHandler;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -42,7 +42,7 @@ public class LocateRitual extends Ritual {
             }
 
             if (tileEntity.structureSearchFailed) {
-                castingPlayer.displayClientMessage(Component.translatable("info.goety.ritual.location.fail"), true);
+                castingPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.location.fail"));
                 tileEntity.structureSearchFailed = false;
                 return false;
             }
@@ -99,21 +99,17 @@ public class LocateRitual extends Ritual {
                        Player castingPlayer, ItemStack activationItem) {
         super.finish(world, blockPos, tileEntity, castingPlayer, activationItem);
 
-        activationItem.shrink(1);
+        tileEntity.extractItem(1);
         if (world instanceof ServerLevel serverLevel) {
             BlockPos structure = tileEntity.findStructurePos;
             if (structure != null) {
                 ItemStack result = MapItem.create(serverLevel, structure.getX(), structure.getZ(), (byte) 2, true, true);
                 MapItem.renderBiomePreviewMap(serverLevel, result);
-                MapItemSavedData.addTargetDecoration(result, structure, "+", MapDecoration.Type.TARGET_POINT);
-                String string = "filled_map.goety.magic";
-                if (this.recipe.getStructureName() != null) {
-                    string = this.recipe.getStructureName();
-                }
-                result.setHoverName(Component.translatable(string));
-                IItemHandler handler = tileEntity.itemStackHandler.orElseThrow(RuntimeException::new);
-                handler.insertItem(0, result, false);
-                result.onCraftedBy(world, castingPlayer, 1);
+                MapItemSavedData.addTargetDecoration(result, structure, "+", MapDecorationTypes.TARGET_POINT);
+                String name = this.recipe.getStructureName();
+                result.set(DataComponents.CUSTOM_NAME, Component.translatable(name.isEmpty() ? "filled_map.goety.magic" : name));
+                result.onCraftedBy(castingPlayer, 1);
+                tileEntity.storeRitualResult(result);
                 tileEntity.findStructurePos = null;
             }
         }

@@ -1,9 +1,11 @@
 package com.Polarice3.Goety.common.entities.util;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -15,12 +17,20 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
 /**
  * Ripped from @BobMowzie's codes:<a href="https://github.com/BobMowzie/MowziesMobs/blob/1.19.2/src/main/java/com/bobmowzie/mowziesmobs/server/entity/effects/EntityCameraShake.java">...</a>
  */
 public class CameraShake extends Entity {
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            this.markHurt();
+        }
+        return false;
+    }
+
     private static final EntityDataAccessor<Float> RADIUS = SynchedEntityData.defineId(CameraShake.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> MAGNITUDE = SynchedEntityData.defineId(CameraShake.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Integer> DURATION = SynchedEntityData.defineId(CameraShake.class, EntityDataSerializers.INT);
@@ -40,39 +50,42 @@ public class CameraShake extends Entity {
     }
 
     @Override
-    protected void defineSynchedData() {
-        getEntityData().define(RADIUS, 10.0F);
-        getEntityData().define(MAGNITUDE, 1.0F);
-        getEntityData().define(DURATION, 0);
-        getEntityData().define(FADE_DURATION, 5);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(RADIUS, 10.0F);
+        builder.define(MAGNITUDE, 1.0F);
+        builder.define(DURATION, 0);
+        builder.define(FADE_DURATION, 5);
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag compound) {
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("Radius")) {
-            this.setRadius(compound.getFloat("Radius"));
+            this.setRadius(compound.getFloatOr("Radius", 0.0F));
         }
         if (compound.contains("Magnitude")) {
-            this.setMagnitude(compound.getFloat("Magnitude"));
+            this.setMagnitude(compound.getFloatOr("Magnitude", 0.0F));
         }
         if (compound.contains("Duration")) {
-            this.setDuration(compound.getInt("Duration"));
+            this.setDuration(compound.getIntOr("Duration", 0));
         }
         if (compound.contains("Fade")) {
-            this.setFadeDuration(compound.getInt("Fade"));
+            this.setFadeDuration(compound.getIntOr("Fade", 0));
         }
         if (compound.contains("TickAmount")) {
-            this.tickCount = compound.getInt("TickAmount");
+            this.tickCount = compound.getIntOr("TickAmount", 0);
         }
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag compound) {
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        CompoundTag compound = new CompoundTag();
         compound.putFloat("Radius", this.getRadius());
         compound.putFloat("Magnitude", this.getMagnitude());
         compound.putInt("Duration", this.getDuration());
         compound.putInt("Fade", this.getFadeDuration());
         compound.putInt("TickAmount", this.tickCount);
+        saveOutput.store(compound);
     }
 
     @Override
@@ -92,11 +105,6 @@ public class CameraShake extends Entity {
     @Override
     public boolean isInvulnerable() {
         return true;
-    }
-
-    @Override
-    public boolean isInvulnerableTo(DamageSource p_20122_) {
-        return !p_20122_.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
     }
 
     public float getShakeAmount(Player player, float delta) {
@@ -149,14 +157,9 @@ public class CameraShake extends Entity {
     }
 
     public static void cameraShake(Level world, Vec3 position, float radius, float magnitude, int duration, int fadeDuration) {
-        if (!world.isClientSide) {
+        if (!world.isClientSide()) {
             CameraShake cameraShake = new CameraShake(world, position, radius, magnitude, duration, fadeDuration);
             world.addFreshEntity(cameraShake);
         }
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

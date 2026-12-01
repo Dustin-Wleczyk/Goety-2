@@ -1,0 +1,6 @@
+{
+  "type": "goety:cursed_infuser_recipes",
+  "ingredient": "goety:warlock_robe_dark",
+  "result": "goety:warlock_robe",
+  "cookingTime": 60
+}

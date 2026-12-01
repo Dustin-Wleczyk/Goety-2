@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.blocks.VoidSpawnerBlock;
 import com.Polarice3.Goety.common.blocks.entities.void_spawner.VoidSpawner;
@@ -8,8 +11,6 @@ import com.Polarice3.Goety.common.blocks.properties.ModStateProperties;
 import com.Polarice3.Goety.utils.PlayerDetector;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
@@ -26,27 +27,18 @@ public class VoidSpawnerBlockEntity extends BlockEntity implements VoidSpawner.S
     }
 
     @Override
-    public void load(CompoundTag compoundTag) {
-        super.load(compoundTag);
-        this.voidSpawner
-                .codec()
-                .parse(NbtOps.INSTANCE, compoundTag)
-                .resultOrPartial(Goety.LOGGER::error)
-                .ifPresent(voidSpawner -> this.voidSpawner = voidSpawner);
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        input.read(this.voidSpawner.mapCodec()).ifPresent(spawner -> this.voidSpawner = spawner);
         if (this.level != null) {
             this.markUpdated();
         }
     }
 
     @Override
-    protected void saveAdditional(CompoundTag compoundTag) {
-        super.saveAdditional(compoundTag);
-        this.voidSpawner
-                .codec()
-                .encodeStart(NbtOps.INSTANCE, this.voidSpawner)
-                .get()
-                .ifLeft(tag -> compoundTag.merge((CompoundTag)tag))
-                .ifRight(param0x -> Goety.LOGGER.warn("Failed to encode VoidSpawner {}", param0x.message()));
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.store(this.voidSpawner.mapCodec(), this.voidSpawner);
     }
 
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
@@ -54,13 +46,8 @@ public class VoidSpawnerBlockEntity extends BlockEntity implements VoidSpawner.S
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         return this.voidSpawner.getData().getUpdateTag(this.getBlockState().getValue(VoidSpawnerBlock.STATE));
-    }
-
-    @Override
-    public boolean onlyOpCanSetNbt() {
-        return true;
     }
 
     public void setEntityId(EntityType<?> entityType, RandomSource randomSource) {
@@ -83,14 +70,6 @@ public class VoidSpawnerBlockEntity extends BlockEntity implements VoidSpawner.S
     public void setState(Level level, VoidSpawnerState spawnerState) {
         this.setChanged();
         level.setBlockAndUpdate(this.worldPosition, this.getBlockState().setValue(ModStateProperties.VOID_SPAWNER_STATE, spawnerState));
-    }
-
-    @Override
-    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt) {
-        if (pkt.getTag() != null) {
-            this.load(pkt.getTag());
-        }
-        super.onDataPacket(net, pkt);
     }
 
     @Override

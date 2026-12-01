@@ -1,7 +1,7 @@
 package com.Polarice3.Goety.common.research;
 
 import com.google.common.collect.Maps;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.Map;
 
@@ -40,15 +40,15 @@ public class ResearchList {
         return researches;
     }
 
-    public static Map<ResourceLocation, Research> getResearchIdList(){
-        Map<ResourceLocation, Research> researches = Maps.newHashMap();
+    public static Map<Identifier, Research> getResearchIdList(){
+        Map<Identifier, Research> researches = Maps.newHashMap();
         for (Research research : getResearchList().values()){
             researches.put(research.getLocation(), research);
         }
         return researches;
     }
 
-    public static Research getResearch(ResourceLocation resourceLocation){
+    public static Research getResearch(Identifier resourceLocation){
         if (getResearchIdList().containsKey(resourceLocation)){
             return getResearchIdList().get(resourceLocation);
         }

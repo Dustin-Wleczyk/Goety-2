@@ -2,59 +2,62 @@ package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.model.DamnedModel;
+import com.Polarice3.Goety.client.render.model.DamnedModel.State;
 import com.Polarice3.Goety.common.entities.hostile.servants.Damned;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
-public class DamnedRenderer<T extends Damned> extends MobRenderer<T, DamnedModel<T>> {
-    protected static final ResourceLocation TEXTURE = Goety.location("textures/entity/cultist/damned.png");
-    protected static final ResourceLocation TEXTURE_2 = Goety.location("textures/entity/cultist/damned_2.png");
-    protected static final ResourceLocation SCREAM = Goety.location("textures/entity/cultist/damned_scream.png");
-    protected static final ResourceLocation SCREAM_2 = Goety.location("textures/entity/cultist/damned_scream_2.png");
-    public final DamnedModel<T> normalModel;
-    public final DamnedModel<T> humanModel;
+public class DamnedRenderer<T extends Damned> extends MobRenderer<T, State, DamnedModel> {
+    private static final Identifier TEXTURE = Goety.location("textures/entity/cultist/damned.png");
+    private static final Identifier TEXTURE_HUMAN = Goety.location("textures/entity/cultist/damned_2.png");
+    private static final Identifier SCREAM = Goety.location("textures/entity/cultist/damned_scream.png");
+    private static final Identifier SCREAM_HUMAN = Goety.location("textures/entity/cultist/damned_scream_2.png");
+    private final DamnedModel normalModel;
+    private final DamnedModel humanModel;
 
-    public DamnedRenderer(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new DamnedModel<>(renderManagerIn.bakeLayer(ModModelLayer.DAMNED)), 0.5F);
+    public DamnedRenderer(EntityRendererProvider.Context context) {
+        super(context, new DamnedModel(context.bakeLayer(ModModelLayer.DAMNED)), 0.5F);
         this.normalModel = this.getModel();
-        this.humanModel = new DamnedModel<>(renderManagerIn.bakeLayer(ModModelLayer.DAMNED_HUMAN));
-    }
-
-    public void render(T pEntity, float pEntityYaw, float pPartialTicks, PoseStack pMatrixStack, MultiBufferSource pBuffer, int pPackedLight) {
-        if (pEntity.isHuman()){
-            this.model = this.humanModel;
-        } else {
-            this.model = normalModel;
-        }
-        super.render(pEntity, pEntityYaw, pPartialTicks, pMatrixStack, pBuffer, pPackedLight);
-    }
-
-    protected void scale(T entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
-        float f = 0.9375F;
-        matrixStackIn.scale(f, f, f);
+        this.humanModel = new DamnedModel(context.bakeLayer(ModModelLayer.DAMNED_HUMAN));
     }
 
     @Override
-    protected int getBlockLightLevel(T p_114496_, BlockPos p_114497_) {
-        return 15;
+    public State createRenderState() {
+        return new State();
     }
 
-    public ResourceLocation getTextureLocation(T p_114482_) {
-        if (p_114482_.isCharging()){
-            if (p_114482_.isHuman()){
-                return SCREAM_2;
-            } else {
-                return SCREAM;
-            }
+    @Override
+    public void extractRenderState(T entity, State state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        state.charging = entity.isCharging();
+        state.human = entity.isHuman();
+    }
+
+    @Override
+    public Identifier getTextureLocation(State state) {
+        if (state.human) {
+            return state.charging ? SCREAM_HUMAN : TEXTURE_HUMAN;
         }
-        if (p_114482_.isHuman()){
-            return TEXTURE_2;
-        } else {
-            return TEXTURE;
-        }
+        return state.charging ? SCREAM : TEXTURE;
+    }
+    @Override
+    public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
+        this.model = state.human ? this.humanModel : this.normalModel;
+        super.submit(state, poses, collector, camera);
+    }
+
+    @Override
+    protected void scale(State state, PoseStack poses) {
+        poses.scale(0.9375F, 0.9375F, 0.9375F);
+    }
+
+    @Override
+    protected int getBlockLightLevel(T entity, BlockPos pos) {
+        return 15;
     }
 }

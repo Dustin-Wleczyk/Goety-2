@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "goety:snowy_siltstone_bricks_slight"
+  },
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "result": {
+    "id": "goety:snowy_siltstone_brick_slight_stairs",
+    "count": 4
+  },
+  "show_notification": true
+}

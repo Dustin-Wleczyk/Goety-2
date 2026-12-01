@@ -2,67 +2,57 @@ package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.model.ReaperModel;
+import com.Polarice3.Goety.client.render.model.ReaperModel.State;
 import com.Polarice3.Goety.common.entities.neutral.AbstractReaper;
-import com.Polarice3.Goety.config.MobsConfig;
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.model.geom.EntityModelSet;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.client.renderer.entity.RenderLayerParent;
-import net.minecraft.client.renderer.entity.layers.EyesLayer;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
+import com.Polarice3.Goety.config.MobsConfig;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.LightCoordsUtil;
 
-public class ReaperRenderer<T extends AbstractReaper> extends MobRenderer<T, ReaperModel<T>> {
-    protected static final ResourceLocation TEXTURE = Goety.location("textures/entity/specter/reaper.png");
-
-    public ReaperRenderer(EntityRendererProvider.Context renderManagerIn){
-        super(renderManagerIn, new ReaperModel<>(renderManagerIn.bakeLayer(ModModelLayer.REAPER)), 0.0F);
-        this.addLayer(new ReaperGlowLayer<>(this));
-        this.addLayer(new ReaperBandsLayer<>(this, renderManagerIn.getModelSet()));
+public class ReaperRenderer<T extends AbstractReaper> extends MobRenderer<T, State, ReaperModel> {
+    private static final Identifier TEXTURE = Goety.location("textures/entity/specter/reaper.png");
+    private static final Identifier BANDS = Goety.location("textures/entity/specter/reaper_servant_bands.png");
+    private static final RenderType GLOW = ModRenderType.wraith(Goety.location("textures/entity/specter/reaper_glow.png"));
+    public ReaperRenderer(EntityRendererProvider.Context context) {
+        super(context, new ReaperModel(context.bakeLayer(ModModelLayer.REAPER)), 0.0F);
+        this.addLayer(new RenderLayer<State, ReaperModel>(this) {
+            @Override
+            public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, State state, float yRot, float xRot) {
+                if (state.deathTicks < 12) {
+                    nodes.order(1).submitModel(getParentModel(), state, pose, GLOW, LightCoordsUtil.FULL_SKY,
+                            OverlayTexture.NO_OVERLAY, state.outlineColor);
+                }
+                if (state.bands && !state.isInvisible) {
+                    renderColoredCutoutModel(getParentModel(), BANDS, pose, nodes, light, state, -1, 2);
+                }
+            }
+        });
     }
 
     @Override
-    public ResourceLocation getTextureLocation(T entity) {
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public Identifier getTextureLocation(State state) {
         return TEXTURE;
     }
 
-    public static class ReaperGlowLayer<T extends AbstractReaper, M extends ReaperModel<T>> extends EyesLayer<T, M> {
-        private static final RenderType RENDER_TYPE = ModRenderType.wraith(Goety.location("textures/entity/specter/reaper_glow.png"));
-
-        public ReaperGlowLayer(RenderLayerParent<T, M> p_i50919_1_) {
-            super(p_i50919_1_);
-        }
-
-        @Override
-        public void render(PoseStack p_116983_, MultiBufferSource p_116984_, int p_116985_, T p_116986_, float p_116987_, float p_116988_, float p_116989_, float p_116990_, float p_116991_, float p_116992_) {
-            if (p_116986_.deathTime < 12){
-                super.render(p_116983_, p_116984_, p_116985_, p_116986_, p_116987_, p_116988_, p_116989_, p_116990_, p_116991_, p_116992_);
-            }
-        }
-
-        @Override
-        public RenderType renderType() {
-            return RENDER_TYPE;
-        }
-    }
-
-    public static class ReaperBandsLayer<T extends AbstractReaper> extends RenderLayer<T, ReaperModel<T>> {
-        private static final ResourceLocation TEXTURES = Goety.location("textures/entity/specter/reaper_servant_bands.png");
-        private final ReaperModel<T> layerModel;
-
-        public ReaperBandsLayer(RenderLayerParent<T, ReaperModel<T>> p_i50919_1_, EntityModelSet p_174555_) {
-            super(p_i50919_1_);
-            this.layerModel = new ReaperModel<>(p_174555_.bakeLayer(ModModelLayer.REAPER));
-        }
-
-        @Override
-        public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, T wraith, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-            if (MobsConfig.ReaperServantTexture.get() && !wraith.isHostile()) {
-                coloredCutoutModelCopyLayerRender(this.getParentModel(), this.layerModel, TEXTURES, matrixStackIn, bufferIn, packedLightIn, wraith, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, partialTicks, 1.0F, 1.0F, 1.0F);
-            }
-        }
+    @Override
+    public void extractRenderState(T entity, State state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.bands = MobsConfig.ReaperServantTexture.get() && !entity.isHostile();
+        state.deathTicks = entity.deathTime;
+        state.idle.copyFrom(entity.idleAnimationState);
+        state.attack.copyFrom(entity.attackAnimationState);
+        state.death.copyFrom(entity.deathAnimationState);
     }
 }

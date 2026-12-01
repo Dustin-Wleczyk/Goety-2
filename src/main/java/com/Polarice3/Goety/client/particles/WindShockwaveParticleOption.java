@@ -1,19 +1,19 @@
 package com.Polarice3.Goety.client.particles;
 
 import com.Polarice3.Goety.utils.ColorUtil;
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 
 import java.util.Locale;
 
 public class WindShockwaveParticleOption implements ParticleOptions {
-    public static final Codec<WindShockwaveParticleOption> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final MapCodec<WindShockwaveParticleOption> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.FLOAT.fieldOf("red").forGetter(d -> d.red),
             Codec.FLOAT.fieldOf("green").forGetter(d -> d.green),
             Codec.FLOAT.fieldOf("blue").forGetter(d -> d.blue),
@@ -24,33 +24,14 @@ public class WindShockwaveParticleOption implements ParticleOptions {
             Codec.INT.fieldOf("life").forGetter(d -> d.life),
             Codec.INT.fieldOf("ownerId").forGetter(d -> d.ownerId)
     ).apply(instance, WindShockwaveParticleOption::new));
-    public static final Deserializer<WindShockwaveParticleOption> DESERIALIZER = new Deserializer<WindShockwaveParticleOption>() {
-        public WindShockwaveParticleOption fromCommand(ParticleType<WindShockwaveParticleOption> particleTypeIn, StringReader reader) throws CommandSyntaxException {
-            reader.expect(' ');
-            float red = reader.readFloat();
-            reader.expect(' ');
-            float green = reader.readFloat();
-            reader.expect(' ');
-            float blue = reader.readFloat();
-            reader.expect(' ');
-            float width = reader.readFloat();
-            reader.expect(' ');
-            float height = reader.readFloat();
-            reader.expect(' ');
-            float increase = reader.readFloat();
-            reader.expect(' ');
-            float startYRot = reader.readFloat();
-            reader.expect(' ');
-            int life = reader.readInt();
-            reader.expect(' ');
-            int ownerId = reader.readInt();
-            return new WindShockwaveParticleOption(red, green, blue, width, height, increase, startYRot, life, ownerId);
-        }
 
-        public WindShockwaveParticleOption fromNetwork(ParticleType<WindShockwaveParticleOption> particleTypeIn, FriendlyByteBuf buffer) {
-            return new WindShockwaveParticleOption(buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readInt(), buffer.readInt());
-        }
-    };
+
+    static final StreamCodec<RegistryFriendlyByteBuf, WindShockwaveParticleOption> STREAM_CODEC =
+            StreamCodec.ofMember(WindShockwaveParticleOption::writeToNetwork, WindShockwaveParticleOption::readFromNetwork);
+
+    private static WindShockwaveParticleOption readFromNetwork(RegistryFriendlyByteBuf buffer) {
+        return new WindShockwaveParticleOption(buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readInt(), buffer.readInt());
+    }
     private final float red;
     private final float green;
     private final float blue;
@@ -109,7 +90,7 @@ public class WindShockwaveParticleOption implements ParticleOptions {
         this.ownerId = ownerId;
     }
 
-    public void writeToNetwork(FriendlyByteBuf buffer) {
+    public void writeToNetwork(RegistryFriendlyByteBuf buffer) {
         buffer.writeFloat(this.red);
         buffer.writeFloat(this.green);
         buffer.writeFloat(this.blue);

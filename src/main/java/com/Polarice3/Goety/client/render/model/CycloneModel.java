@@ -1,15 +1,13 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
 
-public class CycloneModel<T extends Entity> extends HierarchicalModel<T> {
+public class CycloneModel extends EntityModel<EntityRenderState> {
     private final ModelPart gust;
     private final ModelPart base;
     private final ModelPart bottom;
@@ -18,7 +16,8 @@ public class CycloneModel<T extends Entity> extends HierarchicalModel<T> {
     private final ModelPart wind;
 
     public CycloneModel(ModelPart root) {
-        this.gust = root.getChild("gust");
+        super(root.getChild("gust"));
+        this.gust = this.root();
         this.base = this.gust.getChild("base");
         this.bottom = this.base.getChild("bottom");
         this.mid = this.bottom.getChild("mid");
@@ -49,7 +48,9 @@ public class CycloneModel<T extends Entity> extends HierarchicalModel<T> {
      * Adapted from @lender544's Sandstorm model: <a href="https://github.com/lender544/L_ender-s-Cataclysm-Backport-1.19.2-1.80/blob/master/src/main/java/com/github/L_Ender/cataclysm/client/model/entity/Model_Sandstorm.java">...</a>
      */
     @Override
-    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+    public void setupAnim(EntityRenderState state) {
+        super.setupAnim(state);
+        float ageInTicks = state.ageInTicks;
         ModelPart[] tornadoParts = new ModelPart[]{this.base, this.bottom, this.mid, this.top};
         this.chainFlap(tornadoParts, 0.25F, 0.1F, -2.0, ageInTicks, 1.0F);
         this.base.yRot = 0.0F;
@@ -83,15 +84,5 @@ public class CycloneModel<T extends Entity> extends HierarchicalModel<T> {
 
     private float calculateChainOffset(double rootOffset, ModelPart... boxes) {
         return (float)(rootOffset * Math.PI / (double)(2 * boxes.length));
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-        this.gust.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-    }
-
-    @Override
-    public ModelPart root() {
-        return this.gust;
     }
 }

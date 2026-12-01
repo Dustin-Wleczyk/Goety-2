@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.utils;
 
+import net.minecraft.nbt.ListTag;
+
 import com.Polarice3.Goety.init.ModSounds;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.Lists;
@@ -11,7 +13,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -93,9 +95,9 @@ public class NetherSpreaderUtil {
     }
 
     public void load(CompoundTag p_222270_) {
-        if (p_222270_.contains("cursors", 9)) {
+        if (p_222270_.get("cursors") instanceof ListTag cursors) {
             this.cursors.clear();
-            List<NetherSpreaderUtil.ChargeCursor> list = NetherSpreaderUtil.ChargeCursor.CODEC.listOf().parse(new Dynamic<>(NbtOps.INSTANCE, p_222270_.getList("cursors", 10))).resultOrPartial(LOGGER::error).orElseGet(ArrayList::new);
+            List<NetherSpreaderUtil.ChargeCursor> list = NetherSpreaderUtil.ChargeCursor.CODEC.listOf().parse(new Dynamic<>(NbtOps.INSTANCE, cursors)).resultOrPartial(LOGGER::error).orElseGet(ArrayList::new);
             int i = Math.min(list.size(), 32);
 
             for (int j = 0; j < i; ++j) {

@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.ally.undead.skeleton;
 
+import com.Polarice3.Goety.utils.ItemHelper;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ally.AnimalSummon;
 import com.Polarice3.Goety.common.entities.neutral.DrownedNecromancer;
@@ -28,19 +34,18 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
-import net.minecraft.world.entity.animal.Turtle;
-import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.animal.turtle.Turtle;
+import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.EnumSet;
@@ -61,8 +66,8 @@ public class SkeletonWolf extends AnimalSummon {
 
     public SkeletonWolf(EntityType<? extends Owned> type, Level worldIn) {
         super(type, worldIn);
-        this.setPathfindingMalus(BlockPathTypes.POWDER_SNOW, -1.0F);
-        this.setPathfindingMalus(BlockPathTypes.DANGER_POWDER_SNOW, -1.0F);
+        this.setPathfindingMalus(PathType.POWDER_SNOW, -1.0F);
+        this.setPathfindingMalus(PathType.ON_TOP_OF_POWDER_SNOW, -1.0F);
     }
 
     protected void registerGoals() {
@@ -107,39 +112,38 @@ public class SkeletonWolf extends AnimalSummon {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.SkeletonWolfDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_COLLAR_COLOR, DyeColor.RED.getId());
-        this.entityData.define(DATA_INTERESTED_ID, false);
-        this.entityData.define(DATA_HOWLING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_COLLAR_COLOR, DyeColor.RED.getId());
+        builder.define(DATA_INTERESTED_ID, false);
+        builder.define(DATA_HOWLING, false);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("HowlingCool")) {
-            this.howlingCool = compound.getInt("HowlingCool");
+            this.howlingCool = compound.getIntOr("HowlingCool", 0);
         }
-        if (compound.contains("CollarColor", 99)) {
-            this.setCollarColor(DyeColor.byId(compound.getInt("CollarColor")));
+        if (EntitySaveData.contains(compound, "CollarColor", 99)) {
+            this.setCollarColor(DyeColor.byId(compound.getIntOr("CollarColor", 0)));
         }
         if (compound.contains("Sitting")) {
-            this.isSitting = compound.getBoolean("Sitting");
+            this.isSitting = compound.getBooleanOr("Sitting", false);
         }
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putInt("HowlingCool", this.howlingCool);
         compound.putByte("CollarColor", (byte)this.getCollarColor().getId());
         compound.putBoolean("Sitting", this.isSitting);
+        saveOutput.store(compound);
     }
 
-    @Override
-    public MobType getMobType() {
-        return MobType.UNDEAD;
-    }
 
     public void setIsInterested(boolean p_30445_) {
         this.entityData.set(DATA_INTERESTED_ID, p_30445_);
@@ -213,11 +217,11 @@ public class SkeletonWolf extends AnimalSummon {
 
     public void aiStep() {
         super.aiStep();
-        if (!this.level.isClientSide && !this.isHowling() && this.isWet && !this.isShaking && !this.isPathFinding() && this.onGround()) {
+        if (!this.level().isClientSide() && !this.isHowling() && this.isWet && !this.isShaking && !this.isPathFinding() && this.onGround()) {
             this.isShaking = true;
             this.shakeAnim = 0.0F;
             this.shakeAnimO = 0.0F;
-            this.level.broadcastEntityEvent(this, (byte)8);
+            this.level().broadcastEntityEvent(this, (byte)8);
         }
     }
 
@@ -231,16 +235,16 @@ public class SkeletonWolf extends AnimalSummon {
                 this.interestedAngle += (0.0F - this.interestedAngle) * 0.4F;
             }
 
-            if (this.isInWaterRainOrBubble()) {
+            if (this.isInWaterOrRain()) {
                 this.isWet = true;
-                if (this.isShaking && !this.level.isClientSide) {
-                    this.level.broadcastEntityEvent(this, (byte)56);
+                if (this.isShaking && !this.level().isClientSide()) {
+                    this.level().broadcastEntityEvent(this, (byte)56);
                     this.cancelShake();
                 }
             } else if ((this.isWet || this.isShaking) && this.isShaking) {
                 if (this.shakeAnim == 0.0F) {
                     this.playSound(ModSounds.SKELETON_WOLF_SHAKE.get(), this.getSoundVolume(), (this.random.nextFloat() - this.random.nextFloat()) * 0.2F + 1.0F);
-                    this.gameEvent(GameEvent.ENTITY_SHAKE);
+                    this.gameEvent(GameEvent.ENTITY_ACTION);
                 }
 
                 this.shakeAnimO = this.shakeAnim;
@@ -260,28 +264,28 @@ public class SkeletonWolf extends AnimalSummon {
                     for(int j = 0; j < i; ++j) {
                         float f1 = (this.random.nextFloat() * 2.0F - 1.0F) * this.getBbWidth() * 0.5F;
                         float f2 = (this.random.nextFloat() * 2.0F - 1.0F) * this.getBbWidth() * 0.5F;
-                        this.level.addParticle(ParticleTypes.SPLASH, this.getX() + (double)f1, (double)(f + 0.8F), this.getZ() + (double)f2, vec3.x, vec3.y, vec3.z);
+                        this.level().addParticle(ParticleTypes.SPLASH, this.getX() + (double)f1, (double)(f + 0.8F), this.getZ() + (double)f2, vec3.x, vec3.y, vec3.z);
                     }
                 }
             }
 
-            if (!this.level.isClientSide){
+            if (!this.level().isClientSide()){
                 if (this.howlingCool > 0){
                     --this.howlingCool;
                 }
                 if (this.isStaying()){
                     this.isSitting = true;
-                    this.level.broadcastEntityEvent(this, (byte) 9);
+                    this.level().broadcastEntityEvent(this, (byte) 9);
                 } else {
                     this.isSitting = false;
-                    this.level.broadcastEntityEvent(this, (byte) 10);
+                    this.level().broadcastEntityEvent(this, (byte) 10);
                 }
                 if (this.getTarget() != null){
                     this.setAggressive(true);
-                    this.level.broadcastEntityEvent(this, (byte) 6);
+                    this.level().broadcastEntityEvent(this, (byte) 6);
                 } else {
                     this.setAggressive(false);
-                    this.level.broadcastEntityEvent(this, (byte) 7);
+                    this.level().broadcastEntityEvent(this, (byte) 7);
                 }
             }
 
@@ -310,8 +314,12 @@ public class SkeletonWolf extends AnimalSummon {
         return Math.min(0.5F + Mth.lerp(p_30447_, this.shakeAnimO, this.shakeAnim) / 2.0F * 0.5F, 1.0F);
     }
 
+    public float getShakeAnim(float partialTick) {
+        return Mth.lerp(partialTick, this.shakeAnimO, this.shakeAnim);
+    }
+
     public float getBodyRollAngle(float p_30433_, float p_30434_) {
-        float f = (Mth.lerp(p_30433_, this.shakeAnimO, this.shakeAnim) + p_30434_) / 1.8F;
+        float f = (this.getShakeAnim(p_30433_) + p_30434_) / 1.8F;
         if (f < 0.0F) {
             f = 0.0F;
         } else if (f > 1.0F) {
@@ -325,8 +333,10 @@ public class SkeletonWolf extends AnimalSummon {
         return Mth.lerp(p_30449_, this.interestedAngleO, this.interestedAngle) * 0.15F * (float)Math.PI;
     }
 
-    protected float getStandingEyeHeight(Pose p_30409_, EntityDimensions p_30410_) {
-        return p_30410_.height * 0.8F;
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        EntityDimensions dimensions = super.getDefaultDimensions(pose);
+        return dimensions.withEyeHeight(dimensions.height() * 0.8F);
     }
 
     public int getMaxHeadXRot() {
@@ -372,13 +382,8 @@ public class SkeletonWolf extends AnimalSummon {
         if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
             if (this.isFood(itemstack) && this.getHealth() < this.getMaxHealth()) {
                 this.heal(1.0F);
-                if (!pPlayer.getAbilities().instabuild) {
-                    itemstack.shrink(1);
-                }
-
-                this.gameEvent(GameEvent.EAT, this);
-                this.eat(this.level, itemstack);
-                if (this.level instanceof ServerLevel serverLevel) {
+                ItemHelper.feedMob(this, pPlayer, itemstack);
+                if (this.level() instanceof ServerLevel serverLevel) {
                     for (int i = 0; i < 7; ++i) {
                         double d0 = this.random.nextGaussian() * 0.02D;
                         double d1 = this.random.nextGaussian() * 0.02D;
@@ -386,14 +391,14 @@ public class SkeletonWolf extends AnimalSummon {
                         serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                     }
                 }
-                pPlayer.swing(pHand);
+                pPlayer.swing(pHand, SwingAnimation.DEFAULT, false);
                 return InteractionResult.SUCCESS;
             } else {
-                if (item instanceof DyeItem dyeitem) {
+                DyeColor dyeColor = itemstack.get(DataComponents.DYE);
+                if (dyeColor != null) {
                     if (this.getTrueOwner() == pPlayer) {
-                        DyeColor dyecolor = dyeitem.getDyeColor();
-                        if (dyecolor != this.getCollarColor()) {
-                            this.setCollarColor(dyecolor);
+                        if (dyeColor != this.getCollarColor()) {
+                            this.setCollarColor(dyeColor);
                             if (!pPlayer.getAbilities().instabuild) {
                                 itemstack.shrink(1);
                             }
@@ -489,12 +494,12 @@ public class SkeletonWolf extends AnimalSummon {
             this.wolf.getMoveControl().strafe(0.0F, 0.0F);
             this.howlTime = MathHelper.secondsToTicks(3.25F);
             this.wolf.playSound(ModSounds.SKELETON_WOLF_HOWL.get(), 1.0F, 1.0F);
-            this.wolf.level.broadcastEntityEvent(this.wolf, (byte) 4);
+            this.wolf.level().broadcastEntityEvent(this.wolf, (byte) 4);
         }
 
         public void stop() {
             this.wolf.setIsHowling(false);
-            this.wolf.level.broadcastEntityEvent(this.wolf, (byte) 5);
+            this.wolf.level().broadcastEntityEvent(this.wolf, (byte) 5);
             this.wolf.howlingCool = 100;
         }
 
@@ -503,7 +508,7 @@ public class SkeletonWolf extends AnimalSummon {
             this.wolf.getNavigation().stop();
             this.wolf.getMoveControl().strafe(0.0F, 0.0F);
             if (this.howlTime == MathHelper.secondsToTicks(3)){
-                for (LivingEntity livingEntity : this.wolf.level.getEntitiesOfClass(LivingEntity.class, this.wolf.getBoundingBox().inflate(8.0D))){
+                for (LivingEntity livingEntity : this.wolf.level().getEntitiesOfClass(LivingEntity.class, this.wolf.getBoundingBox().inflate(8.0D))){
                     if (livingEntity != this.wolf){
                         boolean flag = false;
                         if (this.wolf.isHostile()){
@@ -511,7 +516,7 @@ public class SkeletonWolf extends AnimalSummon {
                                 flag = true;
                             }
                         }
-                        if (livingEntity instanceof AbstractSkeletonServant || livingEntity instanceof SkeletonWolf || livingEntity.getType().is(ModTags.EntityTypes.SKELETON_WOLF_BUFF)){
+                        if (livingEntity instanceof AbstractSkeletonServant || livingEntity instanceof SkeletonWolf || livingEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.SKELETON_WOLF_BUFF)){
                             if (!(livingEntity instanceof DrownedNecromancer)) {
                                 if (MobUtil.areAllies(this.wolf, livingEntity)) {
                                     flag = true;
@@ -519,7 +524,7 @@ public class SkeletonWolf extends AnimalSummon {
                             }
                         }
                         if (flag){
-                            livingEntity.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, MathHelper.secondsToTicks(5)));
+                            livingEntity.addEffect(new MobEffectInstance(MobEffects.STRENGTH, MathHelper.secondsToTicks(5)));
                         }
                     }
                 }

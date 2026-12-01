@@ -19,6 +19,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -78,11 +79,11 @@ public class FrostBreathSpell extends BreathingSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -106,17 +107,17 @@ public class FrostBreathSpell extends BreathingSpell {
         int range = spellStat.getRange();
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster);
             range += WandUtil.getRangeLevel(caster);
         }
         float damage = this.damage + potency;
-        if (!worldIn.isClientSide) {
+        if (!worldIn.isClientSide()) {
             if (this.rightStaff(staff)) {
                 damage *= 2.0F;
                 if (SpellConfig.DragonFrostGriefing.get()) {
                     float flameRange = range * ((float) Math.PI / 180.0F);
                     for (int i = 0; i < 3; i++) {
-                        Vec3 cast = caster.getLookAngle().normalize().xRot(worldIn.random.nextFloat() * flameRange * 2 - flameRange).yRot(worldIn.random.nextFloat() * flameRange * 2 - flameRange);
+                        Vec3 cast = caster.getLookAngle().normalize().xRot(worldIn.getRandom().nextFloat() * flameRange * 2 - flameRange).yRot(worldIn.getRandom().nextFloat() * flameRange * 2 - flameRange);
                         HitResult hitResult = worldIn.clip(new ClipContext(caster.getEyePosition(), caster.getEyePosition().add(cast.scale(10)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));
                         if (hitResult.getType() == HitResult.Type.BLOCK) {
                             Vec3 pos = hitResult.getLocation().subtract(cast.scale(0.5D));
@@ -124,11 +125,11 @@ public class FrostBreathSpell extends BreathingSpell {
                             if ((worldIn.getBlockState(blockPos).isAir() ||
                                     (BlockFinder.canBeReplaced(worldIn, blockPos)
                                             && worldIn.getFluidState(blockPos).isEmpty()))
-                                    && worldIn.getBlockState(blockPos.below()).isSolidRender(worldIn, blockPos.below())) {
+                                    && worldIn.getBlockState(blockPos.below()).isSolidRender()) {
                                 worldIn.setBlockAndUpdate(blockPos, Blocks.SNOW.defaultBlockState());
                             }
                             BlockState blockstate = Blocks.FROSTED_ICE.defaultBlockState();
-                            if (worldIn.getBlockState(blockPos) == FrostedIceBlock.meltsInto() && blockstate.canSurvive(worldIn, blockPos) && worldIn.isUnobstructed(blockstate, blockPos, CollisionContext.empty()) && !net.minecraftforge.event.ForgeEventFactory.onBlockPlace(caster, net.minecraftforge.common.util.BlockSnapshot.create(worldIn.dimension(), worldIn, blockPos), net.minecraft.core.Direction.UP)) {
+                            if (worldIn.getBlockState(blockPos) == FrostedIceBlock.meltsInto() && blockstate.canSurvive(worldIn, blockPos) && worldIn.isUnobstructed(blockstate, blockPos, CollisionContext.empty()) && !net.neoforged.neoforge.event.EventHooks.onBlockPlace(caster, net.neoforged.neoforge.common.util.BlockSnapshot.create(worldIn.dimension(), worldIn, blockPos), net.minecraft.core.Direction.UP)) {
                                 worldIn.setBlockAndUpdate(blockPos, blockstate);
                                 worldIn.scheduleTick(blockPos, Blocks.FROSTED_ICE, Mth.nextInt(caster.getRandom(), 60, 120));
                             }
@@ -139,13 +140,13 @@ public class FrostBreathSpell extends BreathingSpell {
             for (Entity target : getBreathTarget(caster, range)) {
                 LivingEntity livingEntity = MobUtil.getLivingTarget(target);
                 if (livingEntity != null) {
-                    if (livingEntity.hurt(ModDamageSource.frostBreath(caster, caster), damage)) {
-                        livingEntity.addEffect(new MobEffectInstance(GoetyEffects.FREEZING.get(), MathHelper.secondsToTicks(1) * duration));
+                    if (livingEntity.hurtOrSimulate(ModDamageSource.frostBreath(caster, caster), damage)) {
+                        livingEntity.addEffect(new MobEffectInstance(GoetyEffects.FREEZING, MathHelper.secondsToTicks(1) * duration));
                     }
                 }
             }
         }
-        worldIn.playSound(null, caster.getX(), caster.getY(), caster.getZ(), ModSounds.FROST_BREATH.get(), this.getSoundSource(), worldIn.random.nextFloat() * 0.5F, worldIn.random.nextFloat() * 0.5F);
+        worldIn.playSound(null, caster.getX(), caster.getY(), caster.getZ(), ModSounds.FROST_BREATH.get(), this.getSoundSource(), worldIn.getRandom().nextFloat() * 0.5F, worldIn.getRandom().nextFloat() * 0.5F);
     }
 
     @Override

@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.CircleExplodeParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -13,7 +17,6 @@ import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.config.ItemConfig;
 import com.Polarice3.Goety.config.MobsConfig;
 import com.Polarice3.Goety.config.SpellConfig;
-import com.Polarice3.Goety.init.ModMobType;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.*;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
@@ -50,9 +53,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -81,10 +84,10 @@ public class Wildfire extends Summoned {
 
     public Wildfire(EntityType<? extends Owned> type, Level worldIn) {
         super(type, worldIn);
-        this.setPathfindingMalus(BlockPathTypes.WATER, -1.0F);
-        this.setPathfindingMalus(BlockPathTypes.LAVA, 8.0F);
-        this.setPathfindingMalus(BlockPathTypes.DANGER_FIRE, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.DAMAGE_FIRE, 0.0F);
+        this.setPathfindingMalus(PathType.WATER, -1.0F);
+        this.setPathfindingMalus(PathType.LAVA, 8.0F);
+        this.setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, 0.0F);
+        this.setPathfindingMalus(PathType.FIRE, 0.0F);
     }
 
     @Override
@@ -97,12 +100,12 @@ public class Wildfire extends Summoned {
         this.goalSelector.addGoal(6, new AvoidTargetGoal<>(this, LivingEntity.class, 10.0F, 1.0F, 1.3F){
             @Override
             public boolean canUse() {
-                return super.canUse() && !(Wildfire.this.level.getBlockState(Wildfire.this.blockPosition()).getBlock() instanceof BaseFireBlock) && Wildfire.this.getFleeingCool() <= 0;
+                return super.canUse() && !(Wildfire.this.level().getBlockState(Wildfire.this.blockPosition()).getBlock() instanceof BaseFireBlock) && Wildfire.this.getFleeingCool() <= 0;
             }
 
             @Override
             public boolean canContinueToUse() {
-                return super.canContinueToUse() && !(Wildfire.this.level.getBlockState(Wildfire.this.blockPosition()).getBlock() instanceof BaseFireBlock);
+                return super.canContinueToUse() && !(Wildfire.this.level().getBlockState(Wildfire.this.blockPosition()).getBlock() instanceof BaseFireBlock);
             }
 
             @Override
@@ -139,16 +142,16 @@ public class Wildfire extends Summoned {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ARMOR), AttributesConfig.WildfireArmor.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ANIM_STATE, 0);
-        this.entityData.define(SHIELDS, 4);
-        this.entityData.define(SHIELD_HEALTH, AttributesConfig.WildfireShieldHealth.get().floatValue());
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ANIM_STATE, 0);
+        builder.define(SHIELDS, 4);
+        builder.define(SHIELD_HEALTH, AttributesConfig.WildfireShieldHealth.get().floatValue());
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide) {
+            if (this.level().isClientSide()) {
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         this.stopAllAnimation();
@@ -171,8 +174,9 @@ public class Wildfire extends Summoned {
         super.onSyncedDataUpdated(accessor);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("Shields", this.getShields());
         pCompound.putInt("RegenShieldTick", this.getRegenShieldTick());
         pCompound.putInt("SummonCool", this.getSummonCooldown());
@@ -181,40 +185,38 @@ public class Wildfire extends Summoned {
         pCompound.putInt("FleeingCool", this.getFleeingCool());
         pCompound.putFloat("ShieldHealth", this.getShieldHealth());
         pCompound.putFloat("FireballDamage", this.getFireBallDamage());
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("Shields")) {
-            this.setShields(pCompound.getInt("Shields"));
+            this.setShields(pCompound.getIntOr("Shields", 0));
         }
         if (pCompound.contains("RegenShieldTick")) {
-            this.setRegenShieldTick(pCompound.getInt("RegenShieldTick"));
+            this.setRegenShieldTick(pCompound.getIntOr("RegenShieldTick", 0));
         }
         if (pCompound.contains("SummonCool")) {
-            this.setSummonCooldown(pCompound.getInt("SummonCool"));
+            this.setSummonCooldown(pCompound.getIntOr("SummonCool", 0));
         }
         if (pCompound.contains("ShockwaveCool")) {
-            this.setShockwaveCooldown(pCompound.getInt("ShockwaveCool"));
+            this.setShockwaveCooldown(pCompound.getIntOr("ShockwaveCool", 0));
         }
         if (pCompound.contains("FireHealCool")) {
-            this.setFireHealCool(pCompound.getInt("FireHealCool"));
+            this.setFireHealCool(pCompound.getIntOr("FireHealCool", 0));
         }
         if (pCompound.contains("FleeingCool")) {
-            this.setFleeingCool(pCompound.getInt("FleeingCool"));
+            this.setFleeingCool(pCompound.getIntOr("FleeingCool", 0));
         }
         if (pCompound.contains("ShieldHealth")) {
-            this.setShieldHealth(pCompound.getFloat("ShieldHealth"));
+            this.setShieldHealth(pCompound.getFloatOr("ShieldHealth", 0.0F));
         }
         if (pCompound.contains("FireballDamage")) {
-            this.setFireBallDamage(pCompound.getFloat("FireballDamage"));
+            this.setFireBallDamage(pCompound.getFloatOr("FireballDamage", 0.0F));
         }
     }
 
-    @Override
-    public MobType getMobType() {
-        return ModMobType.NETHER;
-    }
 
     public float getLightLevelDependentMagicValue() {
         return 1.0F;
@@ -333,13 +335,13 @@ public class Wildfire extends Summoned {
         if (this.getShields() > 0){
             this.setShields(this.getShields() - 1);
             this.setShieldHealth(AttributesConfig.WildfireShieldHealth.get().floatValue());
-            this.invulnerableTime = 20;
+            this.setInvulnerableTime(20);
             this.setRegenShieldTick(MathHelper.secondsToTicks(7));
             this.playSound(ModSounds.WILDFIRE_SHIELD_BREAK.get(), 1.2F, 1.0F);
             this.playSound(ModSounds.WILDFIRE_SHIELD_BREAK_VOCAL.get(), 1.2F, 1.0F);
         }
-        if (this.level instanceof ServerLevel serverLevel){
-            ParticleOptions particleOptions = new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Items.BLAZE_ROD));
+        if (this.level() instanceof ServerLevel serverLevel){
+            ParticleOptions particleOptions = new ItemParticleOption(ParticleTypes.ITEM, Items.BLAZE_ROD);
             for(int i = 0; i < 10; ++i) {
                 ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, particleOptions, this);
             }
@@ -416,10 +418,10 @@ public class Wildfire extends Summoned {
     }
 
     @Override
-    public boolean hurt(DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
         if (this.getShields() > 0
                 && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
-                && !this.isInvulnerableTo(source)) {
+                && !this.isInvulnerableTo(damageLevel, source)) {
             if (source.getEntity() != null && source.getEntity() instanceof LivingEntity livingEntity) {
                 this.setLastHurtByMob(livingEntity);
                 if (!source.is(DamageTypeTags.IS_EXPLOSION)) {
@@ -430,7 +432,7 @@ public class Wildfire extends Summoned {
                         d0 = (Math.random() - Math.random()) * 0.01D;
                     }
 
-                    this.knockback((double)0.4F, d0, d1);
+                    this.knockback((double)0.4F, d0, d1, this.damageSources().generic(), 0.0F);
                 }
             }
 
@@ -451,7 +453,7 @@ public class Wildfire extends Summoned {
                 this.setFireHealCool(10);
                 return false;
             }
-            return super.hurt(source, amount);
+            return super.hurtServer(damageLevel, source, amount);
         }
     }
 
@@ -461,12 +463,12 @@ public class Wildfire extends Summoned {
             ItemStack itemStack = new ItemStack(ModItems.BLAZING_HELM.get());
             BlazingHelm.setOwnerName(this.getTrueOwner(), itemStack);
             BlazingHelm.setSummon(this, itemStack);
-            FlyingItem flyingItem = new FlyingItem(ModEntityType.FLYING_ITEM.get(), this.level, this.getX(), this.getY(), this.getZ());
+            FlyingItem flyingItem = new FlyingItem(ModEntityType.FLYING_ITEM.get(), this.level(), this.getX(), this.getY(), this.getZ());
             flyingItem.setOwner(this.getTrueOwner());
             flyingItem.setItem(itemStack);
             flyingItem.setParticle(ModParticleTypes.SMALL_FIRE.get());
             flyingItem.setSecondsCool(ItemConfig.ReviveSecondsCool.get());
-            this.level.addFreshEntity(flyingItem);
+            this.level().addFreshEntity(flyingItem);
         }
         super.die(pCause);
     }
@@ -478,12 +480,12 @@ public class Wildfire extends Summoned {
             this.setDeltaMovement(this.getDeltaMovement().multiply(1.0D, 0.6D, 1.0D));
         }
 
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             this.spinAnimationState.startIfStopped(this.tickCount);
             for(int i = 0; i < 2; ++i) {
-                this.level.addParticle(ParticleTypes.LARGE_SMOKE, this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0.0D, 0.0D, 0.0D);
-                if (this.level.random.nextFloat() <= 0.25F){
-                    this.level.addParticle(ModParticleTypes.BIG_FIRE.get(), this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0.0D, 0.0D, 0.0D);
+                this.level().addParticle(ParticleTypes.LARGE_SMOKE, this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0.0D, 0.0D, 0.0D);
+                if (this.level().getRandom().nextFloat() <= 0.25F){
+                    this.level().addParticle(ModParticleTypes.BIG_FIRE.get(), this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0.0D, 0.0D, 0.0D);
                 }
             }
         } else {
@@ -554,7 +556,7 @@ public class Wildfire extends Summoned {
         boolean blockBeneath = false;
 
         for (int i = 0; i < 8; i++) {
-            if (!this.level.getBlockState(
+            if (!this.level().getBlockState(
                     new BlockPos(this.blockPosition().getX(),
                             this.blockPosition().getY() - i,
                             this.blockPosition().getZ())).isAir()) {
@@ -575,7 +577,7 @@ public class Wildfire extends Summoned {
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             ItemStack itemstack = pPlayer.getItemInHand(pHand);
             Item item = itemstack.getItem();
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
@@ -589,7 +591,7 @@ public class Wildfire extends Summoned {
                         healAmount = 4.0F;
                     }
                     this.heal(healAmount);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -597,7 +599,7 @@ public class Wildfire extends Summoned {
                             serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                         }
                     }
-                    pPlayer.swing(pHand);
+                    pPlayer.swing(pHand, SwingAnimation.DEFAULT, false);
                     return InteractionResult.SUCCESS;
                 }
             }
@@ -610,7 +612,7 @@ public class Wildfire extends Summoned {
         @Override
         public boolean canUse() {
             Predicate<Entity> predicate = entity -> entity.isAlive() && entity instanceof BlazeServant blazeServant && blazeServant.getTrueOwner() instanceof Wildfire;
-            int i = Wildfire.this.level.getEntitiesOfClass(LivingEntity.class, Wildfire.this.getBoundingBox().inflate(32.0D, 16.0D, 32.0D)
+            int i = Wildfire.this.level().getEntitiesOfClass(LivingEntity.class, Wildfire.this.getBoundingBox().inflate(32.0D, 16.0D, 32.0D)
                     , predicate).size();
             return i < 4 && Wildfire.this.getSummonCooldown() <= 0 && Wildfire.this.getTarget() != null && Wildfire.this.getTarget().distanceTo(Wildfire.this) > 10.0D;
         }
@@ -618,19 +620,19 @@ public class Wildfire extends Summoned {
         @Override
         public void start() {
             super.start();
-            if (Wildfire.this.level instanceof ServerLevel serverLevel) {
-                for (int i1 = 0; i1 < 1 + serverLevel.random.nextInt(1); ++i1) {
+            if (Wildfire.this.level() instanceof ServerLevel serverLevel) {
+                for (int i1 = 0; i1 < 1 + serverLevel.getRandom().nextInt(1); ++i1) {
                     BlazeServant blazeServant = new BlazeServant(ModEntityType.BLAZE_SERVANT.get(), serverLevel);
                     BlockPos blockPos = BlockFinder.SummonFlyingRadius(Wildfire.this.blockPosition(), blazeServant, serverLevel, 3);
                     blazeServant.setTrueOwner(Wildfire.this);
-                    blazeServant.moveTo(blockPos, Wildfire.this.getYRot(), Wildfire.this.getXRot());
+                    blazeServant.snapTo(blockPos, Wildfire.this.getYRot(), Wildfire.this.getXRot());
                     if (MobsConfig.WildfireSummonsLife.get()) {
                         blazeServant.setLimitedLife(MobUtil.getSummonLifespan(serverLevel));
                     }
                     blazeServant.setPersistenceRequired();
-                    blazeServant.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockPos), MobSpawnType.MOB_SUMMONED, null, null);
+                    blazeServant.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockPos), EntitySpawnReason.MOB_SUMMONED, null);
                     if (serverLevel.addFreshEntity(blazeServant)){
-                        for (int i = 0; i < serverLevel.random.nextInt(10) + 10; ++i) {
+                        for (int i = 0; i < serverLevel.getRandom().nextInt(10) + 10; ++i) {
                             serverLevel.sendParticles(ModParticleTypes.SUMMON.get(), blazeServant.getRandomX(1.5D), blazeServant.getRandomY(), blazeServant.getRandomZ(1.5D), 0, 0.0F, 0.0F, 0.0F, 1.0F);
                         }
                         ColorUtil colorUtil = new ColorUtil(0xffff6e);
@@ -653,7 +655,7 @@ public class Wildfire extends Summoned {
         public boolean canUse() {
             if (Wildfire.this.getTarget() != null){
                 if (Wildfire.this.getShockwaveCooldown() <= 0){
-                    if (Wildfire.this.level.random.nextFloat() <= 0.4F) {
+                    if (Wildfire.this.level().getRandom().nextFloat() <= 0.4F) {
                         return Wildfire.this.getTarget().distanceTo(Wildfire.this) <= 4.0D;
                     }
                 }
@@ -694,7 +696,7 @@ public class Wildfire extends Summoned {
 
             if (this.attackTime == 25){
                 this.shockwave();
-                if (Wildfire.this.level instanceof ServerLevel serverLevel){
+                if (Wildfire.this.level() instanceof ServerLevel serverLevel){
                     Vec3 vec3 = Wildfire.this.position();
                     ColorUtil colorUtil = new ColorUtil(0xdd9c16);
                     serverLevel.sendParticles(new CircleExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, 2, 1), vec3.x, BlockFinder.moveDownToGround(Wildfire.this) + 0.5F, vec3.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
@@ -703,9 +705,9 @@ public class Wildfire extends Summoned {
         }
 
         public void shockwave(){
-            for (LivingEntity target : Wildfire.this.level.getEntitiesOfClass(LivingEntity.class, Wildfire.this.getBoundingBox().inflate(3.0D))) {
+            for (LivingEntity target : Wildfire.this.level().getEntitiesOfClass(LivingEntity.class, Wildfire.this.getBoundingBox().inflate(3.0D))) {
                 if (target != Wildfire.this && !MobUtil.areAllies(Wildfire.this, target)) {
-                    if (Wildfire.this.doHurtTarget(target)) {
+                    if (MobUtil.tryMeleeAttack(Wildfire.this, target)) {
                         double d0 = target.getX() - Wildfire.this.getX();
                         double d1 = target.getZ() - Wildfire.this.getZ();
                         double d2 = Math.max(d0 * d0 + d1 * d1, 0.001D);
@@ -799,12 +801,12 @@ public class Wildfire extends Summoned {
                     float damage = AttributesConfig.WildfireRangeDamage.get().floatValue() + this.mob.getFireBallDamage();
 
                     Vec3 vector3d = this.mob.getViewVector(1.0F);
-                    ShieldDebris fireball = new ShieldDebris(this.mob.level, this.mob, vector3d.x, vector3d.y, vector3d.z);
+                    ShieldDebris fireball = new ShieldDebris(this.mob.level(), this.mob, vector3d.x, vector3d.y, vector3d.z);
                     fireball.shoot(vector3d.x, vector3d.y, vector3d.z, 1.0F, 0.0F);
                     fireball.setOwner(this.mob);
                     fireball.setPos(this.mob.getX() + vector3d.x / 2, this.mob.getEyeY() - 0.2, this.mob.getZ() + vector3d.z / 2);
                     fireball.setDamage(damage);
-                    this.mob.level.addFreshEntity(fireball);
+                    this.mob.level().addFreshEntity(fireball);
                     this.mob.playSound(ModSounds.WILDFIRE_SHOOT.get());
                 }
                 if (this.attackTime >= 24) {

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "ILI",
+    " I "
+  ],
+  "key": {
+    "L": "goety:steep_wood",
+    "I": "#c:ingots/gold"
+  },
+  "result": {
+    "id": "goety:studded_steep_wood",
+    "count": 1
+  }
+}

@@ -5,7 +5,7 @@ import com.Polarice3.Goety.common.entities.ally.illager.raider.RaiderServant;
 import com.Polarice3.Goety.utils.EntityFinder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import snownee.jade.api.EntityAccessor;
 import snownee.jade.api.IEntityComponentProvider;
@@ -19,10 +19,8 @@ public enum RaiderLeaderProvider implements IEntityComponentProvider, IServerDat
     INSTANCE;
 
     public void appendTooltip(ITooltip tooltip, EntityAccessor accessor, IPluginConfig config) {
-        if (accessor.getServerData().contains("LeaderName")) {
-            String name = accessor.getServerData().getString("LeaderName");
-            tooltip.add(Component.translatable("jade.goety.raider_leader", name));
-        }
+        accessor.getServerData().getString("LeaderName")
+                .ifPresent(name -> tooltip.add(Component.translatable("jade.goety.raider_leader", name)));
     }
 
     @Override
@@ -46,7 +44,7 @@ public enum RaiderLeaderProvider implements IEntityComponentProvider, IServerDat
     }
 
     @Override
-    public ResourceLocation getUid() {
+    public Identifier getUid() {
         return Goety.location("raider_leader");
     }
 }

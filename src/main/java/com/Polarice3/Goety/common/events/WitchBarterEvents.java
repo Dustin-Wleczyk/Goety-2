@@ -16,17 +16,19 @@ import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.event.entity.living.LivingEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = Goety.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Goety.MOD_ID)
 public class WitchBarterEvents {
 
     @SubscribeEvent
-    public static void LivingEffects(LivingEvent.LivingTickEvent event){
-        LivingEntity livingEntity = event.getEntity();
+    public static void LivingEffects(EntityTickEvent.Pre event){
+        if (!(event.getEntity() instanceof LivingEntity livingEntity)) {
+            return;
+        }
         if (livingEntity != null && livingEntity.isAlive()){
             if (livingEntity instanceof Raider raider) {
                 if (raider instanceof Cultist || raider instanceof Witch) {
@@ -39,9 +41,9 @@ public class WitchBarterEvents {
     }
 
     @SubscribeEvent
-    public static void InteractEntityEvent(PlayerInteractEvent.EntityInteractSpecific event){
+    public static void InteractEntityEvent(PlayerInteractEvent.EntityInteract event){
         Player player = event.getEntity();
-        if (!event.getLevel().isClientSide) {
+        if (!event.getLevel().isClientSide()) {
             if (CuriosFinder.isWitchFriendly(player)) {
                 if (event.getTarget() instanceof Raider witch) {
                     if (witch instanceof Witch || witch instanceof Cultist cultist && cultist.isBarterable()) {

@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "goety:dark_sword",
+    "goety:dark_shovel",
+    "goety:dark_pickaxe",
+    "goety:dark_axe",
+    "goety:dark_hoe",
+    "goety:hungry_dagger",
+    "goety:dark_metal_scythe"
+  ]
+}

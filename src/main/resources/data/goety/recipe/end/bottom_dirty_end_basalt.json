@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#",
+    "S"
+  ],
+  "key": {
+    "#": "goety:end_basalt",
+    "S": "goety:end_dirt"
+  },
+  "result": {
+    "id": "goety:bottom_dirty_end_basalt"
+  }
+}

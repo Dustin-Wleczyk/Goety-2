@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:fallen_kingdom",
+  "width": 3,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.fallen_kingdom.title"
+  },
+  "author": {
+    "translate": "painting.goety.fallen_kingdom.author"
+  }
+}

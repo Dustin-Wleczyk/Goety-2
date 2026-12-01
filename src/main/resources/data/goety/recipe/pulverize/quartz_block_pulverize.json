@@ -1,0 +1,13 @@
+{
+  "type": "goety:pulverize",
+  "ingredient": {
+    "neoforge:ingredient_type": "neoforge:compound",
+    "children": [
+      "minecraft:smooth_quartz",
+      "minecraft:chiseled_quartz_block",
+      "minecraft:quartz_bricks",
+      "minecraft:quartz_pillar"
+    ]
+  },
+  "block_result": "minecraft:quartz_block"
+}

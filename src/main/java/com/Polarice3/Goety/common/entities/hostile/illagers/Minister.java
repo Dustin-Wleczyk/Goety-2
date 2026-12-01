@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.hostile.illagers;
 
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -15,7 +18,7 @@ import com.Polarice3.Goety.config.MobsConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.*;
 import com.google.common.collect.Maps;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ItemParticleOption;
@@ -25,7 +28,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -42,10 +45,9 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.monster.AbstractIllager;
+import net.minecraft.world.entity.monster.illager.AbstractIllager;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
@@ -62,7 +64,7 @@ import java.util.function.Predicate;
 public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
     private static final EntityDataAccessor<Boolean> HAS_STAFF = SynchedEntityData.defineId(Minister.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> DATA_TYPE_ID = SynchedEntityData.defineId(Minister.class, EntityDataSerializers.INT);
-    public static final Map<Integer, ResourceLocation> TEXTURE_BY_TYPE = Util.make(Maps.newHashMap(), (map) -> {
+    public static final Map<Integer, Identifier> TEXTURE_BY_TYPE = Util.make(Maps.newHashMap(), (map) -> {
         map.put(0, Goety.location("textures/entity/illagers/minister/minister.png"));
         map.put(1, Goety.location("textures/entity/illagers/minister/minister_2.png"));
         map.put(2, Goety.location("textures/entity/illagers/minister/minister_3.png"));
@@ -88,7 +90,7 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
         this.xpReward = 99;
     }
 
-    public ResourceLocation getResourceLocation() {
+    public Identifier getResourceLocation() {
         return TEXTURE_BY_TYPE.getOrDefault(this.getOutfitType(), TEXTURE_BY_TYPE.get(0));
     }
 
@@ -129,33 +131,36 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_TYPE_ID, 1);
-        this.entityData.define(HAS_STAFF, true);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_TYPE_ID, 1);
+        builder.define(HAS_STAFF, true);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putBoolean("HasStaff", this.hasStaff());
         pCompound.putFloat("StaffDamage", this.staffDamage);
         pCompound.putInt("Outfit", this.getOutfitType());
         pCompound.putInt("CoolDown", this.coolDown);
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("HasStaff")) {
-            this.setHasStaff(pCompound.getBoolean("HasStaff"));
+            this.setHasStaff(pCompound.getBooleanOr("HasStaff", false));
         }
         if (pCompound.contains("StaffDamage")) {
-            this.staffDamage = pCompound.getFloat("StaffDamage");
+            this.staffDamage = pCompound.getFloatOr("StaffDamage", 0.0F);
         }
         if (pCompound.contains("Outfit")){
-            this.setOutfitType(pCompound.getInt("Outfit"));
+            this.setOutfitType(pCompound.getIntOr("Outfit", 0));
         }
         if (pCompound.contains("CoolDown")){
-            this.coolDown = pCompound.getInt("CoolDown");
+            this.coolDown = pCompound.getIntOr("CoolDown", 0);
         }
         if (this.hasCustomName()) {
             this.bossInfo.setName(this.getDisplayName());
@@ -191,7 +196,7 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
     };
 
     public List<AbstractIllager> getNearbyIllagers(){
-        return this.level.getEntitiesOfClass(AbstractIllager.class, this.getBoundingBox().inflate(32.0D, 16.0D, 32.0D), NOT_THEMSELVES);
+        return this.level().getEntitiesOfClass(AbstractIllager.class, this.getBoundingBox().inflate(32.0D, 16.0D, 32.0D), NOT_THEMSELVES);
     }
 
     public boolean hasNearbyIllagers(){
@@ -239,9 +244,9 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_37856_, DifficultyInstance p_37857_, MobSpawnType p_37858_, @org.jetbrains.annotations.Nullable SpawnGroupData p_37859_, @org.jetbrains.annotations.Nullable CompoundTag p_37860_) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_37856_, DifficultyInstance p_37857_, EntitySpawnReason p_37858_, @org.jetbrains.annotations.Nullable SpawnGroupData p_37859_) {
         this.setOutfitType(this.random.nextInt(this.OutfitTypeNumber()));
-        return super.finalizeSpawn(p_37856_, p_37857_, p_37858_, p_37859_, p_37860_);
+        return super.finalizeSpawn(p_37856_, p_37857_, p_37858_, p_37859_);
     }
 
     @Override
@@ -250,21 +255,21 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
     }
 
     @Override
-    public boolean hurt(DamageSource p_37849_, float p_37850_) {
-        if (!this.level.isClientSide) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_37849_, float p_37850_) {
+        if (!this.level().isClientSide()) {
             if (this.hasStaff() && this.isAggressive() && !this.isCasting() && this.coolDown <= 10) {
                 if (this.staffDamage >= 64) {
                     this.setHasStaff(false);
-                    this.level.broadcastEntityEvent(this, (byte) 13);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    this.level().broadcastEntityEvent(this, (byte) 13);
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 20; ++i) {
-                            ServerParticleUtil.addParticlesAroundSelf(serverLevel, new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(ModItems.DARK_FABRIC.get())), this);
+                            ServerParticleUtil.addParticlesAroundSelf(serverLevel, new ItemParticleOption(ParticleTypes.ITEM, ModItems.DARK_FABRIC.get()), this);
                         }
                     }
                     if (p_37849_.getEntity() != null) {
                         MobUtil.knockBack(this, p_37849_.getEntity(), 4.0D, 0.2D, 4.0D);
                     }
-                    this.playSound(SoundEvents.ITEM_BREAK, 4.0F, 1.0F);
+                    this.playSound(SoundEvents.ITEM_BREAK.value(), 4.0F, 1.0F);
                     return false;
                 } else if (!p_37849_.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
                         && !p_37849_.is(DamageTypeTags.BYPASSES_EFFECTS)
@@ -276,18 +281,18 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
                     Vec3 vec32 = p_37849_.getSourcePosition();
                     if (vec32 != null) {
                         MobUtil.instaLook(Minister.this, vec32);
-                        if (ModDamageSource.toolAttack(p_37849_, item -> item instanceof AxeItem)) {
+                        if (ModDamageSource.toolAttack(p_37849_, item -> item.builtInRegistryHolder().is(ItemTags.AXES))) {
                             p_37850_ *= 2.0F;
                         }
                         this.staffDamage += p_37850_;
-                        this.level.broadcastEntityEvent(this, (byte) 8);
-                        this.playSound(SoundEvents.SHIELD_BLOCK);
-                        if (this.level instanceof ServerLevel serverLevel) {
+                        this.level().broadcastEntityEvent(this, (byte) 8);
+                        this.playSound(SoundEvents.SHIELD_BLOCK.value());
+                        if (this.level() instanceof ServerLevel serverLevel) {
                             for (int i = 0; i < 5; ++i) {
-                                ServerParticleUtil.addParticlesAroundSelf(serverLevel, new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(ModItems.DARK_FABRIC.get())), this);
+                                ServerParticleUtil.addParticlesAroundSelf(serverLevel, new ItemParticleOption(ParticleTypes.ITEM, ModItems.DARK_FABRIC.get()), this);
                             }
                         }
-                        if (this.level.random.nextFloat() <= 0.05F) {
+                        if (this.level().getRandom().nextFloat() <= 0.05F) {
                             this.playSound(ModSounds.MINISTER_LAUGH.get());
                         }
                     }
@@ -295,7 +300,7 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
                 }
             }
         }
-        return super.hurt(p_37849_, p_37850_);
+        return super.hurtServer(damageLevel, p_37849_, p_37850_);
     }
 
     protected void tickDeath() {
@@ -309,9 +314,9 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
     }
 
     public void die(DamageSource p_21014_) {
-        this.level.broadcastEntityEvent(this, (byte) 10);
+        this.level().broadcastEntityEvent(this, (byte) 10);
         this.deathRotation = this.getYRot();
-        if (this.level instanceof ServerLevel serverLevel){
+        if (this.level() instanceof ServerLevel serverLevel){
             for (Player player : serverLevel.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(32.0F))){
                 SEHelper.setRestPeriod(player, MathHelper.minecraftDayToTicks(MobsConfig.IllagerAssaultRestMinister.get()));
             }
@@ -320,17 +325,17 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
     }
 
     @Override
-    protected void dropCustomDeathLoot(DamageSource p_21385_, int p_21386_, boolean p_21387_) {
-        super.dropCustomDeathLoot(p_21385_, p_21386_, p_21387_);
+    protected void dropCustomDeathLoot(ServerLevel lootLevel, DamageSource p_21385_, boolean p_21387_) {
+        super.dropCustomDeathLoot(lootLevel, p_21385_, p_21387_);
         if (this.hasStaff()){
             ItemStack itemStack = ModItems.OMINOUS_ORB.get().getDefaultInstance();
-            ItemEntity itementity = this.spawnAtLocation(itemStack);
+            ItemEntity itementity = this.spawnAtLocation(lootLevel, itemStack);
             if (itementity != null) {
                 itementity.setExtendedLifetime();
             }
         } else {
             ItemStack itemStack = ModItems.OMINOUS_SHARD.get().getDefaultInstance();
-            ItemEntity itementity = this.spawnAtLocation(itemStack);
+            ItemEntity itementity = this.spawnAtLocation(lootLevel, itemStack);
             if (itementity != null) {
                 itementity.setExtendedLifetime();
             }
@@ -339,19 +344,17 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
 
     @Nullable
     @Override
-    public ItemEntity spawnAtLocation(ItemStack itemStack, float p_19986_) {
+    public ItemEntity spawnAtLocation(ServerLevel lootLevel, ItemStack itemStack, float heightOffset) {
         if (itemStack.isEmpty()) {
             return null;
-        } else if (this.level.isClientSide) {
-            return null;
         } else {
-            ItemEntity itementity = new ItemEntity(this.level, this.getX(), this.getY() + (double)p_19986_, this.getZ(), itemStack
+            ItemEntity itementity = new ItemEntity(lootLevel, this.getX(), this.getY() + heightOffset, this.getZ(), itemStack
                     , this.random.nextDouble() * 0.4D - 0.2D, 0.4D, this.random.nextDouble() * 0.4D - 0.2D);
             itementity.setDefaultPickUpDelay();
             if (this.captureDrops() != null) {
                 this.captureDrops().add(itementity);
             } else {
-                this.level.addFreshEntity(itementity);
+                lootLevel.addFreshEntity(itementity);
             }
             return itementity;
         }
@@ -362,8 +365,8 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
         this.bossInfo.setName(this.getDisplayName());
     }
 
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         this.bossInfo.setVisible(MainConfig.SpecialBossBar.get());
     }
 
@@ -386,7 +389,7 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
         if (this.isCelebrating()){
             if (this.tickCount % 100 == 0 && this.hurtTime <= 0){
                 this.laughAnimationState.start(this.tickCount);
-                this.level.broadcastEntityEvent(this, (byte) 6);
+                this.level().broadcastEntityEvent(this, (byte) 6);
             }
         }
         if (this.isDeadOrDying()){
@@ -398,20 +401,20 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
             this.setYRot(this.deathRotation);
             this.setYBodyRot(this.deathRotation);
         }
-        if (this.level instanceof ServerLevel serverLevel){
+        if (this.level() instanceof ServerLevel serverLevel){
             if (this.hasStaff()) {
                 if (!this.getMainHandItem().isEmpty()) {
                     if (this.getOffhandItem().isEmpty()) {
                         this.setItemSlot(EquipmentSlot.OFFHAND, this.getOffhandItem());
                     } else {
-                        this.spawnAtLocation(this.getMainHandItem());
+                        MobUtil.dropItem(this, this.getMainHandItem());
                     }
                     this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
                 }
             }
             ServerParticleUtil.addAuraParticles(serverLevel, ParticleTypes.ENCHANT, this, 8.0F);
             for (LivingEntity living : serverLevel.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(8.0F, 4.0F, 8.0F))) {
-                if (living.getMobType() == MobType.ILLAGER && living != this && MobUtil.areAllies(this, living)) {
+                if (MobUtil.isIllagerType(living) && living != this && MobUtil.areAllies(this, living)) {
                     boolean flag = false;
                     if (living instanceof Mob mob){
                         if (mob.getTarget() != this){
@@ -421,7 +424,7 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
                         flag = true;
                     }
                     if (flag) {
-                        living.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20, 0, false, false));
+                        living.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20, 0, false, false));
                     }
                 }
             }
@@ -443,7 +446,7 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
     }
 
     @Override
-    public void applyRaidBuffs(int p_37844_, boolean p_37845_) {
+    public void applyRaidBuffs(ServerLevel raidLevel, int p_37844_, boolean p_37845_) {
 
     }
 
@@ -454,14 +457,14 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
             double d1 = p_33317_.getX() - this.getX();
             double d2 = p_33317_.getY(0.5D) - this.getY(0.5D);
             double d3 = p_33317_.getZ() - this.getZ();
-            MagicBolt magicBolt = new MagicBolt(this.level, this, d1, d2, d3);
+            MagicBolt magicBolt = new MagicBolt(this.level(), this, d1, d2, d3);
             magicBolt.setYRot(this.getYRot());
             magicBolt.setXRot(this.getXRot());
             magicBolt.setPos(this.getX() + vector3d.x / 2, this.getEyeY() - 0.2, this.getZ() + vector3d.z / 2);
             this.playSound(ModSounds.CAST_SPELL.get(), 1.0F, 0.4F / (this.getRandom().nextFloat() * 0.4F + 0.8F));
-            this.level.addFreshEntity(magicBolt);
+            this.level().addFreshEntity(magicBolt);
         } else {
-            IllBomb snowball = new IllBomb(this, this.level);
+            IllBomb snowball = new IllBomb(this, this.level());
             double d0 = p_33317_.getEyeY() - (double)1.1F;
             double d1 = p_33317_.getX() - this.getX();
             double d2 = d0 - snowball.getY();
@@ -470,7 +473,7 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
             float velocity = p_33317_.distanceTo(this) >= 10.0F ? 1.0F : 0.5F;
             snowball.shoot(d1, d2 + d4, d3, velocity, 0.5F);
             this.playSound(SoundEvents.WITCH_THROW, 1.0F, 0.4F / (this.getRandom().nextFloat() * 0.4F + 0.8F));
-            this.level.addFreshEntity(snowball);
+            this.level().addFreshEntity(snowball);
         }
     }
 
@@ -566,7 +569,7 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
         public void start() {
             super.start();
             Minister.this.castAnimationState.start(Minister.this.tickCount);
-            Minister.this.level.broadcastEntityEvent(Minister.this, (byte) 5);
+            Minister.this.level().broadcastEntityEvent(Minister.this, (byte) 5);
         }
 
         protected int getCastingTime() {
@@ -591,16 +594,16 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
                         blockPos = blockPos.offset(Minister.this.getRandom().nextInt(-4, 4), 0, Minister.this.getRandom().nextInt(-4, 4));
                         BlockPos.MutableBlockPos blockpos$mutable = new BlockPos.MutableBlockPos(blockPos.getX(), blockPos.getY(), blockPos.getZ());
 
-                        while(blockpos$mutable.getY() < blockPos.getY() + 8.0D && !Minister.this.level.getBlockState(blockpos$mutable).blocksMotion()) {
+                        while(blockpos$mutable.getY() < blockPos.getY() + 8.0D && !BlockFinder.blocksMotion(Minister.this.level().getBlockState(blockpos$mutable))) {
                             blockpos$mutable.move(Direction.UP);
                         }
 
-                        if (Minister.this.level.noCollision(new AABB(blockpos$mutable))){
+                        if (Minister.this.level().noCollision(new AABB(blockpos$mutable))){
                             ++this.teethAmount;
-                            ViciousTooth viciousTooth = new ViciousTooth(ModEntityType.VICIOUS_TOOTH.get(), Minister.this.level);
+                            ViciousTooth viciousTooth = new ViciousTooth(ModEntityType.VICIOUS_TOOTH.get(), Minister.this.level());
                             viciousTooth.setPos(Vec3.atCenterOf(blockpos$mutable));
                             viciousTooth.setOwner(Minister.this);
-                            if (Minister.this.level.addFreshEntity(viciousTooth)) {
+                            if (Minister.this.level().addFreshEntity(viciousTooth)) {
                                 viciousTooth.playSound(ModSounds.TOOTH_SPAWN.get());
                             }
                         }
@@ -617,26 +620,26 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
                 BlockPos blockPos = Minister.this.blockPosition();
                 BlockPos.MutableBlockPos blockpos$mutable = new BlockPos.MutableBlockPos(blockPos.getX(), blockPos.getY(), blockPos.getZ());
 
-                while (blockpos$mutable.getY() < blockPos.getY() + 8.0D && !Minister.this.level.getBlockState(blockpos$mutable).blocksMotion()) {
+                while (blockpos$mutable.getY() < blockPos.getY() + 8.0D && !BlockFinder.blocksMotion(Minister.this.level().getBlockState(blockpos$mutable))) {
                     blockpos$mutable.move(Direction.UP);
                 }
 
                 float f = (float) Mth.atan2(Minister.this.getTarget().getZ() - blockPos.getZ(), Minister.this.getTarget().getX() - blockPos.getX());
                 for (int i = 0; i < 5; ++i) {
                     float f1 = f + (float) i * (float) Math.PI * 0.4F;
-                    ViciousTooth viciousTooth = new ViciousTooth(ModEntityType.VICIOUS_TOOTH.get(), Minister.this.level);
+                    ViciousTooth viciousTooth = new ViciousTooth(ModEntityType.VICIOUS_TOOTH.get(), Minister.this.level());
                     viciousTooth.setPos(blockPos.getX() + (double) Mth.cos(f1) * 1.5D, blockpos$mutable.getY(), blockPos.getZ() + (double) Mth.cos(f1) * 1.5D);
                     viciousTooth.setOwner(Minister.this);
-                    if (Minister.this.level.addFreshEntity(viciousTooth)) {
+                    if (Minister.this.level().addFreshEntity(viciousTooth)) {
                         viciousTooth.playSound(ModSounds.TOOTH_SPAWN.get());
                     }
                 }
                 for (int k = 0; k < 8; ++k) {
                     float f2 = f + (float) k * (float) Math.PI * 2.0F / 8.0F + 1.2566371F;
-                    ViciousTooth viciousTooth = new ViciousTooth(ModEntityType.VICIOUS_TOOTH.get(), Minister.this.level);
+                    ViciousTooth viciousTooth = new ViciousTooth(ModEntityType.VICIOUS_TOOTH.get(), Minister.this.level());
                     viciousTooth.setPos(blockPos.getX() + (double) Mth.cos(f2) * 2.5D, blockpos$mutable.getY(), blockPos.getZ() + (double) Mth.sin(f2) * 2.5D);
                     viciousTooth.setOwner(Minister.this);
-                    if (Minister.this.level.addFreshEntity(viciousTooth)) {
+                    if (Minister.this.level().addFreshEntity(viciousTooth)) {
                         viciousTooth.playSound(ModSounds.TOOTH_SPAWN.get());
                     }
                 }
@@ -666,7 +669,7 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
         public void start() {
             super.start();
             Minister.this.speechAnimationState.start(Minister.this.tickCount);
-            Minister.this.level.broadcastEntityEvent(Minister.this, (byte) 11);
+            Minister.this.level().broadcastEntityEvent(Minister.this, (byte) 11);
         }
 
         protected int getCastingTime() {
@@ -697,11 +700,11 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
         }
 
         protected void performSpellCasting() {
-            Minister.this.addEffect(new MobEffectInstance(GoetyEffects.RALLYING.get(), MathHelper.secondsToTicks(20), 0, false, false));
+            Minister.this.addEffect(new MobEffectInstance(GoetyEffects.RALLYING, MathHelper.secondsToTicks(20), 0, false, false));
             if (Minister.this.hasNearbyIllagers()){
                 for (AbstractIllager abstractIllager : Minister.this.getNearbyIllagers()){
                     if (MobUtil.areAllies(Minister.this, abstractIllager) && abstractIllager.isAlive() && abstractIllager.getTarget() != Minister.this && abstractIllager.getMaxHealth() < Minister.this.getMaxHealth()){
-                        abstractIllager.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, MathHelper.secondsToTicks(30)));
+                        abstractIllager.addEffect(new MobEffectInstance(MobEffects.SPEED, MathHelper.secondsToTicks(30)));
                     }
                 }
             }
@@ -731,7 +734,7 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
         public void start() {
             super.start();
             Minister.this.commandAnimationState.start(Minister.this.tickCount);
-            Minister.this.level.broadcastEntityEvent(Minister.this, (byte) 12);
+            Minister.this.level().broadcastEntityEvent(Minister.this, (byte) 12);
         }
 
         protected int getCastingTime() {
@@ -778,7 +781,7 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
         @Override
         public void start() {
             super.start();
-            Minister.this.level.broadcastEntityEvent(Minister.this, (byte) 7);
+            Minister.this.level().broadcastEntityEvent(Minister.this, (byte) 7);
         }
 
         @Override
@@ -880,7 +883,7 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
                 --this.attackTime;
                 if (this.attackTime == 5) {
                     this.mob.attackAnimationState.start(Minister.this.tickCount);
-                    this.mob.level.broadcastEntityEvent(Minister.this, (byte) 4);
+                    this.mob.level().broadcastEntityEvent(Minister.this, (byte) 4);
                 } else if (this.attackTime == 0) {
                     if (!flag) {
                         return;
@@ -898,7 +901,7 @@ public class Minister extends HuntingIllagerEntity implements RangedAttackMob {
     }
 
     @Override
-    public boolean canChangeDimensions() {
+    public boolean canTeleport(Level from, Level to) {
         return false;
     }
 }

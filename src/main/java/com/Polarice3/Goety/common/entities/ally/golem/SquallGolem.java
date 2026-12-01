@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.ally.golem;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import com.Polarice3.Goety.mixin.LivingEntityAccessor;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.blocks.entities.IWindPowered;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.client.particles.SmashParticleOption;
@@ -44,7 +48,6 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -102,7 +105,7 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
                 .add(Attributes.MOVEMENT_SPEED, 0.3D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D)
                 .add(Attributes.ATTACK_KNOCKBACK, 1.25D)
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 1.0D)
+                .add(Attributes.STEP_HEIGHT, 1.6D)
                 .add(Attributes.ATTACK_DAMAGE, AttributesConfig.SquallGolemDamage.get())
                 .add(Attributes.FOLLOW_RANGE, AttributesConfig.SquallGolemFollowRange.get());
     }
@@ -114,13 +117,14 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.FOLLOW_RANGE), AttributesConfig.SquallGolemFollowRange.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("ActiveTime", this.activeTime);
         pCompound.putInt("StartingUpTick", this.startingUpTick);
         pCompound.putInt("ShuttingDownTick", this.shuttingDownTick);
@@ -129,42 +133,44 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
         pCompound.putBoolean("Proximity", this.isProximity());
         pCompound.putBoolean("ReachedHome", this.reachedHome);
         pCompound.putInt("HomeTick", this.homeTick);
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("ActiveTime")){
-            this.activeTime = pCompound.getInt("ActiveTime");
+            this.activeTime = pCompound.getIntOr("ActiveTime", 0);
         }
         if (pCompound.contains("StartingUpTick")) {
-            this.startingUpTick = pCompound.getInt("StartingUpTick");
+            this.startingUpTick = pCompound.getIntOr("StartingUpTick", 0);
         }
         if (pCompound.contains("ShuttingDownTick")) {
-            this.shuttingDownTick = pCompound.getInt("ShuttingDownTick");
+            this.shuttingDownTick = pCompound.getIntOr("ShuttingDownTick", 0);
         }
         if (pCompound.contains("Activated")) {
-            this.setActivated(pCompound.getBoolean("Activated"));
+            this.setActivated(pCompound.getBooleanOr("Activated", false));
         }
         if (pCompound.contains("RequiresPower")){
-            this.setRequiresPower(pCompound.getBoolean("RequiresPower"));
+            this.setRequiresPower(pCompound.getBooleanOr("RequiresPower", false));
         }
         if (pCompound.contains("Proximity")){
-            this.setProximity(pCompound.getBoolean("Proximity"));
+            this.setProximity(pCompound.getBooleanOr("Proximity", false));
         }
         if (pCompound.contains("ReachedHome")){
-            this.reachedHome = pCompound.getBoolean("ReachedHome");
+            this.reachedHome = pCompound.getBooleanOr("ReachedHome", false);
         }
         if (pCompound.contains("HomeTick")){
-            this.homeTick = pCompound.getInt("HomeTick");
+            this.homeTick = pCompound.getIntOr("HomeTick", 0);
         }
     }
 
     @Override
-    public boolean isAlliedTo(Entity entityIn) {
+    protected boolean considersEntityAsAlly(Entity entityIn) {
         if (this.isHostile()) {
             return MobUtil.illagerAllies(this, entityIn);
         }
-        return super.isAlliedTo(entityIn);
+        return super.considersEntityAsAlly(entityIn);
     }
 
     @Nullable
@@ -207,7 +213,7 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
     public void setMeleeAttacking(boolean attacking) {
         this.setGolemFlags(1, attacking);
         this.attackTick = 0;
-        this.level.broadcastEntityEvent(this, (byte) 5);
+        this.level().broadcastEntityEvent(this, (byte) 5);
     }
 
     public boolean isStartingUp() {
@@ -257,29 +263,29 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
         if (!this.isStaying() && !this.isGuardingArea()){
             this.setBoundPos(null);
             this.setStaying(true);
-            player.displayClientMessage(Component.translatable("info.goety.servant.staying", this.getDisplayName()), true);
+            player.sendOverlayMessage(Component.translatable("info.goety.servant.staying", this.getDisplayName()));
         } else if (!this.isGuardingArea()){
             this.setBoundPos(this.blockPosition());
             this.setStaying(false);
-            player.displayClientMessage(Component.translatable("info.goety.servant.guard", this.getDisplayName()), true);
+            player.sendOverlayMessage(Component.translatable("info.goety.servant.guard", this.getDisplayName()));
         } else {
             this.setBoundPos(null);
             this.setStaying(false);
-            player.displayClientMessage(Component.translatable("info.goety.servant.follow", this.getDisplayName()), true);
+            player.sendOverlayMessage(Component.translatable("info.goety.servant.follow", this.getDisplayName()));
         }
         this.playSound(SoundEvents.ZOMBIE_VILLAGER_CONVERTED, 1.0f, 1.0f);
     }
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        if (pReason == MobSpawnType.STRUCTURE) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        if (pReason == EntitySpawnReason.STRUCTURE) {
             this.setActivated(false);
             this.setRequiresPower(true);
             this.setProximity(true);
             this.setBoundPos(this.blockPosition());
             this.setHealth(AttributesConfig.SquallGolemHealth.get().floatValue());
-        } else if (pReason != MobSpawnType.MOB_SUMMONED && pReason != MobSpawnType.COMMAND){
+        } else if (pReason != EntitySpawnReason.MOB_SUMMONED && pReason != EntitySpawnReason.COMMAND){
             this.setActivated(true);
             this.setRequiresPower(false);
         } else {
@@ -287,7 +293,7 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
         }
         this.setStartingUp(false);
         this.setShuttingDown(false);
-        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
     }
 
     public List<AnimationState> getAnimations(){
@@ -321,7 +327,7 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
         if (this.isDeadOrDying()){
             this.stopAnimations();
         }
-        if (this.level.isClientSide){
+        if (this.level().isClientSide()){
             if (this.isAlive()){
                 if (!this.isStartingUp() && !this.isShuttingDown()){
                     if (!this.isActivated()){
@@ -355,7 +361,7 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
                 }
             }
         }
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.isAlive()){
                 if (this.isStartingUp() || this.isActivated()) {
                     if (this.tickCount % 7 == 0) {
@@ -368,7 +374,7 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
                 }
                 if (this.isProximity()){
                     LivingEntity livingEntity = null;
-                    for (LivingEntity living : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox()
+                    for (LivingEntity living : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox()
                             .inflate(6))){
                         if (MobUtil.isOwnedTargetable(this, living) && living.hasLineOfSight(this)){
                             livingEntity = living;
@@ -383,7 +389,7 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
                         --this.activeTime;
                         if (!this.isStartingUp() && !this.isActivated()) {
                             this.setStartingUp(true);
-                            this.level.broadcastEntityEvent(this, (byte) 25);
+                            this.level().broadcastEntityEvent(this, (byte) 25);
                         }
                     } else if (this.getBoundPos() != null && !this.reachedHome){
                         this.setTarget(null);
@@ -394,7 +400,7 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
                                 this.homeTick = 0;
                                 this.reachedHome = true;
                             } else if (this.boundPos.closerToCenterThan(this.position(), this.getBbWidth() + 1.0D)){
-                                this.moveTo(this.boundPos.above(), this.getYRot(), this.getXRot());
+                                this.snapTo(this.boundPos.above(), this.getYRot(), this.getXRot());
                                 this.reachedHome = true;
                             }
                         } else {
@@ -404,7 +410,7 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
                         if (!this.isShuttingDown() && this.isActivated()) {
                             this.getNavigation().stop();
                             this.setShuttingDown(true);
-                            this.level.broadcastEntityEvent(this, (byte) 26);
+                            this.level().broadcastEntityEvent(this, (byte) 26);
                         }
                     }
                 }
@@ -418,9 +424,9 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
                     }
                     if (this.startingUpTick >= MathHelper.secondsToTicks(2.6F)){
                         this.setStartingUp(false);
-                        this.level.broadcastEntityEvent(this, (byte) 27);
+                        this.level().broadcastEntityEvent(this, (byte) 27);
                         this.setActivated(true);
-                        this.level.broadcastEntityEvent(this, (byte) 29);
+                        this.level().broadcastEntityEvent(this, (byte) 29);
                         this.startingUpTick = 0;
                     }
                 } else if (this.isShuttingDown() && this.isActivated()){
@@ -432,9 +438,9 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
                     }
                     if (this.shuttingDownTick >= MathHelper.secondsToTicks(3.625F)){
                         this.setShuttingDown(false);
-                        this.level.broadcastEntityEvent(this, (byte) 28);
+                        this.level().broadcastEntityEvent(this, (byte) 28);
                         this.setActivated(false);
-                        this.level.broadcastEntityEvent(this, (byte) 30);
+                        this.level().broadcastEntityEvent(this, (byte) 30);
                         this.shuttingDownTick = 0;
                         this.reachedHome = false;
                     }
@@ -445,22 +451,22 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
                     }
                     if (this.isActivated() && !this.isMeleeAttacking() && !this.isMoving()) {
                         ++this.idleTime;
-                        if (this.level.random.nextFloat() <= 0.05F && this.hurtTime <= 0 && (this.getTarget() == null || this.getTarget().isDeadOrDying()) && !this.isNovelty && this.idleTime >= MathHelper.secondsToTicks(10)) {
+                        if (this.level().getRandom().nextFloat() <= 0.05F && this.hurtTime <= 0 && (this.getTarget() == null || this.getTarget().isDeadOrDying()) && !this.isNovelty && this.idleTime >= MathHelper.secondsToTicks(10)) {
                             this.idleTime = 0;
                             this.isNovelty = true;
-                            this.level.broadcastEntityEvent(this, (byte) 22);
+                            this.level().broadcastEntityEvent(this, (byte) 22);
                         }
                     } else {
                         this.isNovelty = false;
-                        this.level.broadcastEntityEvent(this, (byte) 23);
+                        this.level().broadcastEntityEvent(this, (byte) 23);
                     }
                     if (this.isNovelty){
                         ++noveltyTick;
-                        this.level.broadcastEntityEvent(this, (byte) 24);
+                        this.level().broadcastEntityEvent(this, (byte) 24);
                         if (this.noveltyTick >= 150 || this.getTarget() != null || this.hurtTime > 0){
                             this.isNovelty = false;
                             this.noveltyTick = 0;
-                            this.level.broadcastEntityEvent(this, (byte) 23);
+                            this.level().broadcastEntityEvent(this, (byte) 23);
                         }
                     }
                 }
@@ -485,17 +491,17 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
     }
 
     @Override
-    public boolean hurt(DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
         if (this.isNotActive()){
             if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)){
                 return false;
             }
         }
-        return super.hurt(source, amount);
+        return super.hurtServer(damageLevel, source, amount);
     }
 
     public void handleDamageEvent(DamageSource p_270229_) {
-        this.invulnerableTime = 20;
+        this.setInvulnerableTime(20);
         this.hurtDuration = 10;
         this.hurtTime = this.hurtDuration;
         SoundEvent soundevent = this.getHurtSound(p_270229_);
@@ -504,8 +510,9 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
         }
 
         this.hurt(this.damageSources().generic(), 0.0F);
-        this.lastDamageSource = p_270229_;
-        this.lastDamageStamp = this.level().getGameTime();
+        LivingEntityAccessor damageState = (LivingEntityAccessor) this;
+        damageState.goety$setLastDamageSource(p_270229_);
+        damageState.goety$setLastDamageStamp(this.level().getGameTime());
     }
 
     public void handleEntityEvent(byte pId) {
@@ -565,10 +572,10 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
         return (double)(this.getBbWidth() * 6.0F + enemy.getBbWidth()) + 1.0D;
     }
 
-    public boolean doHurtTarget(Entity entityIn) {
-        if (!this.level.isClientSide && !this.isMeleeAttacking()) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
+        if (!this.level().isClientSide() && !this.isMeleeAttacking()) {
             this.setMeleeAttacking(true);
-            this.level.broadcastEntityEvent(this, (byte) 17);
+            this.level().broadcastEntityEvent(this, (byte) 17);
         }
         return true;
     }
@@ -612,7 +619,7 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
     }
 
     public @NotNull InteractionResult mobInteract(@NotNull Player pPlayer, @NotNull InteractionHand pHand) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             ItemStack itemstack = pPlayer.getItemInHand(pHand);
             Item item = itemstack.getItem();
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
@@ -627,7 +634,7 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
                         this.heal((this.getMaxHealth() / 4.0F) / 8.0F);
                         this.playSound(SoundEvents.IRON_GOLEM_REPAIR, 0.25F, 1.0F);
                     }
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -666,7 +673,7 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
         @Override
         public void start() {
             SquallGolem.this.setAggressive(true);
-            SquallGolem.this.level.broadcastEntityEvent(SquallGolem.this, (byte) 19);
+            SquallGolem.this.level().broadcastEntityEvent(SquallGolem.this, (byte) 19);
             this.delayCounter = 0;
         }
 
@@ -674,7 +681,7 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
         public void stop() {
             SquallGolem.this.getNavigation().stop();
             SquallGolem.this.setAggressive(false);
-            SquallGolem.this.level.broadcastEntityEvent(SquallGolem.this, (byte) 31);
+            SquallGolem.this.level().broadcastEntityEvent(SquallGolem.this, (byte) 31);
         }
 
         @Override
@@ -691,13 +698,14 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
                 SquallGolem.this.getNavigation().moveTo(livingentity, this.moveSpeed);
             }
 
-            this.checkAndPerformAttack(livingentity, SquallGolem.this.distanceToSqr(livingentity.getX(), livingentity.getY(), livingentity.getZ()));
+            this.checkAndPerformAttack(livingentity);
         }
 
         @Override
-        protected void checkAndPerformAttack(@NotNull LivingEntity enemy, double distToEnemySqr) {
-            if (SquallGolem.this.targetClose(enemy, distToEnemySqr)) {
-                SquallGolem.this.doHurtTarget(enemy);
+        protected void checkAndPerformAttack(@NotNull LivingEntity enemy) {
+            double distance = SquallGolem.this.distanceToSqr(enemy.getX(), enemy.getY(), enemy.getZ());
+            if (SquallGolem.this.targetClose(enemy, distance)) {
+                MobUtil.tryMeleeAttack(SquallGolem.this, enemy);
             }
         }
 
@@ -724,7 +732,7 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
         @Override
         public void start() {
             SquallGolem.this.setMeleeAttacking(true);
-            SquallGolem.this.level.broadcastEntityEvent(SquallGolem.this, (byte) 17);
+            SquallGolem.this.level().broadcastEntityEvent(SquallGolem.this, (byte) 17);
             if (SquallGolem.this.getTarget() != null){
                 MobUtil.instaLook(SquallGolem.this, SquallGolem.this.getTarget());
             }
@@ -734,7 +742,7 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
         @Override
         public void stop() {
             SquallGolem.this.setMeleeAttacking(false);
-            SquallGolem.this.level.broadcastEntityEvent(SquallGolem.this, (byte) 18);
+            SquallGolem.this.level().broadcastEntityEvent(SquallGolem.this, (byte) 18);
         }
 
         @Override
@@ -744,18 +752,18 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
             SquallGolem.this.getNavigation().stop();
             if (SquallGolem.this.attackTick == 1) {
                 SquallGolem.this.playSound(ModSounds.SQUALL_GOLEM_ATTACK.get(), 5.0F, 1.0F);
-                SquallGolem.this.level.broadcastEntityEvent(SquallGolem.this, (byte) 6);
+                SquallGolem.this.level().broadcastEntityEvent(SquallGolem.this, (byte) 6);
             }
             if (SquallGolem.this.attackTick == 15) {
                 AABB aabb = MobUtil.makeAttackRange(SquallGolem.this.getX() + SquallGolem.this.getHorizontalLookAngle().x * 2,
                         SquallGolem.this.getY(),
                         SquallGolem.this.getZ() + SquallGolem.this.getHorizontalLookAngle().z * 2, 5, 3, 5);
-                for (LivingEntity target : SquallGolem.this.level.getEntitiesOfClass(LivingEntity.class, aabb)) {
+                for (LivingEntity target : SquallGolem.this.level().getEntitiesOfClass(LivingEntity.class, aabb)) {
                     if (target != SquallGolem.this && !target.isAlliedTo(SquallGolem.this) && !SquallGolem.this.isAlliedTo(target)) {
                         this.hurtTarget(target);
                     }
                 }
-                if (SquallGolem.this.level instanceof ServerLevel serverLevel){
+                if (SquallGolem.this.level() instanceof ServerLevel serverLevel){
                     ColorUtil colorUtil = new ColorUtil(0xCCC35C);
                     Vec3 vec3 = new Vec3(SquallGolem.this.getX() + SquallGolem.this.getHorizontalLookAngle().x * 2, SquallGolem.this.getY() - 1.0F, SquallGolem.this.getZ() + SquallGolem.this.getHorizontalLookAngle().z * 2);
                     BlockPos blockPos = BlockPos.containing(vec3);
@@ -772,18 +780,18 @@ public class SquallGolem extends AbstractGolemServant implements IWindPowered {
             float f = (float)SquallGolem.this.getAttributeValue(Attributes.ATTACK_DAMAGE);
             float f1 = (float)SquallGolem.this.getAttributeValue(Attributes.ATTACK_KNOCKBACK);
 
-            boolean flag = target.hurt(SquallGolem.this.getServantAttack(), f);
+            boolean flag = target.hurtOrSimulate(SquallGolem.this.getServantAttack(), f);
             if (flag) {
                 if (f1 > 0.0F && target instanceof LivingEntity livingEntity) {
                     if (livingEntity.getBoundingBox().getSize() > SquallGolem.this.getBoundingBox().getSize()){
-                        livingEntity.knockback(f1 * 0.5F, Mth.sin(SquallGolem.this.getYRot() * ((float)Math.PI / 180F)), -Mth.cos(SquallGolem.this.getYRot() * ((float)Math.PI / 180F)));
+                        livingEntity.knockback(f1 * 0.5F, Mth.sin(SquallGolem.this.getYRot() * ((float)Math.PI / 180F)), -Mth.cos(SquallGolem.this.getYRot() * ((float)Math.PI / 180F)), livingEntity.damageSources().generic(), 0.0F);
                     } else {
                         MobUtil.forcefulKnockBack(livingEntity, f1 * 0.5F, Mth.sin(SquallGolem.this.getYRot() * ((float)Math.PI / 180F)), -Mth.cos(SquallGolem.this.getYRot() * ((float)Math.PI / 180F)), 0.5D);
                     }
                     SquallGolem.this.setDeltaMovement(SquallGolem.this.getDeltaMovement().multiply(0.6D, 1.0D, 0.6D));
                 }
 
-                SquallGolem.this.doEnchantDamageEffects(SquallGolem.this, target);
+                MobUtil.applyPostAttackEnchantments(SquallGolem.this.level(), target, SquallGolem.this.getServantAttack());
                 SquallGolem.this.setLastHurtMob(target);
             }
         }

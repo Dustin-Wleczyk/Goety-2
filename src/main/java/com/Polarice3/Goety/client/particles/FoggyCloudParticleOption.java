@@ -1,19 +1,19 @@
 package com.Polarice3.Goety.client.particles;
 
 import com.Polarice3.Goety.utils.ColorUtil;
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 
 import java.util.Locale;
 
 public class FoggyCloudParticleOption implements ParticleOptions {
-    public static final Codec<FoggyCloudParticleOption> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final MapCodec<FoggyCloudParticleOption> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.FLOAT.fieldOf("red").forGetter(d -> d.red),
             Codec.FLOAT.fieldOf("green").forGetter(d -> d.green),
             Codec.FLOAT.fieldOf("blue").forGetter(d -> d.blue),
@@ -21,27 +21,14 @@ public class FoggyCloudParticleOption implements ParticleOptions {
             Codec.INT.fieldOf("speed").forGetter(d -> d.speed),
             Codec.BOOL.fieldOf("gravity").forGetter(d -> d.gravity)
     ).apply(instance, FoggyCloudParticleOption::new));
-    public static final Deserializer<FoggyCloudParticleOption> DESERIALIZER = new Deserializer<>() {
-        public FoggyCloudParticleOption fromCommand(ParticleType<FoggyCloudParticleOption> p_235961_, StringReader p_235962_) throws CommandSyntaxException {
-            p_235962_.expect(' ');
-            float r = p_235962_.readFloat();
-            p_235962_.expect(' ');
-            float g = p_235962_.readFloat();
-            p_235962_.expect(' ');
-            float b = p_235962_.readFloat();
-            p_235962_.expect(' ');
-            float s = p_235962_.readFloat();
-            p_235962_.expect(' ');
-            int s2 = p_235962_.readInt();
-            p_235962_.expect(' ');
-            boolean g2 = p_235962_.readBoolean();
-            return new FoggyCloudParticleOption(r, g, b, s, s2, g2);
-        }
 
-        public FoggyCloudParticleOption fromNetwork(ParticleType<FoggyCloudParticleOption> p_235964_, FriendlyByteBuf p_235965_) {
-            return new FoggyCloudParticleOption(p_235965_.readFloat(), p_235965_.readFloat(), p_235965_.readFloat(), p_235965_.readFloat(), p_235965_.readInt(), p_235965_.readBoolean());
-        }
-    };
+
+    static final StreamCodec<RegistryFriendlyByteBuf, FoggyCloudParticleOption> STREAM_CODEC =
+            StreamCodec.ofMember(FoggyCloudParticleOption::writeToNetwork, FoggyCloudParticleOption::readFromNetwork);
+
+    private static FoggyCloudParticleOption readFromNetwork(RegistryFriendlyByteBuf p_235965_) {
+        return new FoggyCloudParticleOption(p_235965_.readFloat(), p_235965_.readFloat(), p_235965_.readFloat(), p_235965_.readFloat(), p_235965_.readInt(), p_235965_.readBoolean());
+    }
     private final float red;
     private final float green;
     private final float blue;
@@ -75,7 +62,7 @@ public class FoggyCloudParticleOption implements ParticleOptions {
         this.gravity = gravity;
     }
 
-    public void writeToNetwork(FriendlyByteBuf p_235956_) {
+    public void writeToNetwork(RegistryFriendlyByteBuf p_235956_) {
         p_235956_.writeFloat(this.red);
         p_235956_.writeFloat(this.green);
         p_235956_.writeFloat(this.blue);

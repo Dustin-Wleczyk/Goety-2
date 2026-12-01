@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "# #",
+    "###"
+  ],
+  "key": {
+    "#": "goety:rotten_planks"
+  },
+  "result": {
+    "id": "goety:rotten_chest"
+  }
+}

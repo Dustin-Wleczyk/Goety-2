@@ -38,8 +38,9 @@ public class MiniGhast extends Malghast {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.MAX_HEALTH), AttributesConfig.MiniGhastHealth.get());
     }
 
-    protected float getStandingEyeHeight(Pose pPose, EntityDimensions pSize) {
-        return 0.8F;
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        return super.getDefaultDimensions(pose).withEyeHeight(0.8F);
     }
 
     protected float getSoundVolume() {
@@ -84,7 +85,7 @@ public class MiniGhast extends Malghast {
             LivingEntity livingentity = this.ghast.getTarget();
             float d0 = 64.0F;
             if (livingentity != null && livingentity.distanceToSqr(this.ghast) < Mth.square(d0) && this.ghast.hasLineOfSight(livingentity)) {
-                Level world = this.ghast.level;
+                Level world = this.ghast.level();
                 ++this.chargeTime;
                 if (this.chargeTime == 10) {
                     this.shotTimes = this.ghast.random.nextFloat() >= 0.25F;

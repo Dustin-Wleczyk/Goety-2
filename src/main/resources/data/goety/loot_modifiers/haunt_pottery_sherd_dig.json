@@ -4,14 +4,15 @@
   "replace": true,
   "conditions": [
     {
-      "condition": "forge:loot_table_id",
+      "type": "neoforge:loot_table_id",
       "loot_table_id": "minecraft:archaeology/desert_pyramid"
     },
     {
-      "condition": "forge:loot_table_id",
+      "type": "neoforge:loot_table_id",
       "loot_table_id": "minecraft:archaeology/desert_well"
     }
   ],
   "count": 1,
-  "item": "goety:haunt_pottery_sherd"
+  "item": "goety:haunt_pottery_sherd",
+  "priority": 1003
 }

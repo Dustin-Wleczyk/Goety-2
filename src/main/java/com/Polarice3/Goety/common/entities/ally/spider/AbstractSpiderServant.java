@@ -1,10 +1,17 @@
 package com.Polarice3.Goety.common.entities.ally.spider;
 
+import net.minecraft.world.scores.PlayerTeam;
+import com.Polarice3.Goety.utils.ItemHelper;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.tags.ItemTags;
+import com.Polarice3.Goety.utils.WorldRules;
+import net.minecraft.resources.Identifier;
 import com.Polarice3.Goety.api.entities.ICustomAttributes;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.api.entities.ally.IServant;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
+import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import com.Polarice3.Goety.common.entities.ai.SummonTargetGoal;
 import com.Polarice3.Goety.common.entities.ai.servant.ServantFollowOwnerGoal;
 import com.Polarice3.Goety.common.entities.ai.servant.ServantPatrolGoal;
@@ -15,10 +22,12 @@ import com.Polarice3.Goety.mixin.MobAccessor;
 import com.Polarice3.Goety.utils.EntityFinder;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.Polarice3.Goety.utils.MobUtil;
-import com.Polarice3.Goety.utils.ModDamageSource;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -39,18 +48,17 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.monster.Spider;
+import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
-import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
-import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.Team;
 
@@ -61,7 +69,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public abstract class AbstractSpiderServant extends Spider implements PlayerRideable, IServant, OwnableEntity, ICustomAttributes {
-    protected static final EntityDataAccessor<Optional<UUID>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(AbstractSpiderServant.class, EntityDataSerializers.OPTIONAL_UUID);
+    protected static final EntityDataAccessor<Optional<EntityReference<LivingEntity>>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(AbstractSpiderServant.class, EntityDataSerializers.OPTIONAL_LIVING_ENTITY_REFERENCE);
     protected static final EntityDataAccessor<Integer> OWNER_CLIENT_ID = SynchedEntityData.defineId(AbstractSpiderServant.class, EntityDataSerializers.INT);
     protected static final EntityDataAccessor<Boolean> HOSTILE = SynchedEntityData.defineId(AbstractSpiderServant.class, EntityDataSerializers.BOOLEAN);
     protected static final EntityDataAccessor<Boolean> NATURAL = SynchedEntityData.defineId(AbstractSpiderServant.class, EntityDataSerializers.BOOLEAN);
@@ -76,7 +84,7 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
     public BlockPos commandPos;
     public BlockPos priorityPos;
     public BlockPos boundPos;
-    public String boundDim = Level.OVERWORLD.location().toString();
+    public String boundDim = Level.OVERWORLD.identifier().toString();
     public List<GlobalPos> patrolList = new ArrayList<>();
     public int patrolIndex = 0;
     public int priorityTime;
@@ -132,7 +140,7 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
     }
 
     public void checkHostility() {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.getTrueOwner() instanceof Enemy){
                 this.setHostile(true);
             }
@@ -167,7 +175,7 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
 
     @Override
     public boolean burnSunTick() {
-        return this.isSunBurnTick();
+        return ((MobAccessor) this).goety$isSunBurnTick();
     }
 
     public List<GlobalPos> getPatrolRoute() {
@@ -200,24 +208,25 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
         return super.isPersistenceRequired() || this.getTrueOwner() != null;
     }
 
-    public boolean doHurtTarget(Entity entity) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entity) {
         if (this.getTrueOwner() != null) {
+            DamageSource attack = MobUtil.getServantAttack(this);
             float f = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
             float f1 = (float) this.getAttributeValue(Attributes.ATTACK_KNOCKBACK);
             if (entity instanceof LivingEntity) {
-                f += EnchantmentHelper.getDamageBonus(this.getMainHandItem(), ((LivingEntity) entity).getMobType());
-                f1 += (float) EnchantmentHelper.getKnockbackBonus(this);
+                f = MobUtil.enchantedDamage(this.getMainHandItem(), entity, attack, f);
+                f1 = EnchantmentHelper.modifyKnockback(attackLevel, this.getMainHandItem(), entity, attack, f1);
             }
 
-            int i = EnchantmentHelper.getFireAspect(this);
+            int i = ModEnchantments.level(this.getMainHandItem(), Enchantments.FIRE_ASPECT);
             if (i > 0) {
-                entity.setSecondsOnFire(i * 4);
+                entity.igniteForSeconds(i * 4);
             }
 
-            boolean flag = entity.hurt(ModDamageSource.summonAttack(this, this.getTrueOwner()), f);
+            boolean flag = entity.hurtOrSimulate(attack, f);
             if (flag) {
                 if (f1 > 0.0F && entity instanceof LivingEntity) {
-                    ((LivingEntity) entity).knockback((double) (f1 * 0.5F), (double) Mth.sin(this.getYRot() * ((float) Math.PI / 180F)), (double) (-Mth.cos(this.getYRot() * ((float) Math.PI / 180F))));
+                    ((LivingEntity) entity).knockback((double) (f1 * 0.5F), (double) Mth.sin(this.getYRot() * ((float) Math.PI / 180F)), (double) (-Mth.cos(this.getYRot() * ((float) Math.PI / 180F))), ((LivingEntity) entity).damageSources().generic(), 0.0F);
                     this.setDeltaMovement(this.getDeltaMovement().multiply(0.6D, 1.0D, 0.6D));
                 }
 
@@ -225,29 +234,29 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
                     this.maybeDisableShield(player, this.getMainHandItem(), player.isUsingItem() ? player.getUseItem() : ItemStack.EMPTY);
                 }
 
-                this.doEnchantDamageEffects(this, entity);
+                MobUtil.applyPostAttackEnchantments(this.level(), entity, attack);
                 this.setLastHurtMob(entity);
             }
 
             return flag;
         } else {
-            return super.doHurtTarget(entity);
+            return super.doHurtTarget(attackLevel, entity);
         }
     }
 
     public void maybeDisableShield(Player player, ItemStack axe, ItemStack shield) {
-        if (!axe.isEmpty() && !shield.isEmpty() && axe.getItem() instanceof AxeItem && shield.is(Items.SHIELD)) {
-            float f = 0.25F + (float)EnchantmentHelper.getBlockEfficiency(this) * 0.05F;
+        if (!axe.isEmpty() && !shield.isEmpty() && axe.is(ItemTags.AXES) && shield.is(Items.SHIELD)) {
+            float f = 0.25F + ModEnchantments.level(axe, Enchantments.EFFICIENCY) * 0.05F;
             if (this.random.nextFloat() < f) {
-                player.getCooldowns().addCooldown(Items.SHIELD, 100);
-                this.level.broadcastEntityEvent(player, (byte)30);
+                player.getCooldowns().addCooldown(Items.SHIELD.getDefaultInstance(), 100);
+                this.level().broadcastEntityEvent(player, (byte)30);
             }
         }
 
     }
 
     @Nullable
-    public Team getTeam() {
+    public PlayerTeam getTeam() {
         if (this.getTrueOwner() != null) {
             LivingEntity livingentity = this.getTrueOwner();
             if (livingentity != null && livingentity != this && !this.areOwnedByEachOther(livingentity) && livingentity.getTeam() != null) {
@@ -266,37 +275,38 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
     }
 
     //look at dish
-    public boolean isAlliedTo(Entity entityIn) {
+    @Override
+    protected boolean considersEntityAsAlly(Entity entityIn) {
         if (this.getTrueOwner() != null) {
             LivingEntity trueOwner = this.getTrueOwner();
-            return trueOwner.isAlliedTo(entityIn)
-                    || entityIn.isAlliedTo(trueOwner)
+            return MobUtil.considersAlly(trueOwner, entityIn)
+                    || MobUtil.considersAlly(entityIn, trueOwner)
                     || entityIn == trueOwner
                     || (entityIn instanceof IOwned owned && MobUtil.ownerStack(this, owned))
                     || (entityIn instanceof OwnableEntity ownable && ownable.getOwner() == trueOwner)
                     || (entityIn instanceof LivingEntity livingEntity && this.isAllyWith(livingEntity));
         }
-        return super.isAlliedTo(entityIn) || (entityIn instanceof LivingEntity livingEntity && this.isAllyWith(livingEntity));
+        return super.considersEntityAsAlly(entityIn) || (entityIn instanceof LivingEntity livingEntity && this.isAllyWith(livingEntity));
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(OWNER_UNIQUE_ID, Optional.empty());
-        this.entityData.define(OWNER_CLIENT_ID, -1);
-        this.entityData.define(HOSTILE, false);
-        this.entityData.define(NATURAL, false);
-        this.entityData.define(SUMMONED_FLAGS, (byte)0);
-        this.entityData.define(UPGRADE_FLAGS, (byte)0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(OWNER_UNIQUE_ID, Optional.empty());
+        builder.define(OWNER_CLIENT_ID, -1);
+        builder.define(HOSTILE, false);
+        builder.define(NATURAL, false);
+        builder.define(SUMMONED_FLAGS, (byte)0);
+        builder.define(UPGRADE_FLAGS, (byte)0);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
+    public void readAdditionalSaveData(ValueInput compound) {
         super.readAdditionalSaveData(compound);
         this.readOwnedData(compound);
         this.readServantData(compound);
         this.setConfigurableAttributes();
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
+    public void addAdditionalSaveData(ValueOutput compound) {
         super.addAdditionalSaveData(compound);
         this.saveOwnedData(compound);
         this.saveServantData(compound);
@@ -402,7 +412,7 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
 
     public void setBoundPos(BlockPos blockPos){
         this.boundPos = blockPos;
-        this.setBoundDim(this.level.dimension());
+        this.setBoundDim(this.level().dimension());
     }
 
     public Vec3 vec3BoundPos(){
@@ -478,8 +488,8 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
     }
 
     public void dropEquipment(EquipmentSlot equipmentSlot, ItemStack stack){
-        if (this.getEquipmentDropChance(equipmentSlot) > 0.0F) {
-            this.spawnAtLocation(stack);
+        if (this.getDropChances().byEquipment(equipmentSlot) > 0.0F) {
+            MobUtil.dropItem(this, stack);
         }
     }
 
@@ -508,11 +518,13 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
 
     public void warnKill(Player player){
         this.killChance = 60;
-        player.displayClientMessage(Component.translatable("info.goety.servant.tryKill", this.getDisplayName()), true);
+        player.sendOverlayMessage(Component.translatable("info.goety.servant.tryKill", this.getDisplayName()));
     }
 
     public void tryKill(Player player){
-        this.kill();
+        if (this.level() instanceof ServerLevel level) {
+            this.kill(level);
+        }
     }
 
     @Override
@@ -537,7 +549,7 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
 
     @Override
     public void convertNewEquipment(Entity entity){
-        this.populateDefaultEquipmentSlots(this.random, this.level.getCurrentDifficultyAt(this.blockPosition()));
+        this.populateDefaultEquipmentSlots(this.random, MobUtil.localDifficulty(this.level(), this.blockPosition()));
     }
 
     @Nullable
@@ -546,18 +558,18 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
         RandomSource randomsource = pLevel.getRandom();
         AttributeInstance instance = this.getAttribute(Attributes.FOLLOW_RANGE);
         if (instance != null){
-            instance.addPermanentModifier(new AttributeModifier("Random spawn bonus", randomsource.triangle(0.0D, 0.11485000000000001D), AttributeModifier.Operation.MULTIPLY_BASE));
+            instance.addPermanentModifier(new AttributeModifier(Identifier.withDefaultNamespace("random_spawn_bonus"), randomsource.triangle(0.0D, 0.11485000000000001D), AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
         }
         this.setLeftHanded(randomsource.nextFloat() < 0.05F);
 
         MobAccessor mobAccessor = (MobAccessor) this;
         mobAccessor.setSpawnType(pReason);
         this.checkHostility();
-        if (pReason != MobSpawnType.MOB_SUMMONED && this.getTrueOwner() == null){
+        if (pReason != EntitySpawnReason.MOB_SUMMONED && this.getTrueOwner() == null){
             this.setNatural(true);
         }
         this.setWandering(this.getTrueOwner() == null);
@@ -565,7 +577,7 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
         return pSpawnData;
     }
 
-    public boolean hurt(DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
         if (MobsConfig.ServantsMasterImmune.get()) {
             if (source.getEntity() instanceof Summoned summoned) {
                 if (!summoned.isHostile() && !this.isHostile()) {
@@ -575,7 +587,7 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
                 }
             }
         }
-        boolean flag = super.hurt(source, amount);
+        boolean flag = super.hurtServer(damageLevel, source, amount);
         if (flag){
             this.noHealTime = MathHelper.secondsToTicks(MobsConfig.ServantHealHalt.get());
         }
@@ -583,23 +595,23 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
     }
 
     public void die(DamageSource pCause) {
-        if (!this.level.isClientSide && this.hasCustomName() && this.level.getGameRules().getBoolean(GameRules.RULE_SHOWDEATHMESSAGES) && this.getTrueOwner() instanceof ServerPlayer) {
-            this.getTrueOwner().sendSystemMessage(this.getCombatTracker().getDeathMessage());
+        if (!this.level().isClientSide() && this.hasCustomName() && WorldRules.get(this.level(), GameRules.SHOW_DEATH_MESSAGES) && this.getTrueOwner() instanceof ServerPlayer owner) {
+            owner.sendSystemMessage(this.getCombatTracker().getDeathMessage());
         }
         super.die(pCause);
     }
 
     @Nullable
     public LivingEntity getTrueOwner() {
-        if (this.hasEffect(GoetyEffects.WILD_RAGE.get())) {
+        if (this.hasEffect(GoetyEffects.WILD_RAGE)) {
             return null;
         }
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             UUID uuid = this.getOwnerId();
             return uuid == null ? null : EntityFinder.getLivingEntityByUuiD(uuid);
         } else {
             int id = this.getOwnerClientId();
-            return id <= -1 ? null : this.level.getEntity(this.getOwnerClientId()) instanceof LivingEntity living && living != this ? living : null;
+            return id <= -1 ? null : this.level().getEntity(this.getOwnerClientId()) instanceof LivingEntity living && living != this ? living : null;
         }
     }
 
@@ -608,8 +620,13 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
         return IServant.super.getMasterOwner();
     }
 
-    @Nullable
     @Override
+    @Nullable
+    public EntityReference<LivingEntity> getOwnerReference() {
+        return this.entityData.get(OWNER_UNIQUE_ID).orElse(null);
+    }
+
+    @Nullable
     public UUID getOwnerUUID() {
         return this.getOwnerId();
     }
@@ -621,11 +638,11 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
 
     @Nullable
     public UUID getOwnerId() {
-        return this.entityData.get(OWNER_UNIQUE_ID).orElse((UUID)null);
+        return this.entityData.get(OWNER_UNIQUE_ID).map(EntityReference::getUUID).orElse(null);
     }
 
     public void setOwnerId(@Nullable UUID p_184754_1_) {
-        this.entityData.set(OWNER_UNIQUE_ID, Optional.ofNullable(p_184754_1_));
+        this.entityData.set(OWNER_UNIQUE_ID, Optional.ofNullable(p_184754_1_).map(EntityReference::of));
     }
 
     public int getOwnerClientId(){
@@ -666,13 +683,13 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
     }
 
     public boolean canBeAffected(MobEffectInstance pPotioneffect) {
-        return pPotioneffect.getEffect() != GoetyEffects.GOLD_TOUCHED.get() && super.canBeAffected(pPotioneffect);
+        return pPotioneffect.getEffect() != GoetyEffects.GOLD_TOUCHED && super.canBeAffected(pPotioneffect);
     }
 
-    public int getExperienceReward() {
+    protected int getBaseExperienceReward(ServerLevel lootLevel) {
         if (this.isHostile()) {
             this.xpReward = this.xpReward();
-            return super.getExperienceReward();
+            return super.getBaseExperienceReward(lootLevel);
         }
 
         return 0;
@@ -684,7 +701,7 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
 
     @Override
     public void push(Entity p_21294_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (p_21294_ != this.getTrueOwner()) {
                 super.push(p_21294_);
             }
@@ -692,7 +709,7 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
     }
 
     protected void doPush(Entity p_20971_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (p_20971_ != this.getTrueOwner()) {
                 super.doPush(p_20971_);
             }
@@ -708,12 +725,7 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
     }
 
     @Override
-    public boolean isPreventingPlayerRest(Player p_33036_) {
-        return this.isHostile();
-    }
-
-    @Override
-    protected boolean shouldDespawnInPeaceful() {
+    public boolean isPreventingPlayerRest(ServerLevel level, Player player) {
         return this.isHostile();
     }
 
@@ -722,24 +734,18 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
     }
 
     public boolean isFood(ItemStack p_30440_) {
-        Item item = p_30440_.getItem();
-        return item.isEdible() && p_30440_.getFoodProperties(this).isMeat();
+        return ItemHelper.isMeat(p_30440_);
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
         ItemStack itemstack = pPlayer.getItemInHand(pHand);
         if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
             if (this.isFood(itemstack) && this.getHealth() < this.getMaxHealth()) {
-                FoodProperties foodProperties = itemstack.getFoodProperties(this);
+                FoodProperties foodProperties = itemstack.get(DataComponents.FOOD);
                 if (foodProperties != null){
-                    this.heal((float)foodProperties.getNutrition());
-                    if (!pPlayer.getAbilities().instabuild) {
-                        itemstack.shrink(1);
-                    }
-
-                    this.gameEvent(GameEvent.EAT, this);
-                    this.eat(this.level, itemstack);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    this.heal((float)foodProperties.nutrition());
+                    ItemHelper.feedMob(this, pPlayer, itemstack);
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -747,7 +753,7 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
                             serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                         }
                     }
-                    pPlayer.swing(pHand);
+                    pPlayer.swing(pHand, SwingAnimation.DEFAULT, false);
                     return InteractionResult.SUCCESS;
                 }
             }
@@ -779,7 +785,7 @@ public abstract class AbstractSpiderServant extends Spider implements PlayerRide
     public void remove(RemovalReason reason) {
         if (this.hasSummons()) {
             if (reason == RemovalReason.DISCARDED || reason == RemovalReason.KILLED) {
-                if (this.level instanceof ServerLevel serverLevel) {
+                if (this.level() instanceof ServerLevel serverLevel) {
                     for (Entity entity : serverLevel.getAllEntities()) {
                         if (entity instanceof IOwned owned) {
                             if (owned.getTrueOwner() == this) {

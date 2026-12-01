@@ -9,7 +9,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -23,8 +23,8 @@ import net.minecraft.world.phys.Vec3;
 public class QuickGrowSeedItem extends Item {
    public boolean isPoison;
 
-   public QuickGrowSeedItem(boolean isPoison) {
-      super(new Properties());
+   public QuickGrowSeedItem(Properties properties, boolean isPoison) {
+      super(properties);
       this.isPoison = isPoison;
    }
 
@@ -41,16 +41,16 @@ public class QuickGrowSeedItem extends Item {
          AABB aabb = ModEntityType.QUICK_GROWING_VINE.get().getDimensions().makeBoundingBox(vec3.x(), vec3.y(), vec3.z());
          if (level.noCollision(null, aabb.deflate(0.25D)) && level.getEntities(null, aabb.deflate(0.25D)).isEmpty()) {
             if (level instanceof ServerLevel serverlevel) {
-               AbstractVine vine = ModEntityType.QUICK_GROWING_VINE.get().create(serverlevel);
+               AbstractVine vine = ModEntityType.QUICK_GROWING_VINE.get().create(serverlevel, EntitySpawnReason.SPAWN_ITEM_USE);
                if (this.isPoison){
-                  vine = ModEntityType.POISON_QUILL_VINE.get().create(serverlevel);
+                  vine = ModEntityType.POISON_QUILL_VINE.get().create(serverlevel, EntitySpawnReason.SPAWN_ITEM_USE);
                }
                if (vine == null){
                   return InteractionResult.FAIL;
                }
                EntityType<?> entityType = vine.getVariant(p_40510_.getPlayer(), level, blockpos);
                if (entityType != null){
-                  vine = (AbstractVine) entityType.create(level);
+                  vine = (AbstractVine) entityType.create(level, EntitySpawnReason.SPAWN_ITEM_USE);
                }
                if (vine == null){
                   return InteractionResult.FAIL;
@@ -59,7 +59,7 @@ public class QuickGrowSeedItem extends Item {
                if (p_40510_.getPlayer() != null) {
                   vine.setTrueOwner(p_40510_.getPlayer());
                }
-               vine.finalizeSpawn(serverlevel, serverlevel.getCurrentDifficultyAt(blockpos), MobSpawnType.MOB_SUMMONED, null, null);
+               vine.finalizeSpawn(serverlevel, serverlevel.getCurrentDifficultyAt(blockpos), EntitySpawnReason.MOB_SUMMONED, null);
                vine.setPerpetual(true);
                vine.setPersistenceRequired();
                if (p_40510_.getPlayer() != null) {
@@ -73,7 +73,7 @@ public class QuickGrowSeedItem extends Item {
             }
 
             itemstack.shrink(1);
-            return InteractionResult.sidedSuccess(level.isClientSide);
+            return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
          } else {
             return InteractionResult.FAIL;
          }

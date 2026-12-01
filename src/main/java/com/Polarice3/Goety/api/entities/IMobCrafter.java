@@ -1,9 +1,11 @@
 package com.Polarice3.Goety.api.entities;
 
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
+
 import com.Polarice3.Goety.utils.BlockFinder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
+import com.Polarice3.Goety.utils.EntitySaveData;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
@@ -60,9 +62,9 @@ public interface IMobCrafter {
             return false;
         }
         if (this instanceof Entity entity) {
-            BlockEntity be = entity.level.getBlockEntity(this.getFurnacePos().get());
+            BlockEntity be = entity.level().getBlockEntity(this.getFurnacePos().get());
             if (be instanceof AbstractFurnaceBlockEntity blockEntity) {
-                return blockEntity.litTime > 0;
+                return blockEntity.getBlockState().getValue(AbstractFurnaceBlock.LIT);
             }
         }
         return false;
@@ -74,11 +76,11 @@ public interface IMobCrafter {
         }
         if (this instanceof Entity entity) {
             BlockPos blockPos = this.getFurnacePos().get();
-            BlockState blockState = entity.level.getBlockState(blockPos);
+            BlockState blockState = entity.level().getBlockState(blockPos);
             if ((this.isFurnace(blockState))
                     && blockState.hasProperty(BlockStateProperties.LIT)
                     && blockState.getValue(BlockStateProperties.LIT) != lit) {
-                entity.level.setBlock(blockPos, blockState.setValue(BlockStateProperties.LIT, lit), 3);
+                entity.level().setBlock(blockPos, blockState.setValue(BlockStateProperties.LIT, lit), 3);
             }
         }
     }
@@ -92,19 +94,19 @@ public interface IMobCrafter {
 
     default void readCrafterData(CompoundTag compound){
         if (compound.contains("FurnacePos")){
-            this.setFurnacePos(NbtUtils.readBlockPos(compound.getCompound("FurnacePos")));
+            compound.read("FurnacePos", EntitySaveData.SAVED_BLOCK_POS).ifPresent(this::setFurnacePos);
         }
         if (compound.contains("CraftTablePos")){
-            this.setCraftTablePos(NbtUtils.readBlockPos(compound.getCompound("CraftTablePos")));
+            compound.read("CraftTablePos", EntitySaveData.SAVED_BLOCK_POS).ifPresent(this::setCraftTablePos);
         }
     }
 
     default void saveCrafterData(CompoundTag compound){
         if (this.getFurnacePos().isPresent()) {
-            compound.put("FurnacePos", NbtUtils.writeBlockPos(this.getFurnacePos().get()));
+            compound.store("FurnacePos", EntitySaveData.SAVED_BLOCK_POS, this.getFurnacePos().get());
         }
         if (this.getCraftTablePos().isPresent()) {
-            compound.put("CraftTablePos", NbtUtils.writeBlockPos(this.getCraftTablePos().get()));
+            compound.store("CraftTablePos", EntitySaveData.SAVED_BLOCK_POS, this.getCraftTablePos().get());
         }
     }
 }

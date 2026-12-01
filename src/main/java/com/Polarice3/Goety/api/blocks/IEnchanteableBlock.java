@@ -1,35 +1,32 @@
 package com.Polarice3.Goety.api.blocks;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.HitResult;
-import net.minecraftforge.common.extensions.IForgeBlock;
+import net.neoforged.neoforge.common.extensions.IBlockExtension;
 
-import java.util.Map;
 
-public interface IEnchanteableBlock extends EntityBlock, IForgeBlock {
+public interface IEnchanteableBlock extends EntityBlock, IBlockExtension {
 
     default void setEnchantments(ItemStack itemStack, BlockEntity tileEntity){
-        if (tileEntity instanceof IEnchantedBlock enchantedBlock) {
-            Map<Enchantment, Integer> enchantments = enchantedBlock.getEnchantments();
-            for (Map.Entry<Enchantment, Integer> entry : enchantments.entrySet()) {
-                Enchantment enchantment = entry.getKey();
-                Integer integer = entry.getValue();
-                if (integer < 0) {
-                    enchantments.remove(enchantment);
-                } else {
-                    enchantments.put(enchantment, integer);
+        if (tileEntity instanceof IEnchantedBlock enchantedBlock && tileEntity.getLevel() != null) {
+            var registry = tileEntity.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+            var enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+            for (var entry : enchantedBlock.getEnchantments().object2IntEntrySet()) {
+                if (entry.getIntValue() > 0) {
+                    registry.get(entry.getKey()).ifPresent(holder -> enchantments.set(holder, entry.getIntValue()));
                 }
             }
-            EnchantmentHelper.setEnchantments(enchantments, itemStack);
+            itemStack.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
         }
     }
 

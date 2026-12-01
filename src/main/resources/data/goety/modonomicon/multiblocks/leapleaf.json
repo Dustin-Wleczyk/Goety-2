@@ -1,0 +1,35 @@
+{
+  "type": "modonomicon:dense",
+  "pattern": [
+    [
+      "_C_"
+    ],
+    [
+      "L0L"
+    ],
+    [
+      "HHH"
+    ]
+  ],
+  "mapping": {
+    "H": {
+      "type": "modonomicon:block",
+      "block": "goety:overgrown_roots"
+    },
+    "L": {
+      "type": "modonomicon:block",
+      "block": "minecraft:jungle_leaves"
+    },
+    "C": {
+      "type": "modonomicon:block",
+      "block": "goety:corpse_blossom"
+    },
+    "0": {
+      "type": "modonomicon:block",
+      "block": "goety:overgrown_roots"
+    },
+    "_": {
+      "type": "modonomicon:any"
+    }
+  }
+}

@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.ai;
 
+import net.minecraft.core.BlockPos;
 import com.Polarice3.Goety.utils.CrossbowHelper;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -16,7 +17,7 @@ import net.minecraft.world.item.FireworkRocketItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.SupportType;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.NodeEvaluator;
 
 import java.util.EnumSet;
@@ -66,7 +67,7 @@ public class BackawayCrossbowGoal<T extends PathfinderMob & RangedAttackMob & Cr
         if (this.mob.isUsingItem()) {
             this.mob.stopUsingItem();
             this.mob.setChargingCrossbow(false);
-            CrossbowItem.setCharged(this.mob.getUseItem(), false);
+            CrossbowHelper.clearChargedProjectiles(this.mob.getUseItem());
         }
 
     }
@@ -89,7 +90,7 @@ public class BackawayCrossbowGoal<T extends PathfinderMob & RangedAttackMob & Cr
             double distanceSq = this.mob.distanceToSqr(livingentity);
             double distance = Mth.sqrt((float) distanceSq);
             if (distance <= 14.0F) {
-                if (this.mob.getBlockStateOn().isFaceSturdy(this.mob.level, this.mob.blockPosition(), Direction.UP, SupportType.CENTER)) {
+                if (this.mob.getBlockStateOn().isFaceSturdy(this.mob.level(), this.mob.blockPosition(), Direction.UP, SupportType.CENTER)) {
                     this.mob.getMoveControl().strafe(mob.isUsingItem() ? -0.5F : -3.0F, 0);
                 }
             }
@@ -118,7 +119,7 @@ public class BackawayCrossbowGoal<T extends PathfinderMob & RangedAttackMob & Cr
                 }
 
                 int i = this.mob.getTicksUsingItem();
-                if (i >= CrossbowItem.getChargeDuration(activeStack) || CrossbowItem.isCharged(activeStack)) {
+                if (i >= CrossbowItem.getChargeDuration(activeStack, this.mob) || CrossbowItem.isCharged(activeStack)) {
                     this.mob.releaseUsingItem();
                     this.crossbowState = CrossbowState.CHARGED;
                     this.attackDelay = 20 + this.mob.getRandom().nextInt(20);
@@ -134,7 +135,7 @@ public class BackawayCrossbowGoal<T extends PathfinderMob & RangedAttackMob & Cr
                 }
             } else if (this.crossbowState == CrossbowState.READY_TO_ATTACK && livingentity.distanceTo(this.mob) <= 20.0F && canSeeEnemy) {
                 this.mob.performRangedAttack(livingentity, 1.0F);
-                CrossbowItem.setCharged(this.mob.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this.mob, item -> item instanceof CrossbowItem)), false);
+                CrossbowHelper.clearChargedProjectiles(this.mob.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this.mob, item -> item instanceof CrossbowItem)));
                 this.crossbowState = CrossbowState.UNCHARGED;
             }
         }
@@ -143,7 +144,7 @@ public class BackawayCrossbowGoal<T extends PathfinderMob & RangedAttackMob & Cr
     private boolean isWalkable() {
         PathNavigation pathnavigator = this.mob.getNavigation();
         NodeEvaluator nodeprocessor = pathnavigator.getNodeEvaluator();
-        return nodeprocessor.getBlockPathType(this.mob.level(), Mth.floor(this.mob.getX() + 1.0D), Mth.floor(this.mob.getY()), Mth.floor(this.mob.getZ() + 1.0D)) == BlockPathTypes.WALKABLE;
+        return nodeprocessor.getPathType(this.mob, BlockPos.containing(this.mob.getX() + 1.0D, this.mob.getY(), this.mob.getZ() + 1.0D)) == PathType.WALKABLE;
     }
 
     private boolean isCrossbowUncharged() {

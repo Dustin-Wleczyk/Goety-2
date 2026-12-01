@@ -4,6 +4,7 @@ import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.utils.ItemHelper;
 import com.google.common.collect.ImmutableList;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvents;
@@ -84,12 +85,12 @@ public class CandelabraBlock extends Block implements SimpleWaterloggedBlock {
         return (state) -> state.getValue(BlockStateProperties.LIT) && state.getValue(HALF) == DoubleBlockHalf.UPPER ? lightLevel : 0;
     }
 
-    public InteractionResult use(BlockState p_152822_, Level p_152823_, BlockPos p_152824_, Player p_152825_, InteractionHand p_152826_, BlockHitResult p_152827_) {
-        ItemStack itemStack = p_152825_.getItemInHand(p_152826_);
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState p_152822_, Level p_152823_, BlockPos p_152824_, Player p_152825_, InteractionHand p_152826_, BlockHitResult p_152827_) {
+        ItemStack itemStack = heldStack;
         if (p_152822_.getValue(HALF) == DoubleBlockHalf.UPPER) {
             if (p_152825_.getAbilities().mayBuild && itemStack.isEmpty() && p_152822_.getValue(LIT)) {
                 extinguish(p_152825_, p_152822_, p_152823_, p_152824_);
-                return InteractionResult.sidedSuccess(p_152823_.isClientSide);
+                return (p_152823_.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
             } else if ((itemStack.getItem() instanceof FlintAndSteelItem || itemStack.getItem() instanceof FireChargeItem) && !p_152822_.getValue(LIT)) {
                 if (itemStack.getItem() instanceof FlintAndSteelItem) {
                     p_152823_.playSound(p_152825_, p_152824_, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1.0F, p_152823_.getRandom().nextFloat() * 0.4F + 0.8F);
@@ -100,14 +101,14 @@ public class CandelabraBlock extends Block implements SimpleWaterloggedBlock {
                 }
                 p_152823_.setBlockAndUpdate(p_152824_, p_152822_.setValue(LIT, Boolean.TRUE));
                 p_152823_.gameEvent(p_152825_, GameEvent.BLOCK_CHANGE, p_152824_);
-                return InteractionResult.sidedSuccess(p_152823_.isClientSide);
+                return (p_152823_.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
             }
         }
         return InteractionResult.PASS;
     }
 
     public void onProjectileHit(Level p_151905_, BlockState p_151906_, BlockHitResult p_151907_, Projectile p_151908_) {
-        if (!p_151905_.isClientSide && p_151908_.isOnFire() && canLight(p_151906_)) {
+        if (!p_151905_.isClientSide() && p_151908_.isOnFire() && canLight(p_151906_)) {
             setLit(p_151905_, p_151906_, p_151907_.getBlockPos(), true);
         }
 
@@ -127,12 +128,12 @@ public class CandelabraBlock extends Block implements SimpleWaterloggedBlock {
         pLevel.setBlock(pPos.above(), pState.setValue(HALF, DoubleBlockHalf.UPPER).setValue(WATERLOGGED, pLevel.getFluidState(pPos.above()).getType() == Fluids.WATER), 3);
     }
 
-    public void playerWillDestroy(Level p_52755_, BlockPos p_52756_, BlockState p_52757_, Player p_52758_) {
-        if (!p_52755_.isClientSide && p_52758_.isCreative()) {
+    public BlockState playerWillDestroy(Level p_52755_, BlockPos p_52756_, BlockState p_52757_, Player p_52758_) {
+        if (!p_52755_.isClientSide() && p_52758_.isCreative()) {
             BlockFinder.preventCreativeDropFromBottomPart(p_52755_, p_52756_, p_52757_, p_52758_);
         }
 
-        super.playerWillDestroy(p_52755_, p_52756_, p_52757_, p_52758_);
+        return super.playerWillDestroy(p_52755_, p_52756_, p_52757_, p_52758_);
     }
 
     public static boolean canLight(BlockState p_152846_) {
@@ -148,7 +149,7 @@ public class CandelabraBlock extends Block implements SimpleWaterloggedBlock {
         LevelAccessor iworld = pContext.getLevel();
         BlockPos blockpos = pContext.getClickedPos();
         boolean flag = iworld.getFluidState(blockpos).getType() == Fluids.WATER;
-        if (blockpos.getY() < iworld.getMaxBuildHeight() - 1 && iworld.getBlockState(blockpos.above()).canBeReplaced(pContext)) {
+        if (blockpos.getY() < (iworld.getMaxY() + 1) - 1 && iworld.getBlockState(blockpos.above()).canBeReplaced(pContext)) {
             return this.defaultBlockState().setValue(WATERLOGGED, flag).setValue(HALF, DoubleBlockHalf.LOWER);
         } else {
             return null;
@@ -161,12 +162,13 @@ public class CandelabraBlock extends Block implements SimpleWaterloggedBlock {
         return blockState.getValue(HALF) == DoubleBlockHalf.LOWER ? super.canSurvive(blockState, level, blockPos) : blockstate.is(this);
     }
 
-    public BlockState updateShape(BlockState pState, Direction pFacing, BlockState pFacingState, LevelAccessor pLevel, BlockPos pCurrentPos, BlockPos pFacingPos) {
+    public BlockState updateShape(BlockState pState, LevelReader pLevel, ScheduledTickAccess scheduledTicks, BlockPos pCurrentPos,
+            Direction pFacing, BlockPos pFacingPos, BlockState pFacingState, RandomSource shapeRandom) {
         DoubleBlockHalf doubleblockhalf = pState.getValue(HALF);
         if (pFacing.getAxis() == Direction.Axis.Y && doubleblockhalf == DoubleBlockHalf.LOWER == (pFacing == Direction.UP)) {
             return pFacingState.is(this) && pFacingState.getValue(HALF) != doubleblockhalf ? pState.setValue(LIT, pFacingState.getValue(LIT)) : Blocks.AIR.defaultBlockState();
         } else {
-            return doubleblockhalf == DoubleBlockHalf.LOWER && pFacing == Direction.DOWN && !pState.canSurvive(pLevel, pCurrentPos) ? Blocks.AIR.defaultBlockState() : super.updateShape(pState, pFacing, pFacingState, pLevel, pCurrentPos, pFacingPos);
+            return doubleblockhalf == DoubleBlockHalf.LOWER && pFacing == Direction.DOWN && !pState.canSurvive(pLevel, pCurrentPos) ? Blocks.AIR.defaultBlockState() : super.updateShape(pState, pLevel, scheduledTicks, pCurrentPos, pFacing, pFacingPos, pFacingState, shapeRandom);
         }
     }
 
@@ -203,7 +205,7 @@ public class CandelabraBlock extends Block implements SimpleWaterloggedBlock {
         return Shapes.block();
     }
 
-    public boolean isPathfindable(BlockState pState, BlockGetter pLevel, BlockPos pPos, PathComputationType pType) {
+    public boolean isPathfindable(BlockState pState, PathComputationType pType) {
         return false;
     }
 

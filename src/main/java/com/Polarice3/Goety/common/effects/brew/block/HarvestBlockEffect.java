@@ -17,7 +17,8 @@ import net.minecraft.world.level.block.CocoaBlock;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.NetherWartBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.IPlantable;
+import com.Polarice3.Goety.utils.NetherBehaviour;
+import net.minecraft.core.registries.Registries;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -51,7 +52,7 @@ public class HarvestBlockEffect extends BrewEffect {
         } else if (state.getBlock() instanceof NetherWartBlock) {
             return state.getValue(NetherWartBlock.AGE) >= NetherWartBlock.MAX_AGE;
         } else {
-            return state.getBlock() instanceof IPlantable;
+            return NetherBehaviour.isPlant(state);
         }
     }
 
@@ -68,11 +69,12 @@ public class HarvestBlockEffect extends BrewEffect {
     }
 
     private static void dropStacks(BlockState state, ServerLevel world, BlockPos pos, int pAmplifier, Entity entity) {
-        Item oldPlant = state.getBlock().getCloneItemStack(world, pos, state).getItem();
+        Item oldPlant = state.getCloneItemStack(world, pos, false).getItem();
         AtomicBoolean removedReplant = new AtomicBoolean(false);
         ItemStack fakeHoe = new ItemStack(Items.IRON_HOE);
         if (pAmplifier > 0) {
-            fakeHoe.enchant(Enchantments.BLOCK_FORTUNE, pAmplifier);
+            world.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).get(Enchantments.FORTUNE)
+                    .ifPresent(fortune -> fakeHoe.enchant(fortune, pAmplifier));
         }
 
         Block.getDrops(state, world, pos, null, entity, fakeHoe).forEach(stack -> {

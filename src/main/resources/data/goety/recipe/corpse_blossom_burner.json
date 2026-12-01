@@ -1,0 +1,6 @@
+{
+  "type": "goety:cursed_infuser_recipes",
+  "ingredient": "minecraft:spore_blossom",
+  "result": "goety:corpse_blossom",
+  "cookingTime": 60
+}

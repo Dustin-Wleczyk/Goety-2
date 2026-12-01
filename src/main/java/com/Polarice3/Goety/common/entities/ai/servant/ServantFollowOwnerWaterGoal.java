@@ -12,7 +12,7 @@ import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 
@@ -34,7 +34,7 @@ public class ServantFollowOwnerWaterGoal<T extends PathfinderMob & IServant> ext
 
     public ServantFollowOwnerWaterGoal(T summonedEntity, double speed, float minDist, float maxDist) {
         this.summonedEntity = summonedEntity;
-        this.level = summonedEntity.level;
+        this.level = summonedEntity.level();
         this.followSpeed = speed;
         this.navigation = summonedEntity.getNavigation();
         this.minDist = minDist;
@@ -142,15 +142,15 @@ public class ServantFollowOwnerWaterGoal<T extends PathfinderMob & IServant> ext
         } else if (!this.isTeleportFriendlyBlock(new BlockPos(x, y, z))) {
             return false;
         } else {
-            this.summonedEntity.moveTo((double)x + 0.5D, (double)y, (double)z + 0.5D, this.summonedEntity.getYRot(), this.summonedEntity.getXRot());
+            this.summonedEntity.snapTo((double)x + 0.5D, (double)y, (double)z + 0.5D, this.summonedEntity.getYRot(), this.summonedEntity.getXRot());
             this.navigation.stop();
             return true;
         }
     }
 
     private boolean isTeleportFriendlyBlock(BlockPos pos) {
-        BlockPathTypes pathnodetype = WalkNodeEvaluator.getBlockPathTypeStatic(this.level, pos.mutable());
-        if (pathnodetype != BlockPathTypes.WALKABLE) {
+        PathType pathnodetype = WalkNodeEvaluator.getPathTypeStatic(this.summonedEntity, pos);
+        if (pathnodetype != PathType.WALKABLE) {
             return false;
         } else {
             BlockState blockstate = this.level.getBlockState(pos.below());

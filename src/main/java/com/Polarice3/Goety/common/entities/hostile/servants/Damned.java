@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.hostile.servants;
 
+import net.minecraft.util.ARGB;
+import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.client.particles.CircleExplodeParticleOption;
 import com.Polarice3.Goety.client.particles.DustCloudParticleOption;
@@ -36,13 +40,14 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 import javax.annotation.Nullable;
 
 public class Damned extends Owned implements Enemy, ShootIndicatorOwner {
     private static final EntityDataAccessor<Boolean> DATA_CHARGING_STATE = SynchedEntityData.defineId(Damned.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_HUMAN = SynchedEntityData.defineId(Damned.class, EntityDataSerializers.BOOLEAN);
-    protected static final EntityDataAccessor<Vector3f> SHOOT_INDICATOR_END = SynchedEntityData.defineId(Damned.class, EntityDataSerializers.VECTOR3);
+    protected static final EntityDataAccessor<Vector3fc> SHOOT_INDICATOR_END = SynchedEntityData.defineId(Damned.class, EntityDataSerializers.VECTOR3);
     protected static final EntityDataAccessor<Float> SHOOT_INDICATOR_PROGRESS = SynchedEntityData.defineId(Damned.class, EntityDataSerializers.FLOAT);
     private float clientShootIndicatorProgress, oClientShootIndicatorProgress;
     private Vec3 clientShootIndicatorEnd = Vec3.ZERO, oClientShootIndicatorEnd = Vec3.ZERO;
@@ -62,41 +67,44 @@ public class Damned extends Owned implements Enemy, ShootIndicatorOwner {
                 .add(Attributes.FOLLOW_RANGE, 48.0D);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_CHARGING_STATE, false);
-        this.entityData.define(DATA_HUMAN, false);
-        this.entityData.define(SHOOT_INDICATOR_END, new Vector3f());
-        this.entityData.define(SHOOT_INDICATOR_PROGRESS, -1F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_CHARGING_STATE, false);
+        builder.define(DATA_HUMAN, false);
+        builder.define(SHOOT_INDICATOR_END, new Vector3f());
+        builder.define(SHOOT_INDICATOR_PROGRESS, -1F);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("Human")){
-            this.setHuman(compound.getBoolean("Human"));
+            this.setHuman(compound.getBooleanOr("Human", false));
         }
         if (compound.contains("ChargePos")){
-            this.setCharge(Vec3Util.readVec3(compound.getCompound("ChargePos")));
+            this.setCharge(Vec3Util.readVec3(compound.getCompoundOrEmpty("ChargePos")));
         }
         if (compound.contains("ChargeTime")){
-            this.chargeTime = compound.getInt("ChargeTime");
+            this.chargeTime = compound.getIntOr("ChargeTime", 0);
         }
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putBoolean("Human", this.isHuman());
         if (this.chargePos != null) {
             compound.put("ChargePos", Vec3Util.writeVec3(this.chargePos));
         }
         compound.putInt("ChargeTime", this.chargeTime);
+        saveOutput.store(compound);
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @javax.annotation.Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @javax.annotation.Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         this.setDeltaMovement(0.0D, 0.3D, 0.0D);
         if (pLevel.getRandom().nextBoolean()){
             this.setHuman(true);
@@ -115,7 +123,7 @@ public class Damned extends Owned implements Enemy, ShootIndicatorOwner {
             if (this.chargePos != null) {
                 this.setDeltaMovement(this.chargePos);
             }
-            if (!this.level().isClientSide && this.level().isLoaded(this.blockPosition())) {
+            if (!this.level().isClientSide() && this.level().isLoaded(this.blockPosition())) {
                 HitResult hitresult = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
                 if (hitresult.getType() != HitResult.Type.MISS) {
                     this.onHit(hitresult);
@@ -138,21 +146,21 @@ public class Damned extends Owned implements Enemy, ShootIndicatorOwner {
                 double zPower = -(dz / d0 * velocity * 0.2D);
                 this.playSound(ModSounds.DAMNED_SCREAM.get(), 3.0F, this.getVoicePitch());
                 this.setCharge(xPower, yPower, zPower);
-                if (!this.level.isClientSide) {
+                if (!this.level().isClientSide()) {
                     this.setCharging(true);
-                    this.level.broadcastEntityEvent(this, (byte) 100);
+                    this.level().broadcastEntityEvent(this, (byte) 100);
                     Vec3 vec3 = this.getDeltaMovement();
                     double mX = this.getX() - vec3.x;
                     double mY = this.getY() - vec3.y;
                     double mZ = this.getZ() - vec3.z;
-                    if (this.level instanceof ServerLevel serverLevel){
+                    if (this.level() instanceof ServerLevel serverLevel){
                         serverLevel.sendParticles(ModParticleTypes.BIG_FIRE.get(), mX, mY + 0.15D, mZ, 1, 0.0D, 0.0D, 0.0D, 0);
                     }
                 }
             }
         }
         // shoot indicator
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             Vec3 targetPos = getViewVector(1.0F);
             if (getTarget() != null) {
                 LivingEntity target = getTarget();
@@ -205,7 +213,7 @@ public class Damned extends Owned implements Enemy, ShootIndicatorOwner {
     }
 
     public Vector3f getShootIndicatorEnd() {
-        return this.entityData.get(SHOOT_INDICATOR_END);
+        return new Vector3f(this.entityData.get(SHOOT_INDICATOR_END));
     }
 
     public void setShootIndicatorProgress(float progress) {
@@ -226,11 +234,11 @@ public class Damned extends Owned implements Enemy, ShootIndicatorOwner {
         return this.isCharging();
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         if (!pSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)){
             return false;
         }
-        return super.hurt(pSource, pAmount);
+        return super.hurtServer(damageLevel, pSource, pAmount);
     }
 
     public void setCharge(Vec3 vec3) {
@@ -268,13 +276,13 @@ public class Damned extends Owned implements Enemy, ShootIndicatorOwner {
     }
 
     protected void onHitEntity(EntityHitResult pResult) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             Entity entity = pResult.getEntity();
             Entity entity1 = this.getOwner();
             float damage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
             entity.hurt(ModDamageSource.hellfire(this, entity1), damage);
             if (entity1 instanceof LivingEntity living) {
-                this.doEnchantDamageEffects(living, entity);
+                MobUtil.applyPostAttackEnchantments(this.level(), entity, ModDamageSource.hellfire(this, entity1));
             }
         }
     }
@@ -283,12 +291,12 @@ public class Damned extends Owned implements Enemy, ShootIndicatorOwner {
         if (pResult instanceof EntityHitResult entityHitResult){
             this.onHitEntity(entityHitResult);
         }
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             Entity entity = this.getOwner();
             Vec3 vec3 = Vec3.atCenterOf(this.blockPosition());
             if (pResult instanceof BlockHitResult blockHitResult){
                 BlockPos blockpos = blockHitResult.getBlockPos().relative(blockHitResult.getDirection());
-                if (BlockFinder.canBeReplaced(this.level, blockpos)) {
+                if (BlockFinder.canBeReplaced(this.level(), blockpos)) {
                     vec3 = Vec3.atCenterOf(blockpos);
                 }
             } else if (pResult instanceof EntityHitResult entityHitResult){
@@ -296,29 +304,29 @@ public class Damned extends Owned implements Enemy, ShootIndicatorOwner {
                 vec3 = Vec3.atCenterOf(entity1.blockPosition());
             }
             LivingEntity livingEntity = entity instanceof LivingEntity living ? living : this;
-            Hellfire hellfire = new Hellfire(this.level, vec3, livingEntity);
-            if (this.level.addFreshEntity(hellfire)) {
+            Hellfire hellfire = new Hellfire(this.level(), vec3, livingEntity);
+            if (this.level().addFreshEntity(hellfire)) {
                 for (Direction direction : Direction.values()) {
                     if (direction.getAxis().isHorizontal()) {
-                        Hellfire hellfire1 = new Hellfire(this.level, Vec3.atCenterOf(hellfire.blockPosition().relative(direction)), livingEntity);
-                        this.level.addFreshEntity(hellfire1);
+                        Hellfire hellfire1 = new Hellfire(this.level(), Vec3.atCenterOf(hellfire.blockPosition().relative(direction)), livingEntity);
+                        this.level().addFreshEntity(hellfire1);
                     }
                 }
             }
-            MobUtil.explosionDamage(this.level, this.getOwner() != null ? this.getOwner() : this, ModDamageSource.hellfire(this, this.getOwner()), vec3.x, vec3.y, vec3.z, 1.5F, 0);
-            if (this.level instanceof ServerLevel serverLevel){
+            MobUtil.explosionDamage(this.level(), this.getOwner() != null ? this.getOwner() : this, ModDamageSource.hellfire(this, this.getOwner()), vec3.x, vec3.y, vec3.z, 1.5F, 0);
+            if (this.level() instanceof ServerLevel serverLevel){
                 ServerParticleUtil.addParticlesAroundSelf(serverLevel, ModParticleTypes.BIG_FIRE.get(), this);
                 ColorUtil colorUtil = new ColorUtil(0xdd9c16);
                 serverLevel.sendParticles(new CircleExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, 4, 1), vec3.x, BlockFinder.moveDownToGround(this), vec3.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
                 serverLevel.sendParticles(new CircleExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, 5, 1), vec3.x, BlockFinder.moveDownToGround(this), vec3.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-                DustCloudParticleOption cloudParticleOptions = new DustCloudParticleOption(new Vector3f(Vec3.fromRGB24(0x7a6664).toVector3f()), 1.0F);
-                DustCloudParticleOption cloudParticleOptions2 = new DustCloudParticleOption(new Vector3f(Vec3.fromRGB24(0xeca294).toVector3f()), 1.0F);
+                DustCloudParticleOption cloudParticleOptions = new DustCloudParticleOption(ARGB.vector3fFromRGB24(0x7a6664), 1.0F);
+                DustCloudParticleOption cloudParticleOptions2 = new DustCloudParticleOption(ARGB.vector3fFromRGB24(0xeca294), 1.0F);
                 for (int i = 0; i < 2; ++i) {
                     ServerParticleUtil.circularParticles(serverLevel, cloudParticleOptions, vec3.x, this.getY() + 0.25D, vec3.z, 0, 0.14D, 0, 3.0F);
                 }
                 ServerParticleUtil.circularParticles(serverLevel, cloudParticleOptions2, vec3.x, this.getY() + 0.25D, vec3.z, 0, 0.14D, 0, 3.0F);
             }
-            this.playSound(SoundEvents.GENERIC_EXPLODE, 4.0F, 1.0F);
+            this.playSound(SoundEvents.GENERIC_EXPLODE.value(), 4.0F, 1.0F);
             this.playSound(ModSounds.HELL_BLAST_IMPACT.get(), 4.0F, 1.0F);
             this.discard();
         }

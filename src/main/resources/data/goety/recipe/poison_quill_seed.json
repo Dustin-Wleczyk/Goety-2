@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "V#V",
+    " B "
+  ],
+  "key": {
+    "#": "goety:quick_growing_seed",
+    "B": "goety:corpse_blossom",
+    "V": "goety:venomous_fang"
+  },
+  "result": {
+    "id": "goety:poison_quill_seed",
+    "count": 4
+  }
+}

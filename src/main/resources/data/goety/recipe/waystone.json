@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:flint",
+    "minecraft:map",
+    "#c:bones"
+  ],
+  "result": {
+    "id": "goety:waystone",
+    "count": 4
+  }
+}

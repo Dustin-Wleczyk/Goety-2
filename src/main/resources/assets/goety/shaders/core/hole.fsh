@@ -1,14 +1,14 @@
-#version 150
+#version 330
+#extension GL_ARB_separate_shader_objects : require
 
-#moj_import <matrix.glsl>
+#include <minecraft:globals.glsl>
+
+#include <minecraft:matrix.glsl>
 
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 
-uniform float GameTime;
-uniform int EndPortalLayers;
-
-in vec4 texProj0;
+layout(location = 0) in vec4 texProj0;
 
 const vec3[] COLORS = vec3[](
     vec3(0.04,0.03,0.1),
@@ -51,7 +51,7 @@ mat4 end_portal_layer(float layer) {
     return mat4(scale * rotate) * translate * SCALE_TRANSLATE;
 }
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 void main() {
     vec3 color = textureProj(Sampler0, texProj0).rgb * COLORS[0];

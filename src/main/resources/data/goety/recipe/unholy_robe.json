@@ -1,0 +1,18 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:nether_robe",
+  "craftType": "expert_nether",
+  "soulCost": 5,
+  "duration": 10,
+  "ingredients": [
+    "goety:unholy_fabric",
+    "goety:unholy_fabric",
+    "goety:unholy_fabric",
+    "goety:unholy_fabric",
+    "goety:unholy_fabric"
+  ],
+  "result": {
+    "id": "goety:unholy_robe"
+  }
+}

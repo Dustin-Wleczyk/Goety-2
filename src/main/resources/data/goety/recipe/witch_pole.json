@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "fl",
+    "sl",
+    " l"
+  ],
+  "key": {
+    "f": "#minecraft:flowers",
+    "l": "#minecraft:logs",
+    "s": "minecraft:skeleton_skull"
+  },
+  "result": {
+    "id": "goety:witch_pole",
+    "count": 1
+  }
+}

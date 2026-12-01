@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:shade_brazier",
+  "craftType": "forge",
+  "soulCost": 5,
+  "duration": 30,
+  "ingredients": [
+    "goety:cursed_infuser",
+    "goety:magic_emerald",
+    "minecraft:sculk_catalyst",
+    "#minecraft:candles",
+    "goety:ectoplasm",
+    "minecraft:zombie_head",
+    "minecraft:skeleton_skull",
+    "minecraft:wither_skeleton_skull"
+  ],
+  "result": {
+    "id": "goety:necro_brazier"
+  }
+}

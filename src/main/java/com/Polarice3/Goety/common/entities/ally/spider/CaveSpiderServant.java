@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.entities.ally.spider;
 
+import net.minecraft.core.Holder;
+import net.minecraft.server.level.ServerLevel;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.utils.CuriosFinder;
@@ -30,20 +32,20 @@ public class CaveSpiderServant extends SpiderServant{
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.CaveSpiderServantDamage.get());
     }
 
-    public boolean doHurtTarget(Entity target) {
-        if (super.doHurtTarget(target)) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity target) {
+        if (super.doHurtTarget(attackLevel, target)) {
             if (target instanceof LivingEntity livingEntity) {
                 int i = this.getMasterOwner() instanceof Player ? 7 : 0;
-                if (this.level.getDifficulty() == Difficulty.NORMAL) {
+                if (this.level().getDifficulty() == Difficulty.NORMAL) {
                     i = 7;
-                } else if (this.level.getDifficulty() == Difficulty.HARD) {
+                } else if (this.level().getDifficulty() == Difficulty.HARD) {
                     i = 15;
                 }
 
                 if (i > 0) {
-                    MobEffect effect = MobEffects.POISON;
+                    Holder<MobEffect> effect = MobEffects.POISON;
                     if (CuriosFinder.hasWildRobe(this.getMasterOwner())){
-                        effect = GoetyEffects.ACID_VENOM.get();
+                        effect = GoetyEffects.ACID_VENOM;
                     }
                     livingEntity.addEffect(new MobEffectInstance(effect, i * 20, 0), this);
                 }
@@ -60,7 +62,8 @@ public class CaveSpiderServant extends SpiderServant{
         return false;
     }
 
-    protected float getStandingEyeHeight(Pose p_32265_, EntityDimensions p_32266_) {
-        return 0.45F;
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        return super.getDefaultDimensions(pose).withEyeHeight(0.45F);
     }
 }

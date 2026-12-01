@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:ice_spike_focus",
+  "craftType": "frost",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:snow_block",
+    "minecraft:blue_ice",
+    "minecraft:blue_ice",
+    "minecraft:powder_snow_bucket",
+    "goety:magic_emerald",
+    "minecraft:powder_snow_bucket"
+  ],
+  "result": {
+    "id": "goety:iceology_focus"
+  }
+}

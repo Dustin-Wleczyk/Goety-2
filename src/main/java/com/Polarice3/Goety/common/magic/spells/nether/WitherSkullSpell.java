@@ -12,6 +12,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
 
@@ -46,19 +47,19 @@ public class WitherSkullSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
-        list.add(ModEnchantments.BURNING.get());
-        list.add(ModEnchantments.RADIUS.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
+        list.add(ModEnchantments.BURNING);
+        list.add(ModEnchantments.RADIUS);
         return list;
     }
 
     @Override
     public void SpellResult(ServerLevel worldIn, LivingEntity caster, ItemStack staff, SpellStat spellStat) {
         Vec3 vector3d = caster.getViewVector( 1.0F);
-        float extraBlast = (float) (spellStat.getRadius() + WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster) / 2.0F);
+        float extraBlast = (float) (spellStat.getRadius() + WandUtil.getLevels(ModEnchantments.RADIUS, caster) / 2.0F);
         ModWitherSkull witherSkull = new ModWitherSkull(
                 caster.getX() + vector3d.x / 2,
                 caster.getEyeY() - 0.2,
@@ -71,15 +72,15 @@ public class WitherSkullSpell extends Spell {
             witherSkull.setDangerous(true);
         }
         witherSkull.setExtraDamage(spellStat.getPotency() + WandUtil.getPotencyLevel(caster));
-        witherSkull.setFiery(spellStat.getBurning() + WandUtil.getLevels(ModEnchantments.BURNING.get(), caster));
+        witherSkull.setFiery(spellStat.getBurning() + WandUtil.getLevels(ModEnchantments.BURNING, caster));
         witherSkull.setExplosionPower(witherSkull.getExplosionPower() + extraBlast);
         worldIn.addFreshEntity(witherSkull);
         if (rightStaff(staff)) {
             for (int i = 0; i < 2; ++i) {
                 ModWitherSkull witherSkull1 = new ModWitherSkull(
-                        caster.getX() + vector3d.x / 2 + worldIn.random.nextGaussian(),
+                        caster.getX() + vector3d.x / 2 + worldIn.getRandom().nextGaussian(),
                         caster.getEyeY() - 0.2,
-                        caster.getZ() + vector3d.z / 2 + worldIn.random.nextGaussian(),
+                        caster.getZ() + vector3d.z / 2 + worldIn.getRandom().nextGaussian(),
                         vector3d.x,
                         vector3d.y,
                         vector3d.z, worldIn);
@@ -88,7 +89,7 @@ public class WitherSkullSpell extends Spell {
                     witherSkull1.setDangerous(true);
                 }
                 witherSkull1.setExtraDamage(spellStat.getPotency() + WandUtil.getPotencyLevel(caster));
-                witherSkull1.setFiery(spellStat.getBurning() + WandUtil.getLevels(ModEnchantments.BURNING.get(), caster));
+                witherSkull1.setFiery(spellStat.getBurning() + WandUtil.getLevels(ModEnchantments.BURNING, caster));
                 witherSkull1.setExplosionPower(witherSkull.getExplosionPower() + extraBlast);
                 worldIn.addFreshEntity(witherSkull1);
             }

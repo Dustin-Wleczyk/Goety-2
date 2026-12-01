@@ -1,39 +1,35 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 
 import java.util.Locale;
 
 public class FollowFireParticleOption implements ParticleOptions {
-    public static final Codec<FollowFireParticleOption> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final MapCodec<FollowFireParticleOption> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.INT.fieldOf("ownerId").forGetter(d -> d.ownerId)
     ).apply(instance, FollowFireParticleOption::new));
 
-    public static final Deserializer<FollowFireParticleOption> DESERIALIZER = new Deserializer<FollowFireParticleOption>() {
-        public FollowFireParticleOption fromCommand(ParticleType<FollowFireParticleOption> particleTypeIn, StringReader reader) throws CommandSyntaxException {
-            reader.expect(' ');
-            int ownerId = reader.readInt();
-            return new FollowFireParticleOption(ownerId);
-        }
 
-        public FollowFireParticleOption fromNetwork(ParticleType<FollowFireParticleOption> particleTypeIn, FriendlyByteBuf buffer) {
-            return new FollowFireParticleOption(buffer.readInt());
-        }
-    };
+    static final StreamCodec<RegistryFriendlyByteBuf, FollowFireParticleOption> STREAM_CODEC =
+            StreamCodec.ofMember(FollowFireParticleOption::writeToNetwork, FollowFireParticleOption::readFromNetwork);
+
+    private static FollowFireParticleOption readFromNetwork(RegistryFriendlyByteBuf buffer) {
+        return new FollowFireParticleOption(buffer.readInt());
+    }
     private final int ownerId;
 
     public FollowFireParticleOption(int ownerId) {
         this.ownerId = ownerId;
     }
 
-    public void writeToNetwork(FriendlyByteBuf buffer) {
+    public void writeToNetwork(RegistryFriendlyByteBuf buffer) {
         buffer.writeInt(this.ownerId);
     }
 

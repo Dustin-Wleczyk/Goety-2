@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sfs",
+    "fef",
+    "sfs"
+  ],
+  "key": {
+    "e": "goety:shocking_focus",
+    "f": "#c:storage_blocks/redstone",
+    "s": "#c:gems/diamond"
+  },
+  "result": {
+    "id": "goety:thunderbolt_focus",
+    "count": 1
+  }
+}

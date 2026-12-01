@@ -1,0 +1,28 @@
+{
+  "type": "goety:end_chorus",
+  "spread_height": 1,
+  "spread_width": 3,
+  "state_provider": {
+    "type": "minecraft:weighted",
+    "entries": [
+      {
+        "data": {
+          "id": "goety:chorus_sprout"
+        },
+        "weight": 45
+      },
+      {
+        "data": {
+          "id": "minecraft:cave_air"
+        },
+        "weight": 35
+      },
+      {
+        "data": {
+          "id": "goety:chorus_stalk"
+        },
+        "weight": 20
+      }
+    ]
+  }
+}

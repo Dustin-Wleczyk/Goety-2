@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:animation_core",
+  "craftType": "overgrown",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:slime_block",
+    "minecraft:slime_block",
+    "goety:ectoplasm",
+    "goety:ectoplasm",
+    "minecraft:magma_block",
+    "minecraft:magma_block",
+    "minecraft:slime_block",
+    "minecraft:slime_block"
+  ],
+  "result": {
+    "id": "goety:slimy_focus"
+  }
+}

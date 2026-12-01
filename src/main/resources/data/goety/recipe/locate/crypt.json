@@ -1,0 +1,22 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:locate",
+  "activation_item": "minecraft:map",
+  "craftType": "divination",
+  "structure_to_locate": {
+    "tag": "goety:explorer_maps/crypt",
+    "display_name": "filled_map.goety.crypt"
+  },
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:cryptic_eye",
+    "#goety:shade_stone",
+    "#c:obsidians/normal",
+    "goety:grave_dust",
+    "goety:ectoplasm"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

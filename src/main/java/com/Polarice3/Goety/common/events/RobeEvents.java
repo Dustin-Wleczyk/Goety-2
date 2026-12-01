@@ -22,46 +22,45 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.animal.AbstractGolem;
+import net.minecraft.world.entity.animal.golem.AbstractGolem;
 import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.entity.monster.Ghast;
-import net.minecraft.world.entity.monster.MagmaCube;
+import net.minecraft.world.entity.monster.cubemob.MagmaCube;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraftforge.event.entity.living.*;
-import net.minecraftforge.event.level.BlockEvent;
-import net.minecraftforge.eventbus.api.Event;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.neoforged.neoforge.event.entity.living.*;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-import static net.minecraftforge.event.entity.living.LivingChangeTargetEvent.LivingTargetType.MOB_TARGET;
+import static net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent.LivingTargetType.MOB_TARGET;
 
-@Mod.EventBusSubscriber(modid = Goety.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Goety.MOD_ID)
 public class RobeEvents {
 
     @SubscribeEvent
-    public static void LivingEffects(LivingEvent.LivingTickEvent event){
-        LivingEntity livingEntity = event.getEntity();
+    public static void LivingEffects(EntityTickEvent.Pre event){
+        if (!(event.getEntity() instanceof LivingEntity livingEntity)) {
+            return;
+        }
         if (livingEntity != null) {
-            if (!livingEntity.level.isClientSide) {
+            if (!livingEntity.level().isClientSide()) {
                 if (MobsConfig.CompatMinionHeal.get()) {
                     if (livingEntity instanceof OwnableEntity ownable && !(livingEntity instanceof IServant)) {
-                        if (ownable.getOwnerUUID() != null) {
-                            Player owner = livingEntity.level.getPlayerByUUID(ownable.getOwnerUUID());
-                            if (owner != null && MiscCapHelper.getNoHealTime(livingEntity) <= 0) {
-                                ServantUtil.healServant(owner, livingEntity);
-                            }
+                        if (ownable.getOwner() instanceof Player owner && MiscCapHelper.getNoHealTime(livingEntity) <= 0) {
+                            ServantUtil.healServant(owner, livingEntity);
                         }
                     }
                 }
                 if (MobsConfig.NecroSetDebuff.get() || MobsConfig.NamelessSetDebuff.get()) {
                     if (MobUtil.getOwner(livingEntity) != null){
-                        if (livingEntity.getMobType() != MobType.UNDEAD
+                        if (!MobUtil.isUndead(livingEntity)
                                 && !(livingEntity instanceof AbstractGolem)
                                 && !(livingEntity instanceof IGolem)
-                                && !livingEntity.getType().is(ModTags.EntityTypes.NECRO_NO_DEBUFF)) {
+                                && !livingEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.NECRO_NO_DEBUFF)) {
                             boolean flag = false;
                             int amp = 0;
                             if (MobsConfig.NecroSetDebuff.get()) {
@@ -82,7 +81,7 @@ public class RobeEvents {
                             }
                             if (flag) {
                                 livingEntity.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 20, 1 + amp));
-                                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SAPPED.get(), 20, 2 + amp));
+                                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SAPPED, 20, 2 + amp));
                             }
                         }
                     }
@@ -92,14 +91,14 @@ public class RobeEvents {
     }
 
     @SubscribeEvent
-    public static void onBreakingBlock(BlockEvent.BreakEvent event){
+    public static void onBreakingBlock(BreakBlockEvent event){
         Player player = event.getPlayer();
         if (CuriosFinder.hasWarlockRobe(player)){
             if (event.getState().is(ModBlocks.SNAP_WARTS.get()) && event.getState().getValue(SnapWartsBlock.AGE) >= 2){
-                if (!player.level.isClientSide) {
+                if (!player.level().isClientSide()) {
                     if (!player.getAbilities().instabuild) {
                         if (player.getRandom().nextFloat() <= 0.25F) {
-                            Block.dropResources(event.getState(), player.level, event.getPos(), null, player, player.getUseItem());
+                            Block.dropResources(event.getState(), player.level(), event.getPos(), null, player, player.getUseItem());
                         }
                     }
                 }
@@ -108,7 +107,7 @@ public class RobeEvents {
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void HurtEvent(LivingHurtEvent event){
+    public static void HurtEvent(LivingIncomingDamageEvent event){
         LivingEntity victim = event.getEntity();
         float finalDamage = event.getAmount();
         if (CuriosFinder.hasFrostRobes(victim)){
@@ -141,13 +140,13 @@ public class RobeEvents {
         if (CuriosFinder.hasCurio(victim, ModItems.GRAND_TURBAN.get())){
             if (victim instanceof Player player) {
                 if (SEHelper.getSoulsAmount(player, ItemConfig.ItemsRepairAmount.get())) {
-                    int irks = victim.level.getEntitiesOfClass(AllyIrk.class, victim.getBoundingBox().inflate(32)).size();
-                    if ((victim.level.random.nextBoolean() || victim.getHealth() <= victim.getMaxHealth() / 2) && irks < 16) {
-                        AllyIrk irk = new AllyIrk(ModEntityType.IRK_SERVANT.get(), victim.level);
+                    int irks = victim.level().getEntitiesOfClass(AllyIrk.class, victim.getBoundingBox().inflate(32)).size();
+                    if ((victim.level().getRandom().nextBoolean() || victim.getHealth() <= victim.getMaxHealth() / 2) && irks < 16) {
+                        AllyIrk irk = new AllyIrk(ModEntityType.IRK_SERVANT.get(), victim.level());
                         irk.setPos(victim.getX(), victim.getY(), victim.getZ());
-                        irk.setLimitedLife(MobUtil.getSummonLifespan(victim.level));
+                        irk.setLimitedLife(MobUtil.getSummonLifespan(victim.level()));
                         irk.setTrueOwner(victim);
-                        if (victim.level.addFreshEntity(irk)) {
+                        if (victim.level().addFreshEntity(irk)) {
                             SEHelper.decreaseSouls(player, ItemConfig.ItemsRepairAmount.get());
                         }
                     }
@@ -165,7 +164,7 @@ public class RobeEvents {
                 finalDamage *= resistance;
             }
             if (event.getSource().is(DamageTypes.LIGHTNING_BOLT)){
-                victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 300));
+                victim.addEffect(new MobEffectInstance(MobEffects.SPEED, 300));
             }
         }
         if (CuriosFinder.hasWitchRobe(victim) || CuriosFinder.hasWarlockRobe(victim)){
@@ -180,7 +179,7 @@ public class RobeEvents {
             }
         }
         if (CuriosFinder.hasUnholyHat(victim)){
-            if (victim.level.dimension() == Level.NETHER){
+            if (victim.level().dimension() == Level.NETHER){
                 finalDamage *= 1.0F - (ItemConfig.UnholyHatNetherResistance.get() / 100.0F);
             }
             if (!event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)){
@@ -192,12 +191,12 @@ public class RobeEvents {
         }
     }
 
-    @SubscribeEvent
-    public static void AttackEvent(LivingAttackEvent event){
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void AttackEvent(LivingIncomingDamageEvent event){
         LivingEntity victim = event.getEntity();
         Entity source = event.getSource().getEntity();
         Entity direct = event.getSource().getDirectEntity();
-        if (!event.getEntity().level.isClientSide) {
+        if (victim.level() instanceof ServerLevel level) {
             if (event.getSource().is(DamageTypeTags.IS_FIRE)){
                 LivingEntity source1 = null;
                 if (source instanceof LivingEntity living1) {
@@ -206,7 +205,7 @@ public class RobeEvents {
                     source1 = MobUtil.getOwner(source);
                 }
                 if (CuriosFinder.hasNetherRobe(source1)){
-                    if (victim.isInvulnerableTo(event.getSource()) || victim.hasEffect(MobEffects.FIRE_RESISTANCE)){
+                    if (victim.isInvulnerableTo(level, event.getSource()) || victim.hasEffect(MobEffects.FIRE_RESISTANCE)){
                         DamageSource damageSource = ModDamageSource.magicFireBreath(direct, source1);
                         if (CuriosFinder.hasUnholyRobe(source1)){
                             damageSource = ModDamageSource.hellfire(direct, source1);
@@ -219,7 +218,7 @@ public class RobeEvents {
             if (event.getAmount() > 0.0F) {
                 if (ItemConfig.VoidRobeTeleportChance.get() > 0) {
                     if (CuriosFinder.hasVoidRobe(victim)) {
-                        if (!victim.isInvulnerableTo(event.getSource()) && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(victim)) {
+                        if (!victim.isInvulnerableTo(level, event.getSource()) && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(victim)) {
                             float chance = ItemConfig.VoidRobeTeleportChance.get() / 100.0F;
                             if (victim.getRandom().nextFloat() <= chance) {
                                 double d0 = victim.getX() + (victim.getRandom().nextDouble() - 0.5D) * ItemConfig.VoidRobeTeleportDistance.get();
@@ -249,7 +248,7 @@ public class RobeEvents {
     @SubscribeEvent
     public static void TargetEvents(LivingChangeTargetEvent event) {
         LivingEntity attacker = event.getEntity();
-        LivingEntity target = event.getOriginalTarget();
+        LivingEntity target = event.getOriginalAboutToBeSetTarget();
         if (attacker instanceof Mob mobAttacker) {
             if (target != null) {
                 if (target instanceof Player) {
@@ -257,7 +256,7 @@ public class RobeEvents {
                         if (CuriosFinder.isWitchFriendly(target)) {
                             if (mobAttacker.getLastHurtByMob() != target) {
                                 if (event.getTargetType() == MOB_TARGET) {
-                                    event.setNewTarget(null);
+                                    event.setNewAboutToBeSetTarget(null);
                                 } else {
                                     event.setCanceled(true);
                                 }
@@ -268,7 +267,7 @@ public class RobeEvents {
                     }
                     if (CuriosFinder.neutralNecroSet(target) || CuriosFinder.neutralNamelessSet(target)) {
                         boolean undead = CuriosFinder.validNecroUndead(mobAttacker);
-                        if (target.level instanceof ServerLevel serverLevel) {
+                        if (target.level() instanceof ServerLevel serverLevel) {
                             if (MobsConfig.HostileCryptUndead.get()) {
                                 if (BlockFinder.findStructure(serverLevel, target.blockPosition(), ModTags.Structures.NECRO_HOSTILE)
                                         && !CuriosFinder.neutralNamelessSet(target)) {
@@ -279,7 +278,7 @@ public class RobeEvents {
                         if (undead || (CuriosFinder.neutralNamelessSet(target) && CuriosFinder.validNamelessUndead(mobAttacker))) {
                             if (mobAttacker.getLastHurtByMob() != target) {
                                 if (event.getTargetType() == MOB_TARGET) {
-                                    event.setNewTarget(null);
+                                    event.setNewAboutToBeSetTarget(null);
                                 } else {
                                     event.setCanceled(true);
                                 }
@@ -292,7 +291,7 @@ public class RobeEvents {
                         if (CuriosFinder.validAbyssMob(mobAttacker)) {
                             if (mobAttacker.getLastHurtByMob() != target) {
                                 if (event.getTargetType() == MOB_TARGET) {
-                                    event.setNewTarget(null);
+                                    event.setNewAboutToBeSetTarget(null);
                                 } else {
                                     event.setCanceled(true);
                                 }
@@ -305,7 +304,7 @@ public class RobeEvents {
                         if (CuriosFinder.validGeoMob(mobAttacker)) {
                             if (mobAttacker.getLastHurtByMob() != target) {
                                 if (event.getTargetType() == MOB_TARGET) {
-                                    event.setNewTarget(null);
+                                    event.setNewAboutToBeSetTarget(null);
                                 } else {
                                     event.setCanceled(true);
                                 }
@@ -318,7 +317,7 @@ public class RobeEvents {
                         if (CuriosFinder.validFrostMob(mobAttacker)) {
                             if (mobAttacker.getLastHurtByMob() != target) {
                                 if (event.getTargetType() == MOB_TARGET) {
-                                    event.setNewTarget(null);
+                                    event.setNewAboutToBeSetTarget(null);
                                 } else {
                                     event.setCanceled(true);
                                 }
@@ -331,7 +330,7 @@ public class RobeEvents {
                         if (CuriosFinder.validWindMob(mobAttacker)) {
                             if (mobAttacker.getLastHurtByMob() != target) {
                                 if (event.getTargetType() == MOB_TARGET) {
-                                    event.setNewTarget(null);
+                                    event.setNewAboutToBeSetTarget(null);
                                 } else {
                                     event.setCanceled(true);
                                 }
@@ -344,7 +343,7 @@ public class RobeEvents {
                         if (CuriosFinder.validStormMob(mobAttacker)) {
                             if (mobAttacker.getLastHurtByMob() != target) {
                                 if (event.getTargetType() == MOB_TARGET) {
-                                    event.setNewTarget(null);
+                                    event.setNewAboutToBeSetTarget(null);
                                 } else {
                                     event.setCanceled(true);
                                 }
@@ -357,7 +356,7 @@ public class RobeEvents {
                         if (CuriosFinder.validNetherMob(mobAttacker)) {
                             if (mobAttacker.getLastHurtByMob() != target) {
                                 if (event.getTargetType() == MOB_TARGET) {
-                                    event.setNewTarget(null);
+                                    event.setNewAboutToBeSetTarget(null);
                                 } else {
                                     event.setCanceled(true);
                                 }
@@ -369,7 +368,7 @@ public class RobeEvents {
                     if (CuriosFinder.hasUnholyRobe(target) || CuriosFinder.hasUnholyHat(target)) {
                         if (mobAttacker instanceof Ghast || mobAttacker instanceof Blaze || mobAttacker instanceof MagmaCube) {
                             if (event.getTargetType() == MOB_TARGET) {
-                                event.setNewTarget(null);
+                                event.setNewAboutToBeSetTarget(null);
                             } else {
                                 event.setCanceled(true);
                             }
@@ -377,7 +376,7 @@ public class RobeEvents {
                     }
                     if (CuriosFinder.neutralVoidSet(target)) {
                         boolean ender = CuriosFinder.validVoidMob(mobAttacker);
-                        if (target.level instanceof ServerLevel serverLevel) {
+                        if (target.level() instanceof ServerLevel serverLevel) {
                             if (MobsConfig.HostileTerminalEnder.get()) {
                                 if (BlockFinder.findStructure(serverLevel, target.blockPosition(), ModTags.Structures.VOID_HOSTILE)) {
                                     ender = false;
@@ -387,7 +386,7 @@ public class RobeEvents {
                         if (ender) {
                             if (mobAttacker.getLastHurtByMob() != target) {
                                 if (event.getTargetType() == MOB_TARGET) {
-                                    event.setNewTarget(null);
+                                    event.setNewAboutToBeSetTarget(null);
                                 } else {
                                     event.setCanceled(true);
                                 }
@@ -400,7 +399,7 @@ public class RobeEvents {
                         if (CuriosFinder.validWildMob(mobAttacker)) {
                             if (mobAttacker.getLastHurtByMob() != target) {
                                 if (event.getTargetType() == MOB_TARGET) {
-                                    event.setNewTarget(null);
+                                    event.setNewAboutToBeSetTarget(null);
                                 } else {
                                     event.setCanceled(true);
                                 }
@@ -409,11 +408,11 @@ public class RobeEvents {
                             }
                         }
                     }
-                    if (CuriosFinder.hasWarlockRobe(event.getOriginalTarget())) {
-                        if (mobAttacker.getMobType() == MobType.ARTHROPOD){
+                    if (CuriosFinder.hasWarlockRobe(event.getOriginalAboutToBeSetTarget())) {
+                        if (MobUtil.isArthropod(mobAttacker)){
                             if (mobAttacker.getLastHurtByMob() != target) {
                                 if (event.getTargetType() == MOB_TARGET) {
-                                    event.setNewTarget(null);
+                                    event.setNewAboutToBeSetTarget(null);
                                 } else {
                                     event.setCanceled(true);
                                 }
@@ -448,30 +447,30 @@ public class RobeEvents {
 
     @SubscribeEvent
     public static void PotionApplicationEvents(MobEffectEvent.Applicable event){
-        if (event.getEffectInstance().getEffect() == GoetyEffects.FREEZING.get()){
+        if (event.getEffectInstance().getEffect() == GoetyEffects.FREEZING){
             if (CuriosFinder.hasFrostRobes(event.getEntity())){
-                event.setResult(Event.Result.DENY);
+                event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
             }
         }
-        if (event.getEffectInstance().getEffect() == GoetyEffects.BURN_HEX.get()){
+        if (event.getEffectInstance().getEffect() == GoetyEffects.BURN_HEX){
             if (CuriosFinder.hasUnholyHat(event.getEntity()) || CuriosFinder.hasUnholyRobe(event.getEntity())){
-                event.setResult(Event.Result.DENY);
+                event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
             }
         }
         if (event.getEffectInstance().getEffect() == MobEffects.POISON
-                || event.getEffectInstance().getEffect() == GoetyEffects.ACID_VENOM.get()) {
+                || event.getEffectInstance().getEffect() == GoetyEffects.ACID_VENOM) {
             if (CuriosFinder.hasWildRobe(event.getEntity())) {
-                event.setResult(Event.Result.DENY);
+                event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
             }
         }
-        if (event.getEffectInstance().getEffect() == GoetyEffects.VOID_TOUCHED.get()) {
+        if (event.getEffectInstance().getEffect() == GoetyEffects.VOID_TOUCHED) {
             if (CuriosFinder.hasVoidRobe(event.getEntity())) {
-                event.setResult(Event.Result.DENY);
+                event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
             }
         }
         if (event.getEffectInstance().getEffect() == MobEffects.BLINDNESS){
             if (CuriosFinder.hasIllusionRobe(event.getEntity())){
-                event.setResult(Event.Result.DENY);
+                event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
             }
         }
     }

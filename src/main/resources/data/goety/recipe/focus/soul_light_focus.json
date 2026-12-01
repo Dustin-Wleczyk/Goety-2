@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "csc",
+    "ses",
+    "csc"
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "s": "#minecraft:coals",
+    "c": "#c:rods/wooden"
+  },
+  "result": {
+    "id": "goety:soul_light_focus",
+    "count": 1
+  }
+}

@@ -1,14 +1,16 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.SnarelingAnimations;
-import com.Polarice3.Goety.common.entities.neutral.ender.AbstractSnareling;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class SnarelingModel<T extends AbstractSnareling> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class SnarelingModel extends EntityModel<SnarelingModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
+
 	private final ModelPart snareling;
 	private final ModelPart body;
 	private final ModelPart upper;
@@ -26,7 +28,7 @@ public class SnarelingModel<T extends AbstractSnareling> extends HierarchicalMod
 	private final ModelPart left_leg;
 
 	public SnarelingModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.snareling = root.getChild("snareling");
 		this.body = this.snareling.getChild("body");
 		this.upper = this.body.getChild("upper");
@@ -88,15 +90,15 @@ public class SnarelingModel<T extends AbstractSnareling> extends HierarchicalMod
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		if (!state.dead){
+			this.animateHeadLookTarget(state.yRot, state.xRot);
 		}
-		this.animate(entity.idleAnimationState, SnarelingAnimations.IDLE, ageInTicks);
-		this.animateWalk(SnarelingAnimations.WALK, limbSwing, limbSwingAmount, 1.5F, 2.5F);
-		this.animate(entity.attackAnimationState, SnarelingAnimations.MELEE, ageInTicks);
-		this.animate(entity.shootAnimationState, SnarelingAnimations.SHOOT, ageInTicks);
+		this.keyframes.get(SnarelingAnimations.IDLE).apply(state.idleAnimationState, state.ageInTicks);
+		this.keyframes.get(SnarelingAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 1.5F, 2.5F);
+		this.keyframes.get(SnarelingAnimations.MELEE).apply(state.attackAnimationState, state.ageInTicks);
+		this.keyframes.get(SnarelingAnimations.SHOOT).apply(state.shootAnimationState, state.ageInTicks);
 	}
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
@@ -104,8 +106,11 @@ public class SnarelingModel<T extends AbstractSnareling> extends HierarchicalMod
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public static class State extends LivingEntityRenderState {
+		public boolean dead;
+		public boolean servant;
+		public final AnimationState idleAnimationState = new AnimationState();
+		public final AnimationState attackAnimationState = new AnimationState();
+		public final AnimationState shootAnimationState = new AnimationState();
 	}
 }

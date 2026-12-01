@@ -1,5 +1,13 @@
 package com.Polarice3.Goety.common.entities.ally.illager;
 
+import com.Polarice3.Goety.utils.ServantCrafting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.utils.ItemHelper;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IMobCrafter;
 import com.Polarice3.Goety.common.entities.ai.IllagerChestGoal;
 import com.Polarice3.Goety.common.entities.ai.MobCraftingGoal;
@@ -12,7 +20,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -28,8 +36,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.CraftingTableBlock;
 import net.minecraft.world.level.block.FurnaceBlock;
@@ -37,9 +43,7 @@ import net.minecraft.world.level.block.SmokerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 public class VindicatorChefServant extends VindicatorServant implements IMobCrafter {
@@ -70,20 +74,23 @@ public class VindicatorChefServant extends VindicatorServant implements IMobCraf
         this.goalSelector.addGoal(6, new LootUncookedFoodGoal<>(this));
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(FURNACE_POS, Optional.empty());
-        this.entityData.define(CRAFT_TABLE_POS, Optional.empty());
-        this.entityData.define(COOKING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(FURNACE_POS, Optional.empty());
+        builder.define(CRAFT_TABLE_POS, Optional.empty());
+        builder.define(COOKING, false);
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         this.saveCrafterData(compound);
+        saveOutput.store(compound);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         this.readCrafterData(compound);
     }
 
@@ -96,11 +103,11 @@ public class VindicatorChefServant extends VindicatorServant implements IMobCraf
     }
 
     @Override
-    protected ResourceLocation getDefaultLootTable() {
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
         if (this.isNatural()){
-            return ModLootTables.NATURAL_VINDICATOR_CHEF;
+            return Optional.of(ModLootTables.key(ModLootTables.NATURAL_VINDICATOR_CHEF));
         } else {
-            return super.getDefaultLootTable();
+            return super.goety$getDefaultLootTable();
         }
     }
 
@@ -153,30 +160,27 @@ public class VindicatorChefServant extends VindicatorServant implements IMobCraf
     }
 
     public boolean validFood(ItemStack itemStack) {
-        FoodProperties foodProperties = itemStack.getFoodProperties(this);
+        FoodProperties foodProperties = itemStack.get(DataComponents.FOOD);
         if (foodProperties == null) {
             return false;
         } else {
-            return foodProperties.getEffects().isEmpty() || foodProperties.isMeat() || itemStack.is(Items.ROTTEN_FLESH);
+            return !ItemHelper.hasFoodEffects(itemStack) || ItemHelper.isMeat(itemStack) || itemStack.is(Items.ROTTEN_FLESH);
         }
     }
 
     @Override
     public boolean canEat(ItemStack itemStack) {
-        FoodProperties foodProperties = itemStack.getFoodProperties(this);
+        FoodProperties foodProperties = itemStack.get(DataComponents.FOOD);
         if (foodProperties == null) {
             return false;
-        } else if (foodProperties.isMeat() && foodProperties.getNutrition() <= 3) {
+        } else if (ItemHelper.isMeat(itemStack) && foodProperties.nutrition() <= 3) {
             return false;
         }
         return super.canEat(itemStack);
     }
 
     public static ItemStack canCook(ItemStack stack, ServerLevel level) {
-        return level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, new SimpleContainer(stack), level)
-                .map(smeltingRecipe -> smeltingRecipe.getResultItem(level.registryAccess()))
-                .filter(itemStack -> !itemStack.isEmpty())
-                .orElse(ItemStack.EMPTY);
+        return ServantCrafting.smelt(stack, level);
     }
 
     public static boolean validCook(ItemStack stack, ServerLevel level) {
@@ -185,7 +189,7 @@ public class VindicatorChefServant extends VindicatorServant implements IMobCraf
 
     public boolean validLootToStore(ItemStack itemStack) {
         boolean flag = super.validLootToStore(itemStack);
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             return flag && !isCraftingIngredient(itemStack, serverLevel);
         }
         return flag;
@@ -193,51 +197,19 @@ public class VindicatorChefServant extends VindicatorServant implements IMobCraf
 
     @Nullable
     public static CraftingRecipe findSatisfiableRecipe(ItemStack stack, ServerLevel level, Container inventory) {
-        List<CraftingRecipe> recipes = level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING);
+        List<CraftingRecipe> recipes = ServantCrafting.recipes(level).toList();
         return recipes.stream()
                 .filter(recipe -> {
-                    ItemStack result = recipe.getResultItem(level.registryAccess());
+                    ItemStack result = ServantCrafting.preview(recipe);
                     if (result.isEmpty() || !validCraft(result)) {
                         return false;
                     }
 
-                    if (recipe.getIngredients().stream().noneMatch(ing -> ing.test(stack))) {
+                    if (recipe.placementInfo().ingredients().stream().noneMatch(ing -> ing.test(stack))) {
                         return false;
                     }
 
-                    Map<Item, Integer> required = new HashMap<>();
-                    for (Ingredient ingredient : recipe.getIngredients()) {
-                        if (ingredient.isEmpty()) {
-                            continue;
-                        }
-                        boolean matched = false;
-                        for (int i = 0; i < inventory.getContainerSize(); i++) {
-                            ItemStack slot = inventory.getItem(i);
-                            if (!slot.isEmpty() && ingredient.test(slot)) {
-                                required.merge(slot.getItem(), 1, Integer::sum);
-                                matched = true;
-                                break;
-                            }
-                        }
-                        if (!matched) {
-                            return false;
-                        }
-                    }
-
-                    for (Map.Entry<Item, Integer> entry : required.entrySet()) {
-                        int have = 0;
-                        for (int i = 0; i < inventory.getContainerSize(); i++) {
-                            ItemStack slot = inventory.getItem(i);
-                            if (slot.getItem() == entry.getKey()) {
-                                have += slot.getCount();
-                            }
-                        }
-                        if (have < entry.getValue()) {
-                            return false;
-                        }
-                    }
-
-                    return true;
+                    return ServantCrafting.canCraft(recipe, inventory);
                 })
                 .findFirst()
                 .orElse(null);
@@ -245,7 +217,7 @@ public class VindicatorChefServant extends VindicatorServant implements IMobCraf
 
     public static ItemStack canCraft(ItemStack stack, ServerLevel level, Container inventory) {
         CraftingRecipe recipe = findSatisfiableRecipe(stack, level, inventory);
-        return recipe != null ? recipe.getResultItem(level.registryAccess()).copy() : ItemStack.EMPTY;
+        return recipe != null ? ServantCrafting.preview(recipe) : ItemStack.EMPTY;
     }
 
     public static int craftIngredientCount(ItemStack stack, ServerLevel level, SimpleContainer inventory) {
@@ -253,25 +225,25 @@ public class VindicatorChefServant extends VindicatorServant implements IMobCraf
         if (recipe == null) {
             return 0;
         }
-        return (int) recipe.getIngredients().stream()
+        return (int) recipe.placementInfo().ingredients().stream()
                 .filter(ingredient -> ingredient.test(stack))
                 .count();
     }
 
     public static boolean isCraftingIngredient(ItemStack stack, ServerLevel level) {
-        List<CraftingRecipe> recipes = level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING);
+        List<CraftingRecipe> recipes = ServantCrafting.recipes(level).toList();
         if (stack.isEmpty()) {
             return false;
         }
         return recipes.stream().anyMatch(recipe -> {
-            ItemStack result = recipe.getResultItem(level.registryAccess());
-            return validCraft(result) && recipe.getIngredients().stream()
+            ItemStack result = ServantCrafting.preview(recipe);
+            return validCraft(result) && recipe.placementInfo().ingredients().stream()
                     .anyMatch(ingredient -> ingredient.test(stack));
         });
     }
 
     public static boolean validCraft(ItemStack itemStack) {
-        return (itemStack.isEdible() || itemStack.is(ModTags.Items.CHEF_CAN_COOK)) && !itemStack.is(ModTags.Items.CHEF_CANNOT_COOK);
+        return (itemStack.has(DataComponents.FOOD) || itemStack.is(ModTags.Items.CHEF_CAN_COOK)) && !itemStack.is(ModTags.Items.CHEF_CANNOT_COOK);
     }
 
     @Override
@@ -286,7 +258,7 @@ public class VindicatorChefServant extends VindicatorServant implements IMobCraf
                         if (this.getAmbientSound() != null) {
                             this.playSound(this.getAmbientSound(), 1.0F, 1.25F);
                         }
-                        this.level.playSound(pPlayer, pPlayer, SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 1.0F, 1.0F);
+                        this.level().playSound(pPlayer, pPlayer, SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 1.0F, 1.0F);
                         return InteractionResult.SUCCESS;
                     }
                 }
@@ -303,7 +275,7 @@ public class VindicatorChefServant extends VindicatorServant implements IMobCraf
 
         @Override
         public boolean canStartFurnaceUsing() {
-            if (this.mob.level instanceof ServerLevel serverLevel) {
+            if (this.mob.level() instanceof ServerLevel serverLevel) {
                 return !this.mob.itemsInInv(itemStack -> validCook(itemStack, serverLevel)).isEmpty();
             }
             return false;
@@ -321,15 +293,8 @@ public class VindicatorChefServant extends VindicatorServant implements IMobCraf
         }
 
         public static ItemStack smelt(ItemStack stack, ServerLevel level) {
-            return level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, new SimpleContainer(stack), level)
-                    .map(smeltingRecipe -> smeltingRecipe.getResultItem(level.registryAccess()))
-                    .filter(itemStack -> !itemStack.isEmpty())
-                    .map(itemStack -> {
-                        ItemStack copy = itemStack.copy();
-                        copy.setCount(stack.getCount() * itemStack.getCount());
-                        return copy;
-                    })
-                    .orElse(stack);
+            ItemStack result = ServantCrafting.smelt(stack, level);
+            return result.isEmpty() ? stack : result.copyWithCount(stack.getCount() * result.getCount());
         }
     }
 
@@ -340,7 +305,7 @@ public class VindicatorChefServant extends VindicatorServant implements IMobCraf
         }
 
         public boolean canStartCrafting() {
-            if (this.mob.level instanceof ServerLevel serverLevel) {
+            if (this.mob.level() instanceof ServerLevel serverLevel) {
                 return this.findCraftableStack(serverLevel) != null;
             }
             return false;
@@ -366,34 +331,7 @@ public class VindicatorChefServant extends VindicatorServant implements IMobCraf
                 SimpleContainer inv = this.mob.getInventory();
                 CraftingRecipe recipe = findSatisfiableRecipe(source, serverLevel, inv);
                 if (recipe != null) {
-                    ItemStack result = recipe.getResultItem(serverLevel.registryAccess()).copy();
-
-                    for (Ingredient ingredient : recipe.getIngredients()) {
-                        if (ingredient.isEmpty()) {
-                            continue;
-                        }
-                        for (int i = 0; i < inv.getContainerSize(); i++) {
-                            ItemStack slot = inv.getItem(i);
-                            if (!slot.isEmpty() && ingredient.test(slot)) {
-                                ItemStack remainder = slot.getCraftingRemainingItem() != null
-                                        ? slot.getCraftingRemainingItem()
-                                        : ItemStack.EMPTY;
-                                slot.shrink(1);
-                                if (slot.isEmpty()) {
-                                    inv.setItem(i, remainder);
-                                } else if (!remainder.isEmpty()) {
-                                    if (inv.canAddItem(remainder)) {
-                                        inv.addItem(remainder);
-                                    }
-                                }
-                                break;
-                            }
-                        }
-                    }
-                    inv.setChanged();
-
-                    if (inv.canAddItem(result)) {
-                        inv.addItem(result);
+                    if (ServantCrafting.craft(recipe, inv, serverLevel)) {
                         serverLevel.playSound(null, this.mob.blockPosition(), SoundEvents.UI_STONECUTTER_TAKE_RESULT, this.mob.getSoundSource(), 0.5F, 1.0F);
                     }
                 }
@@ -406,7 +344,7 @@ public class VindicatorChefServant extends VindicatorServant implements IMobCraf
         public ChefThrowExcessFoodGoal(AbstractIllagerServant illager){
             super(illager);
             this.predicate = itemStack ->
-                    illager.level instanceof ServerLevel serverLevel
+                    illager.level() instanceof ServerLevel serverLevel
                             && !validCook(itemStack, serverLevel) && !isCraftingIngredient(itemStack, serverLevel);
         }
     }
@@ -416,7 +354,7 @@ public class VindicatorChefServant extends VindicatorServant implements IMobCraf
         public LootUncookedFoodGoal(T illager) {
             super(illager);
             this.chestPredicate = itemStack ->
-                    illager.level instanceof ServerLevel serverLevel
+                    illager.level() instanceof ServerLevel serverLevel
                             && (validCook(itemStack, serverLevel) || isCraftingIngredient(itemStack, serverLevel));
         }
 
@@ -436,14 +374,14 @@ public class VindicatorChefServant extends VindicatorServant implements IMobCraf
                     }
                 }
             }
-            if (this.illager.getChestLevel() != this.illager.level.dimension()) {
+            if (this.illager.getChestLevel() != this.illager.level().dimension()) {
                 return false;
             }
-            if (!this.isChestRaidable(this.illager.level, this.illager.getChestPos())){
+            if (!this.isChestRaidable(this.illager.level(), this.illager.getChestPos())){
                 return false;
             }
             if (this.illager.itemsInInv(itemStack ->
-                    this.illager.level instanceof ServerLevel serverLevel
+                    this.illager.level() instanceof ServerLevel serverLevel
                             && (validCook(itemStack, serverLevel) || isCraftingIngredient(itemStack, serverLevel))).size() >= 24) {
                 return false;
             }

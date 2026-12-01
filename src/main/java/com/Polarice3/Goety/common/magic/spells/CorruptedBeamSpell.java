@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
 
@@ -45,9 +46,9 @@ public class CorruptedBeamSpell extends EverChargeSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
         return list;
     }
 
@@ -61,7 +62,7 @@ public class CorruptedBeamSpell extends EverChargeSpell {
         Vec3 vector3d = caster.getViewVector( 1.0F);
         if (entities.isEmpty()) {
             CorruptedBeam corruptedBeam = new CorruptedBeam(ModEntityType.CORRUPTED_BEAM.get(), worldIn, caster);
-            corruptedBeam.moveTo(
+            corruptedBeam.snapTo(
                     caster.getX() + vector3d.x / 2,
                     caster.getEyeY() - 0.2,
                     caster.getZ() + vector3d.z / 2, caster.getYRot(), caster.getXRot());

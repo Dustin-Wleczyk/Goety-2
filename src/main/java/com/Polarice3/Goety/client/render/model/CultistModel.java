@@ -1,22 +1,22 @@
 package com.Polarice3.Goety.client.render.model;
 
+import com.Polarice3.Goety.utils.ItemHelper;
 import com.Polarice3.Goety.common.entities.hostile.cultists.Cultist;
 import com.Polarice3.Goety.utils.MathHelper;
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Iterables;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.AnimationUtils;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.*;
 
-public class CultistModel<T extends Cultist> extends HumanoidModel<T> {
+public class CultistModel extends HumanoidModel<CultistModel.State> {
     public ModelPart clothes;
     public ModelPart arms;
     public ModelPart all;
@@ -35,7 +35,7 @@ public class CultistModel<T extends Cultist> extends HumanoidModel<T> {
         PartDefinition partdefinition = meshdefinition.getRoot();
         PartDefinition head = partdefinition.addOrReplaceChild("head", (new CubeListBuilder()).texOffs(0, 0).addBox(-4.0F, -10.0F, -4.0F, 8.0F, 10.0F, 8.0F), PartPose.ZERO);
         head.addOrReplaceChild("nose", CubeListBuilder.create().texOffs(24, 0).addBox(-1.0F, -1.0F, -6.0F, 2.0F, 4.0F, 2.0F), PartPose.offset(0.0F, -2.0F, 0.0F));
-        partdefinition.addOrReplaceChild("hat", CubeListBuilder.create().texOffs(32, 0).addBox(-4.0F, -10.0F, -4.0F, 8.0F, 10.0F, 8.0F, new CubeDeformation(0.5F)), PartPose.ZERO);
+        head.addOrReplaceChild("hat", CubeListBuilder.create().texOffs(32, 0).addBox(-4.0F, -10.0F, -4.0F, 8.0F, 10.0F, 8.0F, new CubeDeformation(0.5F)), PartPose.ZERO);
         partdefinition.addOrReplaceChild("body", CubeListBuilder.create().texOffs(16, 20).addBox(-4.0F, 0.0F, -3.0F, 8.0F, 12.0F, 6.0F).texOffs(0, 38).addBox(-4.0F, 0.0F, -3.0F, 8.0F, 20.0F, 6.0F, new CubeDeformation(0.05F)), PartPose.ZERO);
         partdefinition.addOrReplaceChild("clothes", CubeListBuilder.create().texOffs(16, 20).addBox(-4.0F, 0.0F, -3.0F, 8.0F, 12.0F, 6.0F).texOffs(0, 38).addBox(-4.0F, 0.0F, -3.0F, 8.0F, 20.0F, 6.0F, new CubeDeformation(0.05F)), PartPose.ZERO);
         partdefinition.addOrReplaceChild("arms", CubeListBuilder.create().texOffs(44, 22).addBox(-8.0F, -2.0F, -2.0F, 4.0F, 8.0F, 4.0F).texOffs(44, 22).mirror().addBox(4.0F, -2.0F, -2.0F, 4.0F, 8.0F, 4.0F, true).texOffs(40, 38).addBox(-4.0F, 2.0F, -2.0F, 8.0F, 4.0F, 4.0F), PartPose.offsetAndRotation(0.0F, 3.0F, -1.0F, -0.75F, 0.0F, 0.0F));
@@ -51,18 +51,19 @@ public class CultistModel<T extends Cultist> extends HumanoidModel<T> {
     }
 
     @Override
-    protected Iterable<ModelPart> bodyParts() {
-        return Iterables.concat(super.bodyParts(), ImmutableList.of(this.arms, this.clothes, this.all));
-    }
-
-    public void setupAnim(T entityIn, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+    public void setupAnim(State state) {
+        // This model supplies its own movement and arm poses.
+        this.resetPose();
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
+        float ageInTicks = state.ageInTicks;
+        float netHeadYaw = state.yRot;
+        float headPitch = state.xRot;
         this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
         this.head.xRot = headPitch * ((float)Math.PI / 180F);
-        this.hat.yRot = netHeadYaw * ((float)Math.PI / 180F);
-        this.hat.xRot = headPitch * ((float)Math.PI / 180F);
         this.arms.z = -1.0F;
         this.arms.xRot = -0.75F;
-        if (this.riding) {
+        if (state.isPassenger) {
             this.rightArm.xRot = (-(float)Math.PI / 5F);
             this.rightArm.yRot = 0.0F;
             this.rightArm.zRot = 0.0F;
@@ -93,26 +94,26 @@ public class CultistModel<T extends Cultist> extends HumanoidModel<T> {
             this.leftLeg.zRot = 0.0F;
         }
 
-        Cultist.CultistArmPose cultistArmPose = entityIn.getArmPose();
+        Cultist.CultistArmPose cultistArmPose = state.cultistPose;
         switch (cultistArmPose){
             case CROSSED:
                 this.rightArm.xRot = 0;
                 this.leftArm.xRot = 0;
                 break;
             case ATTACKING:
-                if (!entityIn.getMainHandItem().isEmpty() && !(entityIn.getMainHandItem().getItem() instanceof ProjectileWeaponItem)) {
-                    AnimationUtils.swingWeaponDown(this.rightArm, this.leftArm, entityIn, this.attackTime, ageInTicks);
+                if (!state.getMainHandItemStack().isEmpty() && !(state.getMainHandItemStack().getItem() instanceof ProjectileWeaponItem)) {
+                    AnimationUtils.swingWeaponDown(this.rightArm, this.leftArm, state.mainArm, state.swingAnimation, ageInTicks);
                 }
                 break;
             case BOMB_AND_WEAPON:
-                if (!entityIn.getMainHandItem().isEmpty() && !(entityIn.getMainHandItem().getItem() instanceof ProjectileWeaponItem)) {
-                    if (entityIn.getMainArm() == HumanoidArm.RIGHT) {
-                        AnimationUtils.swingWeaponDown(this.rightArm, this.leftArm, entityIn, this.attackTime, ageInTicks);
+                if (!state.getMainHandItemStack().isEmpty() && !(state.getMainHandItemStack().getItem() instanceof ProjectileWeaponItem)) {
+                    if (state.mainArm == HumanoidArm.RIGHT) {
+                        AnimationUtils.swingWeaponDown(this.rightArm, this.leftArm, state.mainArm, state.swingAnimation, ageInTicks);
                     } else {
-                        AnimationUtils.swingWeaponDown(this.leftArm, this.rightArm, entityIn, this.attackTime, ageInTicks);
+                        AnimationUtils.swingWeaponDown(this.leftArm, this.rightArm, state.mainArm, state.swingAnimation, ageInTicks);
                     }
                 }
-                if (entityIn.getMainArm() == HumanoidArm.RIGHT){
+                if (state.mainArm == HumanoidArm.RIGHT){
                     this.leftArm.z = 0.0F;
                     this.leftArm.x = 5.0F;
                     this.leftArm.xRot = Mth.cos(ageInTicks * 0.6662F) * 0.25F;
@@ -133,7 +134,7 @@ public class CultistModel<T extends Cultist> extends HumanoidModel<T> {
                 this.leftArm.xRot = (-(float)Math.PI / 2F) + this.head.xRot;
                 break;
             case THROW_SPEAR:
-                if (entityIn.getMainArm() == HumanoidArm.RIGHT) {
+                if (state.mainArm == HumanoidArm.RIGHT) {
                     this.rightArm.xRot = this.rightArm.xRot * 0.5F - (float)Math.PI;
                     this.rightArm.yRot = 0.0F;
                 } else {
@@ -142,7 +143,7 @@ public class CultistModel<T extends Cultist> extends HumanoidModel<T> {
                 }
                 break;
             case CROSSBOW_CHARGE:
-                AnimationUtils.animateCrossbowCharge(this.rightArm, this.leftArm, entityIn, true);
+                AnimationUtils.animateCrossbowCharge(this.rightArm, this.leftArm, state.maxCrossbowChargeDuration, state.ticksUsingItem, true);
                 break;
             case CROSSBOW_HOLD:
                 AnimationUtils.animateCrossbowHold(this.rightArm, this.leftArm, this.head, true);
@@ -165,10 +166,10 @@ public class CultistModel<T extends Cultist> extends HumanoidModel<T> {
                 this.head.xRot = MathHelper.modelDegrees(30);
                 break;
             case SPELL_AND_WEAPON:
-                if (!entityIn.getMainHandItem().isEmpty()) {
-                    AnimationUtils.swingWeaponDown(this.rightArm, this.leftArm, entityIn, this.attackTime, ageInTicks);
+                if (!state.getMainHandItemStack().isEmpty()) {
+                    AnimationUtils.swingWeaponDown(this.rightArm, this.leftArm, state.mainArm, state.swingAnimation, ageInTicks);
                 }
-                if (entityIn.getMainArm() == HumanoidArm.RIGHT){
+                if (state.mainArm == HumanoidArm.RIGHT){
                     this.leftArm.z = 0.0F;
                     this.leftArm.x = 5.0F;
                     this.leftArm.xRot = Mth.cos(ageInTicks * 0.6662F) * 0.25F;
@@ -183,14 +184,14 @@ public class CultistModel<T extends Cultist> extends HumanoidModel<T> {
                 }
                 break;
             case TORCH_AND_WEAPON:
-                if (!entityIn.getMainHandItem().isEmpty() && !(entityIn.getMainHandItem().getItem() instanceof ProjectileWeaponItem)) {
-                    if (entityIn.getMainArm() == HumanoidArm.RIGHT) {
-                        AnimationUtils.swingWeaponDown(this.rightArm, this.leftArm, entityIn, this.attackTime, ageInTicks);
+                if (!state.getMainHandItemStack().isEmpty() && !(state.getMainHandItemStack().getItem() instanceof ProjectileWeaponItem)) {
+                    if (state.mainArm == HumanoidArm.RIGHT) {
+                        AnimationUtils.swingWeaponDown(this.rightArm, this.leftArm, state.mainArm, state.swingAnimation, ageInTicks);
                     } else {
-                        AnimationUtils.swingWeaponDown(this.leftArm, this.rightArm, entityIn, this.attackTime, ageInTicks);
+                        AnimationUtils.swingWeaponDown(this.leftArm, this.rightArm, state.mainArm, state.swingAnimation, ageInTicks);
                     }
                 }
-                if (entityIn.getMainArm() == HumanoidArm.RIGHT){
+                if (state.mainArm == HumanoidArm.RIGHT){
                     this.leftArm.xRot = -(2.0F + Mth.cos(ageInTicks * 0.09F) * 0.15F);
                 } else {
                     this.rightArm.xRot = -(2.0F + Mth.cos(ageInTicks * 0.09F) * 0.15F);
@@ -199,9 +200,7 @@ public class CultistModel<T extends Cultist> extends HumanoidModel<T> {
             case ITEM:
                 this.head.xRot = 0.5F;
                 this.head.yRot = 0.0F;
-                this.hat.xRot = 0.5F;
-                this.hat.yRot = 0.0F;
-                if (entityIn.isLeftHanded()) {
+                if (state.mainArm == HumanoidArm.LEFT) {
                     this.rightArm.yRot = -0.5F;
                     this.rightArm.xRot = -0.9F;
                 } else {
@@ -210,7 +209,7 @@ public class CultistModel<T extends Cultist> extends HumanoidModel<T> {
                 }
                 break;
             case DYING:
-                if (entityIn.isDeadOrDying()){
+                if (state.dying){
                     this.rightArm.z = 0.0F;
                     this.rightArm.x = -5.0F;
                     this.leftArm.z = 0.0F;
@@ -226,16 +225,15 @@ public class CultistModel<T extends Cultist> extends HumanoidModel<T> {
                     this.leftLeg.yRot = 0.0F;
                     this.leftLeg.zRot = 0.0F;
                     this.head.xRot = -MathHelper.modelDegrees(25.0F);
-                    this.hat.xRot = -MathHelper.modelDegrees(25.0F);
                 }
         }
 
-        if (this.leftArmPose == ArmPose.THROW_SPEAR) {
+        if (state.leftArmPose == ArmPose.THROW_TRIDENT) {
             this.leftArm.xRot = this.leftArm.xRot * 0.5F - (float)Math.PI;
             this.leftArm.yRot = 0.0F;
         }
 
-        if (this.rightArmPose == ArmPose.THROW_SPEAR) {
+        if (state.rightArmPose == ArmPose.THROW_TRIDENT) {
             this.rightArm.xRot = this.rightArm.xRot * 0.5F - (float)Math.PI;
             this.rightArm.yRot = 0.0F;
         }
@@ -244,111 +242,23 @@ public class CultistModel<T extends Cultist> extends HumanoidModel<T> {
         this.arms.visible = flag;
         this.leftArm.visible = !flag;
         this.rightArm.visible = !flag;
-        boolean flag2 = entityIn.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem
-                || entityIn.getItemBySlot(EquipmentSlot.LEGS).getItem() instanceof ArmorItem;
-        this.clothes.visible = !flag2;
+        this.clothes.visible = !ItemHelper.isArmor(state.chestEquipment) && !ItemHelper.isArmor(state.legsEquipment);
     }
 
-    public boolean isAggressive(T entityIn) {
-        return entityIn.isAggressive();
+    public static final class State extends HumanoidRenderState {
+        public Cultist.CultistArmPose cultistPose = Cultist.CultistArmPose.NEUTRAL;
+        public boolean dying;
+        public boolean secondPhase;
+        public boolean healthHalved;
+        public boolean holdingPotion;
+        public boolean fancyDeath;
+        public boolean smited;
+        public boolean monolith;
+        public boolean invisiblePhase;
+        public int entityId;
+        public int tick;
+        public int deathTicks;
+        public Identifier texture;
+        public final ItemStackRenderState crossedItem = new ItemStackRenderState();
     }
-
-    public void prepareMobModel(T entityIn, float limbSwing, float limbSwingAmount, float partialTick) {
-        this.rightArmPose = ArmPose.EMPTY;
-        this.leftArmPose = ArmPose.EMPTY;
-        if (entityIn.getMainArm() == HumanoidArm.RIGHT) {
-            this.RightArmPoses(InteractionHand.MAIN_HAND, entityIn);
-            this.LeftArmPoses(InteractionHand.OFF_HAND, entityIn);
-        } else {
-            this.RightArmPoses(InteractionHand.OFF_HAND, entityIn);
-            this.LeftArmPoses(InteractionHand.MAIN_HAND, entityIn);
-        }
-        ItemStack itemstack = entityIn.getItemInHand(InteractionHand.MAIN_HAND);
-        if (itemstack.getItem() instanceof BowItem && entityIn.isAggressive()) {
-            if (entityIn.getMainArm() == HumanoidArm.RIGHT) {
-                this.rightArmPose = ArmPose.BOW_AND_ARROW;
-            } else {
-                this.leftArmPose = ArmPose.BOW_AND_ARROW;
-            }
-        }
-        if (itemstack.getItem() instanceof TridentItem && entityIn.isAggressive()) {
-            if (entityIn.getMainArm() == HumanoidArm.RIGHT) {
-                this.rightArmPose = ArmPose.THROW_SPEAR;
-            } else {
-                this.leftArmPose = ArmPose.THROW_SPEAR;
-            }
-        }
-        super.prepareMobModel(entityIn, limbSwing, limbSwingAmount, partialTick);
-    }
-
-    private void RightArmPoses (InteractionHand hand, T entityIn){
-        ItemStack itemstack = entityIn.getItemInHand(hand);
-        UseAnim useAction = itemstack.getUseAnimation();
-        if (entityIn.getArmPose() != Cultist.CultistArmPose.CROSSED){
-            switch (useAction){
-                case CROSSBOW:
-                    this.rightArmPose = ArmPose.CROSSBOW_HOLD;
-                    if (entityIn.isUsingItem()) {
-                        this.rightArmPose = ArmPose.CROSSBOW_CHARGE;
-                    }
-                    break;
-                case BOW:
-                    this.rightArmPose = ArmPose.BOW_AND_ARROW;
-                    break;
-                case SPEAR:
-                    this.rightArmPose = ArmPose.THROW_SPEAR;
-                    break;
-                default:
-                    this.rightArmPose = ArmPose.EMPTY;
-                    if (!itemstack.isEmpty()) {
-                        this.rightArmPose = ArmPose.ITEM;
-                    }
-                    break;
-            }
-        }
-    }
-
-    private void LeftArmPoses (InteractionHand hand, T entityIn){
-        ItemStack itemstack = entityIn.getItemInHand(hand);
-        UseAnim useAction = itemstack.getUseAnimation();
-        if (entityIn.getArmPose() != Cultist.CultistArmPose.CROSSED){
-            switch (useAction){
-                case CROSSBOW:
-                    this.leftArmPose = ArmPose.CROSSBOW_HOLD;
-                    if (entityIn.isUsingItem()) {
-                        this.leftArmPose = ArmPose.CROSSBOW_CHARGE;
-                    }
-                    break;
-                case BOW:
-                    this.leftArmPose = ArmPose.BOW_AND_ARROW;
-                    break;
-                case SPEAR:
-                    this.leftArmPose = ArmPose.THROW_SPEAR;
-                    break;
-                default:
-                    this.leftArmPose = ArmPose.EMPTY;
-                    if (!itemstack.isEmpty()) {
-                        this.leftArmPose = ArmPose.ITEM;
-                    }
-                    break;
-            }
-        }
-    }
-
-    private ModelPart getthisArm(HumanoidArm p_191216_1_) {
-        return p_191216_1_ == HumanoidArm.LEFT ? this.leftArm : this.rightArm;
-    }
-
-    public ModelPart func_205062_a() {
-        return this.hat;
-    }
-
-    public ModelPart getHead() {
-        return this.head;
-    }
-
-    public void translateToHand(HumanoidArm sideIn, PoseStack matrixStackIn) {
-        this.getthisArm(sideIn).translateAndRotate(matrixStackIn);
-    }
-
 }

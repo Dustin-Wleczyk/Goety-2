@@ -39,7 +39,7 @@ public class ModClimberNavigation extends GroundPathNavigation {
                 BlockHitResult result = this.level.clip(new ClipContext(this.mob.getEyePosition(), this.mob.getEyePosition().add(this.mob.getViewVector(1.0F).scale(1.0F)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, this.mob));
                 BlockState blockState = this.level.getBlockState(result.getBlockPos());
                 if (blockState.canOcclude() && this.getRequiredState().test(blockState)) {
-                    Vec3 vec3 = result.getBlockPos().getCenter();
+                    Vec3 vec3 = Vec3.atCenterOf(result.getBlockPos());
                     this.mob.getMoveControl().setWantedPosition(vec3.x, this.getGroundY(vec3), vec3.z, this.speedModifier);
                 }
             }

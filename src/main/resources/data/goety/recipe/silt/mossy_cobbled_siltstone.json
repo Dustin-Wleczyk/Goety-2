@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "goety:cobbled_siltstone",
+    "goety:red_moss_growth"
+  ],
+  "result": {
+    "id": "goety:mossy_cobbled_siltstone"
+  }
+}

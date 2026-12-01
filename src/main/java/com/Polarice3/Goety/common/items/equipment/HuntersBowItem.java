@@ -6,8 +6,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 
 public class HuntersBowItem extends BowItem {
-    public HuntersBowItem() {
-        super((new Properties()).rarity(Rarity.UNCOMMON).defaultDurability(ItemConfig.HuntersBowDurability.get()));
+    public HuntersBowItem(Properties properties) {
+        super(properties.rarity(Rarity.UNCOMMON).durability(ItemConfig.HuntersBowDurability.get()));
     }
 
     public boolean isValidRepairItem(ItemStack pToRepair, ItemStack pRepair) {

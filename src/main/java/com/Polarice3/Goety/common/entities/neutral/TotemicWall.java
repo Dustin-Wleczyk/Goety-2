@@ -11,7 +11,7 @@ import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -35,13 +35,13 @@ public class TotemicWall extends AbstractMonolith{
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         if (this.canSpawn(pLevel.getLevel())){
             this.playSound(ModSounds.WALL_SPAWN.get(), 2.0F, 1.0F);
             this.playSound(ModSounds.WALL_ERUPT.get(), 1.0F, 1.0F);
             ServerLevel serverLevel = pLevel.getLevel();
-            for (int i = 0; i < serverLevel.random.nextInt(35) + 10; ++i) {
+            for (int i = 0; i < serverLevel.getRandom().nextInt(35) + 10; ++i) {
                 ServerParticleUtil.smokeParticles(ParticleTypes.POOF, this.getX(), this.getY(), this.getZ(), serverLevel);
             }
         }
@@ -58,19 +58,14 @@ public class TotemicWall extends AbstractMonolith{
         return true;
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         if (!pSource.is(DamageTypeTags.BYPASSES_ARMOR)) {
             this.playSound(ModSounds.WALL_HIT.get());
         }
         if (pSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-            return super.hurt(pSource, pAmount);
+            return super.hurtServer(damageLevel, pSource, pAmount);
         }
         return false;
-    }
-
-    @Override
-    public void kill() {
-        super.kill();
     }
 
     @Override
@@ -84,10 +79,10 @@ public class TotemicWall extends AbstractMonolith{
             if (!this.isActivate()){
                 this.setActivate(true);
             }
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 if (this.tickCount >= MathHelper.secondsToTicks(this.getLifeSpan())){
                     this.setAge(this.getAge() - this.getAgeSpeed());
-                    this.level.broadcastEntityEvent(this, (byte) 5);
+                    this.level().broadcastEntityEvent(this, (byte) 5);
                 }
                 if (this.getAge() <= 0){
                     this.discard();

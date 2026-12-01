@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "wooden_pressure_plate",
+  "pattern": [
+    "##"
+  ],
+  "key": {
+    "#": "goety:marsh_planks"
+  },
+  "result": {
+    "id": "goety:marsh_pressure_plate"
+  }
+}

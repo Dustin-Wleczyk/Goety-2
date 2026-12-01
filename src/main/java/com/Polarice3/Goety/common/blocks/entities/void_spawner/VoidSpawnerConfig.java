@@ -4,8 +4,8 @@ import com.Polarice3.Goety.utils.ModLootTables;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.random.SimpleWeightedRandomList;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.level.SpawnData;
 
 public record VoidSpawnerConfig(
@@ -17,8 +17,8 @@ public record VoidSpawnerConfig(
         float simultaneousMobsAddedPerPlayer,
         int ticksBetweenSpawn,
         int targetCooldownLength,
-        SimpleWeightedRandomList<SpawnData> spawnPotentialsDefinition,
-        SimpleWeightedRandomList<ResourceLocation> lootTablesToEject
+        WeightedList<SpawnData> spawnPotentialsDefinition,
+        WeightedList<Identifier> lootTablesToEject
 ) {
     public static VoidSpawnerConfig DEFAULT = new VoidSpawnerConfig(
             14,
@@ -29,8 +29,8 @@ public record VoidSpawnerConfig(
             1.0F,
             40,
             36000,
-            SimpleWeightedRandomList.empty(),
-            SimpleWeightedRandomList.<ResourceLocation>builder().add(ModLootTables.VOID_SPAWNER_LOOT, 1).add(ModLootTables.VOID_SPAWNER_KEY, 1).build()
+            WeightedList.of(),
+            WeightedList.<Identifier>builder().add(ModLootTables.VOID_SPAWNER_LOOT, 1).add(ModLootTables.VOID_SPAWNER_KEY, 1).build()
     );
     public static MapCodec<VoidSpawnerConfig> MAP_CODEC = RecordCodecBuilder.mapCodec(
             instance -> instance.group(
@@ -48,9 +48,9 @@ public record VoidSpawnerConfig(
                             Codec.intRange(0, Integer.MAX_VALUE)
                                     .optionalFieldOf("target_cooldown_length", DEFAULT.targetCooldownLength)
                                     .forGetter(VoidSpawnerConfig::targetCooldownLength),
-                            SpawnData.LIST_CODEC.optionalFieldOf("spawn_potentials", SimpleWeightedRandomList.empty()).forGetter(VoidSpawnerConfig::spawnPotentialsDefinition),
-                            SimpleWeightedRandomList.wrappedCodecAllowingEmpty(ResourceLocation.CODEC)
-                                    .optionalFieldOf("loot_tables_to_eject", SimpleWeightedRandomList.empty())
+                            SpawnData.LIST_CODEC.optionalFieldOf("spawn_potentials", WeightedList.of()).forGetter(VoidSpawnerConfig::spawnPotentialsDefinition),
+                            WeightedList.codec(Identifier.CODEC)
+                                    .optionalFieldOf("loot_tables_to_eject", WeightedList.of())
                                     .forGetter(VoidSpawnerConfig::lootTablesToEject)
                     )
                     .apply(instance, VoidSpawnerConfig::new)

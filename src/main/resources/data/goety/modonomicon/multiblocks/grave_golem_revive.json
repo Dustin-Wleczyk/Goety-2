@@ -1,0 +1,46 @@
+{
+  "type": "modonomicon:dense",
+  "pattern": [
+    [
+      "__H__"
+    ],
+    [
+      "#GGG#"
+    ],
+    [
+      "#DDD#"
+    ],
+    [
+      "B_0_B"
+    ]
+  ],
+  "mapping": {
+    "H": {
+      "type": "modonomicon:block",
+      "block": "goety:grave_golem_skull"
+    },
+    "#": {
+      "type": "modonomicon:block",
+      "block": "goety:shade_stone"
+    },
+    "G": {
+      "type": "modonomicon:block",
+      "block": "goety:grave_soil"
+    },
+    "B": {
+      "type": "modonomicon:block",
+      "block": "minecraft:bone_block"
+    },
+    "D": {
+      "type": "modonomicon:block",
+      "block": "goety:skull_pile"
+    },
+    "0": {
+      "type": "modonomicon:block",
+      "block": "goety:skull_pile"
+    },
+    "_": {
+      "type": "modonomicon:any"
+    }
+  }
+}

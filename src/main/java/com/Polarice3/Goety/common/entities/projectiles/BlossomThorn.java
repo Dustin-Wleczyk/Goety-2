@@ -1,13 +1,14 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.core.Holder;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.config.SpellConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.*;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -16,7 +17,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
 /**
  * Based on @cerbon's Spikes codes: <a href="https://github.com/CERBON-MODS/Bosses-of-Mass-Destruction-FORGE/blob/1.20.1/src/main/java/com/cerbon/bosses_of_mass_destruction/entity/custom/void_blossom/Spikes.java">...</a>
@@ -42,21 +42,24 @@ public class BlossomThorn extends GroundProjectile {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("ExtraDamage")){
-            this.extraDamage = pCompound.getInt("ExtraDamage");
+            this.extraDamage = pCompound.getIntOr("ExtraDamage", 0);
         }
         if (pCompound.contains("Duration")){
-            this.duration = pCompound.getInt("Duration");
+            this.duration = pCompound.getIntOr("Duration", 0);
         }
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putFloat("ExtraDamage", this.extraDamage);
         pCompound.putInt("Duration", this.duration);
+        saveOutput.store(pCompound);
     }
 
     public void setExtraDamage(float extraDamage){
@@ -77,20 +80,20 @@ public class BlossomThorn extends GroundProjectile {
 
     public void tick() {
         super.tick();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             if (this.sentTrapEvent) {
                 --this.lifeTicks;
             }
         } else if (--this.warmupDelayTicks < 0) {
             if (!this.playSound){
-                this.level.broadcastEntityEvent(this, (byte)5);
+                this.level().broadcastEntityEvent(this, (byte)5);
                 this.playSound = true;
             }
 
             if (!this.sentTrapEvent) {
-                this.level.broadcastEntityEvent(this, (byte)4);
+                this.level().broadcastEntityEvent(this, (byte)4);
                 this.sentTrapEvent = true;
-                for(Entity entity : this.level.getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(0.0F, 4.0F, 0.0F))) {
+                for(Entity entity : this.level().getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(0.0F, 4.0F, 0.0F))) {
                     LivingEntity livingEntity = MobUtil.getLivingTarget(entity);
                     if (livingEntity != null) {
                         this.dealDamageTo(livingEntity);
@@ -114,15 +117,15 @@ public class BlossomThorn extends GroundProjectile {
                 if (MobUtil.areAllies(livingentity, target)){
                     return;
                 }
-                flag = target.hurt(this.damageSources().thorns(livingentity), baseDamage + this.getExtraDamage());
+                flag = target.hurtOrSimulate(this.damageSources().thorns(livingentity), baseDamage + this.getExtraDamage());
             } else {
-                flag = target.hurt(this.damageSources().thorns(this), baseDamage + this.getExtraDamage());
+                flag = target.hurtOrSimulate(this.damageSources().thorns(this), baseDamage + this.getExtraDamage());
             }
             if (flag){
-                MobEffect effect = MobEffects.POISON;
+                Holder<MobEffect> effect = MobEffects.POISON;
                 if (livingentity != null){
                     if (CuriosFinder.hasWildRobe(livingentity)){
-                        effect = GoetyEffects.ACID_VENOM.get();
+                        effect = GoetyEffects.ACID_VENOM;
                     }
                 }
                 target.addEffect(new MobEffectInstance(effect, 140 + MathHelper.secondsToTicks(this.duration)), this);
@@ -134,15 +137,10 @@ public class BlossomThorn extends GroundProjectile {
         super.handleEntityEvent(pId);
         if (pId == 5) {
             if (!this.isSilent()) {
-                this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.VINE_TRAP_BURST.get(), this.getSoundSource(), 1.0F, 0.75F, false);
-                this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.QUICK_GROWING_VINE_BURST.get(), this.getSoundSource(), 1.0F, 0.75F, false);
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.VINE_TRAP_BURST.get(), this.getSoundSource(), 1.0F, 0.75F, false);
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.QUICK_GROWING_VINE_BURST.get(), this.getSoundSource(), 1.0F, 0.75F, false);
             }
         }
 
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

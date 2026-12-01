@@ -24,20 +24,24 @@ import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.*;
 import com.google.common.collect.Lists;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.util.Mth;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
@@ -46,24 +50,28 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.animal.Cat;
-import net.minecraft.world.entity.animal.CatVariant;
+import net.minecraft.world.entity.animal.feline.Cat;
+import net.minecraft.world.entity.animal.feline.CatVariants;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.alchemy.PotionUtils;
-import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.LavaFluid;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -93,7 +101,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
     public float lingering = 0;
 
     public CauldronRecipe recipe;
-    public ResourceLocation recipeId;
+    public Identifier recipeId;
 
     public BrewCauldronBlockEntity(BlockPos p_155229_, BlockState p_155230_) {
         super(ModBlockEntities.BREWING_CAULDRON.get(), p_155229_, p_155230_);
@@ -101,7 +109,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
 
     public void tick(){
         if (this.level != null) {
-            if (!this.level.isClientSide) {
+            if (!this.level.isClientSide()) {
                 if (this.checkFire()) {
                     int waterLevel = this.getBlockState().getValue(ModStateProperties.LEVEL_BREW);
                     if (!this.isHeated()) {
@@ -115,8 +123,8 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
                             this.level.playSound(null, this.getBlockPos(), ModSounds.CAULDRON_BUBBLES.get(), SoundSource.BLOCKS, 0.33F, this.mode == Mode.FAILED ? 0.5F : 1);
                         }
                         if (this.mode == Mode.BREWING){
-                            if (this.level.getGameTime() % 60 == 0 && this.level.random.nextBoolean()){
-                                this.level.playSound(null, this.getBlockPos(), ModSounds.CAULDRON_CHIMES.get(), SoundSource.BLOCKS, 0.15F, this.level.random.nextFloat() * 0.4F + 0.8F);
+                            if (this.level.getGameTime() % 60 == 0 && this.level.getRandom().nextBoolean()){
+                                this.level.playSound(null, this.getBlockPos(), ModSounds.CAULDRON_CHIMES.get(), SoundSource.BLOCKS, 0.15F, this.level.getRandom().nextFloat() * 0.4F + 0.8F);
                             }
                         }
                         this.findCandlesticks();
@@ -125,7 +133,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
                                 if (this.soulTime < this.getBrewCost() && this.getBrewCost() > 0) {
                                     this.drainSouls();
                                 } else {
-                                    this.setColor(PotionUtils.getColor(this.getBrew()));
+                                    this.setColor(BrewPotionData.color(this.getBrew()));
                                     this.level.playSound(null, this.getBlockPos(), ModSounds.CAST_SPELL.get(), SoundSource.BLOCKS, 1.0F, 1.0F);
                                     this.soulTime = 0;
                                     this.totalCost = 0;
@@ -157,7 +165,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
                                                 if (waterLevel > recipe.getLevelLeft()) {
                                                     if (this.level instanceof ServerLevel serverLevel) {
                                                         for (int i = 0; i < 8; ++i) {
-                                                            Vec3 vec3 = this.worldPosition.getCenter();
+                                                            Vec3 vec3 = Vec3.atCenterOf(this.worldPosition);
                                                             vec3 = vec3.offsetRandom(serverLevel.getRandom(), 0.1F);
                                                             ColorUtil colorUtil = new ColorUtil(recipe.getColor());
                                                             serverLevel.sendParticles(ModParticleTypes.BIG_CULT_SPELL.get(), vec3.x, vec3.y, vec3.z, 0, colorUtil.red, colorUtil.green, colorUtil.blue, 1.0F);
@@ -288,56 +296,52 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
         }
     }
 
+    private CraftingInput craftInput() {
+        List<ItemStack> items = this.getCraftItems();
+        return CraftingInput.of(items.size(), 1, items);
+    }
+
     public boolean canCraft(Level world) {
-        Container container = this.getCraftContainer();
-
-        if (this.recipe != null) {
-            if (this.recipe.couldMatch(container, world)) {
-                return true;
-            }
-            this.recipe = null;
+        if (!(world instanceof ServerLevel serverLevel)) {
+            return false;
         }
-
-        List<CauldronRecipe> candidates = world.getRecipeManager()
-                .getAllRecipesFor(ModRecipeSerializer.CAULDRON_TYPE.get()).stream()
-                .filter(r -> r.couldMatch(container, world))
+        CraftingInput input = this.craftInput();
+        CauldronRecipe current = this.getRecipe();
+        if (current != null && current.couldMatch(input, world)) {
+            return true;
+        }
+        this.recipe = null;
+        this.recipeId = null;
+        var candidates = serverLevel.getServer().getRecipeManager().getRecipes().stream()
+                .filter(entry -> entry.value() instanceof CauldronRecipe candidate && candidate.couldMatch(input, world))
                 .toList();
-
         if (candidates.isEmpty()) {
             return false;
         }
 
-        CauldronRecipe exact = candidates.stream()
-                .filter(r -> r.matches(container, world))
-                .findFirst().orElse(null);
-
-        if (exact != null) {
-            this.recipe = exact;
-        } else if (candidates.size() == 1) {
-            this.recipe = candidates.get(0);
+        var chosen = candidates.stream()
+                .filter(entry -> ((CauldronRecipe)entry.value()).matches(input, world))
+                .findFirst().orElse(candidates.size() == 1 ? candidates.getFirst() : null);
+        if (chosen != null) {
+            this.recipe = (CauldronRecipe)chosen.value();
+            this.recipeId = chosen.id().identifier();
         }
         return true;
     }
 
-    public CauldronRecipe getRecipe(){
-        if (this.recipeId != null){
-            if (this.level != null) {
-                Optional<? extends Recipe<?>> recipe = this.level.getRecipeManager().byKey(this.recipeId);
-                recipe.map(r -> (CauldronRecipe) r).ifPresent(r -> this.recipe = r);
-                this.recipeId = null;
-            }
+    public CauldronRecipe getRecipe() {
+        if (this.recipe == null && this.recipeId != null && this.level instanceof ServerLevel serverLevel) {
+            this.recipe = serverLevel.getServer().getRecipeManager()
+                    .byKey(ResourceKey.create(Registries.RECIPE, this.recipeId))
+                    .map(RecipeHolder::value).filter(CauldronRecipe.class::isInstance).map(CauldronRecipe.class::cast)
+                    .orElse(null);
         }
         return this.recipe;
     }
 
     public void updateRecipe(Level world) {
-        if (this.getRecipe() != null) {
-            if (!this.getRecipe().matches(this.getCraftContainer(), world)) {
-                if (!this.canCraft(world)) {
-                    this.mode = this.fail();
-                }
-            }
-        } else if (!this.canCraft(world)) {
+        CauldronRecipe current = this.getRecipe();
+        if ((current == null || !current.matches(this.craftInput(), world)) && !this.canCraft(world)) {
             this.mode = this.fail();
         }
     }
@@ -360,12 +364,12 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
     }
 
     public void brew(@Nullable Player player){
-        if (this.level != null && !this.level.isClientSide) {
+        if (this.level != null && !this.level.isClientSide()) {
             if (this.candlestickBlockEntityList.isEmpty()) {
                 if (player != null) {
-                    player.displayClientMessage(Component.translatable("info.goety.brew.candlesticks"), true);
+                    player.sendOverlayMessage(Component.translatable("info.goety.brew.candlesticks"));
                 }
-                this.level.playSound(null, this.getBlockPos(), SoundEvents.NOTE_BLOCK_SNARE.get(), SoundSource.BLOCKS, 1.0F, 0.75F);
+                this.level.playSound(null, this.getBlockPos(), SoundEvents.NOTE_BLOCK_SNARE.value(), SoundSource.BLOCKS, 1.0F, 0.75F);
             } else {
                 if (this.mode == Mode.BREWING && !this.isBrewing) {
                     this.isBrewing = true;
@@ -378,9 +382,9 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
                         }
                     } else {
                         if (player != null) {
-                            player.displayClientMessage(Component.translatable("info.goety.cauldron.craft.fail"), true);
+                            player.sendOverlayMessage(Component.translatable("info.goety.cauldron.craft.fail"));
                         }
-                        this.level.playSound(null, this.getBlockPos(), SoundEvents.NOTE_BLOCK_SNARE.get(), SoundSource.BLOCKS, 1.0F, 0.75F);
+                        this.level.playSound(null, this.getBlockPos(), SoundEvents.NOTE_BLOCK_SNARE.value(), SoundSource.BLOCKS, 1.0F, 0.75F);
                     }
                 }
                 this.markUpdated();
@@ -389,7 +393,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
     }
 
     public Mode addSacrifice(Entity entity){
-        if (this.level != null && !this.level.isClientSide){
+        if (this.level != null && !this.level.isClientSide()){
             int firstEmpty = getFirstEmptySlot();
             if (firstEmpty != -1) {
                 if (this.mode == Mode.BREWING && this.getOccupiedSlots() >= this.getCapacity()) {
@@ -397,15 +401,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
                 }
                 this.setSacrificed(firstEmpty, entity.getType());
                 if (this.mode == Mode.BREWING) {
-                    BrewingRecipe brewingRecipe = this.level.getRecipeManager().getAllRecipesFor(ModRecipeSerializer.BREWING_TYPE.get()).stream()
-                            .filter(recipe -> {
-                                if (recipe.getEntityTypeTag() != null){
-                                    return entity.getType().is(recipe.getEntityTypeTag());
-                                } else if (recipe.getEntityType() != null) {
-                                    return entity.getType() == recipe.getEntityType();
-                                }
-                                return false;
-                            }).findFirst().orElse(null);
+                    BrewingRecipe brewingRecipe = BrewingRecipe.forSacrifice(this.level, entity.getType()).orElse(null);
                     BrewEffect brewEffect = new BrewEffects().getEffectFromSacrifice(entity.getType());
                     if (brewingRecipe != null){
                         if ((brewingRecipe.getCapacityExtra() + this.getCapacityUsed()) <= this.getCapacity()) {
@@ -431,7 +427,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
     }
 
     public Mode insertItem(ItemStack itemStack){
-        if (this.level != null && !this.level.isClientSide){
+        if (this.level != null && !this.level.isClientSide()){
             boolean craft = itemStack.is(ModItems.NIGHTSHADE_BLOSSOM.get());
             if (this.mode == Mode.IDLE && craft) {
                 this.clearContent();
@@ -460,10 +456,10 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
                     this.capacity = BrewConfig.InitialCapacity.get();
                     if (this.level instanceof ServerLevel serverLevel){
                         for(int k = 0; k < 20; ++k) {
-                            float f2 = serverLevel.random.nextFloat() * 4.0F;
-                            float f1 = serverLevel.random.nextFloat() * ((float)Math.PI * 2F);
+                            float f2 = serverLevel.getRandom().nextFloat() * 4.0F;
+                            float f1 = serverLevel.getRandom().nextFloat() * ((float)Math.PI * 2F);
                             double d1 = Mth.cos(f1) * f2;
-                            double d2 = 0.01D + serverLevel.random.nextDouble() * 0.5D;
+                            double d2 = 0.01D + serverLevel.getRandom().nextDouble() * 0.5D;
                             double d3 = Mth.sin(f1) * f2;
                             serverLevel.sendParticles(ParticleTypes.WITCH, (this.getBlockPos().getX() + 0.5D) + d1 * 0.1D, (this.getBlockPos().getY() + 0.5D) + 0.3D, (this.getBlockPos().getZ() + 0.5D) + d3 * 0.1D, 0, d1, d2, d3, 0.25F);
                         }
@@ -471,7 +467,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
                     return Mode.BREWING;
                 }
                 if (this.mode == Mode.BREWING) {
-                    BrewingRecipe brewingRecipe = this.level.getRecipeManager().getAllRecipesFor(ModRecipeSerializer.BREWING_TYPE.get()).stream().filter(recipe -> recipe.input.test(itemStack)).findFirst().orElse(null);
+                    BrewingRecipe brewingRecipe = BrewingRecipe.forItem(this.level, itemStack).orElse(null);
                     BrewEffect brewEffect = new BrewEffects().getEffectFromCatalyst(ingredient);
                     if (this.hasNoAugmentation()) {
                         if (brewingRecipe != null || brewEffect != null) {
@@ -662,10 +658,10 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
                 this.capacity = BrewConfig.InitialCapacity.get();
                 if (this.level instanceof ServerLevel serverLevel){
                     for(int k = 0; k < 20; ++k) {
-                        float f2 = serverLevel.random.nextFloat() * 4.0F;
-                        float f1 = serverLevel.random.nextFloat() * ((float)Math.PI * 2F);
+                        float f2 = serverLevel.getRandom().nextFloat() * 4.0F;
+                        float f1 = serverLevel.getRandom().nextFloat() * ((float)Math.PI * 2F);
                         double d1 = Mth.cos(f1) * f2;
-                        double d2 = 0.01D + serverLevel.random.nextDouble() * 0.5D;
+                        double d2 = 0.01D + serverLevel.getRandom().nextDouble() * 0.5D;
                         double d3 = Mth.sin(f1) * f2;
                         serverLevel.sendParticles(ParticleTypes.WITCH, (this.getBlockPos().getX() + 0.5D) + d1 * 0.1D, (this.getBlockPos().getY() + 0.5D) + 0.3D, (this.getBlockPos().getZ() + 0.5D) + d3 * 0.1D, 0, d1, d2, d3, 0.25F);
                     }
@@ -678,7 +674,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
     }
 
     public void commonReset(){
-        if (this.level != null && !this.level.isClientSide) {
+        if (this.level != null && !this.level.isClientSide()) {
             this.setColor(WATER_COLOR, false);
             this.isBrewing = false;
             this.isCrafting = false;
@@ -705,7 +701,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
     }
 
     public void fullReset(){
-        if (this.level != null && !this.level.isClientSide) {
+        if (this.level != null && !this.level.isClientSide()) {
             this.mode = this.reset();
         }
     }
@@ -716,7 +712,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
     }
 
     public Mode fail() {
-        if (this.level != null && !this.level.isClientSide) {
+        if (this.level != null && !this.level.isClientSide()) {
             this.setColor(FAILED_COLOR);
             this.isBrewing = false;
             this.isCrafting = false;
@@ -724,7 +720,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
             this.capacity = 0;
             this.soulTime = 0;
             this.totalCost = 0;
-            this.level.playSound(null, this.worldPosition, SoundEvents.NOTE_BLOCK_SNARE.get(), SoundSource.BLOCKS, 1.0F, 0.75F);
+            this.level.playSound(null, this.worldPosition, SoundEvents.NOTE_BLOCK_SNARE.value(), SoundSource.BLOCKS, 1.0F, 0.75F);
             this.markUpdated();
         }
         return Mode.FAILED;
@@ -737,7 +733,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
     public void setColor(int color, boolean update) {
         if (this.level != null) {
             this.liquidColor = color;
-            if (!this.level.isClientSide) {
+            if (!this.level.isClientSide()) {
                 if (update) {
                     if (this.level.getBlockState(this.getBlockPos()).getValue(ModStateProperties.LEVEL_BREW) == 3) {
                         this.level.setBlockAndUpdate(this.getBlockPos(), this.getBlockState().setValue(ModStateProperties.LEVEL_BREW, 4));
@@ -755,7 +751,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
 
     public ItemStack getBrew() {
         ItemStack brew = new ItemStack(ModItems.BREW.get());
-        if (this.level != null && !this.level.isClientSide) {
+        if (this.level != null && !this.level.isClientSide()) {
             List<MobEffectInstance> effects = new ArrayList<>();
             List<BrewEffectInstance> blockEffects = new ArrayList<>();
             int hidden = 0;
@@ -764,26 +760,18 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
                 Item item = itemStack.getItem();
                 BrewModifier brewModifier = new BrewEffects().getModifier(item);
                 BrewEffect brewEffect = new BrewEffects().getEffectFromCatalyst(item);
-                BrewingRecipe brewingRecipe = this.level.getRecipeManager().getAllRecipesFor(ModRecipeSerializer.BREWING_TYPE.get()).stream().filter(recipe -> recipe.input.test(itemStack)).findFirst().orElse(null);
+                BrewingRecipe brewingRecipe = BrewingRecipe.forItem(this.level, itemStack).orElse(null);
                 EntityType<?> entityType = this.getSacrificed(i);
                 if (entityType != null){
-                    brewingRecipe = this.level.getRecipeManager().getAllRecipesFor(ModRecipeSerializer.BREWING_TYPE.get()).stream()
-                            .filter(recipe -> {
-                                if (recipe.getEntityTypeTag() != null){
-                                    return entityType.is(recipe.getEntityTypeTag());
-                                } else if (recipe.getEntityType() != null) {
-                                    return entityType == recipe.getEntityType();
-                                }
-                                return false;
-                            }).findFirst().orElse(null);
+                    brewingRecipe = BrewingRecipe.forSacrifice(this.level, entityType).orElse(null);
                     brewEffect = new BrewEffects().getEffectFromSacrifice(entityType);
                 }
                 BrewingRecipe finalBrewingRecipe = brewingRecipe;
-                if (brewingRecipe != null && effects.stream().noneMatch(effect -> effect.getEffect() == finalBrewingRecipe.output)) {
+                if (brewingRecipe != null && effects.stream().noneMatch(effect -> effect.getEffect().equals(finalBrewingRecipe.output))) {
                     effects.add(new MobEffectInstance(brewingRecipe.output, brewingRecipe.duration));
                 } else if (brewEffect != null){
                     if (brewEffect instanceof PotionBrewEffect potionBrewEffect){
-                        effects.add(new MobEffectInstance(potionBrewEffect.mobEffect, potionBrewEffect.duration));
+                        effects.add(new MobEffectInstance(BuiltInRegistries.MOB_EFFECT.wrapAsHolder(potionBrewEffect.mobEffect), potionBrewEffect.duration));
                     } else {
                         blockEffects.add(new BrewEffectInstance(brewEffect, brewEffect.duration));
                     }
@@ -801,17 +789,17 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
             }
             for (int i = 0; i < effects.size(); i++) {
                 for (int j = 0; j < this.getDuration(); j++) {
-                    MobEffect type = effects.get(i).getEffect();
+                    Holder<MobEffect> type = effects.get(i).getEffect();
                     int duration = effects.get(i).getDuration();
-                    effects.set(i, new MobEffectInstance(type, type.isInstantenous() ? duration : duration * 2));
+                    effects.set(i, new MobEffectInstance(type, type.value().isInstantaneous() ? duration : duration * 2));
                 }
                 for (int j = 0; j < this.getAmplifier(); j++) {
-                    MobEffect type = effects.get(i).getEffect();
+                    Holder<MobEffect> type = effects.get(i).getEffect();
                     int duration = effects.get(i).getDuration();
-                    effects.set(i, new MobEffectInstance(type, type.isInstantenous() ? duration : duration / 2, effects.get(i).getAmplifier() + 1));
+                    effects.set(i, new MobEffectInstance(type, type.value().isInstantaneous() ? duration : duration / 2, effects.get(i).getAmplifier() + 1));
                 }
                 for (int j = 0; j < hidden; j++) {
-                    MobEffect type = effects.get(i).getEffect();
+                    Holder<MobEffect> type = effects.get(i).getEffect();
                     int duration = effects.get(i).getDuration();
                     int amplifier = effects.get(i).getAmplifier();
                     effects.set(i, new MobEffectInstance(type, duration, amplifier, false, false, false));
@@ -836,20 +824,20 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
             BrewUtils.setVelocity(brew, this.getVelocity());
             BrewUtils.setAquatic(brew, this.isAquatic());
             BrewUtils.setFireProof(brew, this.isFireProof());
-            brew.getOrCreateTag().putInt("CustomPotionColor", BrewUtils.getColor(effects, blockEffects));
-            brew.getOrCreateTag().putBoolean("CustomBrew", true);
+            BrewPotionData.setCustomColor(brew, BrewUtils.getColor(effects, blockEffects));
+            CustomData.update(DataComponents.CUSTOM_DATA, brew, tag -> tag.putBoolean("CustomBrew", true));
             this.markUpdated();
         }
         return brew;
     }
 
     public ItemStack getCraftedItem() {
-        if (this.level == null) {
+        if (!(this.level instanceof ServerLevel serverLevel)) {
             return ItemStack.EMPTY;
         }
-        return this.level.getRecipeManager()
-                .getRecipeFor(ModRecipeSerializer.CAULDRON_TYPE.get(), this.getCraftContainer(), this.level)
-                .map((recipes) -> recipes.assemble(this.getCraftContainer(), this.level.registryAccess())).orElse(ItemStack.EMPTY);
+        CraftingInput input = this.craftInput();
+        return serverLevel.getServer().getRecipeManager().getRecipeFor(ModRecipeSerializer.CAULDRON_TYPE.get(), input, serverLevel)
+                .map(entry -> entry.value().assemble(input)).orElse(ItemStack.EMPTY);
     }
 
     public boolean hasNoAugmentation(){
@@ -1020,108 +1008,79 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
         this.sacrificed.clear();
     }
 
-    public void load(CompoundTag compoundNBT) {
-        this.capacity = compoundNBT.getInt("Capacity");
-        this.capacityUsed = compoundNBT.getInt("CapacityUsed");
-        this.duration = compoundNBT.getInt("Duration");
-        this.amplifier = compoundNBT.getInt("Amplifier");
-        this.aoe = compoundNBT.getInt("AreaOfEffect");
-        this.quaff = compoundNBT.getInt("Quaff");
-        this.heatTime = compoundNBT.getInt("HeatTime");
-        this.soulTime = compoundNBT.getInt("SoulTime");
-        this.takeBrew = compoundNBT.getInt("TakeBrew");
-        this.totalCost = compoundNBT.getInt("TotalCost");
-        this.update = compoundNBT.getInt("ColorUpdate");
-        if (compoundNBT.contains("Color")) {
-            this.liquidColor = compoundNBT.getInt("Color");
-        }
-        this.velocity = compoundNBT.getFloat("Velocity");
-        this.isAquatic = compoundNBT.getBoolean("Aquatic");
-        this.isFireProof = compoundNBT.getBoolean("FireProof");
-        this.lingering = compoundNBT.getFloat("Lingering");
-        this.isBrewing = compoundNBT.getBoolean("Brewing");
-        this.isCrafting = compoundNBT.getBoolean("Crafting");
-        if (compoundNBT.contains("Mode")) {
-            this.mode = Mode.valueOf(compoundNBT.getString("Mode"));
-        }
-        this.container = NonNullList.withSize(this.getContainerSize(), ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(compoundNBT, this.container);
-        this.sacrificed = new HashMap<>();
-        loadAllSacrificed(compoundNBT, this.sacrificed);
-        NonNullList<ItemStack> items = NonNullList.withSize(this.getCraftContainer().getContainerSize(), ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(compoundNBT.getCompound("CraftItems"), items);
-        this.setCraftItems(items);
-        if (compoundNBT.contains("currentCraftRecipe")) {
-            this.recipeId = new ResourceLocation(compoundNBT.getString("currentCraftRecipe"));
-        }
-    }
-
-    public void saveAdditional(CompoundTag pCompound) {
-        pCompound.putInt("Capacity", this.capacity);
-        pCompound.putInt("CapacityUsed", this.capacityUsed);
-        pCompound.putInt("Duration", this.duration);
-        pCompound.putInt("Amplifier", this.amplifier);
-        pCompound.putInt("AreaOfEffect", this.aoe);
-        pCompound.putInt("Quaff", this.quaff);
-        pCompound.putInt("HeatTime", this.heatTime);
-        pCompound.putInt("SoulTime", this.soulTime);
-        pCompound.putInt("TakeBrew", this.takeBrew);
-        pCompound.putInt("TotalCost", this.totalCost);
-        pCompound.putInt("ColorUpdate", this.update);
-        pCompound.putInt("Color", this.liquidColor);
-        pCompound.putFloat("Velocity", this.velocity);
-        pCompound.putBoolean("Aquatic", this.isAquatic);
-        pCompound.putBoolean("FireProof", this.isFireProof);
-        pCompound.putFloat("Lingering", this.lingering);
-        pCompound.putBoolean("Brewing", this.isBrewing);
-        pCompound.putBoolean("Crafting", this.isCrafting);
-        pCompound.putString("Mode", this.mode.name());
-        ContainerHelper.saveAllItems(pCompound, this.container);
-        saveEntities(pCompound, this.sacrificed);
-        CompoundTag craftItemsTag = new CompoundTag();
-        ContainerHelper.saveAllItems(craftItemsTag, this.getCraftItems(), true);
-        pCompound.put("CraftItems", craftItemsTag);
-        if (this.recipe != null) {
-            pCompound.putString("currentCraftRecipe", this.recipe.getId().toString());
-        }
-    }
-
-    public static CompoundTag saveEntities(CompoundTag p_18977_, Map<Integer, EntityType<?>> p_18978_) {
-        ListTag listtag = new ListTag();
-
-        for (int i : p_18978_.keySet()) {
-            EntityType<?> entityType = p_18978_.get(i);
-            if (entityType != null) {
-                CompoundTag compoundtag = new CompoundTag();
-                ResourceLocation resourceLocation = ForgeRegistries.ENTITY_TYPES.getKey(entityType);
-                if (resourceLocation != null) {
-                    compoundtag.putInt("Slot", i);
-                    compoundtag.putString("Type", resourceLocation.toString());
-                    listtag.add(compoundtag);
-                }
+    private void readCauldron(ValueInput input) {
+        this.capacity = input.getIntOr("Capacity", 0);
+        this.capacityUsed = input.getIntOr("CapacityUsed", 0);
+        this.duration = input.getIntOr("Duration", 0);
+        this.amplifier = input.getIntOr("Amplifier", 0);
+        this.aoe = input.getIntOr("AreaOfEffect", 0);
+        this.quaff = input.getIntOr("Quaff", 0);
+        this.heatTime = input.getIntOr("HeatTime", 0);
+        this.soulTime = input.getIntOr("SoulTime", 0);
+        this.takeBrew = input.getIntOr("TakeBrew", 0);
+        this.totalCost = input.getIntOr("TotalCost", 0);
+        this.update = input.getIntOr("ColorUpdate", 0);
+        this.liquidColor = input.getIntOr("Color", WATER_COLOR);
+        this.velocity = input.getFloatOr("Velocity", 0);
+        this.isAquatic = input.getBooleanOr("Aquatic", false);
+        this.isFireProof = input.getBooleanOr("FireProof", false);
+        this.lingering = input.getFloatOr("Lingering", 0);
+        this.isBrewing = input.getBooleanOr("Brewing", false);
+        this.isCrafting = input.getBooleanOr("Crafting", false);
+        String savedMode = input.getStringOr("Mode", Mode.IDLE.name());
+        this.mode = Mode.IDLE;
+        for (Mode candidate : Mode.values()) {
+            if (candidate.name().equals(savedMode)) {
+                this.mode = candidate;
+                break;
             }
         }
-
-        if (!listtag.isEmpty()) {
-            p_18977_.put("Sacrificed", listtag);
-        }
-
-        return p_18977_;
-    }
-
-    public static void loadAllSacrificed(CompoundTag p_18981_, Map<Integer, EntityType<?>> p_18982_) {
-        ListTag listtag = p_18981_.getList("Sacrificed", 10);
-
-        for(int i = 0; i < listtag.size(); ++i) {
-            CompoundTag compoundtag = listtag.getCompound(i);
-            ResourceLocation resourceLocation = new ResourceLocation(compoundtag.getString("Type"));
-            EntityType<?> entityType = ForgeRegistries.ENTITY_TYPES.getValue(resourceLocation);
-            int j = compoundtag.getInt("Slot");
-            if (entityType != null) {
-                p_18982_.put(j, entityType);
+        this.container = ItemSaveData.readItems(input, this.getContainerSize());
+        this.setCraftItems(ItemSaveData.readItems(input.childOrEmpty("CraftItems"), this.craftContainer.getContainerSize()));
+        this.sacrificed.clear();
+        for (ValueInput entry : input.childrenListOrEmpty("Sacrificed")) {
+            int slot = entry.getIntOr("Slot", -1);
+            if (slot >= 0 && slot < this.container.size()) {
+                entry.read("Type", EntityType.CODEC).ifPresent(type -> this.sacrificed.put(slot, type));
             }
         }
+        this.recipeId = input.read("currentCraftRecipe", Identifier.CODEC).orElse(null);
+        this.recipe = null;
+    }
 
+    private void writeCauldron(ValueOutput output) {
+        output.putInt("Capacity", this.capacity);
+        output.putInt("CapacityUsed", this.capacityUsed);
+        output.putInt("Duration", this.duration);
+        output.putInt("Amplifier", this.amplifier);
+        output.putInt("AreaOfEffect", this.aoe);
+        output.putInt("Quaff", this.quaff);
+        output.putInt("HeatTime", this.heatTime);
+        output.putInt("SoulTime", this.soulTime);
+        output.putInt("TakeBrew", this.takeBrew);
+        output.putInt("TotalCost", this.totalCost);
+        output.putInt("ColorUpdate", this.update);
+        output.putInt("Color", this.liquidColor);
+        output.putFloat("Velocity", this.velocity);
+        output.putBoolean("Aquatic", this.isAquatic);
+        output.putBoolean("FireProof", this.isFireProof);
+        output.putFloat("Lingering", this.lingering);
+        output.putBoolean("Brewing", this.isBrewing);
+        output.putBoolean("Crafting", this.isCrafting);
+        output.putString("Mode", this.mode.name());
+        ContainerHelper.saveAllItems(output, this.container);
+        ContainerHelper.saveAllItems(output.child("CraftItems"), this.getCraftItems(), true);
+        if (!this.sacrificed.isEmpty()) {
+            var sacrifices = output.childrenList("Sacrificed");
+            this.sacrificed.forEach((slot, type) -> {
+                var entry = sacrifices.addChild();
+                entry.putInt("Slot", slot);
+                entry.store("Type", EntityType.CODEC, type);
+            });
+        }
+        if (this.recipeId != null) {
+            output.store("currentCraftRecipe", Identifier.CODEC, this.recipeId);
+        }
     }
 
     public int getTargetLevel(ItemStack stack, Player player) {
@@ -1135,7 +1094,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
                     return 3;
                 } else if (item == Items.GLASS_BOTTLE) {
                     return waterLevel - 1;
-                } else if (item == Items.POTION && waterLevel < 3 && PotionUtils.getPotion(stack) == Potions.WATER) {
+                } else if (item == Items.POTION && waterLevel < 3 && BrewPotionData.hasWaterBase(stack)) {
                     return waterLevel + 1;
                 }
             } else if (mode == Mode.COMPLETED) {
@@ -1169,9 +1128,9 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
         boolean hat = CuriosFinder.hasCurio(player, itemStack -> itemStack.getItem() instanceof WitchHatItem),
                 croneHat = CuriosFinder.hasCurio(player, ModItems.CRONE_HAT.get()),
                 robe = CuriosFinder.hasWitchRobe(player);
-        boolean blackCat = !player.level.getEntitiesOfClass(Cat.class,
+        boolean blackCat = !player.level().getEntitiesOfClass(Cat.class,
                 player.getBoundingBox().inflate(16, 8, 16),
-                cat -> cat.getVariant() == BuiltInRegistries.CAT_VARIANT.get(CatVariant.ALL_BLACK) && cat.getOwner() == player).isEmpty();
+                cat -> cat.getVariant().is(CatVariants.ALL_BLACK) && cat.isOwnedBy(player)).isEmpty();
         float chance = 1.0F;
         int times = 0;
         int bottle = 0;
@@ -1191,7 +1150,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
             chance -= 0.25F;
         }
         bottle += SEHelper.getBottleLevel(player);
-        MobEffectInstance mobEffectInstance = player.getEffect(GoetyEffects.BOTTLING.get());
+        MobEffectInstance mobEffectInstance = player.getEffect(GoetyEffects.BOTTLING);
         if (mobEffectInstance != null){
             bottle += mobEffectInstance.getAmplifier() + 1;
         }
@@ -1199,7 +1158,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
         if (this.takeBrew < bottle){
             this.takeBrew++;
             return waterLevel;
-        } else if (player.level.random.nextFloat() <= chance || this.takeBrew >= times) {
+        } else if (player.level().getRandom().nextFloat() <= chance || this.takeBrew >= times) {
             return waterLevel - 1;
         } else {
             this.takeBrew++;
@@ -1211,7 +1170,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
         if (this.level != null) {
             BlockPos pos = new BlockPos(this.getBlockPos().getX(), this.getBlockPos().getY() - 1, this.getBlockPos().getZ());
             BlockState blockState = this.level.getBlockState(pos);
-            return blockState.is(ModTags.Blocks.HEATING) || blockState.getBlock() instanceof BaseFireBlock || blockState.getBlock() instanceof LiquidBlock liquidBlock && liquidBlock.getFluid() instanceof LavaFluid || blockState.getBlock() instanceof MagmaBlock || (blockState.getBlock() instanceof CampfireBlock && blockState.getValue(BlockStateProperties.LIT));
+            return blockState.is(ModTags.Blocks.HEATING) || blockState.getBlock() instanceof BaseFireBlock || this.level.getFluidState(pos).getType() instanceof LavaFluid || blockState.getBlock() instanceof MagmaBlock || (blockState.getBlock() instanceof CampfireBlock && blockState.getValue(BlockStateProperties.LIT));
         } else {
             return false;
         }
@@ -1257,15 +1216,34 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
     }
 
     @Override
-    public @NotNull CompoundTag getUpdateTag() {
-        CompoundTag tag = super.getUpdateTag();
-        this.saveAdditional(tag);
-        return tag;
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        this.readCauldron(input);
     }
 
     @Override
-    public void handleUpdateTag(CompoundTag tag) {
-        this.load(tag);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        this.writeCauldron(output);
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
+        this.writeCauldron(output);
+        return super.getUpdateTag(registries).merge(output.buildResult());
+    }
+
+    @Override
+    public void handleUpdateTag(ValueInput input) {
+        super.handleUpdateTag(input);
+        this.readCauldron(input);
+    }
+
+    @Override
+    public void onDataPacket(Connection connection, ValueInput input) {
+        super.onDataPacket(connection, input);
+        this.readCauldron(input);
     }
 
     @Override
@@ -1275,7 +1253,7 @@ public class BrewCauldronBlockEntity extends BlockEntity implements WorldlyConta
 
     public void markUpdated() {
         this.setChanged();
-        if (this.level != null && !this.level.isClientSide) {
+        if (this.level != null && !this.level.isClientSide()) {
             this.level.sendBlockUpdated(this.getBlockPos(), this.getBlockState(), this.getBlockState(), Block.UPDATE_ALL);
         }
     }

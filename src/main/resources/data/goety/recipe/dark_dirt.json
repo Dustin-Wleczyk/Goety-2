@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:dirt",
+    "#minecraft:coals",
+    "#c:bones",
+    "#c:rods/wooden"
+  ],
+  "result": {
+    "id": "goety:dark_dirt",
+    "count": 4
+  }
+}

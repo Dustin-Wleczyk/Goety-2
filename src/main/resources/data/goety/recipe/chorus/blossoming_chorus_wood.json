@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "bark",
+  "ingredients": [
+    "goety:chorus_wood",
+    "minecraft:bone_meal"
+  ],
+  "result": {
+    "id": "goety:blossoming_chorus_wood"
+  }
+}

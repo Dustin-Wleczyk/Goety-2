@@ -1,5 +1,10 @@
 package com.Polarice3.Goety.common.entities.ally.illager;
 
+import net.minecraft.core.particles.ColorParticleOption;
+import net.minecraft.server.level.ServerLevel;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -27,19 +32,22 @@ public abstract class SpellcasterIllagerServant extends AbstractIllagerServant{
         super(type, worldIn);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_SPELL_CASTING_ID, (byte)0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_SPELL_CASTING_ID, (byte)0);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
-        this.spellCastingTickCount = compound.getInt("SpellTicks");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
+        this.spellCastingTickCount = compound.getIntOr("SpellTicks", 0);
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putInt("SpellTicks", this.spellCastingTickCount);
+        saveOutput.store(compound);
     }
 
     public IllagerServantArmPose getArmPose() {
@@ -51,7 +59,7 @@ public abstract class SpellcasterIllagerServant extends AbstractIllagerServant{
     }
 
     public boolean isCastingSpell() {
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             return this.entityData.get(DATA_SPELL_CASTING_ID) > 0;
         } else {
             return this.spellCastingTickCount > 0;
@@ -64,11 +72,11 @@ public abstract class SpellcasterIllagerServant extends AbstractIllagerServant{
     }
 
     protected IllagerServantSpell getCurrentSpell() {
-        return !this.level.isClientSide ? this.currentSpell : IllagerServantSpell.byId(this.entityData.get(DATA_SPELL_CASTING_ID));
+        return !this.level().isClientSide() ? this.currentSpell : IllagerServantSpell.byId(this.entityData.get(DATA_SPELL_CASTING_ID));
     }
 
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if (this.spellCastingTickCount > 0) {
             --this.spellCastingTickCount;
         }
@@ -80,7 +88,7 @@ public abstract class SpellcasterIllagerServant extends AbstractIllagerServant{
     }
 
     public void spellParticles(){
-        if (this.level.isClientSide && this.isCastingSpell()) {
+        if (this.level().isClientSide() && this.isCastingSpell()) {
             IllagerServantSpell spell = this.getCurrentSpell();
             if (spell != IllagerServantSpell.NONE) {
                 double d0 = spell.spellColor[0];
@@ -89,8 +97,8 @@ public abstract class SpellcasterIllagerServant extends AbstractIllagerServant{
                 float f = this.yBodyRot * ((float) Math.PI / 180F) + Mth.cos((float) this.tickCount * 0.6662F) * 0.25F;
                 float f1 = Mth.cos(f);
                 float f2 = Mth.sin(f);
-                this.level.addParticle(ParticleTypes.ENTITY_EFFECT, this.getX() + (double) f1 * 0.6D, this.getY() + 1.8D, this.getZ() + (double) f2 * 0.6D, d0, d1, d2);
-                this.level.addParticle(ParticleTypes.ENTITY_EFFECT, this.getX() - (double) f1 * 0.6D, this.getY() + 1.8D, this.getZ() - (double) f2 * 0.6D, d0, d1, d2);
+                this.level().addParticle(ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, (float) d0, (float) d1, (float) d2), this.getX() + (double) f1 * 0.6D, this.getY() + 1.8D, this.getZ() + (double) f2 * 0.6D, d0, d1, d2);
+                this.level().addParticle(ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, (float) d0, (float) d1, (float) d2), this.getX() - (double) f1 * 0.6D, this.getY() + 1.8D, this.getZ() - (double) f2 * 0.6D, d0, d1, d2);
             }
         }
     }

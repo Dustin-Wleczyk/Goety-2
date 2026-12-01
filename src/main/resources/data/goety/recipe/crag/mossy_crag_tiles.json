@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " m ",
+    "mlm",
+    " m "
+  ],
+  "key": {
+    "m": "goety:mossy_crag_tiles_slight",
+    "l": "goety:red_moss_growth"
+  },
+  "result": {
+    "id": "goety:mossy_crag_tiles",
+    "count": 4
+  }
+}

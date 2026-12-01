@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.ai.servant;
 
+import com.Polarice3.Goety.utils.WorldRules;
 import com.Polarice3.Goety.api.entities.ally.IServant;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
@@ -23,7 +24,7 @@ public class ServantGoToWaterGoal<T extends PathfinderMob & IServant> extends Go
     public ServantGoToWaterGoal(T p_i48910_1_, double p_i48910_2_) {
         this.mob = p_i48910_1_;
         this.speedModifier = p_i48910_2_;
-        this.level = p_i48910_1_.level;
+        this.level = p_i48910_1_.level();
         this.setFlags(EnumSet.of(Flag.MOVE));
     }
 
@@ -32,7 +33,7 @@ public class ServantGoToWaterGoal<T extends PathfinderMob & IServant> extends Go
             if (!this.mob.getTrueOwner().isInWater()){
                 return false;
             }
-        } else if (!this.level.isDay()) {
+        } else if (!WorldRules.isDay(this.level)) {
             return false;
         }
         if (this.mob.isInWater()) {

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:dirt",
+    "goety:red_moss_growth",
+    "minecraft:bone_meal",
+    "minecraft:snow_block"
+  ],
+  "result": {
+    "id": "goety:red_moss_dirt"
+  }
+}

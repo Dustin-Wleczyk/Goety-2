@@ -1,34 +1,37 @@
 package com.Polarice3.Goety.common.entities.vehicle;
 
+import com.mojang.serialization.Codec;
+import com.Polarice3.Goety.init.ModEntityDataSerializers;
 import com.Polarice3.Goety.api.blocks.ISeat;
 import com.Polarice3.Goety.api.entities.ally.IServant;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.utils.EntityFinder;
 import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.animal.Cat;
-import net.minecraft.world.entity.animal.Parrot;
-import net.minecraft.world.entity.animal.Wolf;
+import net.minecraft.world.entity.animal.feline.Cat;
+import net.minecraft.world.entity.animal.parrot.Parrot;
+import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.animal.frog.Frog;
 import net.minecraft.world.entity.monster.Creeper;
-import net.minecraft.world.entity.monster.Skeleton;
-import net.minecraft.world.entity.monster.Slime;
+import net.minecraft.world.entity.monster.skeleton.Skeleton;
+import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.entity.IEntityAdditionalSpawnData;
-import net.minecraftforge.network.NetworkHooks;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 
 import javax.annotation.Nullable;
 import java.util.Optional;
@@ -37,11 +40,20 @@ import java.util.UUID;
 /**
  * Based on @Creators-of-Create codes: <a href="https://github.com/Creators-of-Create/Create/blob/mc1.20.1/dev/src/main/java/com/simibubi/create/content/contraptions/actors/seat/SeatEntity.java">...</a>;
  */
-public class SeatEntity extends Entity implements IEntityAdditionalSpawnData {
+public class SeatEntity extends Entity implements IEntityWithComplexSpawn {
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (!this.isInvulnerableToBase(source)) {
+            this.markHurt();
+        }
+        return false;
+    }
+
     private static final EntityDataAccessor<Float> LOOK_ANGLE = SynchedEntityData.defineId(SeatEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> HAS_LOOK = SynchedEntityData.defineId(SeatEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> IS_THRONE = SynchedEntityData.defineId(SeatEntity.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Optional<UUID>> OWNER_UUID = SynchedEntityData.defineId(SeatEntity.class, EntityDataSerializers.OPTIONAL_UUID);
+    private static final EntityDataAccessor<Optional<UUID>> OWNER_UUID = SynchedEntityData.defineId(SeatEntity.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
 
     public SeatEntity(EntityType<?> p_i48580_1_, Level p_i48580_2_) {
         super(p_i48580_1_, p_i48580_2_);
@@ -71,7 +83,7 @@ public class SeatEntity extends Entity implements IEntityAdditionalSpawnData {
         if (!this.hasPassenger(pEntity)) {
             return;
         }
-        double d0 = this.getY() + this.getPassengersRidingOffset() + pEntity.getMyRidingOffset();
+        double d0 = this.getPassengerRidingPosition(pEntity).y - pEntity.getVehicleAttachmentPoint(this).y;
         pCallback.accept(pEntity, this.getX(), d0 + getCustomEntitySeatOffset(pEntity), this.getZ());
     }
 
@@ -96,7 +108,7 @@ public class SeatEntity extends Entity implements IEntityAdditionalSpawnData {
 
     @Override
     public void tick() {
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             return;
         }
         if (this.getFirstPassenger() instanceof Mob mob) {
@@ -120,11 +132,11 @@ public class SeatEntity extends Entity implements IEntityAdditionalSpawnData {
         if (this.isThrone()) {
             if (this.getFirstPassenger() instanceof LivingEntity livingEntity) {
                 if (this.getOwner() == null || this.getOwner() == livingEntity) {
-                    livingEntity.addEffect(new MobEffectInstance(GoetyEffects.MANDATE.get(), 5, 0, false, false));
+                    livingEntity.addEffect(new MobEffectInstance(GoetyEffects.MANDATE, 5, 0, false, false));
                 }
             }
         }
-        boolean blockPresent = this.level.getBlockState(blockPosition()).getBlock() instanceof ISeat;
+        boolean blockPresent = this.level().getBlockState(blockPosition()).getBlock() instanceof ISeat;
         if (this.isVehicle() && blockPresent) {
             return;
         }
@@ -155,37 +167,29 @@ public class SeatEntity extends Entity implements IEntityAdditionalSpawnData {
     }
 
     @Override
-    protected void defineSynchedData() {
-        this.entityData.define(LOOK_ANGLE, 0.0F);
-        this.entityData.define(HAS_LOOK, false);
-        this.entityData.define(IS_THRONE, false);
-        this.entityData.define(OWNER_UUID, Optional.empty());
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(LOOK_ANGLE, 0.0F);
+        builder.define(HAS_LOOK, false);
+        builder.define(IS_THRONE, false);
+        builder.define(OWNER_UUID, Optional.empty());
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag compound) {
-        if (compound.contains("CustomLookAngle")) {
-            this.setCustomLook(compound.getFloat("CustomLookAngle"));
-        }
-        if (compound.contains("IsThrone")) {
-            this.setThrone(compound.getBoolean("IsThrone"));
-        }
-        if (compound.contains("OwnerUUID")) {
-            this.setOwnerUUID(compound.getUUID("OwnerUUID"));
-        }
+    protected void readAdditionalSaveData(ValueInput input) {
+        input.read("CustomLookAngle", Codec.FLOAT).ifPresent(this::setCustomLook);
+        this.setThrone(input.getBooleanOr("IsThrone", false));
+        input.read("OwnerUUID", UUIDUtil.CODEC).ifPresent(this::setOwnerUUID);
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag compound) {
+    protected void addAdditionalSaveData(ValueOutput output) {
         if (this.hasCustomLook()) {
-            compound.putFloat("CustomLookAngle", this.getCustomLook());
+            output.putFloat("CustomLookAngle", this.getCustomLook());
         }
         if (this.isThrone()) {
-            compound.putBoolean("IsThrone", this.isThrone());
+            output.putBoolean("IsThrone", true);
         }
-        if (this.getOwnerUUID() != null) {
-            compound.putUUID("OwnerUUID", this.getOwnerUUID());
-        }
+        output.storeNullable("OwnerUUID", UUIDUtil.CODEC, this.getOwnerUUID());
     }
 
     public float getCustomLook() {
@@ -211,9 +215,9 @@ public class SeatEntity extends Entity implements IEntityAdditionalSpawnData {
 
     @Nullable
     public LivingEntity getOwner() {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             UUID uuid = this.getOwnerUUID();
-            return uuid == null ? null : EntityFinder.getLivingEntityByUuiD(this.level, uuid);
+            return uuid == null ? null : EntityFinder.getLivingEntityByUuiD(this.level(), uuid);
         }
         return null;
     }
@@ -232,15 +236,10 @@ public class SeatEntity extends Entity implements IEntityAdditionalSpawnData {
     }
 
     @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
+    public void writeSpawnData(RegistryFriendlyByteBuf buffer) {
     }
 
     @Override
-    public void writeSpawnData(FriendlyByteBuf buffer) {
-    }
-
-    @Override
-    public void readSpawnData(FriendlyByteBuf additionalData) {
+    public void readSpawnData(RegistryFriendlyByteBuf additionalData) {
     }
 }

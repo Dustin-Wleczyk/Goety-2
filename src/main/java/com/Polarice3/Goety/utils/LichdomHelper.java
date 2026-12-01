@@ -1,7 +1,6 @@
 package com.Polarice3.Goety.utils;
 
 import com.Polarice3.Goety.common.capabilities.lichdom.ILichdom;
-import com.Polarice3.Goety.common.capabilities.lichdom.LichImp;
 import com.Polarice3.Goety.common.capabilities.lichdom.LichProvider;
 import com.Polarice3.Goety.common.capabilities.lichdom.LichUpdatePacket;
 import com.Polarice3.Goety.common.network.ModNetwork;
@@ -14,7 +13,7 @@ import javax.annotation.Nullable;
 
 public class LichdomHelper {
     public static ILichdom getCapability(Player player) {
-        return player.getCapability(LichProvider.CAPABILITY).orElse(new LichImp());
+        return player.getData(LichProvider.LICHDOM);
     }
 
     public static void setLich(Player player, boolean lich) {
@@ -104,7 +103,7 @@ public class LichdomHelper {
     }
 
     public static void sendLichUpdatePacket(Player player) {
-        if (!player.level.isClientSide) {
+        if (!player.level().isClientSide()) {
             ModNetwork.sendToALL(new LichUpdatePacket(player));
         }
     }
@@ -120,24 +119,12 @@ public class LichdomHelper {
     }
 
     public static ILichdom load(CompoundTag tag, ILichdom lichdom) {
-        if (tag.contains("lichdom")) {
-            lichdom.setLichdom(tag.getBoolean("lichdom"));
-        }
-        if (tag.contains("lichMode")) {
-            lichdom.setLichMode(tag.getBoolean("lichMode"));
-        }
-        if (tag.contains("hasLegs")) {
-            lichdom.setLegs(tag.getBoolean("hasLegs"));
-        }
-        if (tag.contains("nightVision")) {
-            lichdom.setNightVision(tag.getBoolean("nightVision"));
-        }
-        if (tag.contains("smited")) {
-            lichdom.setSmited(tag.getInt("smited"));
-        }
-        if (tag.contains("LichModeColor")) {
-            lichdom.setLichModeColor(tag.getInt("LichModeColor"));
-        }
+        tag.getBoolean("lichdom").ifPresent(lichdom::setLichdom);
+        tag.getBoolean("lichMode").ifPresent(lichdom::setLichMode);
+        tag.getBoolean("hasLegs").ifPresent(lichdom::setLegs);
+        tag.getBoolean("nightVision").ifPresent(lichdom::setNightVision);
+        tag.getInt("smited").ifPresent(lichdom::setSmited);
+        tag.getInt("LichModeColor").ifPresent(lichdom::setLichModeColor);
         return lichdom;
     }
 }

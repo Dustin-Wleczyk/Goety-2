@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:enchant",
+  "activation_item": "minecraft:book",
+  "craftType": "magic",
+  "soulCost": 10,
+  "duration": 10,
+  "enchantment": "minecraft:impaling",
+  "xpLevelCost": 5,
+  "ingredients": [
+    "#c:gems/quartz",
+    "#c:gems/quartz",
+    "#c:dusts/prismarine",
+    "#c:gems/lapis"
+  ],
+  "result": {
+    "id": "minecraft:enchanted_book"
+  }
+}

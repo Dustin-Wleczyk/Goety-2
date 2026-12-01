@@ -1,0 +1,8 @@
+{
+  "sound_event": "goety:crone_theme_disc",
+  "description": {
+    "translate": "item.goety.music_disc_crone.desc"
+  },
+  "length_in_seconds": 109.0,
+  "comparator_output": 13
+}

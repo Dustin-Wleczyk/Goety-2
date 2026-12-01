@@ -3,11 +3,13 @@ package com.Polarice3.Goety.client.render;
 import com.Polarice3.Goety.common.entities.util.ChargeAura;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+
+import java.util.List;
 
 public final class ChargeAuraRenderer {
     private static final int SEGMENTS = 32;
@@ -38,16 +40,27 @@ public final class ChargeAuraRenderer {
     private ChargeAuraRenderer() {
     }
 
-    public static void render(LivingEntity entity, ChargeAura aura, float partialTicks, PoseStack poseStack, MultiBufferSource buffer) {
+    public static Snapshot capture(LivingEntity entity, ChargeAura aura, float partialTick) {
         if (!aura.isVisible()) {
-            return;
+            return null;
         }
-        VertexConsumer consumer = buffer.getBuffer(ModRenderType.CHARGE_AURA);
-        Matrix4f pose = poseStack.last().pose();
+        float yaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
+        return new Snapshot(aura.settings, aura.startTick, aura.endTick, List.copyOf(aura.waves),
+                entity.tickCount + partialTick, yaw, aura.localCenter(entity, yaw), entity.getPosition(partialTick));
+    }
+
+    public static void submit(Snapshot snapshot, PoseStack pose, SubmitNodeCollector nodes) {
+        if (snapshot != null) {
+            nodes.submitCustomGeometry(pose, ModRenderType.CHARGE_AURA,
+                    (matrix, vertices) -> render(snapshot, matrix.pose(), vertices));
+        }
+    }
+
+    private static void render(Snapshot aura, Matrix4f pose, VertexConsumer consumer) {
         ChargeAura.Settings settings = aura.settings;
-        float now = entity.tickCount + partialTicks;
-        float bodyYaw = Mth.rotLerp(partialTicks, entity.yBodyRotO, entity.yBodyRot);
-        Vec3 center = aura.localCenter(entity, bodyYaw);
+        float now = aura.age;
+        float bodyYaw = aura.yaw;
+        Vec3 center = aura.center;
 
         for (int layer = 0; layer < 2; ++layer) {
             float spinPerSecond = layer == 0 ? 72.0F : -54.0F;
@@ -71,9 +84,7 @@ public final class ChargeAuraRenderer {
             }
         }
 
-        double ex = Mth.lerp(partialTicks, entity.xo, entity.getX());
-        double ey = Mth.lerp(partialTicks, entity.yo, entity.getY());
-        double ez = Mth.lerp(partialTicks, entity.zo, entity.getZ());
+        Vec3 position = aura.entityPosition;
         for (ChargeAura.Wave wave : aura.waves) {
             float age = now - wave.spawnTick();
             if (age < 0.0F || age >= ChargeAura.WAVE_LIFE) {
@@ -82,7 +93,7 @@ public final class ChargeAuraRenderer {
             float p = age / ChargeAura.WAVE_LIFE;
             float rad = wave.yaw() * Mth.DEG_TO_RAD;
             double back = age * ChargeAura.WAVE_SPEED;
-            Vec3 c = new Vec3(wave.origin().x + Mth.sin(rad) * back - ex, wave.origin().y - ey, wave.origin().z - Mth.cos(rad) * back - ez);
+            Vec3 c = new Vec3(wave.origin().x + Mth.sin(rad) * back - position.x, wave.origin().y - position.y, wave.origin().z - Mth.cos(rad) * back - position.z);
             drawDome(consumer, pose, settings, c, wave.yaw(), wave.spin() * age / 20.0F,
                     age / 20.0F, 3.0F, wave.seed(), sinSq(p) * 0.8F, (float) Math.exp(-8.0F * p));
         }
@@ -131,11 +142,10 @@ public final class ChargeAuraRenderer {
 
         float lat = (float) j / RINGS;
         float lon = (float) i / SEGMENTS;
-        consumer.vertex(pose, x, y, z)
-                .color(r, g, b, a)
-                .uv(lat * 0.5F * U_TILE + uOffset, lon * V_TILE + vOffset)   // mesh UV x tiling + scroll
-                .uv2(Math.round(lat * 1000.0F), Math.round(lon * 1000.0F))   // raw mesh UV for gradients
-                .endVertex();
+        consumer.addVertex(pose, x, y, z)
+                .setColor(r, g, b, a)
+                .setUv(lat * 0.5F * U_TILE + uOffset, lon * V_TILE + vOffset)   // mesh UV x tiling + scroll
+                .setUv2(Math.round(lat * 1000.0F), Math.round(lon * 1000.0F)); // Raw mesh UV for gradients
     }
 
     private static float sinSq(float p) {
@@ -149,5 +159,8 @@ public final class ChargeAuraRenderer {
         h *= 0x2C1B3C6D;
         h ^= h >>> 12;
         return (h & 0xFFFF) / 65535.0F;
+    }
+    public record Snapshot(ChargeAura.Settings settings, int startTick, int endTick, List<ChargeAura.Wave> waves,
+                           float age, float yaw, Vec3 center, Vec3 entityPosition) {
     }
 }

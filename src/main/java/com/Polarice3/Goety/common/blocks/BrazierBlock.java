@@ -1,6 +1,10 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
@@ -15,7 +19,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -30,7 +34,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.MapColor;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -78,7 +82,7 @@ public class BrazierBlock extends Block implements SimpleWaterloggedBlock {
     }
 
     public BrazierBlock(boolean soulFire) {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.METAL)
                 .strength(3.5F)
                 .requiresCorrectToolForDrops()
@@ -96,7 +100,7 @@ public class BrazierBlock extends Block implements SimpleWaterloggedBlock {
         this.registerDefaultState(this.stateDefinition.any().setValue(WATERLOGGED, Boolean.FALSE).setValue(LIT, Boolean.TRUE));
     }
 
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
         RandomSource randomsource = pLevel.getRandom();
         if (canLight(pState)){
             pLevel.playSound((Player)null, pPos, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 1.0F, (randomsource.nextFloat() - randomsource.nextFloat()) * 0.2F + 1.0F);
@@ -116,9 +120,9 @@ public class BrazierBlock extends Block implements SimpleWaterloggedBlock {
         return RenderShape.MODEL;
     }
 
-    public void entityInside(BlockState pState, Level pLevel, BlockPos pPos, Entity pEntity) {
+    public void entityInside(BlockState pState, Level pLevel, BlockPos pPos, Entity pEntity, InsideBlockEffectApplier effectApplier, boolean isPrecise) {
         if (pState.getValue(LIT)) {
-            if (!pEntity.fireImmune() && pEntity instanceof LivingEntity && !EnchantmentHelper.hasFrostWalker((LivingEntity) pEntity)
+            if (!pEntity.fireImmune() && pEntity instanceof LivingEntity && !ModEnchantments.hasFrostWalker((LivingEntity) pEntity)
                     && pEntity.getY() >= pPos.getY() + 0.5F) {
                 float damage = 1.0F;
                 if (this.soulFire){
@@ -127,7 +131,7 @@ public class BrazierBlock extends Block implements SimpleWaterloggedBlock {
                 pEntity.hurt(pEntity.damageSources().inFire(), damage);
             }
         }
-        super.entityInside(pState, pLevel, pPos, pEntity);
+        super.entityInside(pState, pLevel, pPos, pEntity, effectApplier, isPrecise);
     }
 
     @Nullable
@@ -138,12 +142,13 @@ public class BrazierBlock extends Block implements SimpleWaterloggedBlock {
         return this.defaultBlockState().setValue(WATERLOGGED, flag);
     }
 
-    public BlockState updateShape(BlockState pState, Direction pFacing, BlockState pFacingState, LevelAccessor pLevel, BlockPos pCurrentPos, BlockPos pFacingPos) {
+    public BlockState updateShape(BlockState pState, LevelReader pLevel, ScheduledTickAccess scheduledTicks, BlockPos pCurrentPos,
+            Direction pFacing, BlockPos pFacingPos, BlockState pFacingState, RandomSource shapeRandom) {
         if (pState.getValue(WATERLOGGED)) {
-            pLevel.scheduleTick(pCurrentPos, Fluids.WATER, Fluids.WATER.getTickDelay(pLevel));
+            scheduledTicks.scheduleTick(pCurrentPos, Fluids.WATER, Fluids.WATER.getTickDelay(pLevel));
         }
 
-        return super.updateShape(pState, pFacing, pFacingState, pLevel, pCurrentPos, pFacingPos);
+        return super.updateShape(pState, pLevel, scheduledTicks, pCurrentPos, pFacing, pFacingPos, pFacingState, shapeRandom);
     }
 
     public boolean placeLiquid(LevelAccessor pLevel, BlockPos pPos, BlockState pState, FluidState pFluidState) {
@@ -168,12 +173,12 @@ public class BrazierBlock extends Block implements SimpleWaterloggedBlock {
         pBuilder.add(WATERLOGGED, LIT);
     }
 
-    public boolean isPathfindable(BlockState pState, BlockGetter pLevel, BlockPos pPos, PathComputationType pType) {
+    public boolean isPathfindable(BlockState pState, PathComputationType pType) {
         return false;
     }
 
-    public BlockPathTypes getBlockPathType(BlockState state, BlockGetter level, BlockPos pos, @Nullable Mob mob) {
-        return state.getValue(LIT) ? BlockPathTypes.DAMAGE_FIRE : super.getBlockPathType(state, level, pos, mob);
+    public PathType getBlockPathType(BlockState state, BlockGetter level, BlockPos pos, @Nullable Mob mob) {
+        return state.getValue(LIT) ? PathType.FIRE : super.getBlockPathType(state, level, pos, mob);
     }
 
     public void animateTick(BlockState pState, Level pLevel, BlockPos pPos, RandomSource pRand) {
@@ -200,7 +205,7 @@ public class BrazierBlock extends Block implements SimpleWaterloggedBlock {
                     pLevel.addParticle(particleOptions2, pPos.getX() + 0.5F, pPos.getY() + 1.0F, pPos.getZ() + 0.5F, 0, 0, 0);
                 }
             }
-            pLevel.playSound(null, pPos, SoundEvents.FURNACE_FIRE_CRACKLE, SoundSource.BLOCKS, 0.5F + pLevel.random.nextFloat(), pLevel.random.nextFloat() * 0.7F + 0.3F);
+            pLevel.playSound(null, pPos, SoundEvents.FURNACE_FIRE_CRACKLE, SoundSource.BLOCKS, 0.5F + pLevel.getRandom().nextFloat(), pLevel.getRandom().nextFloat() * 0.7F + 0.3F);
         }
     }
 }

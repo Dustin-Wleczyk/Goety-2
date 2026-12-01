@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I",
+    "G",
+    "R"
+  ],
+  "key": {
+    "G": "minecraft:glowstone",
+    "R": "goety:haunted_wood",
+    "I": "#goety:shade_stone"
+  },
+  "result": {
+    "id": "goety:haunted_lamp",
+    "count": 1
+  }
+}

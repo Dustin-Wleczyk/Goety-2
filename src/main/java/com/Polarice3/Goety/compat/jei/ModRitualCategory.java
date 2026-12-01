@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.compat.jei;
 
+import net.minecraft.core.component.DataComponents;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.api.ritual.IRitualType;
 import com.Polarice3.Goety.api.ritual.RitualType;
@@ -10,7 +11,6 @@ import com.Polarice3.Goety.common.items.research.ResearchScroll;
 import com.Polarice3.Goety.common.research.ResearchList;
 import com.Polarice3.Goety.common.ritual.EnchantItemRitual;
 import com.Polarice3.Goety.common.ritual.LocateRitual;
-import com.mojang.blaze3d.systems.RenderSystem;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
@@ -19,20 +19,21 @@ import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.EnchantedBookItem;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -60,10 +61,10 @@ public class ModRitualCategory implements IRecipeCategory<RitualRecipe> {
         this.ritualCenterX = this.background.getWidth() / 2 - this.iconWidth / 2 - 24;
         this.ritualCenterY = this.background.getHeight() / 2 - this.iconWidth / 2 + 10;
         this.localizedName = this.ritualType == null || Objects.equals(this.ritualType, "") ? Component.translatable("goety.jei.ritual") : Component.translatable( "jei.goety.craftType." + ritualType).append(" ").append(Component.translatable("goety.jei.ritualType"));
-        this.darkAltar.getOrCreateTag().putBoolean("RenderFull", true);
-        this.pedestals.getOrCreateTag().putBoolean("RenderFull", true);
+        CustomData.update(DataComponents.CUSTOM_DATA, this.darkAltar, tag -> tag.putBoolean("RenderFull", true));
+        CustomData.update(DataComponents.CUSTOM_DATA, this.pedestals, tag -> tag.putBoolean("RenderFull", true));
         this.arrow = guiHelper.createDrawable(
-                new ResourceLocation(Goety.MOD_ID, "textures/gui/jei/arrow.png"), 0, 0, 64, 46);
+                Identifier.fromNamespaceAndPath(Goety.MOD_ID, "textures/gui/jei/arrow.png"), 0, 0, 64, 46);
     }
 
     @Override
@@ -81,8 +82,13 @@ public class ModRitualCategory implements IRecipeCategory<RitualRecipe> {
     }
 
     @Override
-    public IDrawable getBackground() {
-        return this.background;
+    public int getWidth() {
+        return this.background.getWidth();
+    }
+
+    @Override
+    public int getHeight() {
+        return this.background.getHeight();
     }
 
     @Override
@@ -102,7 +108,7 @@ public class ModRitualCategory implements IRecipeCategory<RitualRecipe> {
 
         recipeLayout.addSlot(RecipeIngredientRole.INPUT, this.ritualCenterX, this.ritualCenterY - 15)
                 .addIngredients(activationItem);
-        recipeLayout.addSlot(RecipeIngredientRole.CATALYST, this.ritualCenterX, this.ritualCenterY)
+        recipeLayout.addSlot(RecipeIngredientRole.CRAFTING_STATION, this.ritualCenterX, this.ritualCenterY)
                 .addItemStack(this.darkAltar);
 
         int sacrificialCircleRadius = 30;
@@ -152,8 +158,8 @@ public class ModRitualCategory implements IRecipeCategory<RitualRecipe> {
 
         if (recipe.getRitual() instanceof EnchantItemRitual && recipe.getEnchantment() != null){
             for (int i = 1; i <= recipe.getEnchantment().getMaxLevel(); ++i){
-                EnchantmentInstance enchantmentInstance = new EnchantmentInstance(recipe.getEnchantment(), i);
-                results.add(EnchantedBookItem.createForEnchantment(enchantmentInstance));
+                EnchantmentInstance enchantmentInstance = new EnchantmentInstance(recipe.getEnchantmentHolder(), i);
+                results.add(EnchantmentHelper.createBook(enchantmentInstance));
             }
         } else if (recipe.getRitual() instanceof LocateRitual && recipe.getStructureTag() != null) {
             ItemStack result = new ItemStack(Items.FILLED_MAP);
@@ -161,7 +167,7 @@ public class ModRitualCategory implements IRecipeCategory<RitualRecipe> {
             if (recipe.getStructureName() != null) {
                 string = recipe.getStructureName();
             }
-            result.setHoverName(Component.translatable(string));
+            result.set(DataComponents.CUSTOM_NAME, Component.translatable(string));
             results.add(result);
         } else {
             results.add(recipe.getResultItem(null));
@@ -170,7 +176,7 @@ public class ModRitualCategory implements IRecipeCategory<RitualRecipe> {
         recipeLayout.addSlot(RecipeIngredientRole.OUTPUT, this.ritualCenterX + this.recipeOutputOffsetX, this.ritualCenterY - 15)
                 .addItemStacks(results);
 
-        recipeLayout.addSlot(RecipeIngredientRole.CATALYST, this.ritualCenterX + this.recipeOutputOffsetX, this.ritualCenterY)
+        recipeLayout.addSlot(RecipeIngredientRole.CRAFTING_STATION, this.ritualCenterX + this.recipeOutputOffsetX, this.ritualCenterY)
                 .addItemStack(this.darkAltar);
 
         recipeLayout.addSlot(RecipeIngredientRole.RENDER_ONLY, 0, 0)
@@ -178,7 +184,7 @@ public class ModRitualCategory implements IRecipeCategory<RitualRecipe> {
 
         ItemStack scrollStack = ItemStack.EMPTY;
         if (ResearchList.getResearch(recipe.getResearch()) != null){
-            for (Item item : ForgeRegistries.ITEMS){
+            for (Item item : BuiltInRegistries.ITEM){
                 if (item instanceof ResearchScroll scroll){
                     if (scroll.research == ResearchList.getResearch(recipe.getResearch())){
                         scrollStack = new ItemStack(scroll);
@@ -188,7 +194,7 @@ public class ModRitualCategory implements IRecipeCategory<RitualRecipe> {
             }
         }
         if (!scrollStack.isEmpty()) {
-            recipeLayout.addSlot(RecipeIngredientRole.CATALYST, 0, 16)
+            recipeLayout.addSlot(RecipeIngredientRole.CRAFTING_STATION, 0, 16)
                     .addItemStack(scrollStack);
         }
     }
@@ -204,10 +210,11 @@ public class ModRitualCategory implements IRecipeCategory<RitualRecipe> {
     }
 
     @Override
-    public void draw(RitualRecipe recipe, IRecipeSlotsView recipeSlotsView, GuiGraphics stack, double mouseX, double mouseY) {
-        RenderSystem.enableBlend();
+    public void draw(RitualRecipe recipe, IRecipeSlotsView recipeSlotsView, GuiGraphicsExtractor stack, double mouseX, double mouseY) {
+        this.background.draw(stack);
+
         this.arrow.draw(stack, this.ritualCenterX + this.recipeOutputOffsetX - 20, this.ritualCenterY);
-        RenderSystem.disableBlend();
+
 
         int infoTextX = this.background.getWidth() / 2;
         int infotextY = 0;
@@ -229,7 +236,7 @@ public class ModRitualCategory implements IRecipeCategory<RitualRecipe> {
         if (recipe.getEnchantment() != null){
             infotextY += infotextY == 0 ? initial : sequence;
             this.drawStringCentered(stack, Minecraft.getInstance().font,
-                    I18n.get("jei.goety.enchantment", I18n.get(recipe.getEnchantment().getDescriptionId())),
+                    I18n.get("jei.goety.enchantment", recipe.getEnchantment().description().getString()),
                     infoTextX, infotextY);
         }
 
@@ -275,8 +282,8 @@ public class ModRitualCategory implements IRecipeCategory<RitualRecipe> {
         return actualX + width;
     }
 
-    protected void drawStringCentered(GuiGraphics matrixStack, Font fontRenderer, String text, int x, int y) {
-        matrixStack.drawString(fontRenderer, text, (int) (x - fontRenderer.width(text) / 2.0f), y, 0, false);
+    protected void drawStringCentered(GuiGraphicsExtractor matrixStack, Font fontRenderer, String text, int x, int y) {
+        matrixStack.text(fontRenderer, text, (int) (x - fontRenderer.width(text) / 2.0f), y, 0xFF000000, false);
     }
 
 }

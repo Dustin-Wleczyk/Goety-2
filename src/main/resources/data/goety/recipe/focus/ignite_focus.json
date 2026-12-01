@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "s f",
+    " e ",
+    "f s"
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "f": "minecraft:flint",
+    "s": "#c:ingots/iron"
+  },
+  "result": {
+    "id": "goety:ignite_focus",
+    "count": 1
+  }
+}

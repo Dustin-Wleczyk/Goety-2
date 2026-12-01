@@ -1,0 +1,22 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:overgrowth_focus",
+  "craftType": "overgrown",
+  "soulCost": 1,
+  "duration": 10,
+  "research": "floral",
+  "ingredients": [
+    "goety:corpse_blossom",
+    "goety:entangling_focus",
+    "minecraft:vine",
+    "minecraft:vine",
+    "minecraft:spider_eye",
+    "minecraft:vine",
+    "minecraft:golden_apple",
+    "minecraft:vine"
+  ],
+  "result": {
+    "id": "goety:whispering_focus"
+  }
+}

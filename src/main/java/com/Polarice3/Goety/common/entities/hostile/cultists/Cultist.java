@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.hostile.cultists;
 
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.init.ModEntityDataSerializers;
 import com.Polarice3.Goety.api.entities.ICustomAttributes;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.common.entities.ai.StrollAroundLeaderGoal;
@@ -23,10 +29,10 @@ import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -34,12 +40,12 @@ import java.util.Optional;
 import java.util.UUID;
 
 public class Cultist extends Raider implements ICustomAttributes {
-    protected static final EntityDataAccessor<Optional<UUID>> LEADER_UUID = SynchedEntityData.defineId(Cultist.class, EntityDataSerializers.OPTIONAL_UUID);
+    protected static final EntityDataAccessor<Optional<UUID>> LEADER_UUID = SynchedEntityData.defineId(Cultist.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
 
     protected Cultist(EntityType<? extends Cultist> type, Level worldIn) {
         super(type, worldIn);
-        this.setPathfindingMalus(BlockPathTypes.DANGER_FIRE, 16.0F);
-        this.setPathfindingMalus(BlockPathTypes.DAMAGE_FIRE, -1.0F);
+        this.setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, 16.0F);
+        this.setPathfindingMalus(PathType.FIRE, -1.0F);
         this.getNavigation().setCanFloat(true);
     }
 
@@ -60,24 +66,27 @@ public class Cultist extends Raider implements ICustomAttributes {
     public void setConfigurableAttributes(){
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(LEADER_UUID, Optional.empty());
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(LEADER_UUID, Optional.empty());
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("LeaderUUID")){
-            this.setLeaderID(compound.getUUID("LeaderUUID"));
+            this.setLeaderID(compound.read("LeaderUUID", UUIDUtil.CODEC).orElseThrow());
         }
         this.setConfigurableAttributes();
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         if (this.getLeaderID() != null) {
-            compound.putUUID("LeaderUUID", this.getLeaderID());
+            compound.store("LeaderUUID", UUIDUtil.CODEC, this.getLeaderID());
         }
+        saveOutput.store(compound);
     }
 
     public UUID getLeaderID(){
@@ -104,19 +113,19 @@ public class Cultist extends Raider implements ICustomAttributes {
         return true;
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         this.alertWitches();
-        return super.hurt(pSource, pAmount);
+        return super.hurtServer(damageLevel, pSource, pAmount);
     }
 
     protected void alertWitches(){
         double d0 = this.getAttributeValue(Attributes.FOLLOW_RANGE);
         AABB axisalignedbb = AABB.unitCubeFromLowerCorner(this.position()).inflate(d0, 10.0D, d0);
-        List<Mob> list = this.level.getEntitiesOfClass(Mob.class, axisalignedbb);
+        List<Mob> list = this.level().getEntitiesOfClass(Mob.class, axisalignedbb);
 
         for (Mob mob : list){
             if (mob.getTarget() == null && this.getLastHurtByMob() != null && !(this.getLastHurtByMob() instanceof Raider) && !MobUtil.areAllies(this.getLastHurtByMob(), this)) {
-                if ((mob instanceof Witch || mob instanceof Cultist) && !mob.getType().is(Tags.EntityTypes.BOSSES) && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(this.getLastHurtByMob())) {
+                if ((mob instanceof Witch || mob instanceof Cultist) && !mob.getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES) && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(this.getLastHurtByMob())) {
                     mob.setTarget(this.getLastHurtByMob());
                 }
             }
@@ -126,7 +135,7 @@ public class Cultist extends Raider implements ICustomAttributes {
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.getLeader() != null) {
                 if (!this.getLeader().isAlive()) {
                     this.setLeader(null);
@@ -155,7 +164,7 @@ public class Cultist extends Raider implements ICustomAttributes {
     }
 
     @Override
-    public void applyRaidBuffs(int wave, boolean p_213660_2_) {
+    public void applyRaidBuffs(ServerLevel raidLevel, int wave, boolean p_213660_2_) {
     }
 
     @Override
@@ -163,16 +172,18 @@ public class Cultist extends Raider implements ICustomAttributes {
         return SoundEvents.EVOKER_CELEBRATE;
     }
 
-    protected float getStandingEyeHeight(Pose poseIn, EntityDimensions sizeIn) {
-        return 1.62F;
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        return super.getDefaultDimensions(pose).withEyeHeight(1.62F);
     }
 
     public boolean canBeLeader() {
         return false;
     }
 
-    public boolean isAlliedTo(Entity entityIn) {
-        if (super.isAlliedTo(entityIn)) {
+    @Override
+    protected boolean considersEntityAsAlly(Entity entityIn) {
+        if (super.considersEntityAsAlly(entityIn)) {
             return true;
         } else if (entityIn instanceof Witch) {
             return this.getTeam() == null && entityIn.getTeam() == null;

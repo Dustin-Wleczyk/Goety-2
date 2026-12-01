@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -31,7 +32,7 @@ public class HellCloud extends AbstractSpellCloud{
         if (pTarget != null){
             BlockPos.MutableBlockPos blockpos$mutable = new BlockPos.MutableBlockPos(pTarget.getX(), pTarget.getY(), pTarget.getZ());
 
-            while(blockpos$mutable.getY() < pTarget.getY() + 4.0D && !this.level.getBlockState(blockpos$mutable).blocksMotion()) {
+            while(blockpos$mutable.getY() < pTarget.getY() + 4.0D && !BlockFinder.blocksMotion(this.level().getBlockState(blockpos$mutable))) {
                 blockpos$mutable.move(Direction.UP);
             }
             this.setPos(pTarget.getX(), blockpos$mutable.getY(), pTarget.getZ());
@@ -48,16 +49,16 @@ public class HellCloud extends AbstractSpellCloud{
         if (livingEntity != null) {
             float baseDamage = 1.0F;
             baseDamage += this.getExtraDamage();
-            if (livingEntity.hurt(ModDamageSource.hellfire(this, this.getOwner()), baseDamage)) {
+            if (livingEntity.hurtOrSimulate(ModDamageSource.hellfire(this, this.getOwner()), baseDamage)) {
                 if (this.getOwner() instanceof Apostle) {
-                    livingEntity.addEffect(new MobEffectInstance(GoetyEffects.BURN_HEX.get(), 1200));
+                    livingEntity.addEffect(new MobEffectInstance(GoetyEffects.BURN_HEX, 1200));
                 }
             }
         }
     }
 
     public void rainParticles(ParticleOptions particleRain){
-        if (this.level instanceof ServerLevel serverWorld){
+        if (this.level() instanceof ServerLevel serverWorld){
             float f = getRadius();
             float f5 = (float) Math.PI * f * f;
             for (int k1 = 0; (float) k1 < f5; ++k1) {

@@ -1,5 +1,10 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.mixin.LivingEntityAccessor;
+
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.client.particles.MagicSmokeParticleOption;
 import com.Polarice3.Goety.client.render.IceBouquetTextures;
@@ -10,12 +15,10 @@ import com.Polarice3.Goety.utils.ModDamageSource;
 import com.Polarice3.Goety.utils.SEHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.EntityTypeTags;
@@ -29,7 +32,6 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
 import javax.annotation.Nullable;
 
@@ -66,19 +68,19 @@ public class IceBouquet extends GroundProjectile {
         this.setPos(vector3d.x(), vector3d.y(), vector3d.z());
     }
 
-    public ResourceLocation getResourceLocation() {
+    public Identifier getResourceLocation() {
         return IceBouquetTextures.TEXTURES.getOrDefault(this.getAnimation(), IceBouquetTextures.TEXTURES.get(0));
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_TYPE_ID, 0);
-        this.entityData.define(SOUL_EATING, false);
-        this.entityData.define(TRAP, false);
-        this.entityData.define(CONCENTRATE, true);
-        this.entityData.define(CENTER, true);
-        this.entityData.define(DATA_EXTRA_DAMAGE, 0.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_TYPE_ID, 0);
+        builder.define(SOUL_EATING, false);
+        builder.define(TRAP, false);
+        builder.define(CONCENTRATE, true);
+        builder.define(CENTER, true);
+        builder.define(DATA_EXTRA_DAMAGE, 0.0F);
     }
 
     public int getAnimation() {
@@ -150,35 +152,37 @@ public class IceBouquet extends GroundProjectile {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        this.setAnimation(pCompound.getInt("Animation"));
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        this.setAnimation(pCompound.getIntOr("Animation", 0));
         if (pCompound.contains("TickCount")){
-            this.tickCount = pCompound.getInt("TickCount");
+            this.tickCount = pCompound.getIntOr("TickCount", 0);
         }
         if (pCompound.contains("soulEating")) {
-            this.setSoulEating(pCompound.getBoolean("soulEating"));
+            this.setSoulEating(pCompound.getBooleanOr("soulEating", false));
         }
         if (pCompound.contains("Trap")) {
-            this.setTrap(pCompound.getBoolean("Trap"));
+            this.setTrap(pCompound.getBooleanOr("Trap", false));
         }
         if (pCompound.contains("concentrate")) {
-            this.setConcentrate(pCompound.getBoolean("concentrate"));
+            this.setConcentrate(pCompound.getBooleanOr("concentrate", false));
         }
         if (pCompound.contains("Center")) {
-            this.setCenter(pCompound.getBoolean("Center"));
+            this.setCenter(pCompound.getBooleanOr("Center", false));
         }
         if (pCompound.contains("Dying")) {
-            this.setDying(pCompound.getBoolean("Dying"));
+            this.setDying(pCompound.getBooleanOr("Dying", false));
         }
         if (pCompound.contains("ExtraDamage")) {
-            this.setExtraDamage(pCompound.getFloat("ExtraDamage"));
+            this.setExtraDamage(pCompound.getFloatOr("ExtraDamage", 0.0F));
         }
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("Animation", this.getAnimation());
         pCompound.putInt("TickCount", this.tickCount);
         pCompound.putBoolean("soulEating", this.isSoulEating());
@@ -187,6 +191,7 @@ public class IceBouquet extends GroundProjectile {
         pCompound.putBoolean("Center", this.isCenter());
         pCompound.putBoolean("Dying", this.isDying());
         pCompound.putFloat("ExtraDamage", this.getExtraDamage());
+        saveOutput.store(pCompound);
     }
 
     public float getLightLevelDependentMagicValue() {
@@ -195,7 +200,7 @@ public class IceBouquet extends GroundProjectile {
 
     public void tick() {
         super.tick();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             if (this.sentTrapEvent) {
                 if (this.animationTicks > 9){
                     --this.animationTicks;
@@ -209,9 +214,9 @@ public class IceBouquet extends GroundProjectile {
                     --this.lifeTicks;
                 }
                 if (this.tickCount >= 10) {
-                    this.level.addParticle(new MagicSmokeParticleOption(0xb8e5ff, 0x015687, 10 + this.level.getRandom().nextInt(10), 0.2F), this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0.0D, 0.0D, 0.0D);
-                    if (this.level.random.nextInt(24) == 0) {
-                        this.level.playLocalSound((double)this.blockPosition().getX() + 0.5D, (double)this.blockPosition().getY() + 0.5D, (double)this.blockPosition().getZ() + 0.5D, SoundEvents.FIRE_AMBIENT, SoundSource.BLOCKS, 1.0F + this.level.random.nextFloat(), this.level.random.nextFloat() * 0.7F + 0.3F, false);
+                    this.level().addParticle(new MagicSmokeParticleOption(0xb8e5ff, 0x015687, 10 + this.level().getRandom().nextInt(10), 0.2F), this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0.0D, 0.0D, 0.0D);
+                    if (this.level().getRandom().nextInt(24) == 0) {
+                        this.level().playLocalSound((double)this.blockPosition().getX() + 0.5D, (double)this.blockPosition().getY() + 0.5D, (double)this.blockPosition().getZ() + 0.5D, SoundEvents.FIRE_AMBIENT, SoundSource.BLOCKS, 1.0F + this.level().getRandom().nextFloat(), this.level().getRandom().nextFloat() * 0.7F + 0.3F, false);
                     }
                 }
             }
@@ -220,13 +225,13 @@ public class IceBouquet extends GroundProjectile {
                 MobUtil.moveDownToGround(this);
             }
             if (!this.sentTrapEvent) {
-                this.level.broadcastEntityEvent(this, (byte)4);
+                this.level().broadcastEntityEvent(this, (byte)4);
                 this.sentTrapEvent = true;
             }
 
             if (this.isCenter()) {
                 if (!this.playSound) {
-                    this.level.broadcastEntityEvent(this, (byte) 5);
+                    this.level().broadcastEntityEvent(this, (byte) 5);
                     this.playSound = true;
                 }
             }
@@ -234,11 +239,11 @@ public class IceBouquet extends GroundProjectile {
             if (this.tickCount >= 12){
                 if (!this.isCenter()){
                     if (!this.playSound) {
-                        this.level.broadcastEntityEvent(this, (byte) 8);
+                        this.level().broadcastEntityEvent(this, (byte) 8);
                         this.playSound = true;
                     }
                 }
-                for(LivingEntity livingentity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox())) {
+                for(LivingEntity livingentity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox())) {
                     this.dealDamageTo(livingentity);
                 }
             }
@@ -246,7 +251,7 @@ public class IceBouquet extends GroundProjectile {
             if (this.tickCount > 0) {
                 --this.lifeTicks;
                 if (this.lifeTicks <= 14) {
-                    this.level.broadcastEntityEvent(this, (byte) 7);
+                    this.level().broadcastEntityEvent(this, (byte) 7);
                 }
                 if (this.lifeTicks < 0) {
                     this.discard();
@@ -258,14 +263,14 @@ public class IceBouquet extends GroundProjectile {
                     if (this.needsConcentrate()) {
                         if (this.getOwner().hurtTime > 0 && this.tickCount < 10 && !this.getOwner().isDeadOrDying()) {
                             this.lifeTicks = 14;
-                            this.level.broadcastEntityEvent(this, (byte) 7);
+                            this.level().broadcastEntityEvent(this, (byte) 7);
                         }
                     }
                 }
             }
 
             if (this.isInLava()){
-                this.level.broadcastEntityEvent(this, (byte)6);
+                this.level().broadcastEntityEvent(this, (byte)6);
                 this.discard();
             }
         }
@@ -279,16 +284,16 @@ public class IceBouquet extends GroundProjectile {
             damage = 2.0F;
         }
         if (target.isAlive() && !target.isInvulnerable() && target != owner) {
-            if (target.getType().is(EntityTypeTags.FREEZE_IMMUNE_ENTITY_TYPES)){
+            if (target.getType().builtInRegistryHolder().is(EntityTypeTags.FREEZE_IMMUNE_ENTITY_TYPES)){
                 return;
             }
             if (owner == null) {
-                boolean flag = target.getType().is(EntityTypeTags.FREEZE_HURTS_EXTRA_TYPES);
+                boolean flag = target.getType().builtInRegistryHolder().is(EntityTypeTags.FREEZE_HURTS_EXTRA_TYPES);
                 if (flag){
                     damage *= 2.0F;
                 }
-                if (target.hurt(this.damageSources().freeze(), damage)){
-                    target.invulnerableTime = 16;
+                if (target.hurtOrSimulate(this.damageSources().freeze(), damage)){
+                    target.setInvulnerableTime(16);
                 }
             } else {
                 if (owner instanceof Mob mobOwner) {
@@ -323,22 +328,21 @@ public class IceBouquet extends GroundProjectile {
                 }
                 DamageSource damageSource = ModDamageSource.iceBouquet(this, owner);
                 if (this.isTrap()) {
-                    damageSource = ModDamageSource.getDamageSource(this.level, ModDamageSource.ICE_BOUQUET);
+                    damageSource = ModDamageSource.getDamageSource(this.level(), ModDamageSource.ICE_BOUQUET);
                 }
-                if (target.hurt(damageSource, damage)){
-                    target.invulnerableTime = 16;
+                if (target.hurtOrSimulate(damageSource, damage)){
+                    target.setInvulnerableTime(16);
                     if (owner instanceof Player player) {
                         if (target.isAlive() && this.isSoulEating() && SEHelper.getSoulGiven(target) > 0) {
                             SEHelper.increaseSouls(player, 1);
                         }
                         if (this.isTrap()) {
-                            target.lastHurtByPlayer = player;
-                            target.lastHurtByPlayerTime = 100;
+                            target.setLastHurtByPlayer(player, 100);
                         }
                     }
                     if (this.isTrap()) {
-                        target.lastHurtByMob = owner;
-                        target.lastHurtByMobTimestamp = 100;
+                        target.setLastHurtByMob(owner);
+                        ((LivingEntityAccessor) target).goety$setLastHurtByMobTimestamp(100);
                     }
                 }
             }
@@ -349,12 +353,12 @@ public class IceBouquet extends GroundProjectile {
         super.handleEntityEvent(pId);
         if (pId == 5) {
             if (!this.isSilent()) {
-                this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.WRAITH_FIRE.get(), this.getSoundSource(), 1.0F, 1.0F, false);
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.WRAITH_FIRE.get(), this.getSoundSource(), 1.0F, 1.0F, false);
             }
         }
         if (pId == 6){
             if (!this.isSilent()) {
-                this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.FIRE_EXTINGUISH, this.getSoundSource(), 1.0F, 1.0F, false);
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.FIRE_EXTINGUISH, this.getSoundSource(), 1.0F, 1.0F, false);
             }
         }
         if (pId == 7){
@@ -365,15 +369,10 @@ public class IceBouquet extends GroundProjectile {
         }
         if (pId == 8){
             if (!this.isSilent()) {
-                this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.REDSTONE_FIRE_PROJECTILE.get(), this.getSoundSource(), 0.3F, 1.3F, false);
-                this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.FIRE_PROJECTILE_FLY.get(), this.getSoundSource(), 0.3F, 1.3F, false);
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.REDSTONE_FIRE_PROJECTILE.get(), this.getSoundSource(), 0.3F, 1.3F, false);
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.FIRE_PROJECTILE_FLY.get(), this.getSoundSource(), 0.3F, 1.3F, false);
             }
         }
 
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

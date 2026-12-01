@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:summon_tamed",
+  "activation_item": "minecraft:amethyst_block",
+  "craftType": "necroturgy",
+  "entity_to_summon": "goety:bound_geomancer",
+  "soulCost": 5,
+  "duration": 30,
+  "ingredients": [
+    "goety:ectoplasm",
+    "#c:storage_blocks/lapis",
+    "minecraft:tnt"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

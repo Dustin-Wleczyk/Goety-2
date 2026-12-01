@@ -28,8 +28,4 @@ public class EndLanternBlockEntity extends BlockEntity {
         blockEntity.age++;
     }
 
-    @Override
-    public AABB getRenderBoundingBox() {
-        return new AABB(this.worldPosition, this.worldPosition.offset(1, 3, 1));
-    }
 }

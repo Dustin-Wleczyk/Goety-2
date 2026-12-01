@@ -1,0 +1,18 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:animation_core",
+  "craftType": "adept_nether",
+  "soulCost": 5,
+  "duration": 10,
+  "ingredients": [
+    "goety:fireball_focus",
+    "minecraft:ghast_tear",
+    "#minecraft:soul_fire_base_blocks",
+    "minecraft:ghast_tear",
+    "#minecraft:soul_fire_base_blocks"
+  ],
+  "result": {
+    "id": "goety:ghastly_focus"
+  }
+}

@@ -13,6 +13,7 @@ import com.Polarice3.Goety.config.SpellConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.*;
+import net.minecraft.core.Holder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -23,6 +24,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
@@ -60,10 +62,10 @@ public class WindBlastSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
         return list;
     }
 
@@ -116,30 +118,30 @@ public class WindBlastSpell extends Spell {
                 windPowered.activate(MathHelper.secondsToTicks(15));
             }
         }
-        List<Entity> entities = caster.level.getEntities(caster, caster.getBoundingBox().inflate(1.0D).expandTowards(rangeVec));
+        List<Entity> entities = caster.level().getEntities(caster, caster.getBoundingBox().inflate(1.0D).expandTowards(rangeVec));
         for (Entity entity : entities){
             if (caster.hasLineOfSight(entity)){
-                if (!MobUtil.areAllies(entity, caster) && !entity.getType().is(ModTags.EntityTypes.UNBLOWABLE_ENTITIES)) {
+                if (!MobUtil.areAllies(entity, caster) && !entity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.UNBLOWABLE_ENTITIES)) {
                     MobUtil.knockBack(entity, caster, 2.0D * knock, 0.2D * knock, 2.0D * knock);
                     if (entity instanceof LivingEntity living) {
                         if (typeStaff(staff, SpellType.FROST)) {
-                            living.addEffect(new MobEffectInstance(GoetyEffects.FREEZING.get(), MathHelper.secondsToTicks(5)));
+                            living.addEffect(new MobEffectInstance(GoetyEffects.FREEZING, MathHelper.secondsToTicks(5)));
                         }
                         if (typeStaff(staff, SpellType.WILD)) {
-                            MobEffect mobEffect = MobEffects.POISON;
+                            Holder<MobEffect> mobEffect = MobEffects.POISON;
                             if (CuriosFinder.hasWildRobe(caster)) {
-                                mobEffect = GoetyEffects.ACID_VENOM.get();
+                                mobEffect = GoetyEffects.ACID_VENOM;
                             }
                             living.addEffect(new MobEffectInstance(mobEffect, MathHelper.secondsToTicks(5)));
                         }
                         if (typeStaff(staff, SpellType.STORM)) {
-                            living.addEffect(new MobEffectInstance(GoetyEffects.SPASMS.get(), MathHelper.secondsToTicks(5)));
+                            living.addEffect(new MobEffectInstance(GoetyEffects.SPASMS, MathHelper.secondsToTicks(5)));
                         }
                         if (typeStaff(staff, SpellType.VOID)) {
-                            living.addEffect(new MobEffectInstance(GoetyEffects.VOID_TOUCHED.get(), MathHelper.secondsToTicks(5)));
+                            living.addEffect(new MobEffectInstance(GoetyEffects.VOID_TOUCHED, MathHelper.secondsToTicks(5)));
                         }
                         if (typeStaff(staff, SpellType.NETHER)) {
-                            living.setSecondsOnFire(5);
+                            living.igniteForSeconds(5);
                         }
                     }
                     if (entity instanceof AbstractCyclone cyclone && (cyclone.getTrueOwner() == null || !MobUtil.areAllies(caster, cyclone.getTrueOwner()))) {

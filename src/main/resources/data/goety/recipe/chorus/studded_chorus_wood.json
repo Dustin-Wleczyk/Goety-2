@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "ILI",
+    " I "
+  ],
+  "key": {
+    "L": "goety:chorus_wood",
+    "I": "goety:end_rock_bricks"
+  },
+  "result": {
+    "id": "goety:studded_chorus_wood",
+    "count": 1
+  }
+}

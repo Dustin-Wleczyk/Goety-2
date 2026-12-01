@@ -8,12 +8,8 @@ import com.Polarice3.Goety.config.MainConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.items.IItemHandler;
-
-import java.util.Map;
 
 public class CraftItemRitual extends Ritual{
 
@@ -26,35 +22,26 @@ public class CraftItemRitual extends Ritual{
                        Player castingPlayer, ItemStack activationItem) {
         super.finish(world, blockPos, tileEntity, castingPlayer, activationItem);
 
-        ItemStack result = this.recipe.getResultItem(world.registryAccess()).copy();
+        ItemStack result = this.recipe.getResultItem(world.registryAccess());
 
         if (activationItem.getItem() instanceof IWand && result.getItem() instanceof IWand){
             SoulUsingItemHandler initWand = SoulUsingItemHandler.get(activationItem);
             SoulUsingItemHandler resultWand = SoulUsingItemHandler.get(result);
 
-            resultWand.insertItem(initWand.getStackInSlot(0));
+            resultWand.insertItem(initWand.getSlot());
         }
-        if (MainConfig.RitualCraftEnchant.get()) {
-            if (activationItem.isEnchanted()) {
-                Map<Enchantment, Integer> enchants = EnchantmentHelper.getEnchantments(activationItem);
-                for (Enchantment enchantment : enchants.keySet()) {
-                    if (enchantment != null && enchantment.canEnchant(result)) {
-                        enchants.put(enchantment, enchants.get(enchantment));
-                        EnchantmentHelper.setEnchantments(enchants, result);
-                    }
-                }
+        if (MainConfig.RitualCraftEnchant.get() && activationItem.isEnchanted()) {
+            var enchantments = EnchantmentHelper.getEnchantmentsForCrafting(activationItem);
+            if (enchantments.keySet().stream().anyMatch(enchantment -> enchantment.value().isSupportedItem(result))) {
+                EnchantmentHelper.setEnchantments(result, enchantments);
             }
         }
-        if (MainConfig.RitualCraftDamage.get()) {
-            if (result.isDamageableItem()) {
-                float percent = 1.0F - (float) (activationItem.getMaxDamage() - activationItem.getDamageValue()) / activationItem.getMaxDamage();
-                int damage = (int) (result.getMaxDamage() * percent);
-                result.setDamageValue(damage);
-            }
+        if (MainConfig.RitualCraftDamage.get() && activationItem.isDamageableItem() && result.isDamageableItem()) {
+            float damageFraction = (float) activationItem.getDamageValue() / activationItem.getMaxDamage();
+            result.setDamageValue((int) (result.getMaxDamage() * damageFraction));
         }
-        activationItem.shrink(1);
-        result.onCraftedBy(world, castingPlayer, 1);
-        IItemHandler handler = tileEntity.itemStackHandler.orElseThrow(RuntimeException::new);
-        handler.insertItem(0, result, false);
+        tileEntity.extractItem(1);
+        result.onCraftedBy(castingPlayer, 1);
+        tileEntity.storeRitualResult(result);
     }
 }

@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.neutral.ender;
 
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IHiding;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ai.ServantHurtByTargetGoal;
@@ -27,20 +30,17 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ThrownPotion;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.AbstractThrownPotion;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.alchemy.Potion;
-import net.minecraft.world.item.alchemy.PotionUtils;
-import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.RespawnAnchorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -56,7 +56,7 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
 
     public AbstractEnderling(EntityType<? extends Owned> type, Level worldIn) {
         super(type, worldIn);
-        this.setPathfindingMalus(BlockPathTypes.WATER, -1.0F);
+        this.setPathfindingMalus(PathType.WATER, -1.0F);
     }
 
     @Override
@@ -90,7 +90,7 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
                     return false;
                 } else {
                     this.summonedEntity.teleportHits();
-                    this.summonedEntity.moveTo((double)x + 0.5D, (double)y, (double)z + 0.5D, this.summonedEntity.getYRot(), this.summonedEntity.getXRot());
+                    this.summonedEntity.snapTo((double)x + 0.5D, (double)y, (double)z + 0.5D, this.summonedEntity.getYRot(), this.summonedEntity.getXRot());
                     this.summonedEntity.teleportCool = MathHelper.secondsToTicks(10);
                     this.navigation.stop();
                     return true;
@@ -104,27 +104,30 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
         this.goalSelector.addGoal(10, new LookAtPlayerGoal(this, Mob.class, 8.0F));
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_HIDE, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_HIDE, false);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("HidingTime")) {
-            this.hidingTime = compound.getInt("HidingTime");
+            this.hidingTime = compound.getIntOr("HidingTime", 0);
         }
         if (compound.contains("TeleportCool")) {
-            this.teleportCool = compound.getInt("TeleportCool");
+            this.teleportCool = compound.getIntOr("TeleportCool", 0);
         }
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putInt("HidingTime", this.hidingTime);
         compound.putInt("TeleportCool", this.teleportCool);
+        saveOutput.store(compound);
     }
 
     @Override
@@ -136,14 +139,14 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
     }
 
     @Override
-    public boolean isAlliedTo(Entity entityIn) {
+    protected boolean considersEntityAsAlly(Entity entityIn) {
         if (this.getTrueOwner() == null) {
-            if (entityIn instanceof EnderMan){
+            if (entityIn instanceof Enderman){
                 return this.getTeam() == null && entityIn.getTeam() == null;
             } else if (entityIn instanceof AbstractEnderling enderling){
                 if (this.getTeam() == null && entityIn.getTeam() == null) {
                     if (enderling.getTrueOwner() != null) {
-                        return super.isAlliedTo(entityIn);
+                        return super.considersEntityAsAlly(entityIn);
                     }
                     if (this.getTarget() == entityIn) {
                         return false;
@@ -155,7 +158,7 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
                 }
             }
         }
-        return super.isAlliedTo(entityIn);
+        return super.considersEntityAsAlly(entityIn);
     }
 
     public boolean isSensitiveToWater() {
@@ -168,14 +171,6 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
             this.stopHide();
         }
         super.die(pCause);
-    }
-
-    protected float getStandingEyeHeight(Pose p_32517_, EntityDimensions p_32518_) {
-        if (this.isHiding()){
-            return 0.1F;
-        } else {
-            return super.getStandingEyeHeight(p_32517_, p_32518_);
-        }
     }
 
     @Override
@@ -217,8 +212,8 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
     }
 
     @Override
-    public boolean isInvulnerableTo(DamageSource p_20122_) {
-        return super.isInvulnerableTo(p_20122_) || this.isHiding();
+    public boolean isInvulnerableTo(ServerLevel damageLevel, DamageSource p_20122_) {
+        return super.isInvulnerableTo(damageLevel, p_20122_) || this.isHiding();
     }
 
     public boolean canBeSeenByAnyone() {
@@ -263,7 +258,7 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
         if (this.mobHurtTime > 0) {
             --this.mobHurtTime;
         }
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.hidingTick();
         }
     }
@@ -271,7 +266,7 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
     public void hidingTick() {
         if (!this.isHiding()) {
             this.hidingTime = 0;
-            if (this.level instanceof ServerLevel serverLevel) {
+            if (this.level() instanceof ServerLevel serverLevel) {
                 if (this.isGuardingArea()) {
                     if (this.distanceToSqr(this.vec3BoundPos()) > Mth.square(GUARDING_RANGE)) {
                         BlockPos blockPos = BlockFinder.SummonRadius(this.getBoundPos(), this, serverLevel);
@@ -303,13 +298,13 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
             this.teleportOut();
         }
         this.setHide(true);
-        this.level.broadcastEntityEvent(this, (byte) 4);
+        this.level().broadcastEntityEvent(this, (byte) 4);
         this.refreshDimensions();
     }
 
     public void stopHide() {
         this.setHide(false);
-        this.level.broadcastEntityEvent(this, (byte) 5);
+        this.level().broadcastEntityEvent(this, (byte) 5);
         this.refreshDimensions();
     }
 
@@ -325,25 +320,25 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
     }
 
     @Override
-    public EntityDimensions getDimensions(Pose p_21047_) {
+    protected EntityDimensions getDefaultDimensions(Pose p_21047_) {
         if (this.isHiding()){
-            return EntityDimensions.scalable(0.1F, 0.1F);
+            return EntityDimensions.scalable(0.1F, 0.1F).withEyeHeight(0.1F);
         } else {
-            return super.getDimensions(p_21047_);
+            return super.getDefaultDimensions(p_21047_);
         }
     }
 
     @Override
-    public boolean hurt(DamageSource source, float amount) {
-        if (this.isInvulnerableTo(source)) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
+        if (this.isInvulnerableTo(damageLevel, source)) {
             return false;
         } else {
             if (source.getEntity() instanceof LivingEntity
                     || source.is(DamageTypeTags.IS_PROJECTILE)) {
                 this.mobHurtTime = 10;
             }
-            boolean flag = source.getDirectEntity() instanceof ThrownPotion;
-            boolean flag1 = flag && this.hurtWithCleanWater(source, (ThrownPotion)source.getDirectEntity(), amount);
+            boolean flag1 = source.getDirectEntity() instanceof AbstractThrownPotion potion
+                    && this.hurtWithCleanWater(damageLevel, source, potion, amount);
 
             if (!this.isHiding()) {
                 if (flag1
@@ -355,7 +350,7 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
                 }
             }
         }
-        return super.hurt(source, amount);
+        return super.hurtServer(damageLevel, source, amount);
     }
 
     public boolean teleportHurt() {
@@ -372,12 +367,11 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
         return false;
     }
 
-    private boolean hurtWithCleanWater(DamageSource p_186273_, ThrownPotion p_186274_, float p_186275_) {
+    private boolean hurtWithCleanWater(ServerLevel damageLevel, DamageSource p_186273_, AbstractThrownPotion p_186274_, float p_186275_) {
         ItemStack itemstack = p_186274_.getItem();
-        Potion potion = PotionUtils.getPotion(itemstack);
-        List<MobEffectInstance> list = PotionUtils.getMobEffects(itemstack);
-        boolean flag = potion == Potions.WATER && list.isEmpty();
-        return flag ? super.hurt(p_186273_, p_186275_) : false;
+                List<MobEffectInstance> list = BrewPotionData.effects(itemstack);
+        boolean flag = BrewPotionData.hasWaterBase(itemstack) && list.isEmpty();
+        return flag ? super.hurtServer(damageLevel, p_186273_, p_186275_) : false;
     }
 
     protected boolean teleport() {
@@ -385,7 +379,7 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
     }
 
     protected boolean teleport(double range) {
-        if (!this.level.isClientSide() && this.isAlive()) {
+        if (!this.level().isClientSide() && this.isAlive()) {
             double d0 = this.getX() + (this.random.nextDouble() - 0.5D) * range;
             double d1 = this.getY() + (RandomUtil.nextInt(this.random, Mth.floor(range)) - (range / 2.0D));
             double d2 = this.getZ() + (this.random.nextDouble() - 0.5D) * range;
@@ -396,25 +390,28 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
     }
 
     public boolean ownedTeleport(double x, double y, double z) {
+        if (this.level().isClientSide()) {
+            return false;
+        }
         BlockPos.MutableBlockPos blockpos$mutableblockpos = new BlockPos.MutableBlockPos(x, y, z);
 
-        while(blockpos$mutableblockpos.getY() > this.level().getMinBuildHeight() && !this.level().getBlockState(blockpos$mutableblockpos).blocksMotion()) {
+        while(blockpos$mutableblockpos.getY() > this.level().getMinY() && !BlockFinder.blocksMotion(this.level().getBlockState(blockpos$mutableblockpos))) {
             blockpos$mutableblockpos.move(Direction.DOWN);
         }
 
         BlockState blockstate = this.level().getBlockState(blockpos$mutableblockpos);
-        boolean flag = blockstate.blocksMotion();
+        boolean flag = BlockFinder.blocksMotion(blockstate);
         boolean flag1 = blockstate.getFluidState().is(FluidTags.WATER);
         if (flag && !flag1) {
-            net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(this, x, y, z);
+            net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(this, x, y, z);
             if (event.isCanceled()) return false;
             Vec3 vec3 = this.position();
-            boolean flag2 = this.randomTeleport(event.getTargetX(), event.getTargetY(), event.getTargetZ(), false);
+            boolean flag2 = this.randomTeleport(event.getTargetX(), event.getTargetY(), event.getTargetZ(), false, state -> false);
             if (flag2) {
-                if (!this.level.isClientSide) {
+                if (!this.level().isClientSide()) {
                     ModNetwork.sendToALL(new SRepositionPacket(this.getId(), this.getX(), this.getY(), this.getZ()));
                 }
-                this.level.gameEvent(GameEvent.TELEPORT, vec3, GameEvent.Context.of(this));
+                this.level().gameEvent(GameEvent.TELEPORT, vec3, GameEvent.Context.of(this));
                 if (this.getHidingDuration() > 0) {
                     this.teleportIn();
                 } else {
@@ -429,7 +426,7 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
     }
 
     public void teleportTowards(Entity entity, double range) {
-        if (!this.level.isClientSide() && this.isAlive()) {
+        if (!this.level().isClientSide() && this.isAlive()) {
             if (entity == null) {
                 this.teleportIn();
                 return;
@@ -441,7 +438,7 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
                     double d1 = this.getX() + (this.getRandom().nextDouble() - 0.5D) * (range / 2.0D) - vector3d.x * range;
                     double d2 = this.getY() + (RandomUtil.nextInt(this.getRandom(), Mth.floor(range)) - (range / 2.0D)) - vector3d.y * range;
                     double d3 = this.getZ() + (this.getRandom().nextDouble() - 0.5D) * (range / 2.0D) - vector3d.z * range;
-                    net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(this, d1, d2, d3);
+                    net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(this, d1, d2, d3);
                     if (event.isCanceled()) {
                         if (this.getHidingDuration() > 0) {
                             this.teleportIn();
@@ -458,7 +455,7 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
                         }
                     }
                     if (this.isGuardingArea()) {
-                        if (this.getSpawnType() == MobSpawnType.SPAWNER) {
+                        if (this.getSpawnType() == EntitySpawnReason.SPAWNER) {
                             if (!BlockFinder.canSeeBlock(this, this.vec3BoundPos())) {
                                 flag = false;
                             }
@@ -487,14 +484,14 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
     }
 
     protected boolean teleportAway(Entity entity, double range) {
-        if (!this.level.isClientSide() && this.isAlive()) {
+        if (!this.level().isClientSide() && this.isAlive()) {
             if (entity == null) {
                 this.teleportIn();
                 return false;
             }
             boolean spawner = false;
             if (this.isGuardingArea()) {
-                if (this.getSpawnType() == MobSpawnType.SPAWNER) {
+                if (this.getSpawnType() == EntitySpawnReason.SPAWNER) {
                     spawner = true;
                     range /= 2.0F;
                 }
@@ -515,7 +512,7 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
                         if (!BlockFinder.canSeeBlock(this, this.vec3BoundPos())) {
                             flag = false;
                             if (i >= 120) {
-                                if (this.level instanceof ServerLevel serverLevel) {
+                                if (this.level() instanceof ServerLevel serverLevel) {
                                     Optional<Vec3> optional = RespawnAnchorBlock.findStandUpPosition(this.getType(), serverLevel, this.getBoundPos());
                                     if (optional.isPresent()) {
                                         return this.ownedTeleport(optional.get());
@@ -538,9 +535,9 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
 
     @Override
     public void teleportHits() {
-        this.level.broadcastEntityEvent(this, (byte) 46);
+        this.level().broadcastEntityEvent(this, (byte) 46);
         if (!this.isSilent()) {
-            this.level.playSound(null, this.xo, this.yo, this.zo, ModSounds.ENDERLING_TELEPORT_OUT.get(), this.getSoundSource(), 1.0F, 1.0F);
+            this.level().playSound(null, this.xo, this.yo, this.zo, ModSounds.ENDERLING_TELEPORT_OUT.get(), this.getSoundSource(), 1.0F, 1.0F);
             this.playSound(ModSounds.ENDERLING_TELEPORT_IN.get(), 1.0F, 1.0F);
         }
     }
@@ -560,7 +557,7 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
     }
 
     public void serverTeleportParticles() {
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             int i = 16;
 
             for(int j = 0; j < i; ++j) {
@@ -588,7 +585,7 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
                 double d1 = Mth.lerp(d0, this.xo, this.getX()) + (this.random.nextDouble() - 0.5D) * (double)this.getBbWidth() * 2.0D;
                 double d2 = Mth.lerp(d0, this.yo, this.getY()) + this.random.nextDouble() * (double)this.getBbHeight();
                 double d3 = Mth.lerp(d0, this.zo, this.getZ()) + (this.random.nextDouble() - 0.5D) * (double)this.getBbWidth() * 2.0D;
-                this.level.addParticle(ModParticleTypes.SMALL_SPELL_SQUARE.get(), d1, d2, d3, colorUtil.red(), colorUtil.green(), colorUtil.blue());
+                this.level().addParticle(ModParticleTypes.SMALL_SPELL_SQUARE.get(), d1, d2, d3, colorUtil.red(), colorUtil.green(), colorUtil.blue());
             }
         } else {
             super.handleEntityEvent(pByte);
@@ -596,7 +593,7 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand p_230254_2_) {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             ItemStack itemstack = pPlayer.getItemInHand(p_230254_2_);
             Item item = itemstack.getItem();
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
@@ -604,9 +601,9 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
                     if (!pPlayer.getAbilities().instabuild) {
                         itemstack.shrink(1);
                     }
-                    this.playSound(this.getAmbientSound() != null ? this.getAmbientSound() : SoundEvents.GENERIC_EAT, 1.0F, 1.25F);
+                    this.playSound(this.getAmbientSound() != null ? this.getAmbientSound() : SoundEvents.GENERIC_EAT.value(), 1.0F, 1.25F);
                     this.heal(5.0F);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -614,7 +611,7 @@ public abstract class AbstractEnderling extends Summoned implements IHiding {
                             serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                         }
                     }
-                    pPlayer.swing(p_230254_2_);
+                    pPlayer.swing(p_230254_2_, SwingAnimation.DEFAULT, false);
                     return InteractionResult.CONSUME;
                 }
             }

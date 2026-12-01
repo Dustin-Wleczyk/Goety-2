@@ -1,13 +1,13 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.Polarice3.Goety.client.render.ModRenderType;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
-public class SwirlCloudParticle extends TextureSheetParticle {
+public class SwirlCloudParticle extends SingleQuadParticle {
     public final boolean reversed;
     public final float rotSpeed;
     public final double radius;
@@ -17,7 +17,7 @@ public class SwirlCloudParticle extends TextureSheetParticle {
     public float time;
 
     protected SwirlCloudParticle(ClientLevel clientLevel, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, SpriteSet spriteSet, SwirlCloudParticleOption option) {
-        super(clientLevel, x, y, z);
+        super(clientLevel, x, y, z, spriteSet.first());
         this.reversed = option.isReversed();
         this.ownerId = option.getOwnerId();
         this.quadSize = option.getSize();
@@ -80,17 +80,17 @@ public class SwirlCloudParticle extends TextureSheetParticle {
         }
     }
 
-    public ParticleRenderType getRenderType() {
-        return ModRenderType.PARTICLE_TRANSLUCENT;
+    protected Layer getLayer() {
+        return GoetyParticleLayers.CLOUD;
     }
 
-    public int getLightColor(float p_106921_) {
-        return LightTexture.FULL_BRIGHT;
+    public int getLightCoords(float p_106921_) {
+        return LightCoordsUtil.FULL_BRIGHT;
     }
 
     @Override
-    public boolean shouldCull() {
-        return false;
+    public ParticleRenderType getGroup() {
+        return GoetyParticleGroups.UNCULLED_QUADS;
     }
 
     public static class Provider implements ParticleProvider<SwirlCloudParticleOption> {
@@ -100,7 +100,7 @@ public class SwirlCloudParticle extends TextureSheetParticle {
             this.sprite = p_234008_;
         }
 
-        public Particle createParticle(SwirlCloudParticleOption p_234019_, ClientLevel p_234020_, double p_234021_, double p_234022_, double p_234023_, double p_234024_, double p_234025_, double p_234026_) {
+        public Particle createParticle(SwirlCloudParticleOption p_234019_, ClientLevel p_234020_, double p_234021_, double p_234022_, double p_234023_, double p_234024_, double p_234025_, double p_234026_, RandomSource providerRandom) {
             SwirlCloudParticle particle = new SwirlCloudParticle(p_234020_, p_234021_, p_234022_, p_234023_, p_234024_, p_234025_, p_234026_, this.sprite, p_234019_);
             particle.setAlpha(1.0F);
             return particle;

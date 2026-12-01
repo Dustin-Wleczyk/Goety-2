@@ -17,6 +17,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.AABB;
 
@@ -54,12 +55,12 @@ public class FeastSpell extends ChargingSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RADIUS.get());
-        list.add(ModEnchantments.BURNING.get());
-        list.add(ModEnchantments.ABSORB.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RADIUS);
+        list.add(ModEnchantments.BURNING);
+        list.add(ModEnchantments.ABSORB);
         return list;
     }
 
@@ -69,7 +70,7 @@ public class FeastSpell extends ChargingSpell {
         int k = (int) caster.getZ();
         double radius = spellStat.getRadius();
         if (WandUtil.enchantedFocus(caster)){
-            radius *= (WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster) / 2.0D) + 1.0D;
+            radius *= (WandUtil.getLevels(ModEnchantments.RADIUS, caster) / 2.0D) + 1.0D;
         }
         return worldIn.getEntitiesOfClass(LivingEntity.class, (new AABB(i, j, k, i, j - 4, k)).inflate(radius));
     }
@@ -98,9 +99,9 @@ public class FeastSpell extends ChargingSpell {
         int soulEater = 0;
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            burning += WandUtil.getLevels(ModEnchantments.BURNING.get(), caster);
-            absorb = WandUtil.getLevels(ModEnchantments.ABSORB.get(), caster) > 0;
-            soulEater += WandUtil.getLevels(ModEnchantments.SOUL_EATER.get(), caster);
+            burning += WandUtil.getLevels(ModEnchantments.BURNING, caster);
+            absorb = WandUtil.getLevels(ModEnchantments.ABSORB, caster) > 0;
+            soulEater += WandUtil.getLevels(ModEnchantments.SOUL_EATER, caster);
         }
         for (LivingEntity entity : this.getLivingEntities(worldIn, caster, spellStat)) {
             float f = (float) Mth.atan2(entity.getZ() - caster.getZ(), entity.getX() - caster.getX());
@@ -114,7 +115,7 @@ public class FeastSpell extends ChargingSpell {
                 }
             }
         }
-        for(int i1 = 0; i1 < caster.level.getRandom().nextInt(35) + 10; ++i1) {
+        for(int i1 = 0; i1 < caster.level().getRandom().nextInt(35) + 10; ++i1) {
             worldIn.sendParticles(ParticleTypes.POOF, caster.getX(), caster.getEyeY(), caster.getZ(), 1, 0.0F, 0.0F, 0.0F, 0);
         }
     }

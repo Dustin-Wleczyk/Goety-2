@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.config.SpellConfig;
@@ -17,7 +18,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
@@ -38,11 +39,14 @@ public class IceSpear extends IceSpike {
     }
 
     public IceSpear(double p_36712_, double p_36713_, double p_36714_, Level p_36715_) {
-        super(p_36712_, p_36713_, p_36714_, p_36715_);
+        this(ModEntityType.ICE_SPEAR.get(), p_36715_);
+        this.setPos(p_36712_, p_36713_, p_36714_);
     }
 
     public IceSpear(LivingEntity p_36718_, Level p_36719_) {
-        super(p_36718_, p_36719_);
+        this(p_36718_.getX(), p_36718_.getEyeY() - 0.1F, p_36718_.getZ(), p_36719_);
+        this.setOwner(p_36718_);
+        this.pickup = Pickup.DISALLOWED;
     }
 
     @Override
@@ -69,7 +73,7 @@ public class IceSpear extends IceSpike {
     }
 
     protected void onHitEntity(EntityHitResult p_37626_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             float baseDamage = SpellConfig.IceSpikeDamage.get().floatValue() * WandUtil.damageMultiply();
             Entity entity = p_37626_.getEntity();
             if (this.getPierceLevel() > 0) {
@@ -95,20 +99,20 @@ public class IceSpear extends IceSpike {
                 if (!entity.isAlive() && this.piercedAndKilledEntities != null) {
                     this.piercedAndKilledEntities.add(livingentity);
                 }
-                flag = entity.hurt(ModDamageSource.iceSpike(this, livingentity), baseDamage);
+                flag = entity.hurtOrSimulate(ModDamageSource.iceSpike(this, livingentity), baseDamage);
                 if (flag) {
                     if (entity.isAlive()) {
-                        this.doEnchantDamageEffects(livingentity, entity);
+                        MobUtil.applyPostAttackEnchantments(this.level(), entity, ModDamageSource.iceSpike(this, livingentity));
                     }
                 }
             } else {
-                flag = entity.hurt(ModDamageSource.iceSpike(this, this), baseDamage);
+                flag = entity.hurtOrSimulate(ModDamageSource.iceSpike(this, this), baseDamage);
             }
 
             if (flag && entity instanceof LivingEntity livingEntity) {
-                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.FREEZING.get(), MathHelper.secondsToTicks(3 + livingEntity.getRandom().nextInt(2))));
+                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.FREEZING, MathHelper.secondsToTicks(3 + livingEntity.getRandom().nextInt(2))));
                 this.playSound(ModSounds.ICE_SPIKE_HIT.get(), 1.0F, 1.2F / (this.random.nextFloat() * 0.2F + 0.9F));
-                if (livingEntity.level instanceof ServerLevel serverLevel){
+                if (livingEntity.level() instanceof ServerLevel serverLevel){
                     ServerParticleUtil.addParticlesAroundSelf(serverLevel, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.PACKED_ICE.defaultBlockState()), livingEntity);
                 }
                 if (this.getPierceLevel() <= 0) {

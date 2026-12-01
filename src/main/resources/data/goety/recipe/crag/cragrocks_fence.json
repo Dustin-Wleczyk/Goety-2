@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "W#W",
+    "W#W"
+  ],
+  "key": {
+    "#": "goety:cragrocks_slab",
+    "W": "goety:cragrocks"
+  },
+  "result": {
+    "id": "goety:cragrocks_fence",
+    "count": 3
+  }
+}

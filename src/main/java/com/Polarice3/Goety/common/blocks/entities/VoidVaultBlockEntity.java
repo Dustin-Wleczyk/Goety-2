@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.utils.ModLootTables;
 import com.Polarice3.Goety.client.particles.MagicAshSmokeParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.blocks.VoidVaultBlock;
@@ -8,15 +14,12 @@ import com.Polarice3.Goety.common.blocks.properties.ModStateProperties;
 import com.Polarice3.Goety.init.ModSounds;
 import com.google.common.annotations.VisibleForTesting;
 import com.mojang.logging.LogUtils;
-import com.mojang.serialization.Codec;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -53,36 +56,24 @@ public class VoidVaultBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag compoundTag) {
-        super.saveAdditional(compoundTag);
-        compoundTag.put("config", encodeValue(VoidVaultConfig.CODEC, this.config));
-        compoundTag.put("shared_data", encodeValue(VoidVaultSharedData.CODEC, this.sharedData));
-        compoundTag.put("server_data", encodeValue(VoidVaultServerData.CODEC, this.serverData));
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.store("config", VoidVaultConfig.CODEC, this.config);
+        output.store("shared_data", VoidVaultSharedData.CODEC, this.sharedData);
+        output.store("server_data", VoidVaultServerData.CODEC, this.serverData);
     }
 
     @Override
-    public void load(CompoundTag compoundTag) {
-        super.load(compoundTag);
-        if (compoundTag.contains("server_data")) {
-            VoidVaultServerData.CODEC.parse(NbtOps.INSTANCE, compoundTag.get("server_data")).resultOrPartial(LOGGER::error).ifPresent(this.serverData::copyFrom);
-        }
-
-        if (compoundTag.contains("config")) {
-            VoidVaultConfig.CODEC.parse(NbtOps.INSTANCE, compoundTag.get("config")).resultOrPartial(LOGGER::error).ifPresent(config -> this.config = config);
-        }
-
-        if (compoundTag.contains("shared_data")) {
-            VoidVaultSharedData.CODEC.parse(NbtOps.INSTANCE, compoundTag.get("shared_data")).resultOrPartial(LOGGER::error).ifPresent(this.sharedData::copyFrom);
-        }
-    }
-
-    private static <T> Tag encodeValue(Codec<T> codec, T value) {
-        return Util.getOrThrow(codec.encodeStart(NbtOps.INSTANCE, value), IllegalStateException::new);
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        input.read("server_data", VoidVaultServerData.CODEC).ifPresent(this.serverData::copyFrom);
+        input.read("config", VoidVaultConfig.CODEC).ifPresent(config -> this.config = config);
+        input.read("shared_data", VoidVaultSharedData.CODEC).ifPresent(this.sharedData::copyFrom);
     }
 
     @Nullable
     public VoidVaultServerData getServerData() {
-        return this.level != null && !this.level.isClientSide ? this.serverData : null;
+        return this.level != null && !this.level.isClientSide() ? this.serverData : null;
     }
 
     public VoidVaultSharedData getSharedData() {
@@ -103,8 +94,10 @@ public class VoidVaultBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
-        return Util.make(new CompoundTag(), nbt -> nbt.put("shared_data", encodeValue(VoidVaultSharedData.CODEC, this.sharedData)));
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
+        output.store("shared_data", VoidVaultSharedData.CODEC, this.sharedData);
+        return output.buildResult();
     }
 
     @Override
@@ -126,7 +119,7 @@ public class VoidVaultBlockEntity extends BlockEntity {
 
         public static void spawnActivateParticles(Level world, BlockPos pos, BlockState state, VoidVaultSharedData sharedData) {
             spawnConnectedParticles(world, pos, state, sharedData);
-            RandomSource random = world.random;
+            RandomSource random = world.getRandom();
 
             for (int i = 0; i < 20; i++) {
                 Vec3 vec3d = getRegularParticlesPos(pos, random);
@@ -141,7 +134,7 @@ public class VoidVaultBlockEntity extends BlockEntity {
         }
 
         public static void spawnDeactivateParticles(Level world, BlockPos pos) {
-            RandomSource random = world.random;
+            RandomSource random = world.getRandom();
             for (int i = 0; i < 20; i++) {
                 Vec3 vec3d = getDeactivateParticlesPos(pos, random);
                 Vec3 vec3d2 = new Vec3(random.nextGaussian() * 0.02, random.nextGaussian() * 0.02, random.nextGaussian() * 0.02);
@@ -172,7 +165,7 @@ public class VoidVaultBlockEntity extends BlockEntity {
         }
 
         private static void spawnConnectedParticlesFor(Level world, Vec3 pos, Player player) {
-            RandomSource random = world.random;
+            RandomSource random = world.getRandom();
             Vec3 vec3d = pos.vectorTo(player.position().add(0.0, player.getBbHeight() / 2.0F, 0.0));
             int i = Mth.nextInt(random, 2, 5);
 
@@ -301,8 +294,8 @@ public class VoidVaultBlockEntity extends BlockEntity {
             }
         }
 
-        private static ItemStack generateDisplayItem(ServerLevel world, BlockPos pos, ResourceLocation lootTable) {
-            LootTable lootTable2 = world.getServer().getLootData().getLootTable(lootTable);
+        private static ItemStack generateDisplayItem(ServerLevel world, BlockPos pos, Identifier lootTable) {
+            LootTable lootTable2 = ModLootTables.get(world.getServer(), lootTable);
             LootParams.Builder lootContextParameterSet = new LootParams.Builder(world).withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(pos));
             LootParams lootParams = lootContextParameterSet.create(LootContextParamSets.CHEST);
             List<ItemStack> list = lootTable2.getRandomItems(lootParams);
@@ -317,7 +310,7 @@ public class VoidVaultBlockEntity extends BlockEntity {
         }
 
         private static List<ItemStack> generateLoot(ServerLevel world, VoidVaultConfig config, BlockPos pos, Player player) {
-            LootTable lootTable = world.getServer().getLootData().getLootTable(config.lootTable());
+            LootTable lootTable = ModLootTables.get(world.getServer(), config.lootTable());
             LootParams.Builder lootContextParameterSet = new LootParams.Builder(world)
                     .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(pos))
                     .withLuck(player.getLuck())
@@ -331,7 +324,7 @@ public class VoidVaultBlockEntity extends BlockEntity {
         }
 
         private static boolean isValidKey(VoidVaultConfig config, ItemStack stack) {
-            return ItemStack.isSameItemSameTags(stack, config.keyItem()) && stack.getCount() >= config.keyItem().getCount();
+            return ItemStack.isSameItemSameComponents(stack, config.keyItem()) && stack.getCount() >= config.keyItem().getCount();
         }
 
         private static boolean shouldUpdateDisplayItem(long time, VoidVaultState state) {

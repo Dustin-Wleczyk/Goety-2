@@ -1,17 +1,17 @@
 package com.Polarice3.Goety.api.items;
 
-import com.Polarice3.Goety.Goety;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -23,6 +23,7 @@ import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 public interface IPosHolder {
     String TAG_OWNER = "Owner";
@@ -32,40 +33,32 @@ public interface IPosHolder {
     String TAG_FACING = "Facing";
     String TAG_DIMENSION = "Dimension";
 
-    static boolean hasBlock(ItemStack p_40737_) {
-        CompoundTag compoundtag = p_40737_.getTag();
-        return compoundtag != null && (compoundtag.contains(TAG_DIMENSION) || compoundtag.contains(TAG_POS));
+    static boolean hasBlock(ItemStack stack) {
+        CustomData data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        return data.contains(TAG_DIMENSION) || data.contains(TAG_POS);
     }
 
-    static Optional<ResourceKey<Level>> getBlockDimension(CompoundTag p_40728_) {
-        return Level.RESOURCE_KEY_CODEC.parse(NbtOps.INSTANCE, p_40728_.get(TAG_DIMENSION)).result();
+    static Optional<ResourceKey<Level>> getBlockDimension(CompoundTag tag) {
+        return tag.read(TAG_DIMENSION, Level.RESOURCE_KEY_CODEC);
     }
 
     @Nullable
-    static GlobalPos getPosition(ItemStack itemStack) {
-        if (itemStack.isEmpty()
-                || itemStack.getTag() == null
-                || !itemStack.getTag().contains(TAG_POS)
-                || !itemStack.getTag().contains(TAG_DIMENSION)) {
+    static GlobalPos getPosition(ItemStack stack) {
+        return stack.isEmpty() ? null : getPosition(stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag());
+    }
+
+    @Nullable
+    static GlobalPos getPosition(@Nullable CompoundTag tag) {
+        if (tag == null) {
             return null;
         }
-        CompoundTag tag = itemStack.getOrCreateTag();
-        return getPosition(tag);
+        Optional<BlockPos> position = tag.read(TAG_POS, BlockPos.CODEC).or(() -> tag.getCompound(TAG_POS).flatMap(IPosHolder::readLegacyPos));
+        return getBlockDimension(tag).flatMap(dimension -> position.map(pos -> GlobalPos.of(dimension, pos))).orElse(null);
     }
 
-    @Nullable
-    static GlobalPos getPosition(CompoundTag p_220022_) {
-        boolean flag = p_220022_.contains(TAG_POS);
-        boolean flag1 = p_220022_.contains(TAG_DIMENSION);
-        if (flag && flag1) {
-            Optional<ResourceKey<Level>> optional = getBlockDimension(p_220022_);
-            if (optional.isPresent()) {
-                BlockPos blockpos = NbtUtils.readBlockPos(p_220022_.getCompound(TAG_POS));
-                return GlobalPos.of(optional.get(), blockpos);
-            }
-        }
-
-        return null;
+    private static Optional<BlockPos> readLegacyPos(CompoundTag tag) {
+        return tag.getInt("X").flatMap(x -> tag.getInt("Y")
+                .flatMap(y -> tag.getInt("Z").map(z -> new BlockPos(x, y, z))));
     }
 
     @Nullable
@@ -94,37 +87,30 @@ public interface IPosHolder {
     }
 
     @Nullable
-    static Direction getDirection(ItemStack itemStack) {
-        if (itemStack.isEmpty()
-                || itemStack.getTag() == null
-                || !itemStack.getTag().contains(TAG_DIRECTION)) {
-            return null;
-        }
-        CompoundTag tag = itemStack.getOrCreateTag();
-        return getDirection(tag);
+    static Direction getDirection(ItemStack stack) {
+        return getDirection(stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag());
     }
 
     @Nullable
-    static Direction getDirection(CompoundTag p_220022_){
-        boolean flag = p_220022_.contains(TAG_DIRECTION);
-        if (flag){
-            return Direction.values()[p_220022_.getInt(TAG_DIRECTION)];
-        }
-        return null;
+    static Direction getDirection(CompoundTag tag) {
+        return readDirection(tag, TAG_DIRECTION);
     }
 
     @Nullable
-    static Direction getFacing(CompoundTag p_220022_){
-        boolean flag = p_220022_.contains(TAG_FACING);
-        if (flag){
-            return Direction.values()[p_220022_.getInt(TAG_FACING)];
-        }
-        return null;
+    static Direction getFacing(CompoundTag tag) {
+        return readDirection(tag, TAG_FACING);
+    }
+
+    @Nullable
+    private static Direction readDirection(CompoundTag tag, String key) {
+        int index = tag.getIntOr(key, -1);
+        Direction[] directions = Direction.values();
+        return index >= 0 && index < directions.length ? directions[index] : null;
     }
 
     static boolean isSameDimension(LivingEntity livingEntity, ItemStack stack){
         GlobalPos globalPos = getPosition(stack);
-        return globalPos != null && globalPos.dimension() == livingEntity.level.dimension();
+        return globalPos != null && globalPos.dimension() == livingEntity.level().dimension();
     }
 
     static boolean isSameDimension(BlockEntity blockEntity, ItemStack stack){
@@ -147,53 +133,66 @@ public interface IPosHolder {
         return stack.getItem() instanceof IPosHolder && IPosHolder.getPosition(stack) != null && isSameDimension(livingEntity, stack) && isInRange(origin, stack, increase);
     }
 
+    @Nullable
     static UUID getOwner(ItemStack stack) {
-        if (stack.getTag() != null) {
-            if (stack.getTag().contains(TAG_OWNER)) {
-                return stack.getTag().getUUID(TAG_OWNER);
-            }
-        }
-        return null;
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().read(TAG_OWNER, UUIDUtil.CODEC).orElse(null);
     }
 
-    default void addBlockTags(ResourceKey<Level> p_40733_, BlockPos p_40734_, CompoundTag p_40735_) {
-        p_40735_.put(TAG_POS, NbtUtils.writeBlockPos(p_40734_));
-        Level.RESOURCE_KEY_CODEC.encodeStart(NbtOps.INSTANCE, p_40733_).resultOrPartial(Goety.LOGGER::error).ifPresent((p_40731_) -> {
-            p_40735_.put(TAG_DIMENSION, p_40731_);
+    default void addBlockTags(ResourceKey<Level> dimension, BlockPos pos, CompoundTag tag) {
+        writeBlockTags(dimension, pos, tag);
+    }
+
+    private static void writeBlockTags(ResourceKey<Level> dimension, BlockPos pos, CompoundTag tag) {
+        CompoundTag legacyPosition = new CompoundTag();
+        legacyPosition.putInt("X", pos.getX());
+        legacyPosition.putInt("Y", pos.getY());
+        legacyPosition.putInt("Z", pos.getZ());
+        tag.put(TAG_POS, legacyPosition);
+        tag.store(TAG_DIMENSION, Level.RESOURCE_KEY_CODEC, dimension);
+    }
+
+    default void addBlockEntityTags(ItemStack stack, @Nullable LivingEntity owner, ResourceKey<Level> dimension, BlockPos pos, @Nullable Direction side) {
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+            writeOwnershipTags(owner, side, tag);
+            this.addBlockTags(dimension, pos, tag);
         });
     }
 
-    default void addBlockEntityTags(ItemStack itemStack, LivingEntity livingEntity, ResourceKey<Level> resourceKey, BlockPos blockPos, @Nullable Direction direction) {
-        CompoundTag nbt = itemStack.getOrCreateTag();
-        if (livingEntity != null) {
-            nbt.putUUID(TAG_OWNER, livingEntity.getUUID());
-            nbt.putString(TAG_OWNER_NAME, livingEntity.getDisplayName().getString());
-        }
-        addBlockTags(resourceKey, blockPos, nbt);
-        if (direction != null) {
-            int i = direction.ordinal();
-            if (livingEntity != null) {
-                i = livingEntity.getDirection().ordinal();
-            }
-            nbt.putInt(TAG_DIRECTION, direction.ordinal());
-            nbt.putInt(TAG_FACING, i);
-        }
-        itemStack.setTag(nbt);
+    static void bind(ItemStack stack, @Nullable LivingEntity owner, ResourceKey<Level> dimension, BlockPos pos, @Nullable Direction side) {
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+            writeOwnershipTags(owner, side, tag);
+            writeBlockTags(dimension, pos, tag);
+        });
     }
 
-    static void addHolderText(ItemStack stack, List<Component> tooltip){
-        if (stack.getTag() != null) {
+    private static void writeOwnershipTags(@Nullable LivingEntity owner, @Nullable Direction side, CompoundTag tag) {
+        if (owner != null) {
+            tag.store(TAG_OWNER, UUIDUtil.CODEC, owner.getUUID());
+            tag.putString(TAG_OWNER_NAME, owner.getDisplayName().getString());
+        }
+        if (side != null) {
+            tag.putInt(TAG_DIRECTION, side.ordinal());
+            tag.putInt(TAG_FACING, (owner == null ? side : owner.getDirection()).ordinal());
+        }
+    }
+
+    static void addHolderText(ItemStack stack, List<Component> tooltip) {
+        addHolderText(stack, tooltip::add);
+    }
+
+    static void addHolderText(ItemStack stack, Consumer<Component> tooltip) {
+        if (stack.has(DataComponents.CUSTOM_DATA)) {
             if (!hasBlock(stack)) {
-                tooltip.add(Component.translatable("info.goety.focus.noPos2"));
+                tooltip.accept(Component.translatable("info.goety.focus.noPos2"));
             } else {
-                GlobalPos globalPos = getPosition(stack.getTag());
+                GlobalPos globalPos = getPosition(stack);
                 if (globalPos != null) {
-                    tooltip.add(Component.translatable("info.goety.focus.Pos2").append(" ").append(Component.translatable("info.goety.focus.PosNum", globalPos.pos().getX(), globalPos.pos().getY(), globalPos.pos().getZ())));
-                    tooltip.add(Component.translatable("info.goety.focus.PosDim", globalPos.dimension().location().toString()));
+                    tooltip.accept(Component.translatable("info.goety.focus.Pos2").append(" ").append(Component.translatable("info.goety.focus.PosNum", globalPos.pos().getX(), globalPos.pos().getY(), globalPos.pos().getZ())));
+                    tooltip.accept(Component.translatable("info.goety.focus.PosDim", globalPos.dimension().identifier().toString()));
                 }
-                Direction direction = getDirection(stack.getTag());
+                Direction direction = getDirection(stack);
                 if (direction != null){
-                    tooltip.add(Component.translatable("info.goety.focus.PosDirection", direction.getName()));
+                    tooltip.accept(Component.translatable("info.goety.focus.PosDirection", direction.getName()));
                 }
             }
         }

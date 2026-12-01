@@ -7,7 +7,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.Lifecycle;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;

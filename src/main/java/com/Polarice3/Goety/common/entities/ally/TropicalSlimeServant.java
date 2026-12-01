@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.ally;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.render.TropicalSlimeTextures;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
 import com.Polarice3.Goety.init.ModSounds;
@@ -11,7 +14,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
@@ -24,14 +27,14 @@ import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.fluids.FluidType;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.fluids.FluidType;
 
 import java.util.EnumSet;
 
@@ -41,10 +44,10 @@ public class TropicalSlimeServant extends SlimeServant{
     public TropicalSlimeServant(EntityType<? extends Owned> type, Level worldIn) {
         super(type, worldIn);
         this.moveControl = new TropicalSlimeMoveControl(this);
-        this.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
+        this.setPathfindingMalus(PathType.WATER, 0.0F);
     }
 
-    public ResourceLocation getResourceLocation() {
+    public Identifier getResourceLocation() {
         return TropicalSlimeTextures.TEXTURES.getOrDefault(this.getAnimation(), TropicalSlimeTextures.TEXTURES.get(0));
     }
 
@@ -61,13 +64,13 @@ public class TropicalSlimeServant extends SlimeServant{
     public static AttributeSupplier.Builder setCustomAttributes() {
         return Mob.createMobAttributes()
                 .add(Attributes.ATTACK_DAMAGE)
-                .add(ForgeMod.SWIM_SPEED.get(), 0.1D);
+                .add(NeoForgeMod.SWIM_SPEED, 0.1D);
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_TYPE_ID, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_TYPE_ID, 0);
     }
 
     public int getAnimation() {
@@ -78,28 +81,31 @@ public class TropicalSlimeServant extends SlimeServant{
         this.entityData.set(DATA_TYPE_ID, pType);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        this.setAnimation(pCompound.getInt("Animation"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        this.setAnimation(pCompound.getIntOr("Animation", 0));
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("Animation", this.getAnimation());
+        saveOutput.store(pCompound);
     }
 
-    protected void dropCustomDeathLoot(DamageSource p_33574_, int p_33575_, boolean p_33576_) {
-        super.dropCustomDeathLoot(p_33574_, p_33575_, p_33576_);
-        if (this.level.getServer() != null) {
-            if (this.shouldDropLoot()) {
-                LootTable loottable = this.level.getServer().getLootData().getLootTable(ModLootTables.TROPICAL_SLIME);
-                LootParams.Builder lootparams$builder = (new LootParams.Builder((ServerLevel) this.level)).withParameter(LootContextParams.THIS_ENTITY, this).withParameter(LootContextParams.ORIGIN, this.position()).withParameter(LootContextParams.DAMAGE_SOURCE, p_33574_).withOptionalParameter(LootContextParams.KILLER_ENTITY, p_33574_.getEntity()).withOptionalParameter(LootContextParams.DIRECT_KILLER_ENTITY, p_33574_.getDirectEntity());
-                if (this.lastHurtByPlayerTime > 0 && this.lastHurtByPlayer != null) {
-                    lootparams$builder = lootparams$builder.withParameter(LootContextParams.LAST_DAMAGE_PLAYER, this.lastHurtByPlayer).withLuck(this.lastHurtByPlayer.getLuck());
+    protected void dropCustomDeathLoot(ServerLevel lootLevel, DamageSource p_33574_, boolean p_33576_) {
+        super.dropCustomDeathLoot(lootLevel, p_33574_, p_33576_);
+        if (this.level() instanceof ServerLevel serverLevel) {
+            if (this.shouldDropLoot(serverLevel)) {
+                LootTable loottable = ModLootTables.get(this.level().getServer(), ModLootTables.TROPICAL_SLIME);
+                LootParams.Builder lootparams$builder = (new LootParams.Builder((ServerLevel) this.level())).withParameter(LootContextParams.THIS_ENTITY, this).withParameter(LootContextParams.ORIGIN, this.position()).withParameter(LootContextParams.DAMAGE_SOURCE, p_33574_).withOptionalParameter(LootContextParams.ATTACKING_ENTITY, p_33574_.getEntity()).withOptionalParameter(LootContextParams.DIRECT_ATTACKING_ENTITY, p_33574_.getDirectEntity());
+                if (this.getLastHurtByPlayerMemoryTime() > 0 && this.getLastHurtByPlayer() instanceof net.minecraft.server.level.ServerPlayer player) {
+                    lootparams$builder = lootparams$builder.withParameter(LootContextParams.LAST_DAMAGE_PLAYER, player).withLuck(player.getLuck());
                 }
 
                 LootParams lootparams = lootparams$builder.create(LootContextParamSets.ENTITY);
-                loottable.getRandomItems(lootparams, this.getLootTableSeed(), this::spawnAtLocation);
+                loottable.getRandomItems(lootparams, this.getLootTableSeed(), stack -> this.spawnAtLocation(lootLevel, stack));
             }
         }
     }
@@ -166,7 +172,7 @@ public class TropicalSlimeServant extends SlimeServant{
     @Override
     public void tick() {
         super.tick();
-        if (this.level.isClientSide){
+        if (this.level().isClientSide()){
             if (this.getAnimation() < TropicalSlimeTextures.TEXTURES.size()){
                 this.setAnimation(this.getAnimation() + 1);
             } else {
@@ -179,7 +185,7 @@ public class TropicalSlimeServant extends SlimeServant{
     public void commandMode() {
         if (this.isCommanded()) {
             if (this.isInWater()) {
-                this.lookAt(EntityAnchorArgument.Anchor.EYES, this.getCommandPos().getCenter());
+                this.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(this.getCommandPos()));
                 if (this.getMoveControl() instanceof TropicalSlimeMoveControl control) {
                     control.setDirection(this.getYRot(), true);
                     control.setWantedMovement(0.5D);
@@ -197,10 +203,6 @@ public class TropicalSlimeServant extends SlimeServant{
         return 1.0D;
     }
 
-    @Override
-    public MobType getMobType() {
-        return MobType.WATER;
-    }
 
     public boolean canDrownInFluidType(FluidType type){
         return false;
@@ -217,7 +219,7 @@ public class TropicalSlimeServant extends SlimeServant{
     @Override
     public void die(DamageSource pCause) {
         float size = 1.5F * Math.max(1, this.getSize());
-        for (LivingEntity livingEntity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(size))){
+        for (LivingEntity livingEntity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(size))){
             int air = Math.min(livingEntity.getAirSupply() + (3 * Math.max(1, this.getSize())), livingEntity.getMaxAirSupply());
             livingEntity.setAirSupply(air);
         }
@@ -279,7 +281,7 @@ public class TropicalSlimeServant extends SlimeServant{
                 this.operation = MoveControl.Operation.WAIT;
                 if (this.mob.isInWater() && !this.mob.onGround()) {
 
-                    float f1 = (float) (this.speedModifier * this.mob.getAttributeValue(ForgeMod.SWIM_SPEED.get()));
+                    float f1 = (float) (this.speedModifier * this.mob.getAttributeValue(NeoForgeMod.SWIM_SPEED));
 
                     double d1 = this.wantedY - this.mob.getY();
                     boolean flag = d1 < 0.0D && this.mob.getTarget() != null;

@@ -1,12 +1,13 @@
 package com.Polarice3.Goety.common.blocks;
 
+import com.Polarice3.Goety.utils.WorldRules;
 import com.Polarice3.Goety.common.blocks.entities.ModBlockEntities;
 import com.Polarice3.Goety.common.blocks.entities.NightBeaconBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.BeaconBeamBlock;
@@ -20,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class NightBeaconBlock extends BaseEntityBlock implements BeaconBeamBlock{
     public NightBeaconBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.COLOR_BLACK)
                 .strength(3.0F)
                 .lightLevel((p_152688_) -> {
@@ -40,7 +41,7 @@ public class NightBeaconBlock extends BaseEntityBlock implements BeaconBeamBlock
         super.setPlacedBy(pLevel, pPos, pState, pPlacer, pStack);
         BlockEntity tileentity = pLevel.getBlockEntity(pPos);
         if (tileentity instanceof NightBeaconBlockEntity blockEntity){
-            blockEntity.setDayLight(pLevel.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT));
+            blockEntity.setDayLight(WorldRules.get(pLevel, GameRules.ADVANCE_TIME));
         }
 
     }

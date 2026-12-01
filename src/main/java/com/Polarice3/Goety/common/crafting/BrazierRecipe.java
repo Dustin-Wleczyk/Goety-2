@@ -1,32 +1,35 @@
 package com.Polarice3.Goety.common.crafting;
 
-import com.google.common.collect.Lists;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.ArrayList;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.GsonHelper;
-import net.minecraft.world.Container;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
 
-public class BrazierRecipe implements Recipe<Container> {
-    public static Serializer SERIALIZER = new Serializer();
-    private final ResourceLocation id;
-    private final ItemStack result;
-    private final NonNullList<Ingredient> ingredients;
+public class BrazierRecipe implements Recipe<CraftingInput> {
+    private static final MapCodec<BrazierRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+            ItemStackTemplate.CODEC.fieldOf("result").forGetter(recipe -> recipe.result),
+            Ingredient.CODEC.listOf(1, Integer.MAX_VALUE).fieldOf("ingredients").forGetter(recipe -> recipe.ingredients),
+            Codec.INT.optionalFieldOf("soulCost", 0).forGetter(BrazierRecipe::getSoulCost)
+    ).apply(instance, BrazierRecipe::new));
+    public static final RecipeSerializer<BrazierRecipe> SERIALIZER = new RecipeSerializer<>(
+            CODEC, ByteBufCodecs.fromCodecWithRegistries(CODEC.codec()));
+
+    private final ItemStackTemplate result;
+    private final List<Ingredient> ingredients;
     private final int soulCost;
 
-    public BrazierRecipe(ResourceLocation p_44246_, ItemStack p_44248_, NonNullList<Ingredient> p_44249_, int soulCost) {
-        this.id = p_44246_;
-        this.result = p_44248_;
-        this.ingredients = p_44249_;
+    protected BrazierRecipe(ItemStackTemplate result, List<Ingredient> ingredients, int soulCost) {
+        this.result = result;
+        this.ingredients = List.copyOf(ingredients);
         this.soulCost = soulCost;
     }
 
@@ -34,11 +37,11 @@ public class BrazierRecipe implements Recipe<Container> {
      * Based on Runic Altar Recipe code by @Vazkii
      */
     @Override
-    public boolean matches(Container container, Level p_44003_) {
-        List<Ingredient> missingIngredients = Lists.newArrayList(this.ingredients);
+    public boolean matches(CraftingInput input, Level p_44003_) {
+        List<Ingredient> missingIngredients = new ArrayList<>(this.ingredients);
 
-        for (int i = 0; i < container.getContainerSize(); i++) {
-            ItemStack itemStack = container.getItem(i);
+        for (int i = 0; i < input.size(); i++) {
+            ItemStack itemStack = input.getItem(i);
             if (itemStack.isEmpty()) {
                 break;
             }
@@ -64,37 +67,52 @@ public class BrazierRecipe implements Recipe<Container> {
     }
 
     @Override
-    public ItemStack assemble(Container p_44001_, RegistryAccess pAccess) {
-        return this.result.copy();
+    public ItemStack assemble(CraftingInput input) {
+        return this.result.create();
     }
 
-    @Override
     public NonNullList<Ingredient> getIngredients() {
-        return this.ingredients;
+        var copy = NonNullList.<Ingredient>createWithCapacity(this.ingredients.size());
+        copy.addAll(this.ingredients);
+        return copy;
     }
 
     @Override
-    public boolean canCraftInDimensions(int p_43999_, int p_44000_) {
+    public String group() {
+        return "";
+    }
+
+    @Override
+    public boolean isSpecial() {
+        return true;
+    }
+
+    @Override
+    public boolean showNotification() {
         return false;
     }
 
     @Override
-    public ItemStack getResultItem(RegistryAccess pAccess) {
-        return this.result;
+    public PlacementInfo placementInfo() {
+        return PlacementInfo.NOT_PLACEABLE;
     }
 
     @Override
-    public ResourceLocation getId() {
-        return this.id;
+    public RecipeBookCategory recipeBookCategory() {
+        return RecipeBookCategories.CRAFTING_MISC;
+    }
+
+    public ItemStack getResultItem(RegistryAccess registries) {
+        return this.result.create();
     }
 
     @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<? extends BrazierRecipe> getSerializer() {
         return SERIALIZER;
     }
 
     @Override
-    public RecipeType<?> getType() {
+    public RecipeType<BrazierRecipe> getType() {
         return ModRecipeSerializer.BRAZIER_TYPE.get();
     }
 
@@ -102,60 +120,4 @@ public class BrazierRecipe implements Recipe<Container> {
         return this.soulCost;
     }
 
-    public static class Serializer implements RecipeSerializer<BrazierRecipe> {
-        @Override
-        public BrazierRecipe fromJson(ResourceLocation recipeId, JsonObject json) {
-
-            NonNullList<Ingredient> ingredients = itemsFromJson(GsonHelper.getAsJsonArray(json, "ingredients"));
-            if (ingredients.isEmpty()) {
-                throw new JsonParseException("No ingredients for Brazier recipe");
-            }
-            ItemStack result = ShapedRecipe.itemStackFromJson(GsonHelper.getAsJsonObject(json, "result"));
-
-            int soulCost = GsonHelper.getAsInt(json, "soulCost", 0);
-
-            return new BrazierRecipe(recipeId, result, ingredients, soulCost);
-        }
-
-        private static NonNullList<Ingredient> itemsFromJson(JsonArray pIngredientArray) {
-            NonNullList<Ingredient> nonnulllist = NonNullList.create();
-
-            for(int i = 0; i < pIngredientArray.size(); ++i) {
-                Ingredient ingredient = Ingredient.fromJson(pIngredientArray.get(i));
-                if (!ingredient.isEmpty()) {
-                    nonnulllist.add(ingredient);
-                }
-            }
-
-            return nonnulllist;
-        }
-
-        @Override
-        public BrazierRecipe fromNetwork(ResourceLocation recipeId, FriendlyByteBuf buffer) {
-            int i = buffer.readVarInt();
-            NonNullList<Ingredient> ingredients1 = NonNullList.withSize(i, Ingredient.EMPTY);
-
-            for(int j = 0; j < ingredients1.size(); ++j) {
-                ingredients1.set(j, Ingredient.fromNetwork(buffer));
-            }
-
-            ItemStack result = buffer.readItem();
-
-            int soulCost = buffer.readVarInt();
-
-            return new BrazierRecipe(recipeId, result, ingredients1, soulCost);
-        }
-
-        @Override
-        public void toNetwork(FriendlyByteBuf buffer, BrazierRecipe recipe) {
-            buffer.writeVarInt(recipe.ingredients.size());
-
-            for(Ingredient ingredient : recipe.ingredients) {
-                ingredient.toNetwork(buffer);
-            }
-
-            buffer.writeItem(recipe.result);
-            buffer.writeVarInt(recipe.soulCost);
-        }
-    }
 }

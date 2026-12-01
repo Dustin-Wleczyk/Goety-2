@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#$#",
+    "$W$",
+    "#$#"
+  ],
+  "key": {
+    "#": "minecraft:crimson_fungus",
+    "$": "minecraft:warped_fungus",
+    "W": "minecraft:nether_wart"
+  },
+  "result": {
+    "id": "goety:snap_warts",
+    "count": 1
+  }
+}

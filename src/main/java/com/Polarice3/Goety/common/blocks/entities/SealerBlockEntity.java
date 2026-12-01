@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import com.Polarice3.Goety.utils.LegacySaveData;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.blocks.SealerBlock;
 import com.Polarice3.Goety.common.items.WaystoneItem;
 import com.Polarice3.Goety.config.MainConfig;
@@ -15,7 +19,6 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 //Backported from Goety 3, made by Vivideru: https://github.com/Vivideru/Goety-3/blob/main/src/main/java/com/Vivideru/Goety/common/blocks/entities/SealerBlockEntity.java
@@ -74,8 +77,8 @@ public class SealerBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
-        return this.saveWithoutMetadata();
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return this.saveWithoutMetadata(registries);
     }
 
     @Override
@@ -210,19 +213,19 @@ public class SealerBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
         if (!this.waystone.isEmpty()) {
-            tag.put("Waystone", this.waystone.save(new CompoundTag()));
+            output.store("Waystone", ItemStack.CODEC, this.waystone);
         }
-        tag.putBoolean("PlayerPlaced", this.playerPlaced);
-        tag.putBoolean("Sealing", this.sealing);
+        output.putBoolean("PlayerPlaced", this.playerPlaced);
+        output.putBoolean("Sealing", this.sealing);
         if (this.sealedPos != null) {
-            tag.putLong("SealedPos", this.sealedPos.asLong());
+            output.putLong("SealedPos", this.sealedPos.asLong());
         }
-        tag.putInt("SoulTimer", this.soulTimer);
+        output.putInt("SoulTimer", this.soulTimer);
         if (this.relativeTarget != null) {
-            tag.putIntArray("RelativeTarget", new int[]{this.relativeTarget.getX(), this.relativeTarget.getY(), this.relativeTarget.getZ()});
+            output.putIntArray("RelativeTarget", new int[]{this.relativeTarget.getX(), this.relativeTarget.getY(), this.relativeTarget.getZ()});
         }
     }
 
@@ -233,7 +236,7 @@ public class SealerBlockEntity extends BlockEntity {
     }
 
     private void mirrorOnClient(@Nullable BlockPos target, boolean active) {
-        if (this.level != null && this.level.isClientSide) {
+        if (this.level != null && this.level.isClientSide()) {
             SealerHooks.clientMirror(this.level, this.worldPosition, target, active);
         }
     }
@@ -245,18 +248,20 @@ public class SealerBlockEntity extends BlockEntity {
     }
 
     @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
         BlockPos oldTarget = this.sealedPos;
         boolean wasSealing = this.sealing;
-        this.waystone = tag.contains("Waystone") ? ItemStack.of(tag.getCompound("Waystone")) : ItemStack.EMPTY;
-        this.playerPlaced = tag.getBoolean("PlayerPlaced");
-        this.sealing = tag.getBoolean("Sealing");
-        this.sealedPos = tag.contains("SealedPos") ? BlockPos.of(tag.getLong("SealedPos")) : null;
-        this.soulTimer = tag.getInt("SoulTimer");
-        int[] relative = tag.getIntArray("RelativeTarget");
-        this.relativeTarget = relative.length == 3 ? new Vec3i(relative[0], relative[1], relative[2]) : null;
-        if (this.level != null && this.level.isClientSide) {
+        this.waystone = LegacySaveData.readItem(input, "Waystone");
+        this.playerPlaced = input.getBooleanOr("PlayerPlaced", false);
+        this.sealing = input.getBooleanOr("Sealing", false);
+        this.sealedPos = input.getLong("SealedPos").map(BlockPos::of).orElse(null);
+        this.soulTimer = input.getIntOr("SoulTimer", 0);
+        this.relativeTarget = input.getIntArray("RelativeTarget")
+                .filter(relative -> relative.length == 3)
+                .map(relative -> new Vec3i(relative[0], relative[1], relative[2]))
+                .orElse(null);
+        if (this.level != null && this.level.isClientSide()) {
             if (wasSealing && oldTarget != null && (!this.sealing || !oldTarget.equals(this.sealedPos))) {
                 this.mirrorOnClient(oldTarget, false);
             }
@@ -265,7 +270,8 @@ public class SealerBlockEntity extends BlockEntity {
     }
 
     @Override
-    public AABB getRenderBoundingBox() {
-        return new AABB(this.getBlockPos()).inflate(SealerBlockEntity.RANGE + 1);
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        this.dropContents();
+        super.preRemoveSideEffects(pos, state);
     }
 }

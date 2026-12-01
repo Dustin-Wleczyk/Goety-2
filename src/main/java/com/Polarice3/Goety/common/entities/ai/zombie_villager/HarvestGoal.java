@@ -2,13 +2,14 @@ package com.Polarice3.Goety.common.entities.ai.zombie_villager;
 
 import com.Polarice3.Goety.common.entities.ally.undead.zombie.ZombieVillagerServant;
 import com.google.common.collect.Lists;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.ai.goal.Goal;
-import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -16,7 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CropBlock;
-import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 
@@ -45,7 +46,7 @@ public class HarvestGoal extends Goal {
             return false;
         } else if (this.servant.getLastHurtByMob() != null){
             return false;
-        } else if (this.servant.getVillagerData().getProfession() != VillagerProfession.FARMER) {
+        } else if (!this.servant.getVillagerData().profession().is(VillagerProfession.FARMER)) {
             return false;
         } else {
             BlockPos.MutableBlockPos blockpos$mutableblockpos = this.servant.blockPosition().mutable();
@@ -55,14 +56,14 @@ public class HarvestGoal extends Goal {
                 for(int j = -1; j <= 1; ++j) {
                     for(int k = -1; k <= 1; ++k) {
                         blockpos$mutableblockpos.set(this.servant.getX() + (double)i, this.servant.getY() + (double)j, this.servant.getZ() + (double)k);
-                        if (this.validPos(blockpos$mutableblockpos, this.servant.level)) {
-                            this.validFarmlandAroundVillager.add(new BlockPos(blockpos$mutableblockpos));
+                        if (this.validPos(blockpos$mutableblockpos, this.servant.level())) {
+                            this.validFarmlandAroundVillager.add(blockpos$mutableblockpos.immutable());
                         }
                     }
                 }
             }
 
-            this.aboveFarmlandPos = this.getValidFarmland(this.servant.level);
+            this.aboveFarmlandPos = this.getValidFarmland(this.servant.level());
             return this.aboveFarmlandPos != null;
         }
     }
@@ -76,8 +77,8 @@ public class HarvestGoal extends Goal {
     public void start() {
         super.start();
         if (this.aboveFarmlandPos != null){
-            this.servant.getLookControl().setLookAt(this.aboveFarmlandPos.getCenter());
-            this.servant.getNavigation().moveTo(this.aboveFarmlandPos.getCenter().x(), this.aboveFarmlandPos.getCenter().y(), this.aboveFarmlandPos.getCenter().z(), 1.0F);
+            this.servant.getLookControl().setLookAt(Vec3.atCenterOf(this.aboveFarmlandPos));
+            this.servant.getNavigation().moveTo(Vec3.atCenterOf(this.aboveFarmlandPos).x(), Vec3.atCenterOf(this.aboveFarmlandPos).y(), Vec3.atCenterOf(this.aboveFarmlandPos).z(), 1.0F);
         }
     }
 
@@ -86,7 +87,7 @@ public class HarvestGoal extends Goal {
         super.stop();
         this.servant.getNavigation().stop();
         this.timeWorkedSoFar = 0;
-        this.nextOkStartTime = this.servant.level.getGameTime() + 40L;
+        this.nextOkStartTime = this.servant.level().getGameTime() + 40L;
     }
 
     @Override
@@ -99,15 +100,15 @@ public class HarvestGoal extends Goal {
         super.tick();
         if (this.aboveFarmlandPos != null){
             if (this.aboveFarmlandPos.closerToCenterThan(this.servant.position(), 2.0D)) {
-                if (this.servant.level.getGameTime() > this.nextOkStartTime) {
-                    BlockState blockstate = this.servant.level.getBlockState(this.aboveFarmlandPos);
+                if (this.servant.level().getGameTime() > this.nextOkStartTime) {
+                    BlockState blockstate = this.servant.level().getBlockState(this.aboveFarmlandPos);
                     Block block = blockstate.getBlock();
-                    Block block1 = this.servant.level.getBlockState(this.aboveFarmlandPos.below()).getBlock();
+                    Block block1 = this.servant.level().getBlockState(this.aboveFarmlandPos.below()).getBlock();
                     if (block instanceof CropBlock && ((CropBlock)block).isMaxAge(blockstate)) {
-                        this.servant.level.destroyBlock(this.aboveFarmlandPos, true, this.servant);
+                        this.servant.level().destroyBlock(this.aboveFarmlandPos, true, this.servant);
                     }
 
-                    if (blockstate.isAir() && block1 instanceof FarmBlock && this.servant.hasFarmSeeds()) {
+                    if (blockstate.isAir() && block1 instanceof FarmlandBlock && this.servant.hasFarmSeeds()) {
                         SimpleContainer simplecontainer = this.servant.getInventory();
 
                         for(int i = 0; i < simplecontainer.getContainerSize(); ++i) {
@@ -117,19 +118,14 @@ public class HarvestGoal extends Goal {
                                 Item $$11 = itemstack.getItem();
                                 if ($$11 instanceof BlockItem blockitem) {
                                     BlockState blockstate1 = blockitem.getBlock().defaultBlockState();
-                                    this.servant.level.setBlockAndUpdate(this.aboveFarmlandPos, blockstate1);
-                                    this.servant.level.gameEvent(GameEvent.BLOCK_PLACE, this.aboveFarmlandPos, GameEvent.Context.of(this.servant, blockstate1));
+                                    this.servant.level().setBlockAndUpdate(this.aboveFarmlandPos, blockstate1);
+                                    this.servant.level().gameEvent(GameEvent.BLOCK_PLACE, this.aboveFarmlandPos, GameEvent.Context.of(this.servant, blockstate1));
                                     flag = true;
-                                } else if (itemstack.getItem() instanceof net.minecraftforge.common.IPlantable) {
-                                    if (((net.minecraftforge.common.IPlantable)itemstack.getItem()).getPlantType(this.servant.level, aboveFarmlandPos) == net.minecraftforge.common.PlantType.CROP) {
-                                        this.servant.level.setBlock(aboveFarmlandPos, ((net.minecraftforge.common.IPlantable)itemstack.getItem()).getPlant(this.servant.level, aboveFarmlandPos), 3);
-                                        flag = true;
-                                    }
                                 }
                             }
 
                             if (flag) {
-                                this.servant.level.playSound((Player)null, (double)this.aboveFarmlandPos.getX(), (double)this.aboveFarmlandPos.getY(), (double)this.aboveFarmlandPos.getZ(), SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1.0F, 1.0F);
+                                this.servant.level().playSound((Player)null, (double)this.aboveFarmlandPos.getX(), (double)this.aboveFarmlandPos.getY(), (double)this.aboveFarmlandPos.getZ(), SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1.0F, 1.0F);
                                 itemstack.shrink(1);
                                 if (itemstack.isEmpty()) {
                                     simplecontainer.setItem(i, ItemStack.EMPTY);
@@ -141,17 +137,17 @@ public class HarvestGoal extends Goal {
 
                     if (block instanceof CropBlock && !((CropBlock)block).isMaxAge(blockstate)) {
                         this.validFarmlandAroundVillager.remove(this.aboveFarmlandPos);
-                        this.aboveFarmlandPos = this.getValidFarmland(this.servant.level);
+                        this.aboveFarmlandPos = this.getValidFarmland(this.servant.level());
                         if (this.aboveFarmlandPos != null) {
-                            this.nextOkStartTime = this.servant.level.getGameTime() + 20L;
-                            this.servant.getLookControl().setLookAt(this.aboveFarmlandPos.getCenter());
-                            this.servant.getNavigation().moveTo(this.aboveFarmlandPos.getCenter().x(), this.aboveFarmlandPos.getCenter().y(), this.aboveFarmlandPos.getCenter().z(), 1.0F);
+                            this.nextOkStartTime = this.servant.level().getGameTime() + 20L;
+                            this.servant.getLookControl().setLookAt(Vec3.atCenterOf(this.aboveFarmlandPos));
+                            this.servant.getNavigation().moveTo(Vec3.atCenterOf(this.aboveFarmlandPos).x(), Vec3.atCenterOf(this.aboveFarmlandPos).y(), Vec3.atCenterOf(this.aboveFarmlandPos).z(), 1.0F);
                         }
                     }
                 }
             } else {
-                this.servant.getLookControl().setLookAt(this.aboveFarmlandPos.getCenter());
-                this.servant.getNavigation().moveTo(this.aboveFarmlandPos.getCenter().x(), this.aboveFarmlandPos.getCenter().y(), this.aboveFarmlandPos.getCenter().z(), 1.0F);
+                this.servant.getLookControl().setLookAt(Vec3.atCenterOf(this.aboveFarmlandPos));
+                this.servant.getNavigation().moveTo(Vec3.atCenterOf(this.aboveFarmlandPos).x(), Vec3.atCenterOf(this.aboveFarmlandPos).y(), Vec3.atCenterOf(this.aboveFarmlandPos).z(), 1.0F);
             }
         }
         ++this.timeWorkedSoFar;
@@ -166,6 +162,6 @@ public class HarvestGoal extends Goal {
         BlockState blockstate = p_23182_.getBlockState(p_23181_);
         Block block = blockstate.getBlock();
         Block block1 = p_23182_.getBlockState(p_23181_.below()).getBlock();
-        return block instanceof CropBlock && ((CropBlock)block).isMaxAge(blockstate) || blockstate.isAir() && block1 instanceof FarmBlock;
+        return block instanceof CropBlock && ((CropBlock)block).isMaxAge(blockstate) || blockstate.isAir() && block1 instanceof FarmlandBlock;
     }
 }

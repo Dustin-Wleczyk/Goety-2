@@ -1,15 +1,17 @@
 package com.Polarice3.Goety.common.entities.util;
 
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.ISpellEntity;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.projectiles.AbstractCyclone;
 import com.Polarice3.Goety.config.SpellConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.*;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -25,6 +27,15 @@ import java.util.List;
 import java.util.UUID;
 
 public class UpdraftBlast extends Entity implements ISpellEntity {
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (!this.isInvulnerableToBase(source)) {
+            this.markHurt();
+        }
+        return false;
+    }
+
     public LivingEntity owner;
     private UUID ownerUniqueId;
     private float damage = SpellConfig.UpdraftBlastDamage.get().floatValue() * WandUtil.damageMultiply();
@@ -41,25 +52,28 @@ public class UpdraftBlast extends Entity implements ISpellEntity {
     }
 
     @Override
-    protected void defineSynchedData() {
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag compound) {
-        if (compound.hasUUID("Owner")) {
-            this.ownerUniqueId = compound.getUUID("Owner");
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        CompoundTag compound = EntitySaveData.read(saveInput);
+        if (compound.read("Owner", UUIDUtil.CODEC).isPresent()) {
+            this.ownerUniqueId = compound.read("Owner", UUIDUtil.CODEC).orElseThrow();
         }
-        this.damage = compound.getFloat("Damage");
-        this.areaOfEffect = compound.getFloat("AreaOfEffect");
+        this.damage = compound.getFloatOr("Damage", 0.0F);
+        this.areaOfEffect = compound.getFloatOr("AreaOfEffect", 0.0F);
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag compound) {
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        CompoundTag compound = new CompoundTag();
         if (this.ownerUniqueId != null) {
-            compound.putUUID("Owner", this.ownerUniqueId);
+            compound.store("Owner", UUIDUtil.CODEC, this.ownerUniqueId);
         }
         compound.putFloat("Damage", this.damage);
         compound.putFloat("AreaOfEffect", this.areaOfEffect);
+        saveOutput.store(compound);
     }
 
     public void setDamage(float damage) {
@@ -85,8 +99,8 @@ public class UpdraftBlast extends Entity implements ISpellEntity {
 
     @Nullable
     public LivingEntity getOwner() {
-        if (this.owner == null && this.ownerUniqueId != null && this.level instanceof ServerLevel) {
-            Entity entity = ((ServerLevel)this.level).getEntity(this.ownerUniqueId);
+        if (this.owner == null && this.ownerUniqueId != null && this.level() instanceof ServerLevel) {
+            Entity entity = ((ServerLevel)this.level()).getEntity(this.ownerUniqueId);
             if (entity instanceof LivingEntity) {
                 this.owner = (LivingEntity)entity;
             }
@@ -98,7 +112,7 @@ public class UpdraftBlast extends Entity implements ISpellEntity {
     @Override
     public void tick() {
         super.tick();
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             float area = this.getAreaOfEffect() / 2;
             float f = 1.5F + area;
             ColorUtil color = ColorUtil.WHITE;
@@ -110,7 +124,7 @@ public class UpdraftBlast extends Entity implements ISpellEntity {
                 float area0 = 1.0F + area;
                 AABB aabb = this.getBoundingBox();
                 AABB aabb1 = new AABB(aabb.minX - area0, aabb.minY - 1.0F, aabb.minZ - area0, aabb.maxX + area0, aabb.maxY + 1.0F, aabb.maxZ + area0);
-                for (Entity entity : this.level.getEntitiesOfClass(Entity.class, aabb1)){
+                for (Entity entity : this.level().getEntitiesOfClass(Entity.class, aabb1)){
                     if (this.getOwner() != null) {
                         if (entity != this.getOwner() && !MobUtil.areAllies(entity, this.getOwner())) {
                             targets.add(entity);
@@ -134,7 +148,7 @@ public class UpdraftBlast extends Entity implements ISpellEntity {
         if (this.tickCount == 1){
             this.playSound(ModSounds.UPDRAFT_BLAST.get(), 0.9F, 1.5F);
         }
-        if (this.tickCount > 20){
+        if (this.level() instanceof ServerLevel && this.tickCount > 20) {
             this.setDeltaMovement(this.getDeltaMovement().add(0.0D, 0.25D, 0.0D));
             this.move(MoverType.SELF, this.getDeltaMovement());
         }
@@ -144,11 +158,7 @@ public class UpdraftBlast extends Entity implements ISpellEntity {
     }
 
     public PushReaction getPistonPushReaction() {
-        return PushReaction.IGNORE;
+        return PushReaction.IGNORE_ENTITY;
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return new ClientboundAddEntityPacket(this);
-    }
 }

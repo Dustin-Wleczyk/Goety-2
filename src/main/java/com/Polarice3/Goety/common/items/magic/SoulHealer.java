@@ -13,27 +13,30 @@ import com.Polarice3.Goety.common.magic.SpellStat;
 import com.Polarice3.Goety.init.ModKeybindings;
 import com.Polarice3.Goety.utils.SEHelper;
 import com.Polarice3.Goety.utils.WandUtil;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.core.Holder;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.Level;
 import top.theillusivec4.curios.api.SlotContext;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class SoulHealer extends SingleStackItem implements ISoulContainer, IActivatable, IMobCharm, ISpellHolder {
 
-    public SoulHealer() {
-        super(new Properties().rarity(Rarity.UNCOMMON).stacksTo(1));
+    public SoulHealer(Properties properties) {
+        super(properties.rarity(Rarity.UNCOMMON).stacksTo(1));
     }
 
     @Override
@@ -72,7 +75,7 @@ public class SoulHealer extends SingleStackItem implements ISoulContainer, IActi
         }
     }
 
-    public InteractionResultHolder<ItemStack> use(Level worldIn, Player playerIn, InteractionHand handIn) {
+    public InteractionResult use(Level worldIn, Player playerIn, InteractionHand handIn) {
         ItemStack itemstack = playerIn.getItemInHand(handIn);
         if (!SEHelper.isOnCooldown(playerIn, itemstack)) {
             int soulCost = this.getSoulCost(playerIn);
@@ -84,7 +87,7 @@ public class SoulHealer extends SingleStackItem implements ISoulContainer, IActi
                         SEHelper.sendSEUpdatePacket(playerIn);
                     }
                 }
-                return InteractionResultHolder.success(itemstack);
+                return InteractionResult.SUCCESS;
             }
         }
         return super.use(worldIn, playerIn, handIn);
@@ -113,7 +116,7 @@ public class SoulHealer extends SingleStackItem implements ISoulContainer, IActi
         double radius = spellStat.getRadius();
         if (itemStack.isEnchanted()) {
             potency += WandUtil.getPotencyItemLevel(itemStack);
-            radius += itemStack.getEnchantmentLevel(ModEnchantments.RADIUS.get());
+            radius += ModEnchantments.level(itemStack, ModEnchantments.RADIUS);
         }
         spellStat = spellStat.setPotency(potency).setRadius(radius);
         this.getSpell().SpellResult(serverLevel, livingEntity, ItemStack.EMPTY, spellStat);
@@ -127,19 +130,19 @@ public class SoulHealer extends SingleStackItem implements ISoulContainer, IActi
     }
 
     @Override
-    public boolean canApplyAtEnchantingTable(ItemStack stack, Enchantment enchantment) {
-        return this.getSpell().acceptedEnchantments().contains(enchantment);
+    public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
+        return this.getSpell().acceptedEnchantments().stream().anyMatch(enchantment::is);
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level worldIn, List<Component> tooltip, TooltipFlag flagIn) {
-        tooltip.add(Component.translatable("info.goety.soul_healer", ModKeybindings.keyBindings[14].getTranslatedKeyMessage().getString()).withStyle(ChatFormatting.BLUE));
-        tooltip.add(Component.translatable("info.goety.soul_healer.give").withStyle(ChatFormatting.DARK_PURPLE));
-        tooltip.add(Component.empty());
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flagIn) {
+        tooltip.accept(Component.translatable("info.goety.soul_healer", ModKeybindings.keyBindings[14].getTranslatedKeyMessage().getString()).withStyle(ChatFormatting.BLUE));
+        tooltip.accept(Component.translatable("info.goety.soul_healer.give").withStyle(ChatFormatting.DARK_PURPLE));
+        tooltip.accept(Component.empty());
         Player player = Goety.PROXY.getPlayer();
         if (player != null) {
-            tooltip.add(Component.translatable("info.goety.wand.cost", this.getSoulCost(player)));
-            tooltip.add(Component.translatable("info.goety.wand.coolDown", this.getSpell().spellCooldown(player) / 20.0F));
+            tooltip.accept(Component.translatable("info.goety.wand.cost", this.getSoulCost(player)));
+            tooltip.accept(Component.translatable("info.goety.wand.coolDown", this.getSpell().spellCooldown(player) / 20.0F));
         }
     }
 }

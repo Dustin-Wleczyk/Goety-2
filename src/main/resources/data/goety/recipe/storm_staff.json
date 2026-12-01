@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:dark_wand",
+  "craftType": "storm",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:lightning_rod",
+    "#c:storage_blocks/copper",
+    "#c:dusts/redstone",
+    "#c:gems/diamond",
+    "goety:cursed_ingot",
+    "goety:cursed_ingot",
+    "#c:storage_blocks/lapis",
+    "goety:magic_fabric"
+  ],
+  "result": {
+    "id": "goety:storm_staff"
+  }
+}

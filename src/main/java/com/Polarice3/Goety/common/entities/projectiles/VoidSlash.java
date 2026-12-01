@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.client.particles.MagicSmokeParticleOption;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -36,17 +40,20 @@ public class VoidSlash extends SlashProjectile{
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("VoidLevel")) {
-            this.setVoidLevel(pCompound.getInt("VoidLevel"));
+            this.setVoidLevel(pCompound.getIntOr("VoidLevel", 0));
         }
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("VoidLevel", this.getVoidLevel());
+        saveOutput.store(pCompound);
     }
 
     public void setVoidLevel(int voidLevel) {
@@ -58,7 +65,7 @@ public class VoidSlash extends SlashProjectile{
     }
 
     public void spawnParticles() {
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             float width = (float) this.getBoundingBox().getXsize();
             float step = 0.25F;
             float radians = Mth.DEG_TO_RAD * getYRot();
@@ -84,11 +91,11 @@ public class VoidSlash extends SlashProjectile{
         DamageSource damageSource = this.getOwner() != null ? ModDamageSource.sword(this.getOwner(), this.getOwner()) : this.damageSources().thrown(this, this);
         float f = this.getDamage();
         if (entity instanceof LivingEntity livingEntity) {
-            f += EnchantmentHelper.getDamageBonus(this.weapon, livingEntity.getMobType());
+            f = MobUtil.enchantedDamage(this.weapon, livingEntity, damageSource, f);
         }
-        if (entity.hurt(damageSource, f)) {
-            if (entity instanceof LivingEntity livingEntity && !livingEntity.hasEffect(GoetyEffects.VOID_TOUCHED.get())) {
-                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.VOID_TOUCHED.get(), MathHelper.secondsToTicks(3), this.getVoidLevel() - 1, false, true));
+        if (entity.hurtOrSimulate(damageSource, f)) {
+            if (entity instanceof LivingEntity livingEntity && !livingEntity.hasEffect(GoetyEffects.VOID_TOUCHED)) {
+                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.VOID_TOUCHED, MathHelper.secondsToTicks(3), this.getVoidLevel() - 1, false, true));
             }
         }
     }

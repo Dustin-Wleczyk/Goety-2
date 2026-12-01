@@ -1,0 +1,54 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT License"
+[[mods]]
+modId="goety"
+enumExtensions="META-INF/goety-enum-extensions.json"
+version="${file.jarVersion}"
+displayName="Goety"
+displayURL="https://github.com/Polarice3/Goety-2"
+bannerFile="Goety.png"
+credits="""Tutorial/Help: GentlemanRevvnar, Technovision, Cy4's Modding, TelepathicGrunt, diesieben07.
+
+Major Bug Testing: Mich705, pantman687, glacial_flower, Mephodio.
+
+Several textures made by zozozrob. Several item retextures made by mongoose_artist, amyspiralvt and mercurialsynthesis. Necromancer Servant texture by frosty_gg. Wither Necromancer Servant texture by xby123896_88452. Brood Mother Textures by xiaowu. Void Flame Textures by emptyCoso. Piker, Conquillager, Inquillager, Maverick, Heretic and Vizier remodel and base textures, and initial Imperial Guard model and texture, by luomu05. Ender Keeper's design by vulkan9346, most animations by joturtleguy21. Additional special effects by LeoLezury. Black Iron, Dark, Cursed Knight, Cursed Paladin Armor, Blackguard and Royal Guard, and recent Imperial Guard, texture and model by night.lxrd. Rogueguard model and texture by jcminecraft.yt
+
+Blighted Shack, Graveyard, Ominous Blacksmith, Buried Ritual, Spider Den and Royal Tributes build by boxman. Dark Manor and Sorcerous Keep build by trufflehistorian. Wind Shrine and Ruined Monastery by boxman and trufflehistorian
+
+Chinese Translation: NUTTAR, Player_7, minewithhim, Japanese Translation: SAGA, 坂上駒子, Russian Translation: .cool_nickname, Ukrainian Translation: catvasilthefirst, Polish Translation: darknetherlord, Português Translation: crougamer.exe
+"""
+authors="Polarice3"
+description='''
+Goety adds a bunch of new Mobs that can help or hinder players and a magic system that can provides a player a different way of combat!
+'''
+[[mixins]]
+config = "goety.mixins.json"
+
+[[dependencies.goety]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neoforge_version},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.goety]]
+modId = "curios"
+type = "required"
+versionRange = "[${curios_version},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.goety]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.goety]]
+modId = "modonomicon"
+type = "optional"
+versionRange = "[2.23.1,)"
+ordering = "AFTER"
+side = "BOTH"

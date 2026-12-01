@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "#c:leathers",
+  "craftType": "necroturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:leathers",
+    "goety:grave_soil",
+    "goety:spirit_fabric",
+    "goety:spirit_fabric"
+  ],
+  "result": {
+    "id": "goety:grave_glove"
+  }
+}

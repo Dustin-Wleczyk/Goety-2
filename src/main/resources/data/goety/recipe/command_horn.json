@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "cec",
+    "chc",
+    " c "
+  ],
+  "key": {
+    "e": "goety:order_focus",
+    "c": "goety:cursed_ingot",
+    "h": "minecraft:goat_horn"
+  },
+  "result": {
+    "id": "goety:command_horn",
+    "count": 1
+  }
+}

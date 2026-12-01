@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sfs",
+    "fef",
+    "sfs"
+  ],
+  "key": {
+    "e": "goety:hunger_core",
+    "f": "#goety:meat",
+    "s": "#c:bones"
+  },
+  "result": {
+    "id": "goety:hunting_focus",
+    "count": 1
+  }
+}

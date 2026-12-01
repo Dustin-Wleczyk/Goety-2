@@ -4,18 +4,18 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 
-public class BigSpellParticle extends TextureSheetParticle {
+public class BigSpellParticle extends SingleQuadParticle {
    private static final RandomSource RANDOM = RandomSource.create();
    private final SpriteSet sprites;
    private final boolean playerBase;
 
    BigSpellParticle(ClientLevel p_107762_, double p_107763_, double p_107764_, double p_107765_, double p_107766_, double p_107767_, double p_107768_, SpriteSet p_107769_, boolean playerBase) {
-      super(p_107762_, p_107763_, p_107764_, p_107765_, 0.5D - RANDOM.nextDouble(), p_107767_, 0.5D - RANDOM.nextDouble());
+      super(p_107762_, p_107763_, p_107764_, p_107765_, 0.5D - RANDOM.nextDouble(), p_107767_, 0.5D - RANDOM.nextDouble(), p_107769_.first());
       this.friction = 0.96F;
       this.gravity = -0.1F;
       this.speedUpWhenYMotionIsBlocked = true;
@@ -37,8 +37,8 @@ public class BigSpellParticle extends TextureSheetParticle {
 
    }
 
-   public ParticleRenderType getRenderType() {
-      return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+   protected Layer getLayer() {
+      return Layer.TRANSLUCENT;
    }
 
    public void tick() {
@@ -58,8 +58,8 @@ public class BigSpellParticle extends TextureSheetParticle {
       return localplayer != null && localplayer.getEyePosition().distanceToSqr(this.x, this.y, this.z) <= 16.0D && minecraft.options.getCameraType().isFirstPerson();
    }
 
-   protected int getLightColor(float p_107249_) {
-      return LightTexture.FULL_BLOCK;
+   protected int getLightCoords(float p_107249_) {
+      return LightCoordsUtil.pack(15, 0);
    }
 
    public static class Provider implements ParticleProvider<SimpleParticleType> {
@@ -69,7 +69,7 @@ public class BigSpellParticle extends TextureSheetParticle {
          this.sprite = p_107847_;
       }
 
-      public Particle createParticle(SimpleParticleType p_107858_, ClientLevel p_107859_, double p_107860_, double p_107861_, double p_107862_, double p_107863_, double p_107864_, double p_107865_) {
+      public Particle createParticle(SimpleParticleType p_107858_, ClientLevel p_107859_, double p_107860_, double p_107861_, double p_107862_, double p_107863_, double p_107864_, double p_107865_, RandomSource providerRandom) {
          return new BigSpellParticle(p_107859_, p_107860_, p_107861_, p_107862_, p_107863_, p_107864_, p_107865_, this.sprite, true);
       }
    }
@@ -81,8 +81,8 @@ public class BigSpellParticle extends TextureSheetParticle {
          this.sprite = p_107826_;
       }
 
-      public Particle createParticle(SimpleParticleType p_107837_, ClientLevel p_107838_, double p_107839_, double p_107840_, double p_107841_, double p_107842_, double p_107843_, double p_107844_) {
-         Particle particle = new BigSpellParticle(p_107838_, p_107839_, p_107840_, p_107841_, p_107842_, p_107843_, p_107844_, this.sprite, false);
+      public Particle createParticle(SimpleParticleType p_107837_, ClientLevel p_107838_, double p_107839_, double p_107840_, double p_107841_, double p_107842_, double p_107843_, double p_107844_, RandomSource providerRandom) {
+         BigSpellParticle particle = new BigSpellParticle(p_107838_, p_107839_, p_107840_, p_107841_, p_107842_, p_107843_, p_107844_, this.sprite, false);
          particle.setColor((float)p_107842_, (float)p_107843_, (float)p_107844_);
          return particle;
       }
@@ -95,8 +95,8 @@ public class BigSpellParticle extends TextureSheetParticle {
          this.sprite = p_107826_;
       }
 
-      public Particle createParticle(SimpleParticleType p_107837_, ClientLevel p_107838_, double p_107839_, double p_107840_, double p_107841_, double p_107842_, double p_107843_, double p_107844_) {
-         Particle particle = new BigSpellParticle(p_107838_, p_107839_, p_107840_, p_107841_, 0.0D, 0.0D, 0.0D, this.sprite, true);
+      public Particle createParticle(SimpleParticleType p_107837_, ClientLevel p_107838_, double p_107839_, double p_107840_, double p_107841_, double p_107842_, double p_107843_, double p_107844_, RandomSource providerRandom) {
+         BigSpellParticle particle = new BigSpellParticle(p_107838_, p_107839_, p_107840_, p_107841_, 0.0D, 0.0D, 0.0D, this.sprite, true);
          particle.setColor((float)p_107842_, (float)p_107843_, (float)p_107844_);
          return particle;
       }

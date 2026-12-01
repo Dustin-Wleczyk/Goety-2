@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
@@ -14,15 +18,15 @@ public class RitualBlockEntity extends BlockEntity {
     }
 
     @Override
-    public void load( CompoundTag compound) {
-        this.readNetwork(compound);
-        super.load(compound);
+    protected void loadAdditional(ValueInput input) {
+        this.readNetwork(EntitySaveData.read(input));
+        super.loadAdditional(input);
     }
 
     @Override
-    public void saveAdditional(CompoundTag compound) {
-        this.writeNetwork(compound);
-        super.saveAdditional(compound);
+    protected void saveAdditional(ValueOutput output) {
+        output.store(this.writeNetwork(new CompoundTag()));
+        super.saveAdditional(output);
     }
 
     @Override
@@ -31,21 +35,19 @@ public class RitualBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
-        return this.writeNetwork(super.getUpdateTag());
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return this.writeNetwork(super.getUpdateTag(registries));
     }
 
     @Override
-    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt) {
-        if (pkt.getTag() != null) {
-            this.readNetwork(pkt.getTag());
-        }
+    public void onDataPacket(Connection connection, ValueInput input) {
+        this.readNetwork(EntitySaveData.read(input));
     }
 
     @Override
-    public void handleUpdateTag(CompoundTag tag) {
-        super.load(tag);
-        this.readNetwork(tag);
+    public void handleUpdateTag(ValueInput input) {
+        super.loadAdditional(input);
+        this.readNetwork(EntitySaveData.read(input));
     }
 
     public void readNetwork(CompoundTag compound) {

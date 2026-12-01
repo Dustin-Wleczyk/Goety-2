@@ -7,29 +7,25 @@ import com.Polarice3.Goety.init.ModTags;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
-import net.minecraft.data.tags.IntrinsicHolderTagsProvider;
+import net.minecraft.data.tags.TagsProvider;
 import net.minecraft.world.level.block.Block;
-import net.minecraftforge.common.data.ExistingFileHelper;
-import net.minecraftforge.registries.RegistryObject;
-import org.jetbrains.annotations.Nullable;
+import net.neoforged.neoforge.registries.DeferredHolder;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.concurrent.CompletableFuture;
 
-public class ModBlockTagsProvider extends IntrinsicHolderTagsProvider<Block> {
+public class ModBlockTagsProvider extends TagsProvider<Block> {
 
-    public ModBlockTagsProvider(PackOutput p_256095_, CompletableFuture<HolderLookup.Provider> p_256572_, @Nullable ExistingFileHelper existingFileHelper) {
-        super(p_256095_, Registries.BLOCK, p_256572_, (p_256665_) -> {
-            return p_256665_.builtInRegistryHolder().key();
-        }, Goety.MOD_ID, existingFileHelper);
+    public ModBlockTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> provider) {
+        super(output, Registries.BLOCK, provider, Goety.MOD_ID);
     }
 
     @Override
     protected void addTags(HolderLookup.Provider p_255894_) {
         Collection<Block> plushie = new ArrayList<>();
         Collection<Block> ominous = new ArrayList<>();
-        ModBlocks.BLOCKS.getEntries().stream().map(RegistryObject::get).forEach(block ->
+        ModBlocks.BLOCKS.getEntries().stream().map(DeferredHolder::get).forEach(block ->
         {
             if (block instanceof PlushieBlock){
                 plushie.add(block);
@@ -40,7 +36,7 @@ public class ModBlockTagsProvider extends IntrinsicHolderTagsProvider<Block> {
         });
         if (!plushie.isEmpty()){
             for (Block block : plushie){
-                this.tag(ModTags.Blocks.PLUSHIE).add(block).replace(false);
+                this.tag(ModTags.Blocks.PLUSHIE).add(block.builtInRegistryHolder().key()).replace(false);
             }
         }
         if (!ominous.isEmpty()) {
@@ -53,7 +49,7 @@ public class ModBlockTagsProvider extends IntrinsicHolderTagsProvider<Block> {
             ominous.add(ModBlocks.OMINOUS_BRAZIER_STATUE.get());
             ominous.add(ModBlocks.OMINOUS_SARCOPHAGUS.get());
             for (Block block : ominous){
-                this.tag(ModTags.Blocks.OMINOUS_BLOCKS).add(block).replace(false);
+                this.tag(ModTags.Blocks.OMINOUS_BLOCKS).add(block.builtInRegistryHolder().key()).replace(false);
             }
         }
     }

@@ -6,7 +6,6 @@ import com.Polarice3.Goety.client.particles.GatherTrailParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.blocks.DarkAltarBlock;
 import com.Polarice3.Goety.common.blocks.ModBlocks;
-import com.Polarice3.Goety.common.crafting.ModRecipeSerializer;
 import com.Polarice3.Goety.common.crafting.RitualRecipe;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.research.ResearchList;
@@ -18,15 +17,20 @@ import com.Polarice3.Goety.utils.ColorUtil;
 import com.Polarice3.Goety.utils.EntityFinder;
 import com.Polarice3.Goety.utils.SEHelper;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
+import com.Polarice3.Goety.utils.ItemSaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -47,13 +51,7 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.gameevent.GameEventListener;
 import net.minecraft.world.level.gameevent.PositionSource;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.ItemStackHandler;
 
-import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
@@ -63,31 +61,10 @@ import java.util.concurrent.CompletableFuture;
 
 public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEventListener {
     public long lastChangeTime;
-    public LazyOptional<ItemStackHandler> itemStackHandler = LazyOptional.of(
-            () -> new ItemStackHandler(1) {
-                @Override
-                public int getSlotLimit(int slot) {
-                    return 64;
-                }
-
-                @Override
-                protected void onContentsChanged(int slot) {
-                    if (DarkAltarBlockEntity.this.level != null) {
-                        if (!DarkAltarBlockEntity.this.level.isClientSide) {
-                            DarkAltarBlockEntity.this.lastChangeTime = DarkAltarBlockEntity.this.level
-                                    .getGameTime();
-                            boolean flag = !this.stacks.get(0).isEmpty();
-                            DarkAltarBlockEntity.this.level.setBlockAndUpdate(DarkAltarBlockEntity.this.getBlockPos(),
-                                    DarkAltarBlockEntity.this.getBlockState().setValue(DarkAltarBlock.OCCUPIED, flag));
-                            DarkAltarBlockEntity.this.markNetworkDirty();
-                        }
-                    }
-                }
-            });
     private CursedCageBlockEntity cursedCageTile;
     private final BlockPositionSource blockPosSource = new BlockPositionSource(this.worldPosition);
     public RitualRecipe currentRitualRecipe;
-    public ResourceLocation currentRitualRecipeId;
+    public Identifier currentRitualRecipeId;
     public UUID castingPlayerId;
     public Player castingPlayer;
     public List<Ingredient> remainingAdditionalIngredients = new ArrayList<>();
@@ -108,11 +85,36 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
         super(ModBlockEntities.DARK_ALTAR.get(), blockPos, blockState);
     }
 
-    public RitualRecipe getCurrentRitualRecipe(){
-        if(this.currentRitualRecipeId != null){
-            if(this.level != null) {
-                Optional<? extends Recipe<?>> recipe = this.level.getRecipeManager().byKey(this.currentRitualRecipeId);
-                recipe.map(r -> (RitualRecipe) r).ifPresent(r -> this.currentRitualRecipe = r);
+    @Override
+    protected int itemCapacity() {
+        return 64;
+    }
+
+    @Override
+    protected boolean acceptsInsertion() {
+        return true;
+    }
+
+    @Override
+    protected void itemChanged() {
+        if (this.level instanceof ServerLevel level) {
+            this.lastChangeTime = level.getGameTime();
+        }
+        super.itemChanged();
+    }
+
+    @Override
+    protected void beforeInventoryRemoval() {
+        this.stopRitual(false);
+    }
+
+    public RitualRecipe getCurrentRitualRecipe() {
+        if (this.currentRitualRecipe == null && this.currentRitualRecipeId != null && this.level instanceof ServerLevel level) {
+            var key = ResourceKey.create(Registries.RECIPE, this.currentRitualRecipeId);
+            this.currentRitualRecipe = level.getServer().getRecipeManager().byKey(key)
+                    .map(RecipeHolder::value).filter(RitualRecipe.class::isInstance)
+                    .map(RitualRecipe.class::cast).orElse(null);
+            if (this.currentRitualRecipe == null) {
                 this.currentRitualRecipeId = null;
             }
         }
@@ -120,83 +122,69 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
     }
 
     @Override
-    public void load(CompoundTag compound) {
-        super.load(compound);
-
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
         this.consumedIngredients.clear();
-        if (this.currentRitualRecipeId != null || this.getCurrentRitualRecipe() != null) {
-            if (compound.contains("consumedIngredients")) {
-                ListTag list = compound.getList("consumedIngredients", Tag.TAG_COMPOUND);
-                for (int i = 0; i < list.size(); i++) {
-                    ItemStack stack = ItemStack.of(list.getCompound(i));
-                    this.consumedIngredients.add(stack);
+        this.remainingAdditionalIngredients = null;
+        if (this.currentRitualRecipeId != null || this.currentRitualRecipe != null) {
+            for (CompoundTag stack : input.listOrEmpty("consumedIngredients", CompoundTag.CODEC)) {
+                ItemStack item = ItemSaveData.readStack(stack, input.lookup());
+                if (!item.isEmpty()) {
+                    this.consumedIngredients.add(item);
                 }
             }
-            this.restoreRemainingAdditionalIngredients();
+            if (this.getCurrentRitualRecipe() != null) {
+                this.restoreRemainingAdditionalIngredients();
+            }
         }
-        if (compound.contains("sacrificeProvided")) {
-            this.sacrificeProvided = compound.getBoolean("sacrificeProvided");
-        }
+        this.sacrificeProvided = input.getBooleanOr("sacrificeProvided", false);
     }
 
     @Override
-    public void saveAdditional(CompoundTag compound) {
-        if (this.getCurrentRitualRecipe() != null) {
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        if (this.currentRitualRecipeId != null || this.currentRitualRecipe != null) {
             if (!this.consumedIngredients.isEmpty()) {
-                ListTag list = new ListTag();
-                for (ItemStack stack : this.consumedIngredients) {
-                    list.add(stack.serializeNBT());
-                }
-                compound.put("consumedIngredients", list);
+                var list = output.list("consumedIngredients", ItemStack.CODEC);
+                this.consumedIngredients.forEach(list::add);
             }
-            compound.putBoolean("sacrificeProvided", this.sacrificeProvided);
+            output.putBoolean("sacrificeProvided", this.sacrificeProvided);
         }
-        super.saveAdditional(compound);
     }
 
     @Override
     public void readNetwork(CompoundTag compound) {
-        this.itemStackHandler.ifPresent((handler) -> handler.deserializeNBT(compound.getCompound("inventory")));
-        this.lastChangeTime = compound.getLong("lastChangeTime");
-        if (compound.contains("currentRitual")) {
-            this.currentRitualRecipeId = new ResourceLocation(compound.getString("currentRitual"));
-        }
-
-        if (compound.contains("castingPlayerId")) {
-            this.castingPlayerId = compound.getUUID("castingPlayerId");
-        }
-
-        this.currentTime = compound.getInt("currentTime");
-        this.structureTime = compound.getInt("structureTime");
-        this.convertTime = compound.getInt("convertTime");
-        if (compound.contains("experienceTaken")) {
-            this.experienceTaken = compound.getInt("experienceTaken");
-        }
-        if (compound.contains("findStructure")) {
-            this.findStructurePos = NbtUtils.readBlockPos(compound.getCompound("findStructure"));
-        }
-        if (compound.contains("showArea")) {
-            this.showArea = compound.getBoolean("showArea");
-        }
+        super.readNetwork(compound);
+        this.lastChangeTime = compound.getLongOr("lastChangeTime", 0);
+        this.currentRitualRecipeId = compound.getString("currentRitual").map(Identifier::tryParse).orElse(null);
+        this.currentRitualRecipe = null;
+        this.castingPlayerId = compound.read("castingPlayerId", UUIDUtil.CODEC).orElse(null);
+        this.currentTime = compound.getIntOr("currentTime", 0);
+        this.structureTime = compound.getIntOr("structureTime", 0);
+        this.convertTime = compound.getIntOr("convertTime", 0);
+        this.experienceTaken = compound.getIntOr("experienceTaken", 0);
+        this.findStructurePos = compound.read("findStructure", BlockPos.CODEC).orElseGet(() ->
+                compound.getCompound("findStructure").map(pos -> new BlockPos(
+                        pos.getIntOr("X", 0), pos.getIntOr("Y", 0), pos.getIntOr("Z", 0))).orElse(null));
+        this.showArea = compound.getBooleanOr("showArea", false);
     }
 
     @Override
     public CompoundTag writeNetwork(CompoundTag compound) {
-        this.itemStackHandler.ifPresent(handler -> compound.put("inventory", handler.serializeNBT()));
+        super.writeNetwork(compound);
         compound.putLong("lastChangeTime", this.lastChangeTime);
-        RitualRecipe recipe = this.getCurrentRitualRecipe();
-        if (recipe != null) {
-            compound.putString("currentRitual", recipe.getId().toString());
+        if (this.currentRitualRecipeId != null) {
+            compound.putString("currentRitual", this.currentRitualRecipeId.toString());
         }
         if (this.castingPlayerId != null) {
-            compound.putUUID("castingPlayerId", this.castingPlayerId);
+            compound.store("castingPlayerId", UUIDUtil.CODEC, this.castingPlayerId);
         }
         compound.putInt("currentTime", this.currentTime);
         compound.putInt("structureTime", this.structureTime);
         compound.putInt("convertTime", this.convertTime);
         compound.putInt("experienceTaken", this.experienceTaken);
         if (this.findStructurePos != null) {
-            compound.put("findStructure", NbtUtils.writeBlockPos(this.findStructurePos));
+            compound.store("findStructure", BlockPos.CODEC, this.findStructurePos);
         }
         compound.putBoolean("showArea", this.showArea);
         return compound;
@@ -220,10 +208,10 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
         if (flag) {
             if (this.cursedCageTile.getSouls() > 0){
                 RitualRecipe recipe = this.getCurrentRitualRecipe();
-                double d0 = (double)this.worldPosition.getX() + this.level.random.nextDouble();
-                double d1 = (double)this.worldPosition.getY() + this.level.random.nextDouble();
-                double d2 = (double)this.worldPosition.getZ() + this.level.random.nextDouble();
-                if (!this.level.isClientSide) {
+                double d0 = (double)this.worldPosition.getX() + this.level.getRandom().nextDouble();
+                double d1 = (double)this.worldPosition.getY() + this.level.getRandom().nextDouble();
+                double d2 = (double)this.worldPosition.getZ() + this.level.getRandom().nextDouble();
+                if (!this.level.isClientSide()) {
                     ServerLevel serverWorld = (ServerLevel) this.level;
                     if (recipe != null) {
 
@@ -250,9 +238,8 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
                             return;
                         }
 
-                        IItemHandler handler = this.itemStackHandler.orElseThrow(RuntimeException::new);
                         if (!recipe.getRitual().isValid(this.level, this.worldPosition, this, this.castingPlayer,
-                                handler.getStackInSlot(0), this.remainingAdditionalIngredients)) {
+                                this.getItem(), this.remainingAdditionalIngredients)) {
                             this.stopRitual(false);
                             return;
                         }
@@ -264,18 +251,18 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
                         if (this.level.getGameTime() % 20 == 0) {
                             if (this.cursedCageTile.getSouls() >= recipe.getSoulCost()){
                                 this.cursedCageTile.decreaseSouls(recipe.getSoulCost());
-                                serverWorld.playSound(null, this.worldPosition, SoundEvents.SCULK_CATALYST_BLOOM, SoundSource.BLOCKS, 1.0F, this.level.random.nextFloat() * 0.1F + 0.9F);
+                                serverWorld.playSound(null, this.worldPosition, SoundEvents.SCULK_CATALYST_BLOOM, SoundSource.BLOCKS, 1.0F, this.level.getRandom().nextFloat() * 0.1F + 0.9F);
                                 serverWorld.sendParticles(ParticleTypes.SCULK_SOUL, (double)this.worldPosition.getX() + 0.5D, (double)this.worldPosition.getY() + 1.15D, (double)this.worldPosition.getZ() + 0.5D, 2, 0.2D, 0.0D, 0.2D, 0.0D);
                                 this.currentTime++;
                             } else {
-                                this.castingPlayer.displayClientMessage(Component.translatable("info.goety.ritual.noSouls.fail"), true);
+                                this.castingPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.noSouls.fail"));
                                 this.stopRitual(false);
                                 return;
                             }
                         }
 
                         if (recipe.getRitual() instanceof EnchantItemRitual enchantItemRitual) {
-                            if (this.experienceTaken < enchantItemRitual.getLevelCost(handler.getStackInSlot(0))) {
+                            if (this.experienceTaken < enchantItemRitual.getLevelCost(this.getItem())) {
                                 if (this.castingPlayer.experienceLevel > 1) {
                                     if (this.level.getGameTime() % 10 == 0) {
                                         serverWorld.playSound(null, this.worldPosition, SoundEvents.SCULK_CATALYST_BLOOM, SoundSource.BLOCKS, 0.5F, 0.5F);
@@ -284,14 +271,14 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
                                     }
                                     this.addXPParticles(serverWorld);
                                 } else {
-                                    this.castingPlayer.displayClientMessage(Component.translatable("info.goety.ritual.noXP.fail"), true);
+                                    this.castingPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.noXP.fail"));
                                     this.stopRitual(false);
                                     return;
                                 }
                             }
                         }
 
-                        recipe.getRitual().update(this.level, this.worldPosition, this, this.castingPlayer, handler.getStackInSlot(0),
+                        recipe.getRitual().update(this.level, this.worldPosition, this, this.castingPlayer, this.getItem(),
                                 this.currentTime, recipe.getDuration());
 
                         if (!recipe.getRitual()
@@ -303,7 +290,7 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
 
                         if (recipe.getDuration() >= 0 && this.currentTime >= recipe.getDuration()) {
                             if (recipe.getRitual() instanceof EnchantItemRitual enchantItemRitual){
-                                if (this.experienceTaken >= enchantItemRitual.getLevelCost(handler.getStackInSlot(0))){
+                                if (this.experienceTaken >= enchantItemRitual.getLevelCost(this.getItem())){
                                     this.stopRitual(true);
                                 }
                             } else if (!recipe.isConversion()) {
@@ -312,7 +299,7 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
                                 if (this.getConvertEntity != null){
                                     this.stopRitual(true);
                                 } else {
-                                    this.castingPlayer.displayClientMessage(Component.translatable("info.goety.ritual.convert.fail"), true);
+                                    this.castingPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.convert.fail"));
                                     this.stopRitual(false);
                                 }
                             }
@@ -323,7 +310,7 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
                         if (!RitualRequirements.getProperStructure(recipe.getCraftType(), this.castingPlayer, this, this.worldPosition, this.level)){
                             ++this.structureTime;
                             if (this.structureTime >= totalTime) {
-                                this.castingPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.fail"), true);
+                                this.castingPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.fail"));
                                 this.stopRitual(false);
                             }
                         } else {
@@ -336,7 +323,7 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
                                     this.getConvertEntity = null;
                                 }
                                 if (this.convertTime >= totalTime) {
-                                    this.castingPlayer.displayClientMessage(Component.translatable("info.goety.ritual.convert.fail"), true);
+                                    this.castingPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.convert.fail"));
                                     this.stopRitual(false);
                                 }
                             } else {
@@ -384,7 +371,7 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
     }
 
     public boolean activate(Level world, BlockPos pos, Player player, InteractionHand hand, Direction face) {
-        if (!world.isClientSide) {
+        if (world instanceof ServerLevel serverLevel) {
             if (this.checkCage()){
                 ItemStack activationItem = player.getItemInHand(hand);
                 if (activationItem == ItemStack.EMPTY){
@@ -393,73 +380,74 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
 
                 if (this.getCurrentRitualRecipe() == null) {
 
-                    RitualRecipe ritualRecipe = world.getRecipeManager().getAllRecipesFor(ModRecipeSerializer.RITUAL_TYPE.get()).stream().filter(
-                            r -> r.matches(world, pos, player, activationItem)
-                    ).findFirst().orElse(null);
+                    var holder = serverLevel.getServer().getRecipeManager().getRecipes().stream()
+                            .filter(entry -> entry.value() instanceof RitualRecipe recipe && recipe.matches(world, pos, player, activationItem))
+                            .findFirst().orElse(null);
+                    RitualRecipe ritualRecipe = holder == null ? null : (RitualRecipe) holder.value();
 
                     if (ritualRecipe != null) {
                         if (ritualRecipe.getRitual() instanceof EnchantItemRitual && !MainConfig.RitualEnchants.get()){
-                            player.displayClientMessage(Component.translatable("info.goety.ritual.disable.fail"), true);
+                            player.sendOverlayMessage(Component.translatable("info.goety.ritual.disable.fail"));
                             return false;
                         } else if (ritualRecipe.getRitual().isValid(world, pos, this, player, activationItem, ritualRecipe.getIngredients())) {
                             if (!RitualRequirements.getProperStructure(ritualRecipe.getCraftType(), player, this, pos, world)){
-//                                player.displayClientMessage(Component.translatable("info.goety.ritual.structure.fail"), true);
+//                                player.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.fail"));
                                 return false;
                             } else if (ritualRecipe.getResearch().contains(ResearchList.FORBIDDEN.getId())){
                                 if (MainConfig.LichScrollRequirement.get()) {
                                     if (SEHelper.hasResearch(player, ResearchList.FORBIDDEN)) {
-                                        this.startRitual(player, activationItem, ritualRecipe);
+                                        this.startRitual(player, activationItem, holder.id().identifier(), ritualRecipe);
                                     } else {
-                                        player.displayClientMessage(Component.translatable("info.goety.ritual.fail"), true);
+                                        player.sendOverlayMessage(Component.translatable("info.goety.ritual.fail"));
                                         return false;
                                     }
                                 } else {
-                                    this.startRitual(player, activationItem, ritualRecipe);
+                                    this.startRitual(player, activationItem, holder.id().identifier(), ritualRecipe);
                                 }
                             } else if (ritualRecipe.isConversion() && RitualRequirements.noConvertEntity(ritualRecipe.getEntityToConvert(), pos, world)){
-                                player.displayClientMessage(Component.translatable("info.goety.ritual.convert.fail"), true);
+                                player.sendOverlayMessage(Component.translatable("info.goety.ritual.convert.fail"));
                                 return false;
                             } else if ((ritualRecipe.isSummoning() && !RitualRequirements.canSummon(world, player, ritualRecipe.getEntityToSummon())) || (ritualRecipe.isConversion()  && !RitualRequirements.canSummon(world, player, ritualRecipe.getEntityToConvertInto()))){
-                                player.displayClientMessage(Component.translatable("info.goety.summon.limit"), true);
+                                player.sendOverlayMessage(Component.translatable("info.goety.summon.limit"));
                                 return false;
                             } else if (ritualRecipe.getResearch() != null
                                     && ResearchList.getResearch(ritualRecipe.getResearch()) != null){
                                 if (SEHelper.hasResearch(player, ResearchList.getResearch(ritualRecipe.getResearch()))){
-                                    this.startRitual(player, activationItem, ritualRecipe);
+                                    this.startRitual(player, activationItem, holder.id().identifier(), ritualRecipe);
                                 } else {
-                                    player.displayClientMessage(Component.translatable("info.goety.ritual.fail"), true);
+                                    player.sendOverlayMessage(Component.translatable("info.goety.ritual.fail"));
                                     return false;
                                 }
                             } else if (world.dimension() == Level.NETHER && ritualRecipe.getEntityToSummon() == ModEntityType.SUMMON_APOSTLE.get()){
                                 if (SEHelper.apostleWarned(player)){
                                     SEHelper.setApostleWarned(player, false);
-                                    this.startRitual(player, activationItem, ritualRecipe);
+                                    this.startRitual(player, activationItem, holder.id().identifier(), ritualRecipe);
                                 } else {
                                     SEHelper.setApostleWarned(player, true);
-                                    player.displayClientMessage(Component.translatable("info.goety.ritual.apostleWarn"), true);
+                                    player.sendOverlayMessage(Component.translatable("info.goety.ritual.apostleWarn"));
                                     return false;
                                 }
                             } else {
-                                this.startRitual(player, activationItem, ritualRecipe);
+                                this.startRitual(player, activationItem, holder.id().identifier(), ritualRecipe);
                             }
                         } else {
                             if (ritualRecipe.getRitual() instanceof EnchantItemRitual enchantItemRitual){
                                 if (!enchantItemRitual.compatibleEnchant(activationItem)){
-                                    player.displayClientMessage(Component.translatable("info.goety.ritual.enchantCompat.fail"), true);
+                                    player.sendOverlayMessage(Component.translatable("info.goety.ritual.enchantCompat.fail"));
                                 } else if (player.experienceLevel < ritualRecipe.getXPLevelCost()){
-                                    player.displayClientMessage(Component.translatable("info.goety.ritual.noXP.fail"), true);
+                                    player.sendOverlayMessage(Component.translatable("info.goety.ritual.noXP.fail"));
                                 } else {
-                                    player.displayClientMessage(Component.translatable("info.goety.ritual.enchantCompatItem.fail"), true);
+                                    player.sendOverlayMessage(Component.translatable("info.goety.ritual.enchantCompatItem.fail"));
                                 }
                             } else if ((ritualRecipe.isSummoning() && !RitualRequirements.canSummon(world, player, ritualRecipe.getEntityToSummon())) || (ritualRecipe.isConversion()  && !RitualRequirements.canSummon(world, player, ritualRecipe.getEntityToConvertInto()))){
-                                player.displayClientMessage(Component.translatable("info.goety.summon.limit"), true);
+                                player.sendOverlayMessage(Component.translatable("info.goety.summon.limit"));
                             } else {
-                                player.displayClientMessage(Component.translatable("info.goety.ritual.itemProblem.fail"), true);
+                                player.sendOverlayMessage(Component.translatable("info.goety.ritual.itemProblem.fail"));
                             }
                             return false;
                         }
                     } else {
-                        player.displayClientMessage(Component.translatable("info.goety.ritual.itemProblem.fail"), true);
+                        player.sendOverlayMessage(Component.translatable("info.goety.ritual.itemProblem.fail"));
                         return false;
                     }
                 } else {
@@ -480,11 +468,11 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
         if (this.level == null) {
             return;
         }
-        IItemHandler handler = this.itemStackHandler.orElseThrow(RuntimeException::new);
-        ItemStack itemStack = handler.getStackInSlot(0);
-        if (itemStack != ItemStack.EMPTY){
+
+        ItemStack itemStack = this.getItem();
+        if (!itemStack.isEmpty()){
             boolean flag = false;
-            ItemStack itemStack1 = handler.extractItem(0, itemStack.getCount(), false);
+            ItemStack itemStack1 = this.extractItem(itemStack.getCount());
             if (livingEntity != null) {
                 if (livingEntity.getItemInHand(InteractionHand.MAIN_HAND).isEmpty()) {
                     livingEntity.setItemInHand(InteractionHand.MAIN_HAND, itemStack1);
@@ -496,7 +484,7 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
                     flag = true;
                 }
                 if (!flag) {
-                    livingEntity.level.playSound(null, livingEntity.getX(), livingEntity.getY(), livingEntity.getZ(), SoundEvents.ITEM_PICKUP, livingEntity.getSoundSource(), 1.0F, 1.0F);
+                    livingEntity.level().playSound(null, livingEntity.getX(), livingEntity.getY(), livingEntity.getZ(), SoundEvents.ITEM_PICKUP, livingEntity.getSoundSource(), 1.0F, 1.0F);
                 }
             } else {
                 flag = true;
@@ -511,43 +499,58 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
         this.markNetworkDirty();
     }
 
-    public void startRitual(Player player, ItemStack activationItem, RitualRecipe ritualRecipe) {
+    private void startRitual(Player player, ItemStack activationItem, Identifier recipeId, RitualRecipe recipe) {
         if (this.level == null) {
             return;
         }
-        if (!this.level.isClientSide) {
-            this.currentRitualRecipe = ritualRecipe;
+        if (this.level instanceof ServerLevel && this.getItem().isEmpty() && this.insertItem(activationItem, 1) == 1) {
+            activationItem.shrink(1);
+            this.currentRitualRecipe = recipe;
+            this.currentRitualRecipeId = recipeId;
             this.castingPlayerId = player.getUUID();
             this.castingPlayer = player;
             this.currentTime = 0;
             this.sacrificeProvided = false;
             this.consumedIngredients.clear();
             this.remainingAdditionalIngredients = new ArrayList<>(this.currentRitualRecipe.getIngredients());
-            IItemHandler handler = this.itemStackHandler.orElseThrow(RuntimeException::new);
-            handler.insertItem(0, activationItem.split(1), false);
-            this.currentRitualRecipe.getRitual().start(this.level, this.worldPosition, this, player, handler.getStackInSlot(0));
+
+            this.currentRitualRecipe.getRitual().start(this.level, this.worldPosition, this, player, this.getItem());
             this.structureTime = 40;
             this.setChanged();
             this.markNetworkDirty();
         }
     }
 
+    public void storeRitualResult(ItemStack result) {
+        if (this.level instanceof ServerLevel level && !result.isEmpty()) {
+            int inserted = this.insertItem(result, result.getCount());
+            if (inserted < result.getCount()) {
+                Containers.dropItemStack(level, this.worldPosition.getX(), this.worldPosition.getY() + 1.0D,
+                        this.worldPosition.getZ(), result.copyWithCount(result.getCount() - inserted));
+            }
+        }
+    }
+
+    public void replaceRitualItem(ItemStack replacement) {
+        this.replaceItem(replacement);
+    }
+
     public void stopRitual(boolean finished) {
         if (this.level == null) {
             return;
         }
-        if (!this.level.isClientSide) {
+        if (!this.level.isClientSide()) {
             RitualRecipe recipe = this.getCurrentRitualRecipe();
             if (recipe != null && this.castingPlayer != null) {
-                IItemHandler handler = this.itemStackHandler.orElseThrow(RuntimeException::new);
+
                 if (finished) {
-                    ItemStack activationItem = handler.getStackInSlot(0);
+                    ItemStack activationItem = this.getItem();
                     recipe.getRitual().finish(this.level, this.worldPosition, this, this.castingPlayer, activationItem);
                 } else {
                     recipe.getRitual().interrupt(this.level, this.worldPosition, this, this.castingPlayer,
-                            handler.getStackInSlot(0));
+                            this.getItem());
                     Containers.dropItemStack(this.level, this.worldPosition.getX(), this.worldPosition.getY(), this.worldPosition.getZ(),
-                            handler.extractItem(0, 1, false));
+                            this.extractItem(1));
                 }
             }
             this.clearRitual();
@@ -560,8 +563,9 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
         if (this.level == null) {
             return;
         }
-        if (!this.level.isClientSide) {
+        if (!this.level.isClientSide()) {
             this.currentRitualRecipe = null;
+            this.currentRitualRecipeId = null;
             this.castingPlayerId = null;
             this.castingPlayer = null;
             this.currentTime = 0;
@@ -601,9 +605,9 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
         return GameEventListener.DeliveryMode.BY_DISTANCE;
     }
 
-    public boolean handleGameEvent(ServerLevel serverLevel, GameEvent p_282184_, GameEvent.Context p_283014_, Vec3 p_282350_) {
+    public boolean handleGameEvent(ServerLevel serverLevel, Holder<GameEvent> p_282184_, GameEvent.Context p_283014_, Vec3 p_282350_) {
         if (!this.isRemoved()) {
-            if (p_282184_ == GameEvent.ENTITY_DIE) {
+            if (p_282184_.is(GameEvent.ENTITY_DIE)) {
                 Entity sourceEntity = p_283014_.sourceEntity();
                 if (sourceEntity instanceof LivingEntity livingEntity) {
                     if (this.getCurrentRitualRecipe() != null && this.getCurrentRitualRecipe().getRitual().isValidSacrifice(livingEntity)) {
@@ -648,21 +652,6 @@ public class DarkAltarBlockEntity extends PedestalBlockEntity implements GameEve
         } else {
             return false;
         }
-    }
-
-    @Nonnull
-    @Override
-    public <T> LazyOptional<T> getCapability(@Nonnull Capability<T> cap, @Nullable Direction direction) {
-        if (cap == ForgeCapabilities.ITEM_HANDLER) {
-            return this.itemStackHandler.cast();
-        }
-        return super.getCapability(cap, direction);
-    }
-
-    @Override
-    public void invalidateCaps() {
-        super.invalidateCaps();
-        this.itemStackHandler.invalidate();
     }
 
 }

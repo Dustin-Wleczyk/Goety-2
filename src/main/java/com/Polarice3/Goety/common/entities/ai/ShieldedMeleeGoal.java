@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.ai;
 
+import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.api.entities.IShielded;
 import com.Polarice3.Goety.client.particles.SmashParticleOption;
 import com.Polarice3.Goety.utils.*;
@@ -35,7 +36,7 @@ public class ShieldedMeleeGoal<T extends Mob & IShielded> extends Goal {
     @Override
     public void start() {
         this.mob.setMeleeAttacking(true);
-        this.mob.level.broadcastEntityEvent(this.mob, (byte) 4);
+        this.mob.level().broadcastEntityEvent(this.mob, (byte) 4);
     }
 
     @Override
@@ -73,12 +74,12 @@ public class ShieldedMeleeGoal<T extends Mob & IShielded> extends Goal {
     public void attack(double x, double y, double z) {
         AABB aabb = MobUtil.makeAttackRange(x, y, z, 3, 3, 3);
         AABB boundingBox = this.mob.getBoundingBox();
-        for (LivingEntity target : this.mob.level.getEntitiesOfClass(LivingEntity.class, aabb.minmax(boundingBox))) {
+        for (LivingEntity target : this.mob.level().getEntitiesOfClass(LivingEntity.class, aabb.minmax(boundingBox))) {
             if (target != this.mob) {
                 AABB box = target.getBoundingBox();
                 if (box.intersects(aabb) || box.intersects(boundingBox)) {
                     if (this.mob.getTarget() == target || (target instanceof Mob mob1 && mob1.getTarget() == this.mob) || !MobUtil.areAllies(this.mob, target)) {
-                        this.mob.doHurtTarget(target);
+                        MobUtil.tryMeleeAttack(this.mob, target);
                     }
                 }
             }
@@ -86,7 +87,7 @@ public class ShieldedMeleeGoal<T extends Mob & IShielded> extends Goal {
     }
 
     public void attackVisual(double x, double y, double z) {
-        if (this.mob.level instanceof ServerLevel serverLevel){
+        if (this.mob.level() instanceof ServerLevel serverLevel){
             double groundY = BlockFinder.findGroundY(serverLevel, x, y, z);
 
             BlockPos blockPos = BlockPos.containing(x, groundY - 1.0D, z);

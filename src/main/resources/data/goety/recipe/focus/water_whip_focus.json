@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "gig",
+    "iei",
+    "gig"
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "i": "minecraft:ink_sac",
+    "g": "minecraft:glow_ink_sac"
+  },
+  "result": {
+    "id": "goety:water_whip_focus",
+    "count": 1
+  }
+}

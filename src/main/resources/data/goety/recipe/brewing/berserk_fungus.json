@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:brewing",
+  "input": {
+    "item": "goety:snap_fungus"
+  },
+  "reagent": {
+    "item": "minecraft:lily_of_the_valley"
+  },
+  "output": {
+    "id": "goety:berserk_fungus"
+  }
+}

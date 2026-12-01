@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.client.render;
 
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import com.Polarice3.Goety.utils.RenderBlockUtils;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.visual.TrailRenderer;
 import com.Polarice3.Goety.common.entities.projectiles.ScytheSlash;
@@ -9,77 +11,101 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
-public class ScytheSlashRenderer extends EntityRenderer<ScytheSlash> {
-    private static final ResourceLocation TEXTURE = Goety.location("textures/entity/projectiles/slash/1.png");
-    private static final ResourceLocation TRAIL_TEXTURE = Goety.location("textures/entity/projectiles/pointed_trail.png");
+public class ScytheSlashRenderer extends EntityRenderer<ScytheSlash, ScytheSlashRenderer.State> {
+    private static final Identifier TEXTURE = Goety.location("textures/entity/projectiles/slash/1.png");
+    private static final Identifier TRAIL_TEXTURE = Goety.location("textures/entity/projectiles/pointed_trail.png");
 
     public ScytheSlashRenderer(EntityRendererProvider.Context renderManagerIn) {
         super(renderManagerIn);
     }
 
-    public void render(ScytheSlash entity, float yaw, float partialTicks, PoseStack poseStack, MultiBufferSource bufferSource, int light) {
-        if (entity.tickCount < 5) {
-            return;
-        }
-
-        float age = entity.tickCount + partialTicks;
-        float yRot = -Mth.rotLerp(partialTicks, entity.yRotO, entity.getYRot()) + 180;
-        float xRot = Mth.rotLerp(partialTicks, entity.xRotO, entity.getXRot());
-
-        poseStack.pushPose();
-        poseStack.mulPose(Axis.YP.rotationDegrees(yRot));
-        poseStack.mulPose(Axis.XP.rotationDegrees(xRot));
-        PoseStack.Pose pose = poseStack.last();
-        drawSlash(pose, entity, bufferSource, light, 2);
-        poseStack.popPose();
-
-        poseStack.pushPose();
-        float x = (float) (Mth.lerp(partialTicks, entity.xOld, entity.getX()));
-        float y = (float) (Mth.lerp(partialTicks, entity.yOld, entity.getY()));
-        float z = (float) (Mth.lerp(partialTicks, entity.zOld, entity.getZ()));
-        Matrix4f transform = new Matrix4f();
-        transform.rotate(Axis.YP.rotationDegrees(yRot));
-        transform.rotate(Axis.XP.rotationDegrees(xRot));
-        Vector4f left = transform.transform(new Vector4f(1.0F, Mth.sin(age * 0.4F) * 0.2F, 0.0F, 1.0F));
-        Vector4f right = transform.transform(new Vector4f(-1.0F, Mth.cos(age * 0.4F) * 0.2F, 0.0F, 1.0F));
-        entity.leftTrail.prepareRender(new Vec3(x, y, z).add(left.x(), left.y(), left.z()), partialTicks);
-        entity.rightTrail.prepareRender(new Vec3(x, y, z).add(right.x(), right.y(), right.z()), partialTicks);
-        poseStack.translate(-x, -y, -z);
-        ColorUtil colorUtil = new ColorUtil(ChatFormatting.AQUA);
-        TrailRenderer.render(entity.leftTrail, bufferSource.getBuffer(RenderType.entityCutoutNoCull(TRAIL_TEXTURE)), poseStack, TrailEffect.TrailOffsetFunction.FACE_CAMERA, true, colorUtil.red, colorUtil.green, colorUtil.blue, 1, light);
-        TrailRenderer.render(entity.rightTrail, bufferSource.getBuffer(RenderType.entityCutoutNoCull(TRAIL_TEXTURE)), poseStack, TrailEffect.TrailOffsetFunction.FACE_CAMERA, true, colorUtil.red, colorUtil.green, colorUtil.blue, 1, light);
-        poseStack.popPose();
-    }
-
-    private void drawSlash(PoseStack.Pose pose, ScytheSlash entity, MultiBufferSource bufferSource, int light, float width) {
-        Matrix4f poseMatrix = pose.pose();
-        Matrix3f normalMatrix = pose.normal();
-
-        VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityCutoutNoCull(getTextureLocation(entity)));
-
-        float halfWidth = width * 0.5F;
-
-        ColorUtil colorUtil = new ColorUtil(ChatFormatting.AQUA);
-        consumer.vertex(poseMatrix, -halfWidth, -0.1F, -halfWidth).color(colorUtil.red, colorUtil.green, colorUtil.blue, 1.0F).uv(0.0F, 1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(normalMatrix, 0.0F, 1.0F, 0.0F).endVertex();
-        consumer.vertex(poseMatrix, halfWidth, -0.1F, -halfWidth).color(colorUtil.red, colorUtil.green, colorUtil.blue, 1.0F).uv(1.0F, 1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(normalMatrix, 0.0F, 1.0F, 0.0F).endVertex();
-        consumer.vertex(poseMatrix, halfWidth, -0.1F, halfWidth).color(colorUtil.red, colorUtil.green, colorUtil.blue, 1.0F).uv(1.0F, 0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(normalMatrix, 0.0F, 1.0F, 0.0F).endVertex();
-        consumer.vertex(poseMatrix, -halfWidth, -0.1F, halfWidth).color(colorUtil.red, colorUtil.green, colorUtil.blue, 1.0F).uv(0.0F, 0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(normalMatrix, 0.0F, 1.0F, 0.0F).endVertex();
+    public static final class State extends EntityRenderState {
+        boolean visible;
+        float yaw;
+        float pitch;
+        TrailRenderer.Snapshot leftTrail;
+        TrailRenderer.Snapshot rightTrail;
     }
 
     @Override
-    public ResourceLocation getTextureLocation(ScytheSlash entity) {
-        return TEXTURE;
+    protected AABB getBoundingBoxForCulling(ScytheSlash entity, float partialTicks) {
+        return super.getBoundingBoxForCulling(entity, partialTicks).inflate(20.0);
     }
+
+    @Override
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void extractRenderState(ScytheSlash slash, State state, float partialTick) {
+        super.extractRenderState(slash, state, partialTick);
+        state.visible = slash.tickCount >= 5;
+        state.leftTrail = null;
+        state.rightTrail = null;
+        if (!state.visible) {
+            return;
+        }
+
+        float age = slash.tickCount + partialTick;
+        state.yaw = 180.0F - Mth.rotLerp(partialTick, slash.yRotO, slash.getYRot());
+        state.pitch = Mth.rotLerp(partialTick, slash.xRotO, slash.getXRot());
+        Matrix4f transform = new Matrix4f();
+        transform.rotate(Axis.YP.rotationDegrees(state.yaw));
+        transform.rotate(Axis.XP.rotationDegrees(state.pitch));
+        Vector4f left = transform.transform(new Vector4f(1.0F, Mth.sin(age * 0.4F) * 0.2F, 0.0F, 1.0F));
+        Vector4f right = transform.transform(new Vector4f(-1.0F, Mth.cos(age * 0.4F) * 0.2F, 0.0F, 1.0F));
+        Vec3 position = new Vec3(state.x, state.y, state.z);
+        state.leftTrail = TrailRenderer.capture(slash.leftTrail, position.add(left.x(), left.y(), left.z()), partialTick);
+        state.rightTrail = TrailRenderer.capture(slash.rightTrail, position.add(right.x(), right.y(), right.z()), partialTick);
+    }
+
+    @Override
+    public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        if (!state.visible) {
+            return;
+        }
+        int light = state.lightCoords;
+        pose.pushPose();
+        pose.rotateDegrees(Axis.YP, state.yaw);
+        pose.rotateDegrees(Axis.XP, state.pitch);
+        collector.submitCustomGeometry(pose, RenderTypes.entityCutout(TEXTURE), (frame, vertices) -> drawSlash(frame, vertices, light, 2.0F));
+        pose.popPose();
+
+        pose.pushPose();
+        pose.translate(-state.x, -state.y, -state.z);
+        ColorUtil color = new ColorUtil(ChatFormatting.AQUA);
+        TrailRenderer.submit(state.leftTrail, RenderTypes.entityCutout(TRAIL_TEXTURE), pose, collector, camera,
+                TrailEffect.TrailOffsetFunction.FACE_CAMERA, true, color.red(), color.green(), color.blue(), 1.0F, light);
+        TrailRenderer.submit(state.rightTrail, RenderTypes.entityCutout(TRAIL_TEXTURE), pose, collector, camera,
+                TrailEffect.TrailOffsetFunction.FACE_CAMERA, true, color.red(), color.green(), color.blue(), 1.0F, light);
+        pose.popPose();
+    }
+
+    private void drawSlash(PoseStack.Pose pose, VertexConsumer consumer, int light, float width) {
+        Matrix4f poseMatrix = pose.pose();
+        Matrix3f normalMatrix = pose.normal();
+        float halfWidth = width * 0.5F;
+
+        ColorUtil colorUtil = new ColorUtil(ChatFormatting.AQUA);
+        RenderBlockUtils.setNormal(consumer.addVertex(poseMatrix, -halfWidth, -0.1F, -halfWidth).setColor(colorUtil.red, colorUtil.green, colorUtil.blue, 1.0F).setUv(0.0F, 1.0F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light), normalMatrix, 0.0F, 1.0F, 0.0F);
+        RenderBlockUtils.setNormal(consumer.addVertex(poseMatrix, halfWidth, -0.1F, -halfWidth).setColor(colorUtil.red, colorUtil.green, colorUtil.blue, 1.0F).setUv(1.0F, 1.0F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light), normalMatrix, 0.0F, 1.0F, 0.0F);
+        RenderBlockUtils.setNormal(consumer.addVertex(poseMatrix, halfWidth, -0.1F, halfWidth).setColor(colorUtil.red, colorUtil.green, colorUtil.blue, 1.0F).setUv(1.0F, 0.0F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light), normalMatrix, 0.0F, 1.0F, 0.0F);
+        RenderBlockUtils.setNormal(consumer.addVertex(poseMatrix, -halfWidth, -0.1F, halfWidth).setColor(colorUtil.red, colorUtil.green, colorUtil.blue, 1.0F).setUv(0.0F, 0.0F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light), normalMatrix, 0.0F, 1.0F, 0.0F);
+    }
+
 }

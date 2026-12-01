@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.core.particles.PowerParticleOption;
+import net.minecraft.core.Holder;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
@@ -10,8 +14,6 @@ import com.Polarice3.Goety.utils.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -25,7 +27,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
 import java.util.List;
 
@@ -57,19 +58,22 @@ public class BlossomBall extends SpellThrowableProjectile{
         return this.duration;
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putDouble("Radius",this.getRadius());
         pCompound.putInt("Duration",this.getDuration());
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("Radius")){
-            this.setRadius(pCompound.getDouble("Radius"));
+            this.setRadius(pCompound.getDoubleOr("Radius", 0.0D));
         }
         if (pCompound.contains("Duration")){
-            this.setDuration(pCompound.getInt("Duration"));
+            this.setDuration(pCompound.getIntOr("Duration", 0));
         }
     }
 
@@ -80,40 +84,40 @@ public class BlossomBall extends SpellThrowableProjectile{
         double d0 = this.getX() + vector3d.x;
         double d1 = this.getY() + vector3d.y;
         double d2 = this.getZ() + vector3d.z;
-        this.level.addParticle(ParticleTypes.DRAGON_BREATH, d0 + level.random.nextDouble()/2, d1 + 0.5D, d2 + level.random.nextDouble()/2, 0.0D, 0.0D, 0.0D);
+        this.level().addParticle(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F), d0 + this.random.nextDouble()/2, d1 + 0.5D, d2 + this.random.nextDouble()/2, 0.0D, 0.0D, 0.0D);
     }
 
     public void explode(HitResult pResult){
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.playSound(ModSounds.QUICK_GROWING_VINE_BURROW.get(), 2.0F, 0.75F);
             if (this.getOwner() != null) {
                 Vec3 vec3 = Vec3.atCenterOf(this.blockPosition());
                 if (pResult instanceof BlockHitResult blockHitResult) {
                     BlockPos blockpos = blockHitResult.getBlockPos().relative(blockHitResult.getDirection());
-                    if (BlockFinder.canBeReplaced(this.level, blockpos)) {
+                    if (BlockFinder.canBeReplaced(this.level(), blockpos)) {
                         vec3 = Vec3.atCenterOf(blockpos);
                     }
                 } else if (pResult instanceof EntityHitResult entityHitResult) {
                     Entity entity1 = entityHitResult.getEntity();
                     vec3 = Vec3.atCenterOf(entity1.blockPosition());
                 }
-                BlossomThorn blossomThorn0 = new BlossomThorn(this.level, vec3.x, vec3.y, vec3.z, 30, this.getOwner());
+                BlossomThorn blossomThorn0 = new BlossomThorn(this.level(), vec3.x, vec3.y, vec3.z, 30, this.getOwner());
                 MobUtil.moveDownToGround(blossomThorn0);
                 blossomThorn0.setDuration(this.getDuration());
                 blossomThorn0.setExtraDamage(this.getExtraDamage());
-                this.level.addFreshEntity(blossomThorn0);
+                this.level().addFreshEntity(blossomThorn0);
                 List<Vec3> circlePoints = BlockFinder.buildBlockCircle(this.getRadius());
                 for (Vec3 point : circlePoints) {
                     Vec3 vec31 = vec3.add(point);
-                    BlossomThorn blossomThorn = new BlossomThorn(this.level, vec31.x, vec31.y, vec31.z, 30, this.getOwner());
+                    BlossomThorn blossomThorn = new BlossomThorn(this.level(), vec31.x, vec31.y, vec31.z, 30, this.getOwner());
                     MobUtil.moveDownToGround(blossomThorn);
                     blossomThorn.setDuration(this.getDuration());
                     blossomThorn.setExtraDamage(this.getExtraDamage());
-                    if (this.level instanceof ServerLevel serverLevel){
+                    if (this.level() instanceof ServerLevel serverLevel){
                         serverLevel.sendParticles(ModParticleTypes.BLOSSOM_THORN_INDICATOR.get(), blossomThorn.position().x, blossomThorn.position().y + 0.1F, blossomThorn.position().z, 1, 0.0F, 0.0F, 0.0F, 0.0F);
                     }
                     blossomThorn.setSilent(true);
-                    this.level.addFreshEntity(blossomThorn);
+                    this.level().addFreshEntity(blossomThorn);
                 }
             }
             this.discard();
@@ -131,10 +135,10 @@ public class BlossomBall extends SpellThrowableProjectile{
         if (pResult.getEntity() instanceof LivingEntity target) {
             if (this.getOwner() != null) {
                 float baseDamage = SpellConfig.BlossomDamage.get().floatValue() * WandUtil.damageMultiply();
-                if (target.hurt(this.damageSources().thorns(this.getOwner()), baseDamage + this.getExtraDamage())) {
-                    MobEffect effect = MobEffects.POISON;
+                if (target.hurtOrSimulate(this.damageSources().thorns(this.getOwner()), baseDamage + this.getExtraDamage())) {
+                    Holder<MobEffect> effect = MobEffects.POISON;
                     if (CuriosFinder.hasWildRobe(this.getOwner())) {
-                        effect = GoetyEffects.ACID_VENOM.get();
+                        effect = GoetyEffects.ACID_VENOM;
                     }
                     target.addEffect(new MobEffectInstance(effect, 140 + MathHelper.secondsToTicks(this.duration)), this);
                 }
@@ -159,10 +163,5 @@ public class BlossomBall extends SpellThrowableProjectile{
             }
         }
         return super.canHitEntity(pEntity);
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

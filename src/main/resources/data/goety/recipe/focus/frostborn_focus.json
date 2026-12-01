@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:animation_core",
+  "craftType": "frost",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:packed_ice",
+    "#c:gems/diamond",
+    "minecraft:tnt",
+    "minecraft:packed_ice",
+    "#c:gems/diamond",
+    "minecraft:blue_ice",
+    "minecraft:powder_snow_bucket",
+    "minecraft:packed_ice"
+  ],
+  "result": {
+    "id": "goety:frostborn_focus"
+  }
+}

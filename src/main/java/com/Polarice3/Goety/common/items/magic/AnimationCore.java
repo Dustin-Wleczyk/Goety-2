@@ -10,8 +10,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 
 public class AnimationCore extends Item {
-    public AnimationCore() {
-        super(new Properties());
+    public AnimationCore(Properties properties) {
+        super(properties);
     }
 
     @NotNull
@@ -21,10 +21,10 @@ public class AnimationCore extends Item {
         BlockState blockState = ctx.getLevel().getBlockState(ctx.getClickedPos());
         if (GolemType.hasMold(blockState)
                 && GolemType.spawnServant(ctx.getPlayer(), stack, ctx.getLevel(), ctx.getClickedPos())) {
-            return InteractionResult.sidedSuccess(ctx.getLevel().isClientSide);
+            return (ctx.getLevel().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
         }
         return SpawnFromBlock.spawnServant(ctx.getPlayer(), stack, ctx.getLevel(), ctx.getClickedPos()) ?
-                InteractionResult.sidedSuccess(ctx.getLevel().isClientSide)
+                (ctx.getLevel().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME)
                 : InteractionResult.FAIL;
     }
 }

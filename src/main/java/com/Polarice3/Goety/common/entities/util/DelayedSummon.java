@@ -1,5 +1,19 @@
 package com.Polarice3.Goety.common.entities.util;
 
+import net.minecraft.util.ProblemReporter;
+
+import net.minecraft.world.level.storage.TagValueOutput;
+
+import net.minecraft.world.entity.EntitySpawnReason;
+
+import net.minecraft.world.entity.EntitySpawnRequest;
+
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.init.ModEntityDataSerializers;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.client.particles.MagicSmokeParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
@@ -10,8 +24,6 @@ import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.SoundUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -20,15 +32,23 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.ForgeEventFactory;
-import net.minecraftforge.network.NetworkHooks;
+import net.neoforged.neoforge.event.EventHooks;
 
 import javax.annotation.Nullable;
 import java.util.Optional;
 import java.util.UUID;
 
 public class DelayedSummon extends Entity {
-    protected static final EntityDataAccessor<Optional<UUID>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(DelayedSummon.class, EntityDataSerializers.OPTIONAL_UUID);
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (!this.isInvulnerableToBase(source)) {
+            this.markHurt();
+        }
+        return false;
+    }
+
+    protected static final EntityDataAccessor<Optional<UUID>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(DelayedSummon.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
     public Entity entity;
     public boolean preMade;
     public boolean noPos;
@@ -58,39 +78,44 @@ public class DelayedSummon extends Entity {
     }
 
     @Override
-    protected void defineSynchedData() {
-        this.entityData.define(OWNER_UNIQUE_ID, Optional.empty());
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(OWNER_UNIQUE_ID, Optional.empty());
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag pCompound) {
-        Entity entity = EntityType.loadEntityRecursive(pCompound, this.level, (p_58740_) -> {
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        Entity entity = EntityType.loadEntityRecursive(pCompound, this.level(), new EntitySpawnRequest(EntitySpawnReason.LOAD, true), (p_58740_) -> {
             return p_58740_;
         });
         if (entity != null) {
             this.entity = entity;
         }
-        if (pCompound.hasUUID("Owner")) {
-            this.setOwnerId(pCompound.getUUID("Owner"));
+        if (pCompound.read("Owner", UUIDUtil.CODEC).isPresent()) {
+            this.setOwnerId(pCompound.read("Owner", UUIDUtil.CODEC).orElseThrow());
         }
-        this.preMade = pCompound.getBoolean("preMade");
-        this.noPos = pCompound.getBoolean("noPos");
-        this.necromancy = pCompound.getBoolean("Necromancy");
-        this.lifeSpan = pCompound.getInt("lifeSpan");
+        this.preMade = pCompound.getBooleanOr("preMade", false);
+        this.noPos = pCompound.getBooleanOr("noPos", false);
+        this.necromancy = pCompound.getBooleanOr("Necromancy", false);
+        this.lifeSpan = pCompound.getIntOr("lifeSpan", 0);
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag pCompound) {
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        CompoundTag pCompound = new CompoundTag();
         if (this.entity != null){
-            this.entity.save(pCompound);
+            TagValueOutput entityOutput = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, this.registryAccess());
+            this.entity.save(entityOutput);
+            pCompound = entityOutput.buildResult();
         }
         if (this.getOwnerId() != null) {
-            pCompound.putUUID("Owner", this.getOwnerId());
+            pCompound.store("Owner", UUIDUtil.CODEC, this.getOwnerId());
         }
         pCompound.putBoolean("preMade", this.preMade);
         pCompound.putBoolean("noPos", this.noPos);
         pCompound.putBoolean("Necromancy", this.necromancy);
         pCompound.putInt("lifeSpan", this.lifeSpan);
+        saveOutput.store(pCompound);
     }
 
     @Nullable
@@ -134,7 +159,7 @@ public class DelayedSummon extends Entity {
     }
 
     public PushReaction getPistonPushReaction() {
-        return PushReaction.IGNORE;
+        return PushReaction.IGNORE_ENTITY;
     }
 
     public void tick() {
@@ -142,7 +167,7 @@ public class DelayedSummon extends Entity {
         if (!this.isNoGravity()) {
             MobUtil.moveDownToGround(this);
         }
-        if (this.level instanceof ServerLevel serverWorld) {
+        if (this.level() instanceof ServerLevel serverWorld) {
             if (this.tickCount > this.getLifeSpan() + 100) {
                 this.discard();
                 return;
@@ -158,13 +183,13 @@ public class DelayedSummon extends Entity {
                     }
                     if (this.preMade) {
                         if (this.entity instanceof TamableAnimal animal && this.getOwnerId() != null) {
-                            animal.setOwnerUUID(this.getOwnerId());
+                            animal.setOwnerReference(EntityReference.of(this.getOwnerId()));
                         }
                         if (this.entity instanceof IOwned owned && this.getTrueOwner() != null) {
                             owned.setTrueOwner(this.getTrueOwner());
                         }
                         if (this.entity instanceof Mob mob) {
-                            ForgeEventFactory.onFinalizeSpawn(mob, serverWorld, this.level.getCurrentDifficultyAt(this.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+                            EventHooks.finalizeMobSpawn(mob, serverWorld, serverWorld.getCurrentDifficultyAt(this.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
                             if (this.getTrueOwner() != null && this.getTrueOwner() instanceof Mob mob1) {
                                 if (mob1.getTarget() != null) {
                                     mob.setTarget(mob1.getTarget());
@@ -178,7 +203,7 @@ public class DelayedSummon extends Entity {
                             ColorUtil colorUtil = new ColorUtil(0x8FE6DF);
                             serverWorld.sendParticles(ModParticleTypes.GOD_RAY.get(), this.entity.getX(), this.entity.getY(), this.entity.getZ(), 0, colorUtil.red(), colorUtil.green(), colorUtil.blue(), 1.0F);
                             for (int i2 = 0; i2 < serverWorld.getRandom().nextInt(10) + 10; ++i2) {
-                                serverWorld.sendParticles(new MagicSmokeParticleOption(0x17b0e0, 0xffffff, 10 + this.entity.level.getRandom().nextInt(10), 0.2F), this.entity.getRandomX(1.5D), this.entity.getRandomY(), this.entity.getRandomZ(1.5D), 0, 0.0F, 0.0F, 0.0F, 1.0F);
+                                serverWorld.sendParticles(new MagicSmokeParticleOption(0x17b0e0, 0xffffff, 10 + this.entity.level().getRandom().nextInt(10), 0.2F), this.entity.getRandomX(1.5D), this.entity.getRandomY(), this.entity.getRandomZ(1.5D), 0, 0.0F, 0.0F, 0.0F, 1.0F);
                             }
                         }
                         this.discard();
@@ -193,10 +218,5 @@ public class DelayedSummon extends Entity {
     @Override
     public boolean shouldBeSaved() {
         return false;
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

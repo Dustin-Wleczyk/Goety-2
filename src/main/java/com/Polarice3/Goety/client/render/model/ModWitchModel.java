@@ -1,30 +1,20 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Iterables;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ArmorItem;
 
-public class ModWitchModel<T extends LivingEntity> extends HumanoidModel<T> {
-    public ModelPart body;
-    public ModelPart clothes;
-    public ModelPart arms;
-    public ModelPart all;
-    protected final ModelPart nose;
-    private boolean holdingItem;
+public class ModWitchModel extends HumanoidModel<ModWitchModel.State> {
+    private final ModelPart clothes;
+    private final ModelPart nose;
 
     public ModWitchModel(ModelPart p_170677_) {
         super(p_170677_);
-        this.all = p_170677_;
-        this.body = p_170677_.getChild("body");
         this.clothes = this.body.getChild("clothes");
-        this.arms = p_170677_.getChild("arms");
         this.nose = this.head.getChild("nose");
     }
 
@@ -53,12 +43,8 @@ public class ModWitchModel<T extends LivingEntity> extends HumanoidModel<T> {
     }
 
     @Override
-    protected Iterable<ModelPart> bodyParts() {
-        return Iterables.concat(super.bodyParts(), ImmutableList.of(this.arms, this.clothes, this.all));
-    }
-
-    public void setupAnim(T p_104067_, float p_104068_, float p_104069_, float p_104070_, float p_104071_, float p_104072_) {
-        super.setupAnim(p_104067_, p_104068_, p_104069_, p_104070_, p_104071_, p_104072_);
+    public void setupAnim(State state) {
+        super.setupAnim(state);
         this.rightArm.xRot = -0.75F;
         this.rightArm.zRot = 0.0F;
         this.rightArm.yRot = 0.0F;
@@ -66,25 +52,28 @@ public class ModWitchModel<T extends LivingEntity> extends HumanoidModel<T> {
         this.leftArm.zRot = 0.0F;
         this.leftArm.yRot = 0.0F;
         this.nose.setPos(0.0F, -2.0F, 0.0F);
-        float f = 0.01F * (float)(p_104067_.getId() % 10);
-        this.nose.xRot = Mth.sin((float)p_104067_.tickCount * f) * 4.5F * ((float)Math.PI / 180F);
+        float f = 0.01F * (float)(state.entityId % 10);
+        this.nose.xRot = Mth.sin((float)state.tickCount * f) * 4.5F * ((float)Math.PI / 180F);
         this.nose.yRot = 0.0F;
-        this.nose.zRot = Mth.cos((float)p_104067_.tickCount * f) * 2.5F * ((float)Math.PI / 180F);
-        if (this.holdingItem) {
+        this.nose.zRot = Mth.cos((float)state.tickCount * f) * 2.5F * ((float)Math.PI / 180F);
+        if (state.holdingBrewOrPotion) {
             this.nose.setPos(0.0F, 1.0F, -1.5F);
             this.nose.xRot = -0.9F;
         }
-        boolean flag2 = p_104067_.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem
-                || p_104067_.getItemBySlot(EquipmentSlot.LEGS).getItem() instanceof ArmorItem;
-        this.clothes.visible = !flag2;
-
+        this.clothes.visible = !state.armored;
     }
 
     public ModelPart getNose() {
         return this.nose;
     }
 
-    public void setHoldingItem(boolean p_104075_) {
-        this.holdingItem = p_104075_;
+    public static class State extends HumanoidRenderState {
+        public final ItemStackRenderState heldItem = new ItemStackRenderState();
+        public int entityId;
+        public int tickCount;
+        public boolean holdingBrewOrPotion;
+        public boolean holdingPotion;
+        public boolean armored;
+        public boolean originalTexture;
     }
 }

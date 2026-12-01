@@ -2,6 +2,11 @@ package com.Polarice3.Goety.common.blocks.entities;
 
 import com.Polarice3.Goety.api.blocks.entities.IOwnedBlock;
 import com.Polarice3.Goety.utils.EntityFinder;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
@@ -23,32 +28,30 @@ public abstract class OwnedBlockEntity extends ChunkLoadBlockEntity implements I
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
-        return this.writeNetwork(super.getUpdateTag());
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return this.writeNetwork(super.getUpdateTag(registries));
     }
 
-    public void load(CompoundTag nbt) {
-        this.readNetwork(nbt);
-        super.load(nbt);
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        this.readNetwork(EntitySaveData.read(input));
+        super.loadAdditional(input);
     }
 
-    public void saveAdditional(CompoundTag compound) {
-        this.writeNetwork(compound);
-        super.saveAdditional(compound);
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        output.store(this.writeNetwork(new CompoundTag()));
+        super.saveAdditional(output);
     }
 
     public void readNetwork(CompoundTag tag) {
-        if (tag.hasUUID("Owner")) {
-            this.setOwnerUUID(tag.getUUID("Owner"));
-        }
-        if (tag.contains("OwnerID")){
-            this.setOwnerId(tag.getInt("OwnerID"));
-        }
+        tag.read("Owner", UUIDUtil.CODEC).ifPresent(this::setOwnerUUID);
+        tag.getInt("OwnerID").ifPresent(this::setOwnerId);
     }
 
     public CompoundTag writeNetwork(CompoundTag tag) {
         if (this.getOwnerUUID() != null) {
-            tag.putUUID("Owner", this.getOwnerUUID());
+            tag.store("Owner", UUIDUtil.CODEC, this.getOwnerUUID());
         }
         tag.putInt("OwnerID", this.getOwnerId());
         return tag;
@@ -84,7 +87,7 @@ public abstract class OwnedBlockEntity extends ChunkLoadBlockEntity implements I
     @Nullable
     public LivingEntity getTrueOwner() {
         if (this.level != null) {
-            if (!this.level.isClientSide){
+            if (!this.level.isClientSide()){
                 UUID uuid = this.getOwnerUUID();
                 return uuid == null ? null : EntityFinder.getLivingEntityByUuiD(uuid);
             } else {
@@ -99,7 +102,7 @@ public abstract class OwnedBlockEntity extends ChunkLoadBlockEntity implements I
     @Nullable
     public Player getPlayer(){
         if (this.level != null) {
-            if (!this.level.isClientSide) {
+            if (!this.level.isClientSide()) {
                 if (this.getTrueOwner() instanceof Player player) {
                     return player;
                 }
@@ -113,10 +116,8 @@ public abstract class OwnedBlockEntity extends ChunkLoadBlockEntity implements I
     }
 
     @Override
-    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt) {
-        if (pkt.getTag() != null) {
-            this.readNetwork(pkt.getTag());
-        }
+    public void onDataPacket(Connection connection, ValueInput input) {
+        this.readNetwork(EntitySaveData.read(input));
     }
 
     public boolean screenView(){
@@ -124,8 +125,8 @@ public abstract class OwnedBlockEntity extends ChunkLoadBlockEntity implements I
     }
 
     @Override
-    public void handleUpdateTag(CompoundTag tag) {
-        super.load(tag);
-        this.readNetwork(tag);
+    public void handleUpdateTag(ValueInput input) {
+        super.loadAdditional(input);
+        this.readNetwork(EntitySaveData.read(input));
     }
 }

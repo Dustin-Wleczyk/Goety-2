@@ -1,7 +1,9 @@
 package com.Polarice3.Goety.api.entities.ally.illager;
 
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.utils.LegacySaveData;
 import com.Polarice3.Goety.api.items.magic.IMobCharm;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
@@ -12,7 +14,7 @@ public interface ICharmUser {
         if (this instanceof Mob mob) {
             if (!this.getCharm().isEmpty()) {
                 if (this.getCharm().getItem() instanceof IMobCharm charm) {
-                    if (mob.level instanceof ServerLevel serverLevel) {
+                    if (mob.level() instanceof ServerLevel serverLevel) {
                         charm.charmTick(this.getCharm());
                         if (charm.mobShouldUse(serverLevel, mob, this.getCharm())) {
                             charm.mobUse(serverLevel, mob, this.getCharm());
@@ -31,20 +33,14 @@ public interface ICharmUser {
 
     }
 
-    default void saveCharmData(CompoundTag compound){
-        if (!this.getCharm().isEmpty()) {
-            CompoundTag compoundTag = new CompoundTag();
-            this.getCharm().save(compoundTag);
-            compound.put("CharmItem", compoundTag);
+    default void saveCharmData(ValueOutput output) {
+        ItemStack charm = this.getCharm();
+        if (!charm.isEmpty()) {
+            output.store("CharmItem", ItemStack.CODEC, charm);
         }
     }
 
-    default void readCharmData(CompoundTag compound) {
-        if (compound.contains("CharmItem")) {
-            CompoundTag charm = compound.getCompound("CharmItem");
-            if (!charm.isEmpty()) {
-                this.setCharm(ItemStack.of(charm));
-            }
-        }
+    default void readCharmData(ValueInput input) {
+        this.setCharm(LegacySaveData.readItem(input, "CharmItem"));
     }
 }

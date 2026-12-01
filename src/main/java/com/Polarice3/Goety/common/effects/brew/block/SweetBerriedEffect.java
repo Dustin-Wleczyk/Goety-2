@@ -20,7 +20,7 @@ public class SweetBerriedEffect extends BrewEffect {
         for (BlockPos blockPos : this.getSpherePos(pPos, pAreaOfEffect + 2)){
             if ((pLevel.getBlockState(blockPos).isAir() || BlockFinder.canBeReplaced(pLevel, blockPos))
                     && Blocks.SWEET_BERRY_BUSH.defaultBlockState().canSurvive(pLevel, blockPos.below())
-                    && pLevel.getBlockState(blockPos.below()).isSolidRender(pLevel, blockPos.below())) {
+                    && pLevel.getBlockState(blockPos.below()).isSolidRender()) {
                 pLevel.setBlockAndUpdate(blockPos, Blocks.SWEET_BERRY_BUSH.defaultBlockState().setValue(SweetBerryBushBlock.AGE, pAmplifier));
             }
         }

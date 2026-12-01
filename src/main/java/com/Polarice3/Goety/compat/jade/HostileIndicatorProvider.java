@@ -5,9 +5,9 @@ import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.init.ModTags;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 import snownee.jade.api.EntityAccessor;
 import snownee.jade.api.IEntityComponentProvider;
 import snownee.jade.api.IServerDataProvider;
@@ -28,7 +28,7 @@ public enum HostileIndicatorProvider implements IEntityComponentProvider, IServe
         Entity entity = accessor.getEntity();
         if (entity instanceof IOwned owned){
             if (owned.getTrueOwner() == null && owned.isHostile() && !owned.isNatural()) {
-                if (!entity.getType().is(ModTags.EntityTypes.MINI_BOSSES) && !entity.getType().is(Tags.EntityTypes.BOSSES)) {
+                if (!entity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.MINI_BOSSES) && !entity.getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES)) {
                     data.putInt("IsHostile", 1);
                 }
             }
@@ -36,7 +36,7 @@ public enum HostileIndicatorProvider implements IEntityComponentProvider, IServe
     }
 
     @Override
-    public ResourceLocation getUid() {
+    public Identifier getUid() {
         return Goety.location("hostile");
     }
 }

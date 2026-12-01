@@ -1,7 +1,11 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
 import com.Polarice3.Goety.client.particles.MagicSmokeParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
@@ -13,17 +17,17 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
@@ -39,7 +43,7 @@ public class FirewoodBlock extends Block implements SimpleWaterloggedBlock {
     protected static final VoxelShape SHAPE = Block.box(0.0D, 0.0D, 0.0D, 16.0D, 8.0D, 16.0D);
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
-    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private final boolean spawnParticles;
 
     public FirewoodBlock(boolean p_51236_, BlockBehaviour.Properties p_51238_) {
@@ -48,12 +52,12 @@ public class FirewoodBlock extends Block implements SimpleWaterloggedBlock {
         this.registerDefaultState(this.stateDefinition.any().setValue(LIT, true).setValue(WATERLOGGED, false).setValue(FACING, Direction.NORTH));
     }
 
-    public void entityInside(BlockState p_51269_, Level p_51270_, BlockPos p_51271_, Entity p_51272_) {
-        if (p_51269_.getValue(LIT) && p_51272_ instanceof LivingEntity && !EnchantmentHelper.hasFrostWalker((LivingEntity)p_51272_)) {
+    public void entityInside(BlockState p_51269_, Level p_51270_, BlockPos p_51271_, Entity p_51272_, InsideBlockEffectApplier effectApplier, boolean isPrecise) {
+        if (p_51269_.getValue(LIT) && p_51272_ instanceof LivingEntity && !ModEnchantments.hasFrostWalker((LivingEntity)p_51272_)) {
             p_51272_.hurt(p_51270_.damageSources().inFire(), 1.0F);
         }
 
-        super.entityInside(p_51269_, p_51270_, p_51271_, p_51272_);
+        super.entityInside(p_51269_, p_51270_, p_51271_, p_51272_, effectApplier, isPrecise);
     }
 
     @Nullable
@@ -64,12 +68,13 @@ public class FirewoodBlock extends Block implements SimpleWaterloggedBlock {
         return this.defaultBlockState().setValue(WATERLOGGED, flag).setValue(LIT, !flag).setValue(FACING, p_51240_.getHorizontalDirection());
     }
 
-    public BlockState updateShape(BlockState p_51298_, Direction p_51299_, BlockState p_51300_, LevelAccessor p_51301_, BlockPos p_51302_, BlockPos p_51303_) {
+    public BlockState updateShape(BlockState p_51298_, LevelReader p_51301_, ScheduledTickAccess scheduledTicks, BlockPos p_51302_,
+            Direction p_51299_, BlockPos p_51303_, BlockState p_51300_, RandomSource shapeRandom) {
         if (p_51298_.getValue(WATERLOGGED)) {
-            p_51301_.scheduleTick(p_51302_, Fluids.WATER, Fluids.WATER.getTickDelay(p_51301_));
+            scheduledTicks.scheduleTick(p_51302_, Fluids.WATER, Fluids.WATER.getTickDelay(p_51301_));
         }
 
-        return p_51299_ == Direction.DOWN ? p_51298_ : super.updateShape(p_51298_, p_51299_, p_51300_, p_51301_, p_51302_, p_51303_);
+        return p_51299_ == Direction.DOWN ? p_51298_ : super.updateShape(p_51298_, p_51301_, scheduledTicks, p_51302_, p_51299_, p_51303_, p_51300_, shapeRandom);
     }
 
     public VoxelShape getShape(BlockState p_51309_, BlockGetter p_51310_, BlockPos p_51311_, CollisionContext p_51312_) {
@@ -96,7 +101,7 @@ public class FirewoodBlock extends Block implements SimpleWaterloggedBlock {
         p_51305_.add(LIT, WATERLOGGED, FACING);
     }
 
-    public boolean isPathfindable(BlockState p_51264_, BlockGetter p_51265_, BlockPos p_51266_, PathComputationType p_51267_) {
+    public boolean isPathfindable(BlockState p_51264_, PathComputationType p_51267_) {
         return false;
     }
 
@@ -121,7 +126,7 @@ public class FirewoodBlock extends Block implements SimpleWaterloggedBlock {
 
     public void onProjectileHit(Level p_51244_, BlockState p_51245_, BlockHitResult p_51246_, Projectile p_51247_) {
         BlockPos blockpos = p_51246_.getBlockPos();
-        if (!p_51244_.isClientSide && p_51247_.isOnFire() && p_51247_.mayInteract(p_51244_, blockpos) && !p_51245_.getValue(LIT) && !p_51245_.getValue(WATERLOGGED)) {
+        if (p_51244_ instanceof ServerLevel serverLevel && p_51247_.isOnFire() && p_51247_.mayInteract(serverLevel, blockpos) && !p_51245_.getValue(LIT) && !p_51245_.getValue(WATERLOGGED)) {
             p_51244_.setBlock(blockpos, p_51245_.setValue(BlockStateProperties.LIT, Boolean.valueOf(true)), 11);
         }
     }

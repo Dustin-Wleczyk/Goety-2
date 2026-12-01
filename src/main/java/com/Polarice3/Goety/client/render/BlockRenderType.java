@@ -2,102 +2,74 @@ package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.Goety;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
+import com.mojang.renderpearl.api.pipeline.BlendFactor;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.LayeringTransform;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.resources.Identifier;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 
-import java.util.OptionalDouble;
+import java.util.List;
 
 /**
- * Stolem from @lothrazar's codes:<a href="https://github.com/Lothrazar/FLib/blob/trunk/1.20.1/src/main/java/com/lothrazar/library/render/type/FakeBlockRenderTypes.java">...</a>
+ * The block previews follow the render types in Lothrazar's FLib 1.20.1.
  */
-public class BlockRenderType extends RenderType {
-    private static final boolean MIPMAP = false;
-    private static final boolean BLUR = false;
-    private static final boolean SORT = false;
-    private static final boolean CRUMBLING = false;
-    private static final int BUFFERSIZE = 256;
+@EventBusSubscriber(modid = Goety.MOD_ID, value = Dist.CLIENT)
+public final class BlockRenderType {
+    private static final DepthStencilState OVERLAY_DEPTH = new DepthStencilState(CompareOp.ALWAYS_PASS, false);
+    private static final ColorTargetState ADDITIVE = new ColorTargetState(new BlendFunction(BlendFactor.SRC_ALPHA, BlendFactor.ONE));
 
-    public BlockRenderType(String nameIn, VertexFormat formatIn, VertexFormat.Mode drawModeIn, int bufferSizeIn, boolean useDelegateIn, boolean needsSortingIn, Runnable setupTaskIn, Runnable clearTaskIn) {
-        super(nameIn, formatIn, drawModeIn, bufferSizeIn, useDelegateIn, needsSortingIn, setupTaskIn, clearTaskIn);
+    private static final RenderPipeline LASER_PIPELINE = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+            .withLocation(Goety.location("pipeline/block_beam"))
+            .withVertexShader("core/position_tex_color").withFragmentShader("core/position_tex_color")
+            .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS).withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+            .withCull(false).withDepthStencilState(OVERLAY_DEPTH)
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build();
+    private static final RenderPipeline BLOCK_PREVIEW_PIPELINE = RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
+            .withShaderDefine("PER_FACE_LIGHTING").withBindGroupLayout(BindGroupLayouts.SAMPLER1)
+            .withLocation(Goety.location("pipeline/fake_block")).withColorTargetState(ADDITIVE)
+            .withDepthStencilState(OVERLAY_DEPTH).build();
+    private static final RenderPipeline COLOURED_CUBE_PIPELINE = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+            .withLocation(Goety.location("pipeline/coloured_cube"))
+            .withVertexShader("core/position_color").withFragmentShader("core/position_color")
+            .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR).withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .withCull(true).withColorTargetState(ADDITIVE).withDepthStencilState(OVERLAY_DEPTH).build();
+    private static final RenderPipeline TOMB_LINES_PIPELINE = RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
+            .withLocation(Goety.location("pipeline/tomb_lines")).withDepthStencilState(OVERLAY_DEPTH)
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build();
+
+    public static final Identifier BEAM = Goety.location("textures/particle/block_beam.png");
+    public static final RenderType LASER_MAIN_BEAM = type("block_beam", RenderSetup.builder(LASER_PIPELINE)
+            .withTexture("Sampler0", BEAM));
+    public static final RenderType FAKE_BLOCK = type("fake_block", RenderSetup.builder(BLOCK_PREVIEW_PIPELINE)
+            .withTexture("Sampler0", TextureAtlas.LOCATION_BLOCKS).useLightmap().useOverlay());
+    public static final RenderType COLOURED_CUBE = type("coloured_cube", RenderSetup.builder(COLOURED_CUBE_PIPELINE));
+    public static final RenderType TOMB_LINES = type("tomb_lines", RenderSetup.builder(TOMB_LINES_PIPELINE));
+
+    private BlockRenderType() {
     }
 
-    public final static ResourceLocation BEAM = Goety.location("textures/particle/block_beam.png");
-    public static final RenderType LASER_MAIN_BEAM = create(Goety.MOD_ID + "block_beam",
-            DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, BUFFERSIZE, CRUMBLING, SORT,
-            RenderType.CompositeState.builder()
-                    .setTextureState(new TextureStateShard(BEAM, BLUR, MIPMAP)).setShaderState(ShaderStateShard.POSITION_COLOR_TEX_SHADER)
-                    .setLayeringState(VIEW_OFFSET_Z_LAYERING)
-                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                    .setDepthTestState(NO_DEPTH_TEST)
-                    .setCullState(NO_CULL)
-                    .setLightmapState(NO_LIGHTMAP)
-                    .setWriteMaskState(COLOR_WRITE)
-                    .createCompositeState(false));
-    /**
-     * used by TESR that render blocks with textures Shape builder, ghostsoundmuffler, render light camo.
-     */
-    public static final RenderType FAKE_BLOCK = create(Goety.MOD_ID + ":fakeblock",
-            DefaultVertexFormat.BLOCK, VertexFormat.Mode.QUADS, BUFFERSIZE, CRUMBLING, SORT,
-            RenderType.CompositeState.builder()
-                    .setShaderState(RENDERTYPE_SOLID_SHADER) //1.17 was -   BLOCK_SHADER
-                    .setLayeringState(POLYGON_OFFSET_LAYERING) // VIEW_OFFSET_Z_LAYERING) //                    .setShadeModelState(SMOOTH_SHADE)
-                    .setLightmapState(NO_LIGHTMAP)
-                    .setTextureState(BLOCK_SHEET_MIPPED)
-                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
-                    .setDepthTestState(NO_DEPTH_TEST)
-                    .setCullState(CULL)
-                    .setWriteMaskState(COLOR_DEPTH_WRITE)
-                    .createCompositeState(false));
-    /**
-     * used by EventRender -> RenderWorldLastEvent by most held items that pick locations, such as cyclic:location_data
-     */
-    public static final RenderType TRANSPARENT_COLOUR = create(Goety.MOD_ID + ":transparent_colour",
-            DefaultVertexFormat.POSITION_COLOR,
-            VertexFormat.Mode.QUADS,
-            BUFFERSIZE,
-            CRUMBLING,
-            SORT,
-            RenderType.CompositeState.builder()
-                    .setShaderState(RENDERTYPE_LINES_SHADER)
-                    .setLayeringState(VIEW_OFFSET_Z_LAYERING)
-                    .setOutputState(ITEM_ENTITY_TARGET)
-                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
-                    .setTextureState(NO_TEXTURE)
-                    .setDepthTestState(NO_DEPTH_TEST)
-                    .setCullState(CULL)
-                    .setLightmapState(NO_LIGHTMAP)
-                    .setWriteMaskState(COLOR_DEPTH_WRITE)
-                    .createCompositeState(false));
-    /**
-     * used by most blocks that select blocks such as cyclic:forester, cyclic:harvester, cyclic:miner in TESRs
-     */
-    public static final RenderType SOLID_COLOUR = create(Goety.MOD_ID + ":solidcolour",
-            DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, BUFFERSIZE, CRUMBLING, SORT,
-            RenderType.CompositeState.builder()
-                    .setShaderState(RENDERTYPE_LINES_SHADER)
-                    .setLayeringState(VIEW_OFFSET_Z_LAYERING)
-                    .setOutputState(ITEM_ENTITY_TARGET)
-                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
-                    .setTextureState(NO_TEXTURE)
-                    .setDepthTestState(NO_DEPTH_TEST)
-                    .setCullState(CULL)
-                    .setLightmapState(NO_LIGHTMAP)
-                    .setWriteMaskState(COLOR_DEPTH_WRITE)
-                    .createCompositeState(false));
-    /**
-     * Used by cyclic:prospector
-     */
-    public static final RenderType TOMB_LINES = create(Goety.MOD_ID + ":tomb_lines",
-            DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.LINES, BUFFERSIZE, CRUMBLING, SORT,
-            RenderType.CompositeState.builder()
-                    .setShaderState(RENDERTYPE_LINES_SHADER)
-                    .setLineState(new LineStateShard(OptionalDouble.of(2.5D)))
-                    .setLayeringState(VIEW_OFFSET_Z_LAYERING)
-                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                    .setOutputState(ITEM_ENTITY_TARGET)
-                    .setWriteMaskState(COLOR_DEPTH_WRITE)
-                    .setCullState(NO_CULL)
-                    .setDepthTestState(NO_DEPTH_TEST)
-                    .createCompositeState(false));
+    private static RenderType type(String name, RenderSetup.RenderSetupBuilder setup) {
+        return RenderType.create(Goety.MOD_ID + ":" + name,
+                setup.setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING).createRenderSetup());
+    }
+
+    @SubscribeEvent
+    public static void registerPipelines(RegisterRenderPipelinesEvent event) {
+        List.of(LASER_PIPELINE, BLOCK_PREVIEW_PIPELINE, COLOURED_CUBE_PIPELINE, TOMB_LINES_PIPELINE)
+                .forEach(event::registerPipeline);
+    }
 }

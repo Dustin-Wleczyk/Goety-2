@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.MagicSmokeParticleOption;
 import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -10,8 +13,6 @@ import com.mojang.math.Axis;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -20,7 +21,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -29,7 +30,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
@@ -53,12 +53,12 @@ public class ScytheSlash extends AbstractHurtingProjectile {
     }
 
     public ScytheSlash(ItemStack itemStack, Level world, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
-        super(ModEntityType.SCYTHE.get(), x, y, z, xSpeed, ySpeed, zSpeed, world);
+        super(ModEntityType.SCYTHE.get(), x, y, z, new Vec3(xSpeed, ySpeed, zSpeed), world);
         this.weapon = itemStack;
     }
 
     public ScytheSlash(Level world, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
-        super(ModEntityType.SCYTHE.get(), x, y, z, xSpeed, ySpeed, zSpeed, world);
+        super(ModEntityType.SCYTHE.get(), x, y, z, new Vec3(xSpeed, ySpeed, zSpeed), world);
     }
 
     public float getDamage() {
@@ -85,25 +85,28 @@ public class ScytheSlash extends AbstractHurtingProjectile {
         this.lifespan = lifespan;
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("Damage")) {
-            this.setLifespan(compound.getInt("Damage"));
+            this.setLifespan(compound.getIntOr("Damage", 0));
         }
         if (compound.contains("Lifespan")) {
-            this.setLifespan(compound.getInt("Lifespan"));
+            this.setLifespan(compound.getIntOr("Lifespan", 0));
         }
         if (compound.contains("TotalLife")) {
-            this.setTotalLife(compound.getInt("TotalLife"));
+            this.setTotalLife(compound.getIntOr("TotalLife", 0));
         }
 
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putFloat("Damage", this.getDamage());
         compound.putInt("Lifespan", this.getLifespan());
         compound.putInt("TotalLife", this.getTotalLife());
+        saveOutput.store(compound);
     }
 
     public void tick() {
@@ -118,19 +121,19 @@ public class ScytheSlash extends AbstractHurtingProjectile {
             AABB aabb = this.getBoundingBox().inflate(0.2D);
 
             for (BlockPos blockpos : BlockPos.betweenClosed(Mth.floor(aabb.minX), Mth.floor(aabb.minY), Mth.floor(aabb.minZ), Mth.floor(aabb.maxX), Mth.floor(aabb.maxY), Mth.floor(aabb.maxZ))) {
-                BlockState blockstate = this.level.getBlockState(blockpos);
+                BlockState blockstate = this.level().getBlockState(blockpos);
                 if (blockstate.is(BlockTags.MINEABLE_WITH_HOE) || BlockFinder.isScytheBreak(blockstate)) {
                     ItemStack itemStack = this.weapon;
                     if (this.weapon == null || this.weapon.isEmpty()){
                         itemStack = new ItemStack(ModItems.DEATH_SCYTHE.get());
                     }
-                    BlockFinder.breakBlock(this.level, blockpos, itemStack, this);
+                    BlockFinder.breakBlock(this.level(), blockpos, itemStack, this);
                 }
             }
         }
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             List<Entity> targets = new ArrayList<>();
-            for (Entity entity : this.level.getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(0.5F))) {
+            for (Entity entity : this.level().getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(0.5F))) {
                 if (this.getOwner() != null) {
                     if (entity != this.getOwner() && !MobUtil.areAllies(entity, this.getOwner()) && entity != this.getOwner().getVehicle()) {
                         targets.add(entity);
@@ -144,23 +147,31 @@ public class ScytheSlash extends AbstractHurtingProjectile {
                     if (MobUtil.validEntity(entity)) {
                         float f = this.getDamage();
                         if (this.getOwner() != null) {
-                            if (entity instanceof LivingEntity) {
-                                f += EnchantmentHelper.getDamageBonus(this.weapon, ((LivingEntity) entity).getMobType());
+                            Entity owner = this.getOwner();
+                            DamageSource damageSource;
+                            if (owner instanceof Player player) {
+                                damageSource = entity.damageSources().playerAttack(player);
+                            } else if (owner instanceof LivingEntity livingOwner) {
+                                damageSource = ModDamageSource.sword(livingOwner, livingOwner);
+                            } else {
+                                damageSource = entity.damageSources().thrown(this, this);
                             }
-                            if (this.getOwner() instanceof Player player) {
-                                boolean attack = entity.hurt(entity.damageSources().playerAttack(player), f);
+                            if (entity instanceof LivingEntity) {
+                                f = MobUtil.enchantedDamage(this.weapon, entity, damageSource, f);
+                            }
+                            if (owner instanceof Player player) {
+                                boolean attack = entity.hurtOrSimulate(damageSource, f);
                                 if (entity instanceof EnderDragon enderDragonEntity) {
-                                    attack = enderDragonEntity.hurt(entity.damageSources().playerAttack(player), f);
+                                    attack = enderDragonEntity.hurtOrSimulate(damageSource, f);
                                 }
                                 if (attack && entity instanceof LivingEntity livingEntity) {
                                     if (SEHelper.getSoulGiven(livingEntity) > 0) {
-                                        int enchantment = this.weapon.getEnchantmentLevel(ModEnchantments.SOUL_EATER.get());
+                                        int enchantment = ModEnchantments.level(this.weapon, ModEnchantments.SOUL_EATER);
                                         int soulEater = Mth.clamp(enchantment + 1, 1, 10);
                                         SEHelper.increaseSouls(player, ItemConfig.DarkScytheSouls.get() * soulEater);
                                     }
                                 }
                             } else {
-                                DamageSource damageSource = this.getOwner() instanceof LivingEntity livingEntity ? ModDamageSource.sword(livingEntity, livingEntity) : entity.damageSources().thrown(this, this);
                                 entity.hurt(damageSource, f);
                             }
                         } else {
@@ -181,11 +192,6 @@ public class ScytheSlash extends AbstractHurtingProjectile {
         }
     }
 
-    @Override
-    public AABB getBoundingBoxForCulling() {
-        return super.getBoundingBoxForCulling().inflate(20);
-    }
-
     protected void onHitBlock(BlockHitResult p_230299_1_) {
         super.onHitBlock(p_230299_1_);
         this.discard();
@@ -199,16 +205,11 @@ public class ScytheSlash extends AbstractHurtingProjectile {
         return false;
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         return false;
     }
 
     protected ParticleOptions getTrailParticle() {
         return new MagicSmokeParticleOption(0x6ea8f5, 0x95f5ff, 10, 0.35F);
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

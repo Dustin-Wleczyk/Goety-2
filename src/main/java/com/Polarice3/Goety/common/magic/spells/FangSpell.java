@@ -14,6 +14,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -49,14 +50,14 @@ public class FangSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
-        list.add(ModEnchantments.BURNING.get());
-        list.add(ModEnchantments.ABSORB.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
+        list.add(ModEnchantments.BURNING);
+        list.add(ModEnchantments.ABSORB);
         if (SpellConfig.FangGainSouls.get() > 0){
-            list.add(ModEnchantments.SOUL_EATER.get());
+            list.add(ModEnchantments.SOUL_EATER);
         }
         return list;
     }
@@ -76,9 +77,9 @@ public class FangSpell extends Spell {
         if (WandUtil.enchantedFocus(caster)){
             range += WandUtil.getRangeLevel(caster);
             potency += WandUtil.getPotencyLevel(caster);
-            burning += WandUtil.getLevels(ModEnchantments.BURNING.get(), caster);
-            absorb = WandUtil.getLevels(ModEnchantments.ABSORB.get(), caster) > 0;
-            soulEater += WandUtil.getLevels(ModEnchantments.SOUL_EATER.get(), caster);
+            burning += WandUtil.getLevels(ModEnchantments.BURNING, caster);
+            absorb = WandUtil.getLevels(ModEnchantments.ABSORB, caster) > 0;
+            soulEater += WandUtil.getLevels(ModEnchantments.SOUL_EATER, caster);
         }
         HitResult rayTraceResult = this.rayTrace(worldIn, caster, range, radius);
         Vec3 vector3d = rayTraceResult.getLocation();

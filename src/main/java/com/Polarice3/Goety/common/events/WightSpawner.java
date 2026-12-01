@@ -14,11 +14,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 
 import java.util.Random;
 
@@ -29,7 +29,7 @@ public class WightSpawner {
         if (!MobsConfig.WightSpawn.get()) {
             return 0;
         } else {
-            RandomSource random = pLevel.random;
+            RandomSource random = pLevel.getRandom();
             --this.nextTick;
             if (this.nextTick > 0) {
                 return 0;
@@ -41,7 +41,7 @@ public class WightSpawner {
                     int j = pLevel.players().size();
                     if (j < 1) {
                         return 0;
-                    } else if (!pLevel.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)) {
+                    } else if (!pLevel.getGameRules().get(GameRules.SPAWN_MOBS)) {
                         return 0;
                     } else {
                         ServerPlayer pPlayer = pLevel.players().get(random.nextInt(j));
@@ -55,8 +55,8 @@ public class WightSpawner {
                             return 0;
                         } else if (!pLevel.getEntitiesOfClass(LivingEntity.class,
                                 pPlayer.getBoundingBox().inflate(64.0D),
-                                entity -> entity.getType().is(Tags.EntityTypes.BOSSES)
-                                    || entity.getType().is(ModTags.EntityTypes.MINI_BOSSES)).isEmpty()) {
+                                entity -> entity.getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES)
+                                    || entity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.MINI_BOSSES)).isEmpty()) {
                             return 0;
                         } else if (sePercent >= 9 && sePercent < 20) {
                             summonWight(pLevel, pPlayer, sePercent);
@@ -88,7 +88,7 @@ public class WightSpawner {
             if (BlockFinder.canSeeBlock(player, blockPos) || i == 15) {
                 if (serverLevel.isLoaded(blockPos) && serverLevel.getFluidState(blockPos).isEmpty()){
                     wight.setPos(vec3);
-                    wight.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(wight.blockPosition()), MobSpawnType.EVENT, null, null);
+                    wight.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(wight.blockPosition()), EntitySpawnReason.EVENT, null);
                     wight.upgradePower(sePercent);
                     return serverLevel.addFreshEntity(wight);
                 }

@@ -25,7 +25,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 
 public class OssuaryBlockEntity extends TrainingBlockEntity {
 
@@ -39,7 +39,7 @@ public class OssuaryBlockEntity extends TrainingBlockEntity {
         if (blockEntity.isTraining()){
             if (blockEntity.trainTime != blockEntity.getMaxTrainTime()){
                 if (blockEntity.trainTime % 20 == 0){
-                    level.playSound(null, blockPos, SoundEvents.SOUL_ESCAPE, SoundSource.BLOCKS, 1.0F, 1.0F);
+                    level.playSound(null, blockPos, SoundEvents.SOUL_ESCAPE.value(), SoundSource.BLOCKS, 1.0F, 1.0F);
                 }
             }
             if (level instanceof ServerLevel serverLevel) {
@@ -49,7 +49,7 @@ public class OssuaryBlockEntity extends TrainingBlockEntity {
                 serverLevel.sendParticles(ModParticleTypes.NECRO_FIRE.get(), d0, d1, d2, 1, 0.0D, 0.0D, 0.0D, 0.0D);
                 if (level.getRandom().nextFloat() < 0.3F) {
                     if (level.getRandom().nextFloat() < 0.17F) {
-                        ModNetwork.sendToALL(new SPlayWorldSoundPacket(blockPos, SoundEvents.FURNACE_FIRE_CRACKLE, 0.5F + level.random.nextFloat(), level.random.nextFloat() * 0.7F + 0.3F));
+                        ModNetwork.sendToALL(new SPlayWorldSoundPacket(blockPos, SoundEvents.FURNACE_FIRE_CRACKLE, 0.5F + level.getRandom().nextFloat(), level.getRandom().nextFloat() * 0.7F + 0.3F));
                     }
                 }
             }
@@ -65,7 +65,7 @@ public class OssuaryBlockEntity extends TrainingBlockEntity {
                     this.setEntityType(ModEntityType.SUNKEN_SKELETON_SERVANT.get());
                     this.markUpdated();
                 }
-            } else if (serverLevel.getBiome(blockPos.above()).get().coldEnoughToSnow(blockPos.above()) || (getBlocks(blockState -> blockState.is(BlockTags.SNOW), 20) && getBlocks(blockState -> blockState.is(BlockTags.ICE), 8))) {
+            } else if (serverLevel.getBiome(blockPos.above()).value().coldEnoughToSnow(blockPos.above(), serverLevel.getSeaLevel()) || (getBlocks(blockState -> blockState.is(BlockTags.SNOW), 20) && getBlocks(blockState -> blockState.is(BlockTags.ICE), 8))) {
                 if (this.getTrainMob() != ModEntityType.STRAY_SERVANT.get()) {
                     this.setEntityType(ModEntityType.STRAY_SERVANT.get());
                     this.markUpdated();

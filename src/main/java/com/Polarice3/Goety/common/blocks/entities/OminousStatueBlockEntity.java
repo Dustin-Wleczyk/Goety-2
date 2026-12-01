@@ -11,8 +11,4 @@ public class OminousStatueBlockEntity extends BlockEntity {
         super(ModBlockEntities.OMINOUS_STATUE.get(), p_155229_, p_155230_);
     }
 
-    @Override
-    public AABB getRenderBoundingBox() {
-        return BlockEntity.INFINITE_EXTENT_AABB;
-    }
 }

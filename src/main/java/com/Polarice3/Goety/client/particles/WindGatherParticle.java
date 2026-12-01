@@ -1,18 +1,17 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.Polarice3.Goety.Goety;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 public class WindGatherParticle extends WindTrailParticle {
-    private static final ResourceLocation TEXTURE = Goety.location("textures/particle/gathering_trail.png");
 
     private final Entity owner;
     private final int width;
@@ -57,8 +56,8 @@ public class WindGatherParticle extends WindTrailParticle {
     }
 
     @Override
-    public ResourceLocation getTexture() {
-        return TEXTURE;
+    public ParticleRenderType getGroup() {
+        return GoetyGeometryParticleGroup.GATHERING_TRAIL;
     }
 
     @Override
@@ -72,15 +71,15 @@ public class WindGatherParticle extends WindTrailParticle {
     }
 
     @Override
-    public int getLightColor(float pPartialTick) {
-        return LightTexture.FULL_BRIGHT;
+    public int getLightCoords(float pPartialTick) {
+        return LightCoordsUtil.FULL_BRIGHT;
     }
 
     public static class Provider implements ParticleProvider<WindGatherParticleOption> {
         public Provider(SpriteSet p_172490_) {
         }
 
-        public Particle createParticle(WindGatherParticleOption typeIn, ClientLevel worldIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
+        public Particle createParticle(WindGatherParticleOption typeIn, ClientLevel worldIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, RandomSource providerRandom) {
             return new WindGatherParticle(worldIn, x, y, z, xSpeed, ySpeed, zSpeed, typeIn.getRed(), typeIn.getGreen(), typeIn.getBlue(), typeIn.getWidth(), typeIn.getHeight(), typeIn.getLife(), typeIn.getOwnerId());
         }
     }

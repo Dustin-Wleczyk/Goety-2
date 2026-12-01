@@ -5,7 +5,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.levelgen.feature.TreeFeature;
 import net.minecraft.world.level.levelgen.feature.foliageplacers.FoliagePlacer;
 import net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvider;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.neoforged.neoforge.event.EventHooks;
 
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
@@ -23,16 +23,16 @@ import java.util.function.BiFunction;
  * Stolen from @TeamTwilight: <a href="https://github.com/TeamTwilight/twilightforest/blob/1.20.1/src/main/java/twilightforest/util/FeaturePlacers.java">...</a>
  */
 public final class ModFeaturePlacers {
-    public static final BiFunction<LevelSimulatedReader, BlockPos, Boolean> VALID_TREE_POS = TreeFeature::validTreePos;
+    public static final BiFunction<LevelAccessor, BlockPos, Boolean> VALID_TREE_POS = TreeFeature::validTreePos;
 
     public static <T extends Mob> void placeEntity(EntityType<T> entityType, BlockPos pos, ServerLevelAccessor levelAccessor) {
-        Mob mob = entityType.create(levelAccessor.getLevel());
+        Mob mob = entityType.create(levelAccessor.getLevel(), EntitySpawnReason.STRUCTURE);
 
         if (mob == null) return;
 
         mob.setPersistenceRequired();
-        mob.moveTo(pos, 0.0F, 0.0F);
-        ForgeEventFactory.onFinalizeSpawn(mob, levelAccessor, levelAccessor.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, null, null);
+        mob.snapTo(pos, 0.0F, 0.0F);
+        EventHooks.finalizeMobSpawn(mob, levelAccessor, levelAccessor.getCurrentDifficultyAt(pos), EntitySpawnReason.STRUCTURE, null);
         levelAccessor.addFreshEntityWithPassengers(mob);
         levelAccessor.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
     }
@@ -63,22 +63,22 @@ public final class ModFeaturePlacers {
      * Draws a line from {x1, y1, z1} to {x2, y2, z2}
      * This just takes a BlockState, used to set Trunk
      */
-    public static void drawBresenhamTree(LevelSimulatedReader world, BiConsumer<BlockPos, BlockState> placer, BiFunction<LevelSimulatedReader, BlockPos, Boolean> predicate, BlockPos from, BlockPos to, BlockStateProvider config, RandomSource random) {
+    public static void drawBresenhamTree(LevelAccessor world, BiConsumer<BlockPos, BlockState> placer, BiFunction<LevelAccessor, BlockPos, Boolean> predicate, BlockPos from, BlockPos to, BlockStateProvider config, RandomSource random) {
         for (BlockPos pixel : new VoxelBresenhamIterator(from, to)) {
             placeProvidedBlock(world, placer, predicate, pixel, config, random);
         }
     }
 
-    public static void placeProvidedBlock(LevelSimulatedReader world, BiConsumer<BlockPos, BlockState> worldPlacer, BiFunction<LevelSimulatedReader, BlockPos, Boolean> predicate, BlockPos pos, BlockStateProvider config, RandomSource random) {
-        if (predicate.apply(world, pos)) worldPlacer.accept(pos, config.getState(random, pos));
+    public static void placeProvidedBlock(LevelAccessor world, BiConsumer<BlockPos, BlockState> worldPlacer, BiFunction<LevelAccessor, BlockPos, Boolean> predicate, BlockPos pos, BlockStateProvider config, RandomSource random) {
+        if (predicate.apply(world, pos)) worldPlacer.accept(pos, config.getState(world, random, pos));
     }
 
-    public static void placeLeaf(LevelSimulatedReader world, FoliagePlacer.FoliageSetter setter, BiFunction<LevelSimulatedReader, BlockPos, Boolean> predicate, BlockPos pos, BlockStateProvider config, RandomSource random) {
-        if (predicate.apply(world, pos)) setter.set(pos, config.getState(random, pos));
+    public static void placeLeaf(LevelAccessor world, FoliagePlacer.FoliageSetter setter, BiFunction<LevelAccessor, BlockPos, Boolean> predicate, BlockPos pos, BlockStateProvider config, RandomSource random) {
+        if (predicate.apply(world, pos)) setter.set(pos, config.getState(world, random, pos));
     }
 
     // Use for trunks with Odd-count widths
-    public static void placeCircleOdd(LevelSimulatedReader world, BiConsumer<BlockPos, BlockState> placer, BiFunction<LevelSimulatedReader, BlockPos, Boolean> predicate, RandomSource random, BlockPos centerPos, float radius, BlockStateProvider config) {
+    public static void placeCircleOdd(LevelAccessor world, BiConsumer<BlockPos, BlockState> placer, BiFunction<LevelAccessor, BlockPos, Boolean> predicate, RandomSource random, BlockPos centerPos, float radius, BlockStateProvider config) {
         // Normally, I'd use mutable pos here but there are multiple bits of logic down the line that force
         // the pos to be immutable causing multiple same BlockPos instances to exist.
         float radiusSquared = radius * radius;
@@ -101,7 +101,7 @@ public final class ModFeaturePlacers {
     }
 
     // Use for trunks with Even-count widths
-    public static void placeCircleEven(LevelSimulatedReader world, BiConsumer<BlockPos, BlockState> placer, BiFunction<LevelSimulatedReader, BlockPos, Boolean> predicate, RandomSource random, BlockPos centerPos, float radius, BlockStateProvider config) {
+    public static void placeCircleEven(LevelAccessor world, BiConsumer<BlockPos, BlockState> placer, BiFunction<LevelAccessor, BlockPos, Boolean> predicate, RandomSource random, BlockPos centerPos, float radius, BlockStateProvider config) {
         // Normally, I'd use mutable pos here but there are multiple bits of logic down the line that force
         // the pos to be immutable causing multiple same BlockPos instances to exist.
         float radiusSquared = radius * radius;
@@ -123,7 +123,7 @@ public final class ModFeaturePlacers {
         }
     }
 
-    public static void placeSpheroid(LevelSimulatedReader world, FoliagePlacer.FoliageSetter setter, BiFunction<LevelSimulatedReader, BlockPos, Boolean> predicate, RandomSource random, BlockPos centerPos, float xzRadius, float yRadius, float verticalBias, BlockStateProvider config) {
+    public static void placeSpheroid(LevelAccessor world, FoliagePlacer.FoliageSetter setter, BiFunction<LevelAccessor, BlockPos, Boolean> predicate, RandomSource random, BlockPos centerPos, float xzRadius, float yRadius, float verticalBias, BlockStateProvider config) {
         float xzRadiusSquared = xzRadius * xzRadius;
         float yRadiusSquared = yRadius * yRadius;
         float superRadiusSquared = xzRadiusSquared * yRadiusSquared;
@@ -167,7 +167,7 @@ public final class ModFeaturePlacers {
     }
 
     // Version without the `verticalBias` unlike above
-    public static void placeSpheroid(LevelSimulatedReader world, BiConsumer<BlockPos, BlockState> placer, BiFunction<LevelSimulatedReader, BlockPos, Boolean> predicate, RandomSource random, BlockPos centerPos, float xzRadius, float yRadius, BlockStateProvider config) {
+    public static void placeSpheroid(LevelAccessor world, BiConsumer<BlockPos, BlockState> placer, BiFunction<LevelAccessor, BlockPos, Boolean> predicate, RandomSource random, BlockPos centerPos, float xzRadius, float yRadius, BlockStateProvider config) {
         float xzRadiusSquared = xzRadius * xzRadius;
         float yRadiusSquared = yRadius * yRadius;
         float superRadiusSquared = xzRadiusSquared * yRadiusSquared;
@@ -210,18 +210,18 @@ public final class ModFeaturePlacers {
 
     // [VanillaCopy] TrunkPlacer.placeLog - Swapped TreeConfiguration for BlockStateProvider
     // If possible, use TrunkPlacer.placeLog instead
-    public static boolean placeIfValidTreePos(LevelSimulatedReader world, BiConsumer<BlockPos, BlockState> placer, RandomSource random, BlockPos pos, BlockStateProvider config) {
+    public static boolean placeIfValidTreePos(LevelAccessor world, BiConsumer<BlockPos, BlockState> placer, RandomSource random, BlockPos pos, BlockStateProvider config) {
         if (TreeFeature.validTreePos(world, pos)) {
-            placer.accept(pos, config.getState(random, pos));
+            placer.accept(pos, config.getState(world, random, pos));
             return true;
         } else {
             return false;
         }
     }
 
-    public static boolean placeIfValidRootPos(LevelSimulatedReader world, BiConsumer<BlockPos, BlockState> placer, RandomSource random, BlockPos pos, BlockStateProvider config) {
+    public static boolean placeIfValidRootPos(LevelAccessor world, BiConsumer<BlockPos, BlockState> placer, RandomSource random, BlockPos pos, BlockStateProvider config) {
         if (ModFeatureLogic.canRootGrowIn(world, pos)) {
-            placer.accept(pos, config.getState(random, pos));
+            placer.accept(pos, config.getState(world, random, pos));
             return true;
         } else {
             return false;
@@ -267,7 +267,7 @@ public final class ModFeaturePlacers {
                 if (world.hasChunkAt(pos_)) {
                     // is there grass, dirt or stone below?
                     BlockState state = world.getBlockState(pos_.below());
-                    if (!state.isSolidRender(world, pos_) || ModFeatureLogic.isBlockNotOk(state)) {
+                    if (!state.isSolidRender() || ModFeatureLogic.isBlockNotOk(state)) {
                         if (underwaterAllowed && state.liquid()) {
                             continue;
                         }

@@ -1,0 +1,12 @@
+{
+  "type": "goety:brazier",
+  "soulCost": 500,
+  "ingredients": [
+    "goety:shadow_essence",
+    "minecraft:sculk",
+    "goety:cursed_ingot"
+  ],
+  "result": {
+    "id": "goety:dark_ingot"
+  }
+}

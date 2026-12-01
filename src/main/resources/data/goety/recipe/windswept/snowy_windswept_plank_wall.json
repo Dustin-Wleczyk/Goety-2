@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#S",
+    "S#"
+  ],
+  "key": {
+    "#": "goety:windswept_plank_wall",
+    "S": "minecraft:snowball"
+  },
+  "result": {
+    "id": "goety:snowy_windswept_plank_wall",
+    "count": 2
+  }
+}

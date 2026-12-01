@@ -1,9 +1,11 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.level.redstone.Orientation;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.utils.ItemHelper;
 import com.google.common.collect.ImmutableList;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -127,12 +129,12 @@ public class ChandelierBlock extends Block implements SimpleWaterloggedBlock, Fa
         return (state) -> state.getValue(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER ? lightLevel : 0;
     }
 
-    public InteractionResult use(BlockState p_152822_, Level p_152823_, BlockPos p_152824_, Player p_152825_, InteractionHand p_152826_, BlockHitResult p_152827_) {
-        ItemStack itemStack = p_152825_.getItemInHand(p_152826_);
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState p_152822_, Level p_152823_, BlockPos p_152824_, Player p_152825_, InteractionHand p_152826_, BlockHitResult p_152827_) {
+        ItemStack itemStack = heldStack;
         if (p_152822_.getValue(HALF) == DoubleBlockHalf.UPPER) {
             if (p_152825_.getAbilities().mayBuild && itemStack.isEmpty() && p_152822_.getValue(LIT)) {
                 extinguish(p_152825_, p_152822_, p_152823_, p_152824_);
-                return InteractionResult.sidedSuccess(p_152823_.isClientSide);
+                return (p_152823_.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
             } else if ((itemStack.getItem() instanceof FlintAndSteelItem || itemStack.getItem() instanceof FireChargeItem) && !p_152822_.getValue(LIT)) {
                 if (itemStack.getItem() instanceof FlintAndSteelItem) {
                     p_152823_.playSound(p_152825_, p_152824_, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1.0F, p_152823_.getRandom().nextFloat() * 0.4F + 0.8F);
@@ -143,14 +145,14 @@ public class ChandelierBlock extends Block implements SimpleWaterloggedBlock, Fa
                 }
                 p_152823_.setBlockAndUpdate(p_152824_, p_152822_.setValue(LIT, Boolean.TRUE));
                 p_152823_.gameEvent(p_152825_, GameEvent.BLOCK_CHANGE, p_152824_);
-                return InteractionResult.sidedSuccess(p_152823_.isClientSide);
+                return (p_152823_.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
             }
         }
         return InteractionResult.PASS;
     }
 
     public void onProjectileHit(Level p_151905_, BlockState p_151906_, BlockHitResult p_151907_, Projectile p_151908_) {
-        if (!p_151905_.isClientSide && p_151908_.isOnFire() && canLight(p_151906_)) {
+        if (!p_151905_.isClientSide() && p_151908_.isOnFire() && canLight(p_151906_)) {
             setLit(p_151905_, p_151906_, p_151907_.getBlockPos(), true);
         }
 
@@ -167,9 +169,9 @@ public class ChandelierBlock extends Block implements SimpleWaterloggedBlock, Fa
     }
 
     @Override
-    public void neighborChanged(BlockState pState, Level pLevel, BlockPos pPos, Block pBlock, BlockPos pFromPos, boolean pIsMoving) {
-        super.neighborChanged(pState, pLevel, pPos, pBlock, pFromPos, pIsMoving);
-        if (!pLevel.isClientSide) {
+    public void neighborChanged(BlockState pState, Level pLevel, BlockPos pPos, Block pBlock, @Nullable Orientation orientation, boolean pIsMoving) {
+        super.neighborChanged(pState, pLevel, pPos, pBlock, orientation, pIsMoving);
+        if (!pLevel.isClientSide()) {
             if (pState.getValue(HALF) == DoubleBlockHalf.UPPER) {
                 if (!pState.canSurvive(pLevel, pPos)) {
                     pLevel.scheduleTick(pPos, this, 2);
@@ -217,20 +219,13 @@ public class ChandelierBlock extends Block implements SimpleWaterloggedBlock, Fa
         }
     }
 
-    @Override
-    public void onRemove(BlockState pState, Level pLevel, BlockPos pPos, BlockState pNewState, boolean pIsMoving) {
-        if (FALLING_REMOVAL.get()) {
-            return;
-        }
-        super.onRemove(pState, pLevel, pPos, pNewState, pIsMoving);
-    }
 
-    public void playerWillDestroy(Level p_52755_, BlockPos p_52756_, BlockState p_52757_, Player p_52758_) {
-        if (!p_52755_.isClientSide && p_52758_.isCreative()) {
+    public BlockState playerWillDestroy(Level p_52755_, BlockPos p_52756_, BlockState p_52757_, Player p_52758_) {
+        if (!p_52755_.isClientSide() && p_52758_.isCreative()) {
             BlockFinder.preventCreativeDropFromBottomPart(p_52755_, p_52756_, p_52757_, p_52758_);
         }
 
-        super.playerWillDestroy(p_52755_, p_52756_, p_52757_, p_52758_);
+        return super.playerWillDestroy(p_52755_, p_52756_, p_52757_, p_52758_);
     }
 
     public static boolean canLight(BlockState p_152846_) {
@@ -248,7 +243,7 @@ public class ChandelierBlock extends Block implements SimpleWaterloggedBlock, Fa
         LevelAccessor level = pContext.getLevel();
         boolean waterlogged = level.getFluidState(clicked).getType() == Fluids.WATER;
 
-        if (clicked.getY() > level.getMinBuildHeight()) {
+        if (clicked.getY() > level.getMinY()) {
             BlockState aboveClicked = level.getBlockState(clicked.above());
             boolean hasCeiling = !aboveClicked.canBeReplaced(pContext);
             if (hasCeiling && level.getBlockState(clicked).canBeReplaced(pContext) && level.getBlockState(clicked.below()).canBeReplaced(pContext)) {
@@ -256,7 +251,7 @@ public class ChandelierBlock extends Block implements SimpleWaterloggedBlock, Fa
             }
         }
 
-        if (clicked.getY() < level.getMaxBuildHeight() - 1) {
+        if (clicked.getY() < (level.getMaxY() + 1) - 1) {
             boolean hasFloor = !level.getBlockState(clicked.below()).canBeReplaced(pContext);
             if (hasFloor && level.getBlockState(clicked).canBeReplaced(pContext) && level.getBlockState(clicked.above()).canBeReplaced(pContext)) {
                 return this.defaultBlockState().setValue(HALF, DoubleBlockHalf.LOWER).setValue(WATERLOGGED, waterlogged);
@@ -295,7 +290,8 @@ public class ChandelierBlock extends Block implements SimpleWaterloggedBlock, Fa
     }
 
     @Override
-    public BlockState updateShape(BlockState pState, Direction pFacing, BlockState pFacingState, LevelAccessor pLevel, BlockPos pCurrentPos, BlockPos pFacingPos) {
+    public BlockState updateShape(BlockState pState, LevelReader pLevel, ScheduledTickAccess scheduledTicks, BlockPos pCurrentPos,
+            Direction pFacing, BlockPos pFacingPos, BlockState pFacingState, RandomSource shapeRandom) {
         if (FALLING_REMOVAL.get()) {
             return pState;
         }
@@ -304,7 +300,7 @@ public class ChandelierBlock extends Block implements SimpleWaterloggedBlock, Fa
 
         if (half == DoubleBlockHalf.UPPER && pFacing == Direction.UP) {
             if (!pState.canSurvive(pLevel, pCurrentPos)) {
-                if (pLevel instanceof Level level && !level.isClientSide) {
+                if (pLevel instanceof Level level && !level.isClientSide()) {
                     level.scheduleTick(pCurrentPos, this, 2);
                 }
                 return pState;
@@ -322,14 +318,14 @@ public class ChandelierBlock extends Block implements SimpleWaterloggedBlock, Fa
         if (half == DoubleBlockHalf.LOWER && pFacing == Direction.DOWN) {
             if (!pState.canSurvive(pLevel, pCurrentPos)) {
                 BlockPos upperPos = pCurrentPos.above();
-                if (pLevel instanceof Level level && !level.isClientSide && pLevel.getBlockState(upperPos).is(this)) {
+                if (pLevel instanceof Level level && !level.isClientSide() && pLevel.getBlockState(upperPos).is(this)) {
                     level.scheduleTick(upperPos, this, 2);
                 }
                 return pState;
             }
         }
 
-        return super.updateShape(pState, pFacing, pFacingState, pLevel, pCurrentPos, pFacingPos);
+        return super.updateShape(pState, pLevel, scheduledTicks, pCurrentPos, pFacing, pFacingPos, pFacingState, shapeRandom);
     }
 
     @Override
@@ -390,7 +386,7 @@ public class ChandelierBlock extends Block implements SimpleWaterloggedBlock, Fa
         return Shapes.block();
     }
 
-    public boolean isPathfindable(BlockState pState, BlockGetter pLevel, BlockPos pPos, PathComputationType pType) {
+    public boolean isPathfindable(BlockState pState, PathComputationType pType) {
         return false;
     }
 

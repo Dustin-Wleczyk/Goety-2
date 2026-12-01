@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:shrouded_blueprint",
+  "craftType": "forge",
+  "soulCost": 1,
+  "duration": 30,
+  "research": "warred",
+  "ingredients": [
+    "goety:redstone_golem_skull",
+    "minecraft:paper",
+    "goety:ectoplasm"
+  ],
+  "result": {
+    "id": "goety:terminus_scroll"
+  }
+}

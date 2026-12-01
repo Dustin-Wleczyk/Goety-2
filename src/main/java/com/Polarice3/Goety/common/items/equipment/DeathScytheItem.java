@@ -1,33 +1,35 @@
 package com.Polarice3.Goety.common.items.equipment;
 
+import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.api.items.IPersist;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import com.Polarice3.Goety.api.items.ISoulRepair;
 import com.Polarice3.Goety.common.entities.projectiles.ScytheSlash;
 import com.Polarice3.Goety.common.items.ModTiers;
 import com.Polarice3.Goety.common.network.ModNetwork;
 import com.Polarice3.Goety.common.network.client.CScytheStrikePacket;
 import com.Polarice3.Goety.config.ItemConfig;
-import com.google.common.collect.ImmutableMultimap;
-import com.google.common.collect.Multimap;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.PacketDistributor;
+
+import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Consumer;
 
 public class DeathScytheItem extends DarkScytheItem implements ISoulRepair, IPersist {
 
-    public DeathScytheItem() {
-        super(ModTiers.DEATH);
+    private static final TagKey<Item> REPAIRS = TagKey.create(Registries.ITEM, Goety.location("repairs_death_scythe"));
+
+    public DeathScytheItem(Properties properties) {
+        super(properties, ModTiers.DEATH.material(), REPAIRS);
     }
 
     @Override
@@ -50,12 +52,13 @@ public class DeathScytheItem extends DarkScytheItem implements ISoulRepair, IPer
         return super.getBarWidth(stack);
     }
 
-    public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, T entity, Consumer<T> onBroken) {
+    @Override
+    public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, @Nullable T entity, Consumer<ItemStack> onBroken) {
         if (ItemConfig.DeathScythePersist.get()) {
             if (stack.getDamageValue() + amount >= stack.getMaxDamage()) {
                 if (stack.getDamageValue() != stack.getMaxDamage() - 1) {
                     stack.setDamageValue(stack.getMaxDamage() - 1);
-                    onBroken.accept(entity);
+                    onBroken.accept(stack);
                 }
                 return 0;
             }
@@ -75,26 +78,18 @@ public class DeathScytheItem extends DarkScytheItem implements ISoulRepair, IPer
         return 1.0F;
     }
 
-    @Override
-    public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
-        if (this.isNotBroken(stack) || !ItemConfig.DeathScythePersist.get()) {
-            return super.getAttributeModifiers(slot, stack);
-        } else {
-            return ImmutableMultimap.of();
-        }
-    }
 
     public static void emptyClick(ItemStack stack) {
         if (!stack.isEmpty() && stack.getItem() instanceof DeathScytheItem scytheItem){
             if (scytheItem.isNotBroken(stack) || !ItemConfig.DeathScythePersist.get()) {
-                ModNetwork.INSTANCE.send(PacketDistributor.SERVER.noArg(), new CScytheStrikePacket());
+                ModNetwork.sendToServer(new CScytheStrikePacket());
             }
         }
     }
 
     public static void entityClick(Player player, Level world) {
         if (player.getMainHandItem().getItem() instanceof DeathScytheItem scytheItem) {
-            if (!player.level.isClientSide && !player.isSpectator()) {
+            if (!player.level().isClientSide() && !player.isSpectator()) {
                 if (scytheItem.isNotBroken(player.getMainHandItem()) || !ItemConfig.DeathScythePersist.get()) {
                     strike(world, player);
                 }
@@ -104,8 +99,8 @@ public class DeathScytheItem extends DarkScytheItem implements ISoulRepair, IPer
 
     public static void strike(Level pLevel, Player pPlayer){
         if (pPlayer.getAttackStrengthScale(0.5F) > 0.9F) {
-            pLevel.playSound((Player) null, pPlayer.getX(), pPlayer.getY(), pPlayer.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.NEUTRAL, 2.0F, 0.4F / (pLevel.random.nextFloat() * 0.4F + 0.8F));
-            if (!pLevel.isClientSide) {
+            pLevel.playSound((Player) null, pPlayer.getX(), pPlayer.getY(), pPlayer.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.NEUTRAL, 2.0F, 0.4F / (pLevel.getRandom().nextFloat() * 0.4F + 0.8F));
+            if (!pLevel.isClientSide()) {
                 Vec3 vector3d = pPlayer.getViewVector(1.0F);
                 ScytheSlash scytheSlash = new ScytheSlash(pPlayer.getMainHandItem(),
                         pLevel,
@@ -116,7 +111,7 @@ public class DeathScytheItem extends DarkScytheItem implements ISoulRepair, IPer
                         vector3d.y,
                         vector3d.z);
                 scytheSlash.setOwner(pPlayer);
-                scytheSlash.setDamage(getInitialDamage());
+                scytheSlash.setDamage(damage(ModTiers.DEATH.material()));
                 scytheSlash.setTotalLife(300);
                 pLevel.addFreshEntity(scytheSlash);
             }

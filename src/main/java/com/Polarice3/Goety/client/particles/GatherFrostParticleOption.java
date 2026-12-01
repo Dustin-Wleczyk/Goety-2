@@ -1,38 +1,31 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Locale;
 
 public class GatherFrostParticleOption implements ParticleOptions {
-    public static final Codec<GatherFrostParticleOption> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final MapCodec<GatherFrostParticleOption> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.FLOAT.fieldOf("endX").forGetter(d -> d.endX),
             Codec.FLOAT.fieldOf("endY").forGetter(d -> d.endY),
             Codec.FLOAT.fieldOf("endZ").forGetter(d -> d.endZ)
     ).apply(instance, GatherFrostParticleOption::new));
-    public static final Deserializer<GatherFrostParticleOption> DESERIALIZER = new Deserializer<GatherFrostParticleOption>() {
-        public GatherFrostParticleOption fromCommand(ParticleType<GatherFrostParticleOption> particleTypeIn, StringReader reader) throws CommandSyntaxException {
-            reader.expect(' ');
-            float endX = reader.readFloat();
-            reader.expect(' ');
-            float endY = reader.readFloat();
-            reader.expect(' ');
-            float endZ = reader.readFloat();
-            return new GatherFrostParticleOption(endX, endY, endZ);
-        }
 
-        public GatherFrostParticleOption fromNetwork(ParticleType<GatherFrostParticleOption> particleTypeIn, FriendlyByteBuf buffer) {
-            return new GatherFrostParticleOption(buffer.readFloat(), buffer.readFloat(), buffer.readFloat());
-        }
-    };
+
+    static final StreamCodec<RegistryFriendlyByteBuf, GatherFrostParticleOption> STREAM_CODEC =
+            StreamCodec.ofMember(GatherFrostParticleOption::writeToNetwork, GatherFrostParticleOption::readFromNetwork);
+
+    private static GatherFrostParticleOption readFromNetwork(RegistryFriendlyByteBuf buffer) {
+        return new GatherFrostParticleOption(buffer.readFloat(), buffer.readFloat(), buffer.readFloat());
+    }
     public final float endX;
     public final float endY;
     public final float endZ;
@@ -49,7 +42,7 @@ public class GatherFrostParticleOption implements ParticleOptions {
         this.endZ = endZ;
     }
 
-    public void writeToNetwork(FriendlyByteBuf buffer) {
+    public void writeToNetwork(RegistryFriendlyByteBuf buffer) {
         buffer.writeFloat(this.endX);
         buffer.writeFloat(this.endY);
         buffer.writeFloat(this.endZ);

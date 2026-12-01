@@ -4,14 +4,15 @@
   "replace": true,
   "conditions": [
     {
-      "condition": "forge:loot_table_id",
+      "type": "neoforge:loot_table_id",
       "loot_table_id": "minecraft:archaeology/ocean_ruin_cold"
     },
     {
-      "condition": "forge:loot_table_id",
+      "type": "neoforge:loot_table_id",
       "loot_table_id": "minecraft:archaeology/ocean_ruin_warm"
     }
   ],
   "count": 1,
-  "item": "goety:cross_pottery_sherd"
+  "item": "goety:cross_pottery_sherd",
+  "priority": 1005
 }

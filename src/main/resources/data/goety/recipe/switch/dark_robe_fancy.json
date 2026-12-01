@@ -1,0 +1,6 @@
+{
+  "type": "goety:cursed_infuser_recipes",
+  "ingredient": "goety:dark_robe",
+  "result": "goety:dark_robe_fancy",
+  "cookingTime": 60
+}

@@ -11,8 +11,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
@@ -60,7 +60,7 @@ public class StrayServant extends AbstractSkeletonServant {
         AbstractArrow abstractarrowentity = super.getMobArrow(pArrowStack, pDistanceFactor);
         if (abstractarrowentity instanceof Arrow) {
             int amplifier = this.isUpgraded() ? 1 : 0;
-            ((Arrow)abstractarrowentity).addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 600, amplifier));
+            ((Arrow)abstractarrowentity).addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 600, amplifier));
         }
 
         return abstractarrowentity;

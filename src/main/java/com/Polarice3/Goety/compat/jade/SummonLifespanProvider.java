@@ -3,9 +3,8 @@ package com.Polarice3.Goety.compat.jade;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.api.entities.IOwned;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import snownee.jade.api.EntityAccessor;
 import snownee.jade.api.IEntityComponentProvider;
@@ -19,17 +18,12 @@ public enum SummonLifespanProvider implements IEntityComponentProvider, IServerD
 
     @Override
     public void appendTooltip(ITooltip tooltip, EntityAccessor accessor, IPluginConfig config) {
-        if (!accessor.getServerData().contains("Lifespan", Tag.TAG_INT)) {
+        if (!accessor.getServerData().getBooleanOr("LimitedLifespan", true)) {
             return;
         }
-        if (accessor.getServerData().contains("LimitedLifespan")) {
-            if (!accessor.getServerData().getBoolean("LimitedLifespan")) {
-                return;
-            }
-        }
-        int time = accessor.getServerData().getInt("Lifespan");
+        int time = accessor.getServerData().getIntOr("Lifespan", 0);
         if (time > 0) {
-            tooltip.add(Component.translatable("jade.goety.lifespan", IThemeHelper.get().seconds(time)));
+            tooltip.add(Component.translatable("jade.goety.lifespan", IThemeHelper.get().seconds(time, accessor.getLevel().tickRateManager().tickrate())));
         }
     }
 
@@ -49,7 +43,7 @@ public enum SummonLifespanProvider implements IEntityComponentProvider, IServerD
     }
 
     @Override
-    public ResourceLocation getUid() {
+    public Identifier getUid() {
         return Goety.location("summon_lifespan");
     }
 }

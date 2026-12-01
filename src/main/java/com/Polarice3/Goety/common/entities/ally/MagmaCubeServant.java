@@ -1,15 +1,17 @@
 package com.Polarice3.Goety.common.entities.ally;
 
+import java.util.Optional;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceKey;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
-import com.Polarice3.Goety.init.ModMobType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
@@ -17,8 +19,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.fluids.FluidType;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.fluids.FluidType;
 
 import java.util.function.BooleanSupplier;
 
@@ -33,8 +35,8 @@ public class MagmaCubeServant extends SlimeServant{
     }
 
     @Override
-    protected ResourceLocation getDefaultLootTable() {
-        return EntityType.MAGMA_CUBE.getDefaultLootTable();
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
+        return EntityTypes.MAGMA_CUBE.getDefaultLootTable();
     }
 
     public void setSize(int p_32972_, boolean p_32973_) {
@@ -42,10 +44,6 @@ public class MagmaCubeServant extends SlimeServant{
         this.getAttribute(Attributes.ARMOR).setBaseValue((double)(p_32972_ * 3));
     }
 
-    @Override
-    public MobType getMobType() {
-        return ModMobType.NETHER;
-    }
 
     public float getLightLevelDependentMagicValue() {
         return 1.0F;
@@ -67,23 +65,23 @@ public class MagmaCubeServant extends SlimeServant{
         this.targetSquish *= 0.9F;
     }
 
-    protected void jumpFromGround() {
+    public void jumpFromGround() {
         Vec3 vec3 = this.getDeltaMovement();
         this.setDeltaMovement(vec3.x, (double)(this.getJumpPower() + (float)this.getSize() * 0.1F), vec3.z);
-        this.hasImpulse = true;
-        net.minecraftforge.common.ForgeHooks.onLivingJump(this);
+        this.needsSync = true;
+        net.neoforged.neoforge.common.CommonHooks.onLivingJump(this);
     }
 
     @Override
     public void jumpInFluid(FluidType type) {
-        this.jumpInLiquidInternal(() -> type == ForgeMod.LAVA_TYPE.get(), () -> super.jumpInFluid(type));
+        this.jumpInLiquidInternal(() -> type == NeoForgeMod.LAVA_TYPE.value(), () -> super.jumpInFluid(type));
     }
 
     private void jumpInLiquidInternal(BooleanSupplier isLava, Runnable onSuper) {
         if (isLava.getAsBoolean()) {
             Vec3 vec3 = this.getDeltaMovement();
             this.setDeltaMovement(vec3.x, (double)(0.22F + (float)this.getSize() * 0.05F), vec3.z);
-            this.hasImpulse = true;
+            this.needsSync = true;
         } else {
             onSuper.run();
         }

@@ -17,9 +17,10 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 
 import java.util.ArrayList;
@@ -68,10 +69,10 @@ public class GhastSpell extends SummonSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -81,12 +82,12 @@ public class GhastSpell extends SummonSpell {
         int duration = spellStat.getDuration();
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster) + 1;
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster) + 1;
         }
         if (!isShifting(caster)) {
             int i = 3;
             if (rightStaff(staff)){
-                i = 3 + worldIn.random.nextInt(3);
+                i = 3 + worldIn.getRandom().nextInt(3);
             }
             if (this.NetherPower(caster)){
                 i -= 2;
@@ -102,8 +103,8 @@ public class GhastSpell extends SummonSpell {
                     blockpos = BlockFinder.SummonFlyingRadius(caster.blockPosition().above(2), ghast, worldIn, 12);
                 }
                 ghast.setTrueOwner(caster);
-                ghast.moveTo(blockpos, caster.getYRot(), 0.0F);
-                ghast.finalizeSpawn(worldIn, caster.level.getCurrentDifficultyAt(blockpos), MobSpawnType.MOB_SUMMONED, null, null);
+                ghast.snapTo(blockpos, caster.getYRot(), 0.0F);
+                ghast.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(blockpos), EntitySpawnReason.MOB_SUMMONED, null);
                 ghast.setLimitedLife(MobUtil.getSummonLifespan(worldIn) * duration);
                 this.SummonSap(caster, ghast);
                 int boost = Mth.clamp(potency, 0, 10);

@@ -2,17 +2,18 @@ package com.Polarice3.Goety.utils;
 
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.init.ModTags;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.worldgen.BootstapContext;
+import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.damagesource.*;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.Fireball;
-import net.minecraft.world.entity.projectile.LargeFireball;
+import net.minecraft.world.entity.projectile.hurtingprojectile.Fireball;
+import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -99,59 +100,59 @@ public class ModDamageSource extends DamageSource {
      * Based on @TeamTwilight's codes: <a href="https://github.com/TeamTwilight/twilightforest/blob/1.20.x/src/main/java/twilightforest/init/TFDamageTypes.java#L14">...</a>
      */
     public static DamageSource getIndirectEntityDamageSource(Level level, ResourceKey<DamageType> type, @Nullable Entity attacker, @Nullable Entity indirectAttacker, EntityType<?>... toIgnore) {
-        return toIgnore.length > 0 ? new EntityExcludedDamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(type), toIgnore) : source(level, type, attacker, indirectAttacker);
+        return toIgnore.length > 0 ? new EntityExcludedDamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(type), toIgnore) : source(level, type, attacker, indirectAttacker);
     }
 
     public static DamageSource source(Level level, ResourceKey<DamageType> type, @Nullable Entity attacker, @Nullable Entity indirectAttacker){
-        return new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(type), attacker, indirectAttacker);
+        return new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(type), attacker, indirectAttacker);
     }
 
     public static DamageSource noKnockbackDamageSource(Level level, ResourceKey<DamageType> type, @Nullable Entity attacker, @Nullable Entity indirectAttacker, EntityType<?>... toIgnore) {
-        return new NoKnockBackDamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(type), attacker, indirectAttacker);
+        return new NoKnockBackDamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(type), attacker, indirectAttacker);
     }
 
     public static DamageSource ownedDamageSource(Level level, ResourceKey<DamageType> type, Entity attacker, LivingEntity owned) {
-        return new OwnedDamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(type), attacker, owned);
+        return new OwnedDamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(type), attacker, owned);
     }
 
     public static DamageSource summonAttack(LivingEntity owned, LivingEntity owner) {
-        return ownedDamageSource(owned.level, SUMMON, owned, owner);
+        return ownedDamageSource(owned.level(), SUMMON, owned, owner);
     }
 
     public static DamageSource directShock(LivingEntity pMob) {
-        return ModDamageSource.entityDamageSource(pMob.level, DIRECT_SHOCK, pMob);
+        return ModDamageSource.entityDamageSource(pMob.level(), DIRECT_SHOCK, pMob);
     }
 
     public static DamageSource indirectShock(Entity pSource, @Nullable Entity pIndirectEntity) {
-        return ModDamageSource.indirectEntityDamageSource(pSource.level, INDIRECT_SHOCK, pSource, pIndirectEntity);
+        return ModDamageSource.indirectEntityDamageSource(pSource.level(), INDIRECT_SHOCK, pSource, pIndirectEntity);
     }
 
     public static DamageSource lightning(Entity pSource, @Nullable Entity pIndirectEntity) {
-        return ModDamageSource.indirectEntityDamageSource(pSource.level, LIGHTNING, pSource, pIndirectEntity);
+        return ModDamageSource.indirectEntityDamageSource(pSource.level(), LIGHTNING, pSource, pIndirectEntity);
     }
 
     public static DamageSource directFreeze(LivingEntity pMob) {
-        return ModDamageSource.entityDamageSource(pMob.level, DIRECT_FREEZE, pMob);
+        return ModDamageSource.entityDamageSource(pMob.level(), DIRECT_FREEZE, pMob);
     }
 
     public static DamageSource indirectFreeze(Entity pSource, @Nullable Entity pIndirectEntity) {
-        return ModDamageSource.indirectEntityDamageSource(pSource.level, INDIRECT_FREEZE, pSource, pIndirectEntity);
+        return ModDamageSource.indirectEntityDamageSource(pSource.level(), INDIRECT_FREEZE, pSource, pIndirectEntity);
     }
 
     public static DamageSource iceSpike(Entity pSource, @Nullable Entity pIndirectEntity) {
-        return ModDamageSource.indirectEntityDamageSource(pSource.level, ICE_SPIKE, pSource, pIndirectEntity);
+        return ModDamageSource.indirectEntityDamageSource(pSource.level(), ICE_SPIKE, pSource, pIndirectEntity);
     }
 
     public static DamageSource directDrench(LivingEntity pMob) {
-        return ModDamageSource.entityDamageSource(pMob.level, DIRECT_DRENCH, pMob);
+        return ModDamageSource.entityDamageSource(pMob.level(), DIRECT_DRENCH, pMob);
     }
 
     public static DamageSource indirectDrench(Entity pSource, @Nullable Entity pIndirectEntity) {
-        return ModDamageSource.indirectEntityDamageSource(pSource.level, INDIRECT_DRENCH, pSource, pIndirectEntity);
+        return ModDamageSource.indirectEntityDamageSource(pSource.level(), INDIRECT_DRENCH, pSource, pIndirectEntity);
     }
 
     public static DamageSource modFireball(@Nullable Entity pIndirectEntity, Level world){
-        LargeFireball fireball = new LargeFireball(EntityType.FIREBALL, world);
+        LargeFireball fireball = new LargeFireball(EntityTypes.FIREBALL, world);
         return pIndirectEntity == null ? indirectEntityDamageSource(world, DamageTypes.FIREBALL, fireball, fireball) : indirectEntityDamageSource(world, DamageTypes.FIREBALL, fireball, pIndirectEntity);
     }
 
@@ -164,31 +165,31 @@ public class ModDamageSource extends DamageSource {
     }
 
     public static DamageSource sword(Entity pSource, @Nullable Entity pIndirectEntity){
-        return indirectEntityDamageSource(pSource.level, SWORD, pSource, pIndirectEntity);
+        return indirectEntityDamageSource(pSource.level(), SWORD, pSource, pIndirectEntity);
     }
 
     public static DamageSource iceBouquet(Entity pSource, @Nullable Entity pIndirectEntity){
-        return noKnockbackDamageSource(pSource.level, ICE_BOUQUET, pSource, pIndirectEntity);
+        return noKnockbackDamageSource(pSource.level(), ICE_BOUQUET, pSource, pIndirectEntity);
     }
 
     public static DamageSource hellfire(Entity pSource, @Nullable Entity pIndirectEntity){
-        return noKnockbackDamageSource(pSource.level, HELLFIRE, pSource, pIndirectEntity);
+        return noKnockbackDamageSource(pSource.level(), HELLFIRE, pSource, pIndirectEntity);
     }
 
     public static DamageSource fireBreath(Entity pSource, @Nullable Entity pIndirectEntity){
-        return noKnockbackDamageSource(pSource.level, FIRE_BREATH, pSource, pIndirectEntity);
+        return noKnockbackDamageSource(pSource.level(), FIRE_BREATH, pSource, pIndirectEntity);
     }
 
     public static DamageSource magicFireBreath(Entity pSource, @Nullable Entity pIndirectEntity){
-        return noKnockbackDamageSource(pSource.level, MAGIC_FIRE, pSource, pIndirectEntity);
+        return noKnockbackDamageSource(pSource.level(), MAGIC_FIRE, pSource, pIndirectEntity);
     }
 
     public static DamageSource frostBreath(Entity pSource, @Nullable Entity pIndirectEntity){
-        return noKnockbackDamageSource(pSource.level, FROST_BREATH, pSource, pIndirectEntity);
+        return noKnockbackDamageSource(pSource.level(), FROST_BREATH, pSource, pIndirectEntity);
     }
 
     public static DamageSource bubbleStream(Entity pSource, @Nullable Entity pIndirectEntity){
-        return noKnockbackDamageSource(pSource.level, BUBBLE_STREAM, pSource, pIndirectEntity);
+        return noKnockbackDamageSource(pSource.level(), BUBBLE_STREAM, pSource, pIndirectEntity);
     }
 
     public static DamageSource soul(Level level) {
@@ -196,31 +197,31 @@ public class ModDamageSource extends DamageSource {
     }
 
     public static DamageSource indirectSoul(Entity pSource, @Nullable Entity pIndirectEntity) {
-        return ModDamageSource.indirectEntityDamageSource(pSource.level, INDIRECT_SOUL, pSource, pIndirectEntity);
+        return ModDamageSource.indirectEntityDamageSource(pSource.level(), INDIRECT_SOUL, pSource, pIndirectEntity);
     }
 
     public static DamageSource magicBolt(Entity pSource, @Nullable Entity pIndirectEntity){
-        return noKnockbackDamageSource(pSource.level, MAGIC_BOLT, pSource, pIndirectEntity);
+        return noKnockbackDamageSource(pSource.level(), MAGIC_BOLT, pSource, pIndirectEntity);
     }
 
     public static DamageSource rot(Entity pSource, @Nullable Entity pIndirectEntity){
-        return noKnockbackDamageSource(pSource.level, ROT, pSource, pIndirectEntity);
+        return noKnockbackDamageSource(pSource.level(), ROT, pSource, pIndirectEntity);
     }
 
     public static DamageSource acid(Entity pSource, @Nullable Entity pIndirectEntity){
-        return noKnockbackDamageSource(pSource.level, ACID, pSource, pIndirectEntity);
+        return noKnockbackDamageSource(pSource.level(), ACID, pSource, pIndirectEntity);
     }
 
     public static DamageSource spike(Entity pSource, @Nullable Entity pIndirectEntity){
-        return noKnockbackDamageSource(pSource.level, SPIKE, pSource, pIndirectEntity);
+        return noKnockbackDamageSource(pSource.level(), SPIKE, pSource, pIndirectEntity);
     }
 
     public static DamageSource windBlast(Entity pSource, @Nullable Entity pIndirectEntity){
-        return indirectEntityDamageSource(pSource.level, WIND_BLAST, pSource, pIndirectEntity);
+        return indirectEntityDamageSource(pSource.level(), WIND_BLAST, pSource, pIndirectEntity);
     }
 
     public static DamageSource deathCurse(Entity pSource){
-        return noKnockbackDamageSource(pSource.level, DEATH, pSource, pSource);
+        return noKnockbackDamageSource(pSource.level(), DEATH, pSource, pSource);
     }
 
     public static boolean hellfireAttacks(DamageSource source){
@@ -280,19 +281,19 @@ public class ModDamageSource extends DamageSource {
     }
 
     public static DamageSource soulLeech(Entity pSource, @Nullable Entity pIndirectEntity){
-        return noKnockbackDamageSource(pSource.level, SOUL_LEECH, pSource, pIndirectEntity);
+        return noKnockbackDamageSource(pSource.level(), SOUL_LEECH, pSource, pIndirectEntity);
     }
 
     public static DamageSource lifeLeech(Entity pSource, @Nullable Entity pIndirectEntity){
-        return noKnockbackDamageSource(pSource.level, LIFE_LEECH, pSource, pIndirectEntity);
+        return noKnockbackDamageSource(pSource.level(), LIFE_LEECH, pSource, pIndirectEntity);
     }
 
     public static DamageSource choke(Entity pSource, @Nullable Entity pIndirectEntity) {
-        return noKnockbackDamageSource(pSource.level, CHOKE, pSource, pIndirectEntity);
+        return noKnockbackDamageSource(pSource.level(), CHOKE, pSource, pIndirectEntity);
     }
 
     public static DamageSource swarm(Entity pSource, @Nullable Entity pIndirectEntity) {
-        return noKnockbackDamageSource(pSource.level, SWARM, pSource, pIndirectEntity);
+        return noKnockbackDamageSource(pSource.level(), SWARM, pSource, pIndirectEntity);
     }
 
     public static boolean wantingAttacks(DamageSource source){
@@ -328,7 +329,7 @@ public class ModDamageSource extends DamageSource {
         }
     }
 
-    public static void bootstrap(BootstapContext<DamageType> context) {
+    public static void bootstrap(BootstrapContext<DamageType> context) {
         context.register(SUMMON, new DamageType("goety.summon", 0.1F));
         context.register(SHOCK, new DamageType("goety.shock", 0.0F));
         context.register(DIRECT_SHOCK, new DamageType("goety.directShock", 0.0F));

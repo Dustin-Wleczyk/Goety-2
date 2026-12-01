@@ -1,11 +1,12 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 
-public class ColoredSpellSquareParticle extends TextureSheetParticle {
+public class ColoredSpellSquareParticle extends SingleQuadParticle {
    private static final float ACCEL = 0.01F / 400.0F;
    private static final float DT = 0.05F;
    private static final float[] DRAG_CURVE = {
@@ -27,7 +28,7 @@ public class ColoredSpellSquareParticle extends TextureSheetParticle {
    }
 
    public ColoredSpellSquareParticle(ClientLevel level, double x, double y, double z, double xd, double yd, double zd, float size, float red, float green, float blue, int life, boolean flame, SpriteSet spriteSet) {
-      super(level, x, y, z, xd, yd, zd);
+      super(level, x, y, z, xd, yd, zd, spriteSet.first());
       this.sprites = spriteSet;
       this.rCol = red;
       this.gCol = green;
@@ -53,12 +54,12 @@ public class ColoredSpellSquareParticle extends TextureSheetParticle {
       this.setSpriteFromAge(spriteSet);
    }
 
-   public int getLightColor(float p_233983_) {
-      return LightTexture.FULL_BRIGHT;
+   public int getLightCoords(float p_233983_) {
+      return LightCoordsUtil.FULL_BRIGHT;
    }
 
-   public ParticleRenderType getRenderType() {
-      return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+   protected Layer getLayer() {
+      return Layer.TRANSLUCENT;
    }
 
    public void tick() {
@@ -122,7 +123,7 @@ public class ColoredSpellSquareParticle extends TextureSheetParticle {
          this.sprite = p_107826_;
       }
 
-      public Particle createParticle(ColoredSpellSquareParticleOption option, ClientLevel p_107838_, double p_107839_, double p_107840_, double p_107841_, double p_107842_, double p_107843_, double p_107844_) {
+      public Particle createParticle(ColoredSpellSquareParticleOption option, ClientLevel p_107838_, double p_107839_, double p_107840_, double p_107841_, double p_107842_, double p_107843_, double p_107844_, RandomSource providerRandom) {
           return new ColoredSpellSquareParticle(p_107838_, p_107839_, p_107840_, p_107841_, p_107842_, p_107843_, p_107844_, option.size, option.r, option.g, option.b, option.life, option.flame, this.sprite);
       }
    }

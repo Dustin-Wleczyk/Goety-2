@@ -1,14 +1,18 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.ISpellEntity;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.config.SpellConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.WandUtil;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -19,12 +23,20 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
 
 public class ViciousPike extends Entity implements ISpellEntity {
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (!this.isInvulnerableToBase(source)) {
+            this.markHurt();
+        }
+        return false;
+    }
+
     private LivingEntity owner;
     private UUID ownerUUID;
     private boolean sentSpikeEvent;
@@ -46,21 +58,24 @@ public class ViciousPike extends Entity implements ISpellEntity {
         this.setPos(x, y, z);
     }
 
-    protected void defineSynchedData() {
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag pCompound) {
-        if (pCompound.hasUUID("Owner")) {
-            this.ownerUUID = pCompound.getUUID("Owner");
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        if (pCompound.read("Owner", UUIDUtil.CODEC).isPresent()) {
+            this.ownerUUID = pCompound.read("Owner", UUIDUtil.CODEC).orElseThrow();
         }
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag pCompound) {
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        CompoundTag pCompound = new CompoundTag();
         if (this.ownerUUID != null) {
-            pCompound.putUUID("Owner", this.ownerUUID);
+            pCompound.store("Owner", UUIDUtil.CODEC, this.ownerUUID);
         }
+        saveOutput.store(pCompound);
     }
 
     public void setOwner(@Nullable LivingEntity p_190549_1_) {
@@ -70,8 +85,8 @@ public class ViciousPike extends Entity implements ISpellEntity {
 
     @Nullable
     public LivingEntity getOwner() {
-        if (this.owner == null && this.ownerUUID != null && this.level instanceof ServerLevel) {
-            Entity entity = ((ServerLevel)this.level).getEntity(this.ownerUUID);
+        if (this.owner == null && this.ownerUUID != null && this.level() instanceof ServerLevel) {
+            Entity entity = ((ServerLevel)this.level()).getEntity(this.ownerUUID);
             if (entity instanceof LivingEntity) {
                 this.owner = (LivingEntity)entity;
             }
@@ -81,17 +96,17 @@ public class ViciousPike extends Entity implements ISpellEntity {
     }
     public void tick() {
         super.tick();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             --this.lifeTicks;
         } else {
             if (this.tickCount == 2) {
-                for (LivingEntity livingentity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(0.2D, 0.0D, 0.2D))) {
+                for (LivingEntity livingentity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(0.2D, 0.0D, 0.2D))) {
                     this.dealDamageTo(livingentity);
                 }
             }
 
             if (!this.sentSpikeEvent) {
-                this.level.broadcastEntityEvent(this, (byte)4);
+                this.level().broadcastEntityEvent(this, (byte)4);
                 this.sentSpikeEvent = true;
             }
 
@@ -119,9 +134,9 @@ public class ViciousPike extends Entity implements ISpellEntity {
             } else {
                 target.hurt(damageSources().magic(), baseDamage);
             }
-            if (!target.hasImpulse) {
+            if (!target.needsSync) {
                 MobUtil.push(target, 0, 1, 0);
-                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 4, false, false));
+                target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 4, false, false));
             }
         }
     }
@@ -131,7 +146,7 @@ public class ViciousPike extends Entity implements ISpellEntity {
         if (p_36935_ == 4) {
             this.mainAnimationState.start(this.tickCount);
             if (!this.isSilent()) {
-                this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.IMPALE.get(), this.getSoundSource(), 1.0F, this.random.nextFloat() * 0.2F + 0.85F, false);
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.IMPALE.get(), this.getSoundSource(), 1.0F, this.random.nextFloat() * 0.2F + 0.85F, false);
             }
         }
 
@@ -140,9 +155,5 @@ public class ViciousPike extends Entity implements ISpellEntity {
     public float getAnimationProgress(float p_36937_) {
         int i = this.lifeTicks;
         return i <= 0 ? 1.0F : 1.0F - ((float)i - p_36937_) / 20.0F;
-    }
-
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

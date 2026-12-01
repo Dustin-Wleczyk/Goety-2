@@ -1,27 +1,37 @@
 package com.Polarice3.Goety.common.network.client;
 
-import com.Polarice3.Goety.common.inventory.ModSaveInventory;
+import com.Polarice3.Goety.Goety;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import com.Polarice3.Goety.common.inventory.WitchRobeInventory;
 import com.Polarice3.Goety.common.items.curios.WitchRobeItem;
 import com.Polarice3.Goety.utils.CuriosFinder;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.network.NetworkEvent;
 
-import java.util.function.Supplier;
 
-public class CAddWitchFuelKeyPacket {
-    public static void encode(CAddWitchFuelKeyPacket packet, FriendlyByteBuf buffer) {
+public class CAddWitchFuelKeyPacket implements CustomPacketPayload {
+    public static final Type<CAddWitchFuelKeyPacket> TYPE = new Type<>(Goety.location("channel/8"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, CAddWitchFuelKeyPacket> CODEC =
+            StreamCodec.ofMember(CAddWitchFuelKeyPacket::encode, CAddWitchFuelKeyPacket::decode);
+
+    @Override
+    public Type<CAddWitchFuelKeyPacket> type() {
+        return TYPE;
     }
 
-    public static CAddWitchFuelKeyPacket decode(FriendlyByteBuf buffer) {
+    public static void encode(CAddWitchFuelKeyPacket packet, RegistryFriendlyByteBuf buffer) {
+    }
+
+    public static CAddWitchFuelKeyPacket decode(RegistryFriendlyByteBuf buffer) {
         return new CAddWitchFuelKeyPacket();
     }
 
-    public static void consume(CAddWitchFuelKeyPacket packet, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            ServerPlayer playerEntity = ctx.get().getSender();
+    public static void consume(CAddWitchFuelKeyPacket packet, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            ServerPlayer playerEntity = (ServerPlayer) ctx.player();
 
             if (playerEntity != null) {
                 ItemStack stack = CuriosFinder.findCurio(playerEntity, itemStack -> itemStack.getItem() instanceof WitchRobeItem);
@@ -29,7 +39,7 @@ public class CAddWitchFuelKeyPacket {
                 ItemStack offhandItem = playerEntity.getOffhandItem();
 
                 if (!stack.isEmpty()){
-                    WitchRobeInventory inventory = ModSaveInventory.getInstance().getWitchRobeInventory(stack.getOrCreateTag().getInt(WitchRobeItem.INVENTORY), playerEntity);
+                    WitchRobeInventory inventory = WitchRobeItem.getInventory(stack, playerEntity.level(), playerEntity);
                     if (!mainHandItem.isEmpty()){
                         inventory.addFuel(mainHandItem);
                     } else if (!offhandItem.isEmpty()){
@@ -38,6 +48,6 @@ public class CAddWitchFuelKeyPacket {
                 }
             }
         });
-        ctx.get().setPacketHandled(true);
+
     }
 }

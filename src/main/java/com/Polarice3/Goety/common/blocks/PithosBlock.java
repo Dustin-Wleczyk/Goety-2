@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.Polarice3.Goety.common.blocks.entities.PithosBlockEntity;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.hostile.SkullLord;
@@ -8,7 +12,7 @@ import com.Polarice3.Goety.config.MainConfig;
 import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.utils.ModLootTables;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -47,25 +51,25 @@ public class PithosBlock extends BaseEntityBlock {
     public static final BooleanProperty TRIGGERED = BlockStateProperties.TRIGGERED;
 
     public PithosBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .forceSolidOn()
-                .pushReaction(PushReaction.BLOCK)
+                .pushReaction(PushReaction.IMMOVEABLE)
                 .mapColor(MapColor.STONE)
                 .strength(2.5F, 3600000.0F)
                 .sound(SoundType.BONE_BLOCK));
         this.registerDefaultState(this.stateDefinition.any().setValue(OPEN, Boolean.FALSE).setValue(LOCKED, Boolean.TRUE).setValue(TRIGGERED, Boolean.FALSE));
     }
 
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
-        if (pLevel.isClientSide) {
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
+        if (pLevel.isClientSide()) {
             return InteractionResult.SUCCESS;
         } else {
             BlockEntity tileentity = pLevel.getBlockEntity(pPos);
             if (!pState.getValue(LOCKED)) {
-                if (pPlayer.getItemInHand(pHand).is(ModTags.Items.RESPAWN_BOSS) && MainConfig.PithosRespawn.get() && pLevel instanceof ServerLevel serverLevel && BlockFinder.findStructure(serverLevel, pPlayer, ModTags.Structures.SKULL_LORD_SPAWNS)){
-                    ItemStack itemStack = pPlayer.getItemInHand(pHand);
+                if (heldStack.is(ModTags.Items.RESPAWN_BOSS) && MainConfig.PithosRespawn.get() && pLevel instanceof ServerLevel serverLevel && BlockFinder.findStructure(serverLevel, pPlayer, ModTags.Structures.SKULL_LORD_SPAWNS)){
+                    ItemStack itemStack = heldStack;
                     if (tileentity instanceof PithosBlockEntity pithosBlock) {
-                        pithosBlock.setLootTable(ModLootTables.CRYPT_TOMB_RESPAWN, pLevel.random.nextLong());
+                        pithosBlock.setLootTable(ResourceKey.create(Registries.LOOT_TABLE, ModLootTables.CRYPT_TOMB_RESPAWN), pLevel.getRandom().nextLong());
                     }
                     if (pPlayer instanceof ServerPlayer serverPlayer){
                         CriteriaTriggers.ITEM_USED_ON_BLOCK.trigger(serverPlayer, pPos, itemStack);
@@ -80,7 +84,7 @@ public class PithosBlock extends BaseEntityBlock {
                 if (pLevel.getDifficulty() == Difficulty.PEACEFUL){
                     pLevel.setBlock(pPos, pState.setValue(LOCKED, Boolean.FALSE), 4);
                 } else if (!pState.getValue(TRIGGERED)){
-                    SkullLord skullLord = ModEntityType.SKULL_LORD.get().create(pLevel);
+                    SkullLord skullLord = ModEntityType.SKULL_LORD.get().create(pLevel, EntitySpawnReason.TRIGGERED);
                     if (skullLord != null){
                         skullLord.setBoundOrigin(pPos);
                         BlockPos blockPos = BlockPos.containing(pPos.getX(), pPos.getY() + 1.0F, pPos.getZ());
@@ -102,16 +106,9 @@ public class PithosBlock extends BaseEntityBlock {
         }
     }
 
-    public void onRemove(BlockState pState, Level pLevel, BlockPos pPos, BlockState pNewState, boolean pIsMoving) {
-        if (!pState.is(pNewState.getBlock())) {
-            BlockEntity tileentity = pLevel.getBlockEntity(pPos);
-            if (tileentity instanceof Container) {
-                Containers.dropContents(pLevel, pPos, (Container)tileentity);
-                pLevel.updateNeighbourForOutputSignal(pPos, this);
-            }
-
-            super.onRemove(pState, pLevel, pPos, pNewState, pIsMoving);
-        }
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        Containers.updateNeighboursAfterDestroy(state, level, pos);
     }
 
     public void tick(BlockState pState, ServerLevel pLevel, BlockPos pPos, RandomSource pRand) {
@@ -140,16 +137,6 @@ public class PithosBlock extends BaseEntityBlock {
         return RenderShape.MODEL;
     }
 
-    public void setPlacedBy(Level pLevel, BlockPos pPos, BlockState pState, @Nullable LivingEntity pPlacer, ItemStack pStack) {
-        if (pStack.hasCustomHoverName()) {
-            BlockEntity tileentity = pLevel.getBlockEntity(pPos);
-            if (tileentity instanceof PithosBlockEntity) {
-                ((PithosBlockEntity)tileentity).setCustomName(pStack.getHoverName());
-            }
-        }
-
-    }
-
     public float getDestroyProgress(BlockState pState, Player pPlayer, BlockGetter pLevel, BlockPos pPos) {
         return !pState.getValue(LOCKED) ? super.getDestroyProgress(pState, pPlayer, pLevel, pPos) : -1.0F;
     }
@@ -158,7 +145,7 @@ public class PithosBlock extends BaseEntityBlock {
         return true;
     }
 
-    public int getAnalogOutputSignal(BlockState pBlockState, Level pLevel, BlockPos pPos) {
+    public int getAnalogOutputSignal(BlockState pBlockState, Level pLevel, BlockPos pPos, Direction direction) {
         return AbstractContainerMenu.getRedstoneSignalFromBlockEntity(pLevel.getBlockEntity(pPos));
     }
 

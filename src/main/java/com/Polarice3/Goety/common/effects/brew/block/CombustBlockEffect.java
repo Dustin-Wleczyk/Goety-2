@@ -39,6 +39,6 @@ public class CombustBlockEffect extends BrewEffect {
     }
 
     public void applyEntityEffect(LivingEntity pTarget, @Nullable Entity pSource, @Nullable Entity pIndirectSource, int pAmplifier){
-        pTarget.setSecondsOnFire(5 * (pAmplifier + 1));
+        pTarget.igniteForSeconds(5 * (pAmplifier + 1));
     }
 }

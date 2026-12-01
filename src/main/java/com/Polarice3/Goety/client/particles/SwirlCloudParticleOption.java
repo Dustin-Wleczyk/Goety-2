@@ -1,20 +1,20 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Locale;
 
 public class SwirlCloudParticleOption implements ParticleOptions {
-    public static final Codec<SwirlCloudParticleOption> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final MapCodec<SwirlCloudParticleOption> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.INT.fieldOf("ownerId").forGetter(d -> d.ownerId),
             Codec.BOOL.fieldOf("reversed").forGetter(d -> d.reversed),
             Codec.FLOAT.fieldOf("size").forGetter(d -> d.size),
@@ -24,35 +24,14 @@ public class SwirlCloudParticleOption implements ParticleOptions {
             Codec.FLOAT.fieldOf("roll").forGetter(d -> d.speed),
             Vec3.CODEC.fieldOf("offset").forGetter(d -> d.offset)
     ).apply(instance, SwirlCloudParticleOption::new));
-    public static final Deserializer<SwirlCloudParticleOption> DESERIALIZER = new Deserializer<SwirlCloudParticleOption>() {
-        public SwirlCloudParticleOption fromCommand(ParticleType<SwirlCloudParticleOption> particleTypeIn, StringReader reader) throws CommandSyntaxException {
-            reader.expect(' ');
-            int ownerId = reader.readInt();
-            reader.expect(' ');
-            boolean reversed = reader.readBoolean();
-            reader.expect(' ');
-            float size = reader.readFloat();
-            reader.expect(' ');
-            double radius = reader.readDouble();
-            reader.expect(' ');
-            float time = reader.readFloat();
-            reader.expect(' ');
-            float speed = reader.readFloat();
-            reader.expect(' ');
-            float roll = reader.readFloat();
-            reader.expect(' ');
-            double x = reader.readDouble();
-            reader.expect(' ');
-            double y = reader.readDouble();
-            reader.expect(' ');
-            double z = reader.readDouble();
-            return new SwirlCloudParticleOption(ownerId, reversed, size, radius, time, speed, roll, new Vec3(x, y, z));
-        }
 
-        public SwirlCloudParticleOption fromNetwork(ParticleType<SwirlCloudParticleOption> particleTypeIn, FriendlyByteBuf buffer) {
-            return new SwirlCloudParticleOption(buffer.readInt(), buffer.readBoolean(), buffer.readFloat(), buffer.readDouble(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()));
-        }
-    };
+
+    static final StreamCodec<RegistryFriendlyByteBuf, SwirlCloudParticleOption> STREAM_CODEC =
+            StreamCodec.ofMember(SwirlCloudParticleOption::writeToNetwork, SwirlCloudParticleOption::readFromNetwork);
+
+    private static SwirlCloudParticleOption readFromNetwork(RegistryFriendlyByteBuf buffer) {
+        return new SwirlCloudParticleOption(buffer.readInt(), buffer.readBoolean(), buffer.readFloat(), buffer.readDouble(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()));
+    }
     private final int ownerId;
     private final boolean reversed;
     private final float size;
@@ -77,7 +56,7 @@ public class SwirlCloudParticleOption implements ParticleOptions {
         this(ownerId, false, size, radius, time, speed, (RandomSource.create().nextFloat() - 0.5F) * 0.1F, offset);
     }
 
-    public void writeToNetwork(FriendlyByteBuf buffer) {
+    public void writeToNetwork(RegistryFriendlyByteBuf buffer) {
         buffer.writeInt(this.ownerId);
         buffer.writeBoolean(this.reversed);
         buffer.writeFloat(this.size);

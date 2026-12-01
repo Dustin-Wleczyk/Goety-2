@@ -1,0 +1,34 @@
+{
+  "type": "goety:red_moss_vegetation",
+  "spread_height": 1,
+  "spread_width": 3,
+  "state_provider": {
+    "type": "minecraft:weighted",
+    "entries": [
+      {
+        "data": {
+          "id": "goety:sienna_grass"
+        },
+        "weight": 50
+      },
+      {
+        "data": {
+          "id": "goety:sienna_fern"
+        },
+        "weight": 30
+      },
+      {
+        "data": {
+          "id": "goety:windswept_dead_bush"
+        },
+        "weight": 10
+      },
+      {
+        "data": {
+          "id": "goety:firethorn"
+        },
+        "weight": 10
+      }
+    ]
+  }
+}

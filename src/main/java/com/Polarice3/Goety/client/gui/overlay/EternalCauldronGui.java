@@ -7,21 +7,23 @@ import com.Polarice3.Goety.utils.CuriosFinder;
 import com.Polarice3.Goety.utils.SEHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.client.gui.overlay.ForgeGui;
-import net.minecraftforge.client.gui.overlay.IGuiOverlay;
+import net.neoforged.neoforge.client.gui.GuiLayer;
+import net.minecraft.client.DeltaTracker;
 
 public class EternalCauldronGui {
-    public static final IGuiOverlay OVERLAY = EternalCauldronGui::drawOverlay;
+    public static final GuiLayer OVERLAY = EternalCauldronGui::drawOverlay;
     private static final Minecraft minecraft = Minecraft.getInstance();
 
     public static Font getFont() {
         return minecraft.font;
     }
 
-    public static void drawOverlay(ForgeGui gui, GuiGraphics ms, float partialTicks, int screenWidth, int screenHeight) {
+    public static void drawOverlay(GuiGraphicsExtractor ms, DeltaTracker delta) {
+        int screenWidth = ms.guiWidth();
+        int screenHeight = ms.guiHeight();
         if (!MainConfig.ECGuiShow.get()) {
             return;
         }
@@ -36,15 +38,13 @@ public class EternalCauldronGui {
                     if (SEHelper.isOnCooldown(player, itemStack)) {
                         show = new ItemStack(ModItems.ETERNAL_CAULDRON.get());
                     }
-                    ms.pose().pushPose();
                     int i = screenWidth / 2;
                     int x = i - 91 - 29 - 29;
                     int y = screenHeight - 16 - 3;
                     x += MainConfig.ECGuiHorizontal.get();
                     y += MainConfig.ECGuiVertical.get();
-                    ms.renderFakeItem(show, x, y);
-                    ms.renderItemDecorations(minecraft.font, show, x, y);
-                    ms.pose().popPose();
+                    ms.fakeItem(show, x, y);
+                    ms.itemDecorations(minecraft.font, show, x, y);
                 }
             }
         }

@@ -1,13 +1,14 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.config.SpellConfig;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ModDamageSource;
 import com.Polarice3.Goety.utils.SEHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -17,7 +18,6 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
 public class Spike extends GroundProjectile {
     public int burning = 0;
@@ -38,25 +38,28 @@ public class Spike extends GroundProjectile {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("ExtraDamage")){
-            this.extraDamage = pCompound.getInt("ExtraDamage");
+            this.extraDamage = pCompound.getIntOr("ExtraDamage", 0);
         }
         if (pCompound.contains("Burning")){
-            this.burning = pCompound.getInt("Burning");
+            this.burning = pCompound.getIntOr("Burning", 0);
         }
         if (pCompound.contains("SoulEater")){
-            this.soulEater = pCompound.getInt("SoulEater");
+            this.soulEater = pCompound.getIntOr("SoulEater", 0);
         }
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putFloat("ExtraDamage", this.extraDamage);
         pCompound.putInt("Burning", this.burning);
         pCompound.putInt("SoulEater", this.soulEater);
+        saveOutput.store(pCompound);
     }
 
     public void setBurning(int burning){
@@ -90,10 +93,10 @@ public class Spike extends GroundProjectile {
     }
 
     public boolean canCollideWith(Entity p_241849_1_) {
-        return (p_241849_1_.canBeCollidedWith() || p_241849_1_.isPushable()) && !this.isPassengerOfSameVehicle(p_241849_1_);
+        return (p_241849_1_.canBeCollidedWith(this) || p_241849_1_.isPushable()) && !this.isPassengerOfSameVehicle(p_241849_1_);
     }
 
-    public boolean canBeCollidedWith() {
+    public boolean canBeCollidedWith(Entity other) {
         return true;
     }
 
@@ -107,7 +110,7 @@ public class Spike extends GroundProjectile {
 
     public void tick() {
         super.tick();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             if (this.sentTrapEvent) {
                 --this.lifeTicks;
                 if (this.animationTicks > 9){
@@ -115,7 +118,7 @@ public class Spike extends GroundProjectile {
                 }
             }
         } else if (--this.warmupDelayTicks < 0) {
-            for(Entity entity : this.level.getEntitiesOfClass(Entity.class, this.getBoundingBox().move(0.0F, 0.2F, 0.0F).inflate(0.1F, 0.0F, 0.1F))) {
+            for(Entity entity : this.level().getEntitiesOfClass(Entity.class, this.getBoundingBox().move(0.0F, 0.2F, 0.0F).inflate(0.1F, 0.0F, 0.1F))) {
                 LivingEntity livingEntity = MobUtil.getLivingTarget(entity);
                 if (livingEntity != null) {
                     this.dealDamageTo(livingEntity);
@@ -123,12 +126,12 @@ public class Spike extends GroundProjectile {
             }
 
             if (!this.playSound){
-                this.level.broadcastEntityEvent(this, (byte)5);
+                this.level().broadcastEntityEvent(this, (byte)5);
                 this.playSound = true;
             }
 
             if (!this.sentTrapEvent) {
-                this.level.broadcastEntityEvent(this, (byte)4);
+                this.level().broadcastEntityEvent(this, (byte)4);
                 this.sentTrapEvent = true;
             }
 
@@ -144,12 +147,12 @@ public class Spike extends GroundProjectile {
         if (target.isAlive() && !target.isInvulnerable() && target != livingEntity) {
             boolean flag;
             if (livingEntity == null) {
-                flag = target.hurt(ModDamageSource.spike(this, this), SpellConfig.SpikeDamage.get().floatValue() + this.getExtraDamage());
+                flag = target.hurtOrSimulate(ModDamageSource.spike(this, this), SpellConfig.SpikeDamage.get().floatValue() + this.getExtraDamage());
             } else {
                 if (MobUtil.areAllies(livingEntity, target)){
                     return;
                 }
-                flag = target.hurt(ModDamageSource.spike(this, livingEntity), SpellConfig.SpikeDamage.get().floatValue() + this.getExtraDamage());
+                flag = target.hurtOrSimulate(ModDamageSource.spike(this, livingEntity), SpellConfig.SpikeDamage.get().floatValue() + this.getExtraDamage());
             }
             if (flag){
                 if (livingEntity instanceof Player player) {
@@ -157,7 +160,7 @@ public class Spike extends GroundProjectile {
                         int soulEater = Mth.clamp(this.getSoulEater(), 0, 10);
                         SEHelper.increaseSouls(player, SpellConfig.SpikeGainSouls.get() * soulEater);
                         if (this.getBurning() > 0) {
-                            target.setSecondsOnFire(5 * this.getBurning());
+                            target.igniteForSeconds(5 * this.getBurning());
                         }
                     }
                 }
@@ -168,12 +171,7 @@ public class Spike extends GroundProjectile {
     public void handleEntityEvent(byte pId) {
         super.handleEntityEvent(pId);
         if (pId == 5) {
-            this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.GRINDSTONE_USE, this.getSoundSource(), 1.0F, this.random.nextFloat() * 0.2F + 0.85F, false);
+            this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.GRINDSTONE_USE, this.getSoundSource(), 1.0F, this.random.nextFloat() * 0.2F + 0.85F, false);
         }
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

@@ -1,6 +1,5 @@
 package com.Polarice3.Goety.common.items.revive;
 
-import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ally.BlackBeast;
 import com.Polarice3.Goety.common.entities.ally.BlackWolf;
@@ -9,6 +8,7 @@ import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.Polarice3.Goety.utils.SEHelper;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -20,27 +20,26 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
-import net.minecraft.world.level.Level;
 
 public class HowlingSoul extends ReviveServantItem {
-    public HowlingSoul(){
-        super(new Properties()
-                .rarity(Rarity.UNCOMMON)
-                .setNoRepair()
-                .stacksTo(1)
-        );
+    public HowlingSoul(Properties properties) {
+        super(properties.rarity(Rarity.UNCOMMON).stacksTo(1));
     }
 
+    @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand hand) {
-        Level level = player.getCommandSenderWorld();
+        if (!(player.level() instanceof ServerLevel level)) {
+            return InteractionResult.PASS;
+        }
 
-        Entity entity;
-        if (getSummon(stack, level) != null){
-            entity = getSummon(stack, level);
-        } else {
-            entity = new BlackBeast(ModEntityType.BLACK_BEAST.get(), level);
-            IOwned owned = (IOwned) entity;
-            owned.setTrueOwner(player);
+        Entity entity = getSummon(stack, level);
+        if (entity == null) {
+            if (readReviveData(stack).contains("entity")) {
+                return InteractionResult.PASS;
+            }
+            var servant = new BlackBeast(ModEntityType.BLACK_BEAST.get(), level);
+            servant.setTrueOwner(player);
+            entity = servant;
         }
         if (entity instanceof BlackBeast blackBeast) {
             boolean flag = target instanceof BlackWolf;
@@ -52,18 +51,17 @@ public class HowlingSoul extends ReviveServantItem {
                         blackBeast.lookAt(EntityAnchorArgument.Anchor.EYES, player.position());
                         if (level.addFreshEntity(blackBeast)) {
                             blackBeast.spawnAnim();
-                            if (level instanceof ServerLevel serverLevel) {
-                                for (int i = 0; i < 8; ++i) {
-                                    ServerParticleUtil.addParticlesAroundSelf(serverLevel, ParticleTypes.SCULK_SOUL, blackBeast);
-                                    ServerParticleUtil.addParticlesAroundSelf(serverLevel, ParticleTypes.POOF, blackBeast);
-                                }
+                            for (int i = 0; i < 8; ++i) {
+                                ServerParticleUtil.addParticlesAroundSelf(level, ParticleTypes.SCULK_SOUL, blackBeast);
+                                ServerParticleUtil.addParticlesAroundSelf(level, ParticleTypes.POOF, blackBeast);
                             }
-                            blackBeast.playSound(SoundEvents.GENERIC_EXPLODE, 1.0F, 0.5F);
+                            blackBeast.playSound(SoundEvents.GENERIC_EXPLODE.value(), 1.0F, 0.5F);
                             blackBeast.playSound(ModSounds.BLACK_BEAST_ROAR.get(), 2.0F, 0.5F);
                             target.discard();
-                            player.swing(hand);
+                            player.swing(hand, SwingAnimation.DEFAULT, false);
                             SEHelper.addCooldown(player, this, MathHelper.secondsToTicks(5));
                             stack.shrink(1);
+                            return InteractionResult.SUCCESS_SERVER;
                         }
                     }
                 }

@@ -1,0 +1,20 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "minecraft:iron_pickaxe",
+  "craftType": "forge",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:storage_blocks/iron",
+    "#c:storage_blocks/iron",
+    "#c:storage_blocks/iron",
+    "#c:storage_blocks/iron",
+    "#c:storage_blocks/iron",
+    "#c:gems/emerald",
+    "#minecraft:logs"
+  ],
+  "result": {
+    "id": "goety:great_hammer"
+  }
+}

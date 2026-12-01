@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "goety:cobbled_ominous_stone"
+  },
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "result": {
+    "id": "goety:cobbled_ominous_stone_wall",
+    "count": 6
+  },
+  "show_notification": true
+}

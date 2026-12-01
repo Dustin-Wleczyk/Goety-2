@@ -1,18 +1,18 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.WraithAnimations;
-import com.Polarice3.Goety.common.entities.neutral.AbstractWraith;
 import com.Polarice3.Goety.utils.MathHelper;
 import net.minecraft.client.model.AnimationUtils;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.AnimationState;
 
-public class WraithModel<T extends LivingEntity> extends HierarchicalModel<T> {
-    private final ModelPart root;
+public class WraithModel extends EntityModel<WraithModel.State> {
+    private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
     private final ModelPart Ghost;
     private final ModelPart head;
     private final ModelPart RightArm;
@@ -23,7 +23,7 @@ public class WraithModel<T extends LivingEntity> extends HierarchicalModel<T> {
     private final ModelPart robe;
 
     public WraithModel(ModelPart root) {
-        this.root = root;
+        super(root);
         this.Ghost = root.getChild("Ghost");
         this.head = this.Ghost.getChild("head");
         this.RightArm = this.Ghost.getChild("right_arm");
@@ -71,48 +71,44 @@ public class WraithModel<T extends LivingEntity> extends HierarchicalModel<T> {
     }
 
     @Override
-    public void setupAnim(T pEntity, float pLimbSwing, float pLimbSwingAmount, float pAgeInTicks, float pNetHeadYaw, float pHeadPitch){
-        this.root().getAllParts().forEach(ModelPart::resetPose);
-        if (pEntity instanceof AbstractWraith wraith){
-            this.animate(wraith.attackAnimationState, WraithAnimations.ATTACK, pAgeInTicks);
-            this.animate(wraith.breathingAnimationState, WraithAnimations.PUKE, pAgeInTicks);
-            this.animate(wraith.postTeleportAnimationState, WraithAnimations.TELEPORT_OUT, pAgeInTicks);
-            this.animate(wraith.acidAnimationState, WraithAnimations.ACID, pAgeInTicks);
-            if (!wraith.isFiring() && !wraith.isBreathing() && !wraith.isPostTeleporting()) {
-                if (wraith.isTeleporting()) {
-                    float f7 = Mth.sin(((float) (wraith.teleportTime - 20) - wraith.teleportTime2) / 20.0F * (float) Math.PI * 0.25F);
-                    this.head.xRot = (((float) Math.PI) * f7) + 2.0F;
-                    this.RightArm.xRot = ((float) Math.PI) * f7;
-                    this.LeftArm.xRot = ((float) Math.PI) * f7;
-                    this.Ghost.y += (((float) Math.PI) * f7) * 5.0F;
-                } else {
-                    float f = pAgeInTicks * 0.0025F;
-                    if (pEntity.walkAnimation.isMoving()){
-                        f *= 2.0F;
-                    }
-                    this.Ghost.y = Mth.sin(f * 40.0F) + 24.0F;
-                    float f4 = Math.min(pLimbSwingAmount / 0.3F, 1.0F);
-                    this.robe.xRot = f4 * MathHelper.modelDegrees(40.0F);
-                    this.robe.xRot += Mth.cos(pAgeInTicks * 0.09F) * 0.1F + 0.1F;
-                    this.head.yRot = pNetHeadYaw * ((float)Math.PI / 180F);
-                    float f5 = Math.min(pLimbSwingAmount / 2.0F, 1.0F);
-                    float degrees;
-                    if (wraith.getLookControl().isLookingAtTarget()) {
-                        degrees = 0.0F;
-                    } else {
-                        degrees = MathHelper.modelDegrees(10.0F) - f5;
-                    }
-                    this.head.xRot = pHeadPitch * ((float) Math.PI / 180F) + degrees;
-                    animateArms(this.LeftArm, this.RightArm, pLimbSwingAmount, pAgeInTicks);
-                    this.RightBone.xRot = -MathHelper.modelDegrees(12.5F);
-                    this.LeftBone.xRot = -MathHelper.modelDegrees(12.5F);
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        this.keyframes.get(WraithAnimations.ATTACK).apply(state.attackAnimationState, state.ageInTicks);
+        this.keyframes.get(WraithAnimations.PUKE).apply(state.breathingAnimationState, state.ageInTicks);
+        this.keyframes.get(WraithAnimations.TELEPORT_OUT).apply(state.postTeleportAnimationState, state.ageInTicks);
+        this.keyframes.get(WraithAnimations.ACID).apply(state.acidAnimationState, state.ageInTicks);
+        if (!state.firing && !state.breathing && !state.postTeleport) {
+            if (state.teleporting) {
+                float f7 = Mth.sin(((float) (state.teleportTime - 20) - state.partialTeleportTime) / 20.0F * (float) Math.PI * 0.25F);
+                this.head.xRot = (((float) Math.PI) * f7) + 2.0F;
+                this.RightArm.xRot = ((float) Math.PI) * f7;
+                this.LeftArm.xRot = ((float) Math.PI) * f7;
+                this.Ghost.y += (((float) Math.PI) * f7) * 5.0F;
+            } else {
+                float f = state.ageInTicks * 0.0025F;
+                if (state.moving){
+                    f *= 2.0F;
                 }
-            } else if (wraith.isBreathing()){
-                this.Ghost.yRot = pNetHeadYaw * ((float)Math.PI / 180F);
-                this.Ghost.xRot = pHeadPitch * ((float)Math.PI / 180F);
+                this.Ghost.y = Mth.sin(f * 40.0F) + 24.0F;
+                float f4 = Math.min(state.walkAnimationSpeed / 0.3F, 1.0F);
+                this.robe.xRot = f4 * MathHelper.modelDegrees(40.0F);
+                this.robe.xRot += Mth.cos(state.ageInTicks * 0.09F) * 0.1F + 0.1F;
+                this.head.yRot = state.yRot * ((float)Math.PI / 180F);
+                float f5 = Math.min(state.walkAnimationSpeed / 2.0F, 1.0F);
+                float degrees;
+                if (state.lookingAtTarget) {
+                    degrees = 0.0F;
+                } else {
+                    degrees = MathHelper.modelDegrees(10.0F) - f5;
+                }
+                this.head.xRot = state.xRot * ((float) Math.PI / 180F) + degrees;
+                animateArms(this.LeftArm, this.RightArm, state.walkAnimationSpeed, state.ageInTicks);
+                this.RightBone.xRot = -MathHelper.modelDegrees(12.5F);
+                this.LeftBone.xRot = -MathHelper.modelDegrees(12.5F);
             }
-        } else {
-            this.head.xRot = pHeadPitch * ((float)Math.PI / 180F);
+        } else if (state.breathing){
+            this.Ghost.yRot = state.yRot * ((float)Math.PI / 180F);
+            this.Ghost.xRot = state.xRot * ((float)Math.PI / 180F);
         }
     }
 
@@ -127,8 +123,21 @@ public class WraithModel<T extends LivingEntity> extends HierarchicalModel<T> {
         AnimationUtils.bobArms(rightArm, leftArm, ageInTicks);
     }
 
-    @Override
-    public ModelPart root() {
-        return this.root;
+    public static final class State extends LivingEntityRenderState {
+        public boolean firing;
+        public boolean breathing;
+        public boolean postTeleport;
+        public boolean teleporting;
+        public boolean moving;
+        public boolean lookingAtTarget;
+        public boolean interested;
+        public boolean showBands;
+        public float teleportTime;
+        public float partialTeleportTime;
+        public float animationProgress;
+        public final AnimationState attackAnimationState = new AnimationState();
+        public final AnimationState breathingAnimationState = new AnimationState();
+        public final AnimationState postTeleportAnimationState = new AnimationState();
+        public final AnimationState acidAnimationState = new AnimationState();
     }
 }

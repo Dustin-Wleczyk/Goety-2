@@ -1,19 +1,21 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.WhispererAnimations;
-import com.Polarice3.Goety.common.entities.ally.Whisperer;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class WhispererModel<T extends Whisperer> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class WhispererModel extends EntityModel<WhispererModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
+
 	private final ModelPart whisperer;
 	private final ModelPart head;
 
 	public WhispererModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.whisperer = root.getChild("whisperer");
 		this.head = this.whisperer.getChild("top_part").getChild("head");
 	}
@@ -109,19 +111,19 @@ public class WhispererModel<T extends Whisperer> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying() && !entity.isSummoning()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		if (!state.dead && !state.summoning){
+			this.animateHeadLookTarget(state.yRot, state.xRot);
 		}
-		this.animate(entity.idleAnimationState, WhispererAnimations.IDLE, ageInTicks);
-		if (entity.isCurrentAnimation(Whisperer.IDLE)) {
-			this.animateWalk(WhispererAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
+		this.keyframes.get(WhispererAnimations.IDLE).apply(state.idleAnimationState, state.ageInTicks);
+		if (state.walking) {
+			this.keyframes.get(WhispererAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.5F, 20.0F);
 		}
-		this.animate(entity.attackAnimationState, WhispererAnimations.ATTACK, ageInTicks);
-		this.animate(entity.summonAnimationState, WhispererAnimations.SUMMON, ageInTicks);
-		this.animate(entity.summonPoisonAnimationState, WhispererAnimations.SUMMON_POISON, ageInTicks);
-		this.animate(entity.summonThornsAnimationState, WhispererAnimations.SUMMON_THORN, ageInTicks);
+		this.keyframes.get(WhispererAnimations.ATTACK).apply(state.attackAnimationState, state.ageInTicks);
+		this.keyframes.get(WhispererAnimations.SUMMON).apply(state.summonAnimationState, state.ageInTicks);
+		this.keyframes.get(WhispererAnimations.SUMMON_POISON).apply(state.summonPoisonAnimationState, state.ageInTicks);
+		this.keyframes.get(WhispererAnimations.SUMMON_THORN).apply(state.summonThornsAnimationState, state.ageInTicks);
 	}
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
@@ -129,8 +131,16 @@ public class WhispererModel<T extends Whisperer> extends HierarchicalModel<T> {
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public static class State extends LivingEntityRenderState {
+		public boolean dead;
+		public boolean summoning;
+		public boolean walking;
+		public boolean servant;
+		public boolean wave;
+		public final AnimationState idleAnimationState = new AnimationState();
+		public final AnimationState attackAnimationState = new AnimationState();
+		public final AnimationState summonAnimationState = new AnimationState();
+		public final AnimationState summonPoisonAnimationState = new AnimationState();
+		public final AnimationState summonThornsAnimationState = new AnimationState();
 	}
 }

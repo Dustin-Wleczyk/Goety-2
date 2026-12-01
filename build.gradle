@@ -1,159 +1,228 @@
-//file:noinspection InconsistentLineSeparators
 plugins {
     id 'eclipse'
     id 'idea'
     id 'maven-publish'
-    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
-    id 'org.spongepowered.mixin' version '0.7.+'
+    id 'net.neoforged.moddev' version '2.0.148'
 }
 
 version = mod_version
 group = mod_group_id
+base.archivesName = mod_id
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
-base {
-    archivesName = mod_id
-}
-
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
-
-println "Java: ${System.getProperty 'java.version'}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
-minecraft {
-    mappings channel: mapping_channel, version: mapping_version
-
-    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
-
-    copyIdeResources = true
+neoForge {
+    version = neoforge_version
 
     runs {
         configureEach {
-            workingDirectory project.file("run")
-
-            property 'mixin.env.disableRefMap', 'true'
-
-            property 'forge.logging.markers', 'SCAN,REGISTRIES,REGISTRYDUMP'
-
-            property 'forge.logging.console.level', 'debug'
-
-            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
-
-            arg '-mixin.config=goety.mixins.json'
-
-            mods {
-                "${mod_id}" {
-                    source sourceSets.main
-                }
-            }
+            gameDirectory = project.file("runs/${name}")
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
         }
-
         client {
-            property 'forge.enabledGameTestNamespaces', mod_id
+            client()
         }
-
         server {
-            property 'forge.enabledGameTestNamespaces', mod_id
-            args '--nogui'
+            server()
+            programArgument '--nogui'
         }
-
         gameTestServer {
-            property 'forge.enabledGameTestNamespaces', mod_id
+            type = 'gameTestServer'
+            programArguments.addAll '--report', project.file('runs/gameTestServer/results.xml').absolutePath
         }
-
         data {
-            args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+            clientData()
+            // Keep the raw generator output separate from the reviewed resources used by the build.
+            programArguments.addAll '--mod', mod_id, '--all', '--output', layout.buildDirectory.dir('generated/goetyData').get().asFile.absolutePath,
+                    '--existing', project.file('src/main/resources/').absolutePath
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
         }
     }
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
-mixin {
-    add sourceSets.main, "goety.refmap.json"
+repositories {
+    mavenCentral()
+    maven {
+        name = 'Curios'
+        url = 'https://maven.theillusivec4.top/'
+        content { includeGroup 'top.theillusivec4.curios' }
+    }
+    maven {
+        name = 'BlameJared'
+        url = 'https://maven.blamejared.com/'
+        content { includeGroup 'mezz.jei' }
+    }
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+    maven {
+        name = 'Modonomicon'
+        url = 'https://dl.cloudsmith.io/public/klikli-dev/mods/maven/'
+        content { includeModule 'com.klikli_dev', 'modonomicon-26.3-neoforge' }
+    }
 }
 
-repositories {
-    maven {
-        name = "CurseForge"
-        url = "https://www.cursemaven.com"
-        content {
-            includeGroup "curse.maven"
-        }
+configurations {
+    clientMods {
+        canBeConsumed = false
+        transitive = false
     }
-    maven {
-        name = "Modrinth Maven"
-        url = "https://api.modrinth.com/maven"
-        content {
-            includeGroup "maven.modrinth"
-        }
-    }
-    maven {
-        name = "Curios"
-        url = "https://maven.theillusivec4.top"
-    }
-    maven {
-        name = "Jared's maven"
-        url = "https://maven.blamejared.com/"
-    }
-    maven {
-        name = "ModMaven"
-        url = "https://modmaven.dev"
-    }
-    flatDir {
-        dirs 'runtime-mods'
+    guideMods {
+        canBeConsumed = false
+        transitive = false
     }
 }
 
 dependencies {
-    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
+    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
+    clientMods "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
 
-    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    compileOnly "top.theillusivec4.curios:curios-neoforge:${curios_version}:api"
+    runtimeOnly "top.theillusivec4.curios:curios-neoforge:${curios_version}"
 
-    //JEI
-    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
-    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}")
-    runtimeOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}")
+    compileOnly("com.klikli_dev:modonomicon-${minecraft_version}-neoforge:${modonomicon_version}") { transitive = false }
+    guideMods "com.klikli_dev:modonomicon-${minecraft_version}-neoforge:${modonomicon_version}"
 
-    //Curios
-    compileOnly fg.deobf("top.theillusivec4.curios:curios-forge:${curio_version}+${minecraft_version}:api")
-    runtimeOnly fg.deobf("top.theillusivec4.curios:curios-forge:${curio_version}+${minecraft_version}")
+    compileOnly 'maven.modrinth:jade:26.3.5+neoforge'
+    compileOnly 'maven.modrinth:e0bNACJD:QnvW5HPm' // Serene Seasons for NeoForge 26.3
+    clientMods 'maven.modrinth:freecam:1.5.1'
+}
 
-    //Patchouli
-    compileOnly fg.deobf("vazkii.patchouli:Patchouli:${minecraft_version}-${patchouli_version}:api")
-    runtimeOnly fg.deobf("vazkii.patchouli:Patchouli:${minecraft_version}-${patchouli_version}")
+def stageClientMods = tasks.register('stageClientMods', Copy) {
+    from configurations.clientMods, configurations.guideMods
+    into layout.projectDirectory.dir('runs/client/mods')
+}
 
-    //Jade
-    implementation fg.deobf("curse.maven:jade-324717:6855440")
+def stageServerGuide = tasks.register('stageServerGuide', Copy) {
+    from configurations.guideMods
+    into layout.projectDirectory.dir('runs/server/mods')
+}
 
-    //Botania
-    compileOnly fg.deobf("vazkii.botania:Botania:1.20.1-445-FORGE-SNAPSHOT")
+neoForge.runs.named('client') { taskBefore(stageClientMods) }
+neoForge.runs.named('server') { taskBefore(stageServerGuide) }
 
-    //Serene Seasons
-    compileOnly fg.deobf("curse.maven:serene-seasons-291874:5790653")
+def goetyAssetRoots = ['src/generated/resources/assets/goety', 'src/main/resources/assets/goety'].collect { file(it) }
+def itemModelInputs = files(goetyAssetRoots.collect { root ->
+    fileTree(root) { include 'models/item/**/*.json', 'items/**/*.json' }
+})
+def itemDefinitions = layout.buildDirectory.dir('generated/itemDefinitions')
+def guideDefinitions = layout.buildDirectory.dir('generated/modonomiconGuides')
+def guideReport = layout.buildDirectory.file('reports/goety-guides.json')
+def convertGoetyGuides = tasks.register('convertGoetyGuides', Exec) {
+    inputs.file('scripts/convert_goety_guides.py')
+    inputs.files(fileTree('src/main/resources') {
+        include 'assets/goety/patchouli_books/**', 'assets/goety/lang/*.json', 'data/goety/patchouli_books/*/book.json'
+    }).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(guideDefinitions)
+    outputs.file(guideReport)
+    commandLine 'python3', 'scripts/convert_goety_guides.py', '--resources', 'src/main/resources',
+            '--output', guideDefinitions.get().asFile, '--report', guideReport.get().asFile
+}
 
-    //Testing Only
-    runtimeOnly fg.deobf("curse.maven:yeetus-635427:4680832")
-    runtimeOnly fg.deobf("curse.maven:jeed-532286:4599236")
-    runtimeOnly fg.deobf("curse.maven:worldedit-225608:4586218")
-    runtimeOnly fg.deobf("curse.maven:mob-battle-mod-268746:6596542")
-    runtimeOnly fg.deobf("curse.maven:lionfish-api-1001614:8095554")
-    runtimeOnly fg.deobf("curse.maven:lendercataclysm-551586:8246047")
-    runtimeOnly fg.deobf("curse.maven:retro-damage-indicators-1003431:5268035")
-    runtimeOnly fg.deobf("curse.maven:kiwi-303657:4688568")
-    runtimeOnly fg.deobf("curse.maven:wiki-zoomer-383277:4576732")
-    runtimeOnly fg.deobf("curse.maven:geckolib-388172:5414523")
-    runtimeOnly fg.deobf("curse.maven:born-in-chaos-686437:7917933")
-    runtimeOnly fg.deobf("curse.maven:framework-549225:5180972")
-    runtimeOnly fg.deobf("curse.maven:configured-457570:5180900")
-    runtimeOnly fg.deobf("curse.maven:spark-361579:4738952")
-    runtimeOnly fg.deobf("curse.maven:free-cam-557076:4643128")
-    runtimeOnly fg.deobf("curse.maven:mob-battle-extra-853296:4810120")
-    runtimeOnly fg.deobf("curse.maven:guard-villagers-360203:6793945")
-    runtimeOnly fg.deobf("curse.maven:vanillatweaks-272637:5004559")
-    runtimeOnly fg.deobf("curse.maven:placebo-283644:6274231")
-    runtimeOnly fg.deobf("curse.maven:apothic-attributes-898963:5634071")
-    runtimeOnly fg.deobf("curse.maven:bookshelf-228525:7612389")
-    runtimeOnly fg.deobf("curse.maven:enchantment-descriptions-250419:7612607")
-    runtimeOnly fg.deobf("curse.maven:xaeros-minimap-263420:9067172")
-    runtimeOnly fg.deobf("curse.maven:xaeros-world-map-317780:9067273")
+def generateItemDefinitions = tasks.register('generateItemDefinitions') {
+    inputs.files(itemModelInputs).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(itemDefinitions)
+
+    doLast {
+        def models = [:]
+        def explicitItems = [] as Set
+        def json = new groovy.json.JsonSlurper()
+        goetyAssetRoots.each { root ->
+            def modelRoot = new File(root, 'models/item')
+            if (modelRoot.isDirectory()) {
+                modelRoot.eachFileRecurse(groovy.io.FileType.FILES) { model ->
+                    if (model.name.endsWith('.json')) {
+                        def name = modelRoot.toPath().relativize(model.toPath()).toString().replace(File.separator, '/')
+                        models[name - '.json'] = json.parse(model)
+                    }
+                }
+            }
+            def itemRoot = new File(root, 'items')
+            if (itemRoot.isDirectory()) {
+                itemRoot.eachFileRecurse(groovy.io.FileType.FILES) { item ->
+                    def name = itemRoot.toPath().relativize(item.toPath()).toString().replace(File.separator, '/')
+                    explicitItems.add(name - '.json')
+                }
+            }
+        }
+        def overrideTargets = models.values().collectMany { model ->
+            (model.overrides ?: []).collect { it.model }
+        }.toSet()
+        def output = itemDefinitions.get().asFile
+        output.deleteDir()
+        models.each { name, model ->
+            def modelId = "goety:item/${name}".toString()
+            if (explicitItems.contains(name) || overrideTargets.contains(modelId)) {
+                return
+            }
+            def definition
+            def specialModel
+            if (name ==~ /plushie(_[0-9]+)?/) {
+                specialModel = [type: 'goety:plushie']
+            } else if (name ==~ /sculptured_statue(_[0-9]+)?/) {
+                specialModel = [type: 'goety:decorative_block', kind: 'statue']
+            } else if (name.endsWith('_sarcophagus')) {
+                specialModel = [type: 'goety:decorative_block', kind: 'sarcophagus']
+            } else if (name == 'black_crystal') {
+                specialModel = [type: 'goety:decorative_block', kind: 'crystal']
+            }
+            if (specialModel != null) {
+                definition = [type: 'minecraft:special', base: modelId, model: specialModel]
+                if (specialModel.type == 'goety:plushie' || specialModel.kind == 'statue') {
+                    def gui = [type: 'minecraft:special', base: modelId, model: specialModel + [gui_pose: true]]
+                    definition = [type: 'minecraft:select', property: 'minecraft:display_context',
+                                  fallback: definition, cases: [[when: 'gui', model: gui]]]
+                }
+            } else if (!model.overrides && model.parent != 'builtin/entity'
+                    && !name.startsWith('template_') && !name.endsWith('_inventory') && !name.endsWith('_model')) {
+                definition = [type: 'minecraft:model', model: modelId]
+            }
+            if (definition != null) {
+                def destination = new File(output, "assets/goety/items/${name}.json")
+                destination.parentFile.mkdirs()
+                destination.text = groovy.json.JsonOutput.toJson([model: definition]) + '\n'
+            }
+        }
+    }
+}
+
+processResources {
+    from(generateItemDefinitions)
+    dependsOn(convertGoetyGuides)
+    from(guideDefinitions)
+    from('src/main/resources/data/goety/structures') {
+        include '**/*.nbt'
+        into 'data/goety/structure'
+    }
+    ['black_iron', 'cursed_knight', 'cursed_paladin', 'dark'].each { armor ->
+        from("src/main/resources/assets/goety/textures/models/armor/${armor}_armor.png") {
+            into 'assets/goety/textures/entity/equipment/humanoid'
+            rename { "${armor}.png" }
+        }
+        from("src/main/resources/assets/goety/textures/models/armor/${armor}_armor_layer.png") {
+            into 'assets/goety/textures/entity/equipment/humanoid_leggings'
+            rename { "${armor}.png" }
+        }
+    }
+    from('src/main/resources/assets/goety/textures/models/armor/malefic_helm.png') {
+        into 'assets/goety/textures/entity/equipment/humanoid'
+        rename { 'malefic.png' }
+    }
+    def versions = [minecraft_version_range: minecraft_version_range, neoforge_version: neoforge_version, curios_version: curios_version]
+    inputs.properties versions
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(versions + [file: [jarVersion: version]]) { escapeBackslash = true }
+    }
+    exclude 'META-INF/accesstransformer.cfg'
 }
 
 tasks.named('jar', Jar).configure {
@@ -166,12 +235,11 @@ tasks.named('jar', Jar).configure {
                 'Implementation-Version'  : project.jar.archiveVersion,
                 'Implementation-Vendor'   : mod_authors,
                 'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
-                "MixinConfigs": "goety.mixins.json"
         ])
     }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
-    finalizedBy 'reobfJar'
+    from('LICENSE.txt')
 }
 
 publishing {

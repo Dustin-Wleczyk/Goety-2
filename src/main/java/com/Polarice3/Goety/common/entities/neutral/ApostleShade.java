@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import com.Polarice3.Goety.utils.BrewPotionData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.effects.brew.BrewEffectInstance;
 import com.Polarice3.Goety.common.entities.hostile.cultists.SpellCastingCultist;
 import com.Polarice3.Goety.init.ModSounds;
@@ -27,7 +33,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -56,30 +61,33 @@ public class ApostleShade extends SpellCastingCultist {
                 .add(Attributes.ATTACK_DAMAGE, 3.0D);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(SHADE_MOOD, "Idle");
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(SHADE_MOOD, "Idle");
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
-        compound.putUUID("DealingPlayer", this.dealingPlayer);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
+        compound.store("DealingPlayer", UUIDUtil.CODEC, this.dealingPlayer);
         compound.putInt("CheckTime", this.checkTime);
         compound.putInt("MoodTime", this.moodTime);
+        saveOutput.store(compound);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("DealingPlayer")){
-            this.dealingPlayer = compound.getUUID("DealingPlayer");
+            this.dealingPlayer = compound.read("DealingPlayer", UUIDUtil.CODEC).orElseThrow();
         }
         if (compound.contains("CheckTime")){
-            this.setCheckTime(compound.getInt("CheckTime"));
+            this.setCheckTime(compound.getIntOr("CheckTime", 0));
         }
         if (compound.contains("MoodTime")){
-            this.setMoodTime(compound.getInt("MoodTime"));
+            this.setMoodTime(compound.getIntOr("MoodTime", 0));
         }
     }
 
@@ -109,17 +117,17 @@ public class ApostleShade extends SpellCastingCultist {
         return ModSounds.APOSTLE_CAST_SPELL.get();
     }
 
-    public boolean hurt(DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
         if (source.getEntity() instanceof Player){
-            return super.hurt(source, 1);
+            return super.hurtServer(damageLevel, source, 1);
         }
         return source.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
     }
 
     public void die(DamageSource cause) {
-        if (!this.level.isClientSide) {
-            for (int i = 0; i < this.level.random.nextInt(35) + 10; ++i) {
-                ServerParticleUtil.smokeParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getEyeY(), this.getZ(), this.level);
+        if (!this.level().isClientSide()) {
+            for (int i = 0; i < this.level().getRandom().nextInt(35) + 10; ++i) {
+                ServerParticleUtil.smokeParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getEyeY(), this.getZ(), this.level());
             }
         }
         this.discard();
@@ -150,7 +158,7 @@ public class ApostleShade extends SpellCastingCultist {
 
     public Player getDealingPlayer(){
         if (this.dealingPlayer != null){
-            return this.level.getPlayerByUUID(this.dealingPlayer);
+            return this.level().getPlayerByUUID(this.dealingPlayer);
         }
         return null;
     }
@@ -196,9 +204,9 @@ public class ApostleShade extends SpellCastingCultist {
         if (this.getMoodTime() > 0){
             --this.moodTime;
         }
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             for(int i = 0; i < 2; ++i) {
-                this.level.addParticle(ParticleTypes.LARGE_SMOKE, this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0.0D, 0.0D, 0.0D);
+                this.level().addParticle(ParticleTypes.LARGE_SMOKE, this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0.0D, 0.0D, 0.0D);
             }
         }
         ItemStack itemStack = this.getMainHandItem();
@@ -220,7 +228,7 @@ public class ApostleShade extends SpellCastingCultist {
                         i += Mth.floor(instance.getDuration() / 20.0F);
                     }
                 }
-                for (MobEffectInstance instance : PotionUtils.getMobEffects(itemStack)){
+                for (MobEffectInstance instance : BrewPotionData.effects(itemStack)){
                     ++i;
                     if (instance.getAmplifier() > 0){
                         i += instance.getAmplifier();

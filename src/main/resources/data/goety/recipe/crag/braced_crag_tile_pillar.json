@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#",
+    "O",
+    "#"
+  ],
+  "key": {
+    "#": "goety:crag_tiles",
+    "O": "minecraft:orange_dye"
+  },
+  "result": {
+    "id": "goety:braced_crag_tile_pillar",
+    "count": 1
+  }
+}

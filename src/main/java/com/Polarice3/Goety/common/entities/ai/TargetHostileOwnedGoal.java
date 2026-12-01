@@ -8,17 +8,20 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
-import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 
 import java.util.function.Predicate;
 
 public class TargetHostileOwnedGoal<T extends LivingEntity> extends NearestAttackableTargetGoal<T> {
 
     public TargetHostileOwnedGoal(Mob mob, Class<T> pClass) {
-        super(mob, pClass, 5, false, false, predicate());
-        if (mob.getType().is(ModTags.EntityTypes.VILLAGE_GUARDS)){
-            this.targetConditions = TargetingConditions.forCombat().range(this.getFollowDistance()).selector(villageGuardPredicate(mob));
-        }
+        super(mob, pClass, 5, false, false, targetSelector(mob));
+    }
+
+    private static TargetingConditions.Selector targetSelector(Mob mob) {
+        Predicate<LivingEntity> filter = mob.getType().builtInRegistryHolder().is(ModTags.EntityTypes.VILLAGE_GUARDS)
+                ? villageGuardPredicate(mob) : predicate();
+        return (entity, level) -> filter.test(entity);
     }
 
     public static Predicate<LivingEntity> predicate(){

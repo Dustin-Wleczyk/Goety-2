@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:glass_bottle",
+    "#c:bones"
+  ],
+  "result": {
+    "id": "goety:taglock_kit",
+    "count": 1
+  }
+}

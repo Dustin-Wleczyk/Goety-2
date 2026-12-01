@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "bbb",
+    "b b",
+    "bbb"
+  ],
+  "key": {
+    "b": "goety:cursed_bars"
+  },
+  "result": {
+    "id": "goety:cursed_cage",
+    "count": 1
+  }
+}

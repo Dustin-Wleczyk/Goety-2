@@ -2,93 +2,81 @@ package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.model.BlackBeastModel;
+import com.Polarice3.Goety.client.render.model.BlackBeastModel.State;
 import com.Polarice3.Goety.common.entities.ally.BlackBeast;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.client.renderer.entity.RenderLayerParent;
-import net.minecraft.client.renderer.entity.layers.EyesLayer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 
-import javax.annotation.Nullable;
+public class BlackBeastRenderer<T extends BlackBeast> extends MobRenderer<T, State, BlackBeastModel> {
+    private static final String ROOT = "textures/entity/servants/black_wolf/black_beast";
+    private static final Identifier TEXTURE = Goety.location(ROOT + ".png");
+    private static final Identifier PRINCESS = Goety.location(ROOT + "_princess.png");
+    private static final Identifier DEATH_MASK = Goety.location(ROOT + "_death.png");
+    private static final RenderType DISSOLVE = RenderTypes.entityCutoutDissolve(TEXTURE, DEATH_MASK);
+    private static final RenderType PRINCESS_DISSOLVE = RenderTypes.entityCutoutDissolve(PRINCESS, DEATH_MASK);
+    private static final RenderType EYES = RenderTypes.eyes(Goety.location(ROOT + "_eyes.png"));
 
-public class BlackBeastRenderer<T extends BlackBeast> extends MobRenderer<T, BlackBeastModel<T>> {
-    private static final ResourceLocation TEXTURES = Goety.location("textures/entity/servants/black_wolf/black_beast.png");
-    private static final ResourceLocation PRINCESS = Goety.location("textures/entity/servants/black_wolf/black_beast_princess.png");
-    protected static final ResourceLocation DEATH = Goety.location("textures/entity/servants/black_wolf/black_beast_death.png");
-
-    public BlackBeastRenderer(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new BlackBeastModel<>(renderManagerIn.bakeLayer(ModModelLayer.BLACK_BEAST)), 0.0F);
-        this.addLayer(new BlackBeastEyesLayer<>(this));
-    }
-
-    @Override
-    public void render(T pEntity, float pEntityYaw, float pPartialTicks, PoseStack pMatrixStack, MultiBufferSource pBuffer, int pPackedLight) {
-        super.render(pEntity, pEntityYaw, pPartialTicks, pMatrixStack, pBuffer, pPackedLight);
-        if (pEntity.deathTime > 0){
-            pMatrixStack.pushPose();
-            boolean flag = pEntity.hurtTime > 0;
-            float f = Mth.rotLerp(pPartialTicks, pEntity.yBodyRotO, pEntity.yBodyRot);
-            float f1 = Mth.rotLerp(pPartialTicks, pEntity.yHeadRotO, pEntity.yHeadRot);
-            float f2 = f1 - f;
-            float f6 = Mth.lerp(pPartialTicks, pEntity.xRotO, pEntity.getXRot());
-            float f71 = this.getBob(pEntity, pPartialTicks);
-            this.setupRotations(pEntity, pMatrixStack, f71, f, pPartialTicks);
-            pMatrixStack.scale(-1.0F, -1.0F, 1.0F);
-            this.scale(pEntity, pMatrixStack, pPartialTicks);
-            pMatrixStack.translate(0.0D, (double)-1.501F, 0.0D);
-            this.model.prepareMobModel(pEntity, 0.0F, 0.0F, pPartialTicks);
-            this.model.setupAnim(pEntity, 0.0F, 0.0F, f71, f2, f6);
-            float f8 = 40.0F;
-            float f9 = (float)pEntity.deathTime / f8;
-            float f10 = 1.0F - (pEntity.deathTime / 40.0F);
-            VertexConsumer vertexconsumer = pBuffer.getBuffer(RenderType.dragonExplosionAlpha(DEATH));
-            this.model.renderToBuffer(pMatrixStack, vertexconsumer, pPackedLight, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, f9);
-            VertexConsumer ivertexbuilder1 = pBuffer.getBuffer(RenderType.entityDecal(this.getTextureLocation(pEntity)));
-            this.model.renderToBuffer(pMatrixStack, ivertexbuilder1, pPackedLight, OverlayTexture.pack(0.0F, flag), f10, f10, f10, 1.0F);
-            pMatrixStack.popPose();
-        }
-    }
-
-    @Nullable
-    protected RenderType getRenderType(T p_230496_1_, boolean p_230496_2_, boolean p_230496_3_, boolean p_230496_4_) {
-        if (p_230496_1_.deathTime > 0){
-            return RenderType.dragonExplosionAlpha(DEATH);
-        } else {
-            return super.getRenderType(p_230496_1_, p_230496_2_, p_230496_3_, p_230496_4_);
-        }
-    }
-
-    @Override
-    public ResourceLocation getTextureLocation(T entity) {
-        if (entity.isPretty()){
-            return PRINCESS;
-        }
-        return TEXTURES;
-    }
-
-    public static class BlackBeastEyesLayer<T extends BlackBeast, M extends BlackBeastModel<T>> extends EyesLayer<T, M>{
-        private static final ResourceLocation EYES = Goety.location("textures/entity/servants/black_wolf/black_beast_eyes.png");
-
-        public BlackBeastEyesLayer(RenderLayerParent<T, M> p_116981_) {
-            super(p_116981_);
-        }
-
-        @Override
-        public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, T blackHound, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-            if (!blackHound.isDeadOrDying()) {
-                super.render(matrixStackIn, bufferIn, packedLightIn, blackHound, limbSwing, limbSwingAmount, partialTicks, ageInTicks, netHeadYaw, headPitch);
+    public BlackBeastRenderer(EntityRendererProvider.Context context) {
+        super(context, new BlackBeastModel(context.bakeLayer(ModModelLayer.BLACK_BEAST)), 0.0F);
+        this.addLayer(new RenderLayer<State, BlackBeastModel>(this) {
+            @Override
+            public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, State state, float yRot, float xRot) {
+                if (!state.dying) {
+                    nodes.order(1).submitModel(getParentModel(), state, pose, EYES, LightCoordsUtil.FULL_SKY,
+                            OverlayTexture.NO_OVERLAY, state.outlineColor);
+                }
             }
-        }
+        });
+    }
 
-        @Override
-        public RenderType renderType() {
-            return RenderType.eyes(EYES);
-        }
+    @Override
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void extractRenderState(T entity, State state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.summoning = entity.isSummoning();
+        state.attacking = entity.isMeleeAttacking();
+        state.dying = entity.isDeadOrDying();
+        state.moving = entity.canAnimateMove();
+        state.inWater = entity.isInWater();
+        state.leftSwiped = entity.leftSwiped;
+        state.pretty = entity.isPretty();
+        state.headRoll = entity.getHeadRollAngle(partialTick);
+        state.idle.copyFrom(entity.idleAnimationState);
+        state.attack.copyFrom(entity.attackAnimationState);
+        state.roar.copyFrom(entity.roarAnimationState);
+        state.sit.copyFrom(entity.sitAnimationState);
+        state.toSit.copyFrom(entity.toSitAnimationState);
+        state.toStand.copyFrom(entity.toStandAnimationState);
+        state.death.copyFrom(entity.deathAnimationState);
+    }
+
+    @Override
+    public Identifier getTextureLocation(State state) {
+        return state.pretty ? PRINCESS : TEXTURE;
+    }
+
+    @Override
+    protected RenderType getRenderType(State state, boolean bodyVisible, boolean translucent, boolean glowing) {
+        return state.deathTime > 0.0F ? (state.pretty ? PRINCESS_DISSOLVE : DISSOLVE)
+                : super.getRenderType(state, bodyVisible, translucent, glowing);
+    }
+
+    @Override
+    protected int getModelTint(State state) {
+        return ARGB.white(1.0F - Mth.clamp(state.deathTime / 40.0F, 0.0F, 1.0F));
     }
 }

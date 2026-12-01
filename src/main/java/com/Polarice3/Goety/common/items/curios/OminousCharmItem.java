@@ -1,11 +1,12 @@
 package com.Polarice3.Goety.common.items.curios;
 
 import com.Polarice3.Goety.api.items.curios.IActivatable;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
@@ -14,6 +15,10 @@ import net.minecraft.world.level.Level;
 import top.theillusivec4.curios.api.SlotContext;
 
 public class OminousCharmItem extends SingleStackItem implements IActivatable {
+
+    public OminousCharmItem(Properties properties) {
+        super(properties);
+    }
     private static final String OMEN_LEVEL = "Omen Level";
 
     @Override
@@ -29,14 +34,14 @@ public class OminousCharmItem extends SingleStackItem implements IActivatable {
             } else if (hasOmen(itemStack)) {
                 MobEffectInstance mobeffectinstance = new MobEffectInstance(MobEffects.BAD_OMEN, 120000, getOmenAmount(itemStack) - 1, false, false, true);
                 player.addEffect(mobeffectinstance);
-                level.playSound(null, player, SoundEvents.RESPAWN_ANCHOR_DEPLETE.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
+                level.playSound(null, player, SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
                 setOmenLevel(itemStack, 0);
             }
         }
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack itemstack = player.getItemInHand(hand);
         if (itemstack.is(this)) {
             if (player.hasEffect(MobEffects.BAD_OMEN)) {
@@ -45,14 +50,14 @@ public class OminousCharmItem extends SingleStackItem implements IActivatable {
                     increaseOmenLevel(itemstack, instance.getAmplifier() + 1);
                     level.playSound(null, player, SoundEvents.BOTTLE_FILL_DRAGONBREATH, SoundSource.PLAYERS, 1.0F, 1.0F);
                     player.removeEffect(MobEffects.BAD_OMEN);
-                    return InteractionResultHolder.sidedSuccess(itemstack, level.isClientSide());
+                    return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
                 }
             } else if (hasOmen(itemstack)) {
                 MobEffectInstance mobeffectinstance = new MobEffectInstance(MobEffects.BAD_OMEN, 120000, getOmenAmount(itemstack) - 1, false, false, true);
                 player.addEffect(mobeffectinstance);
-                level.playSound(null, player, SoundEvents.RESPAWN_ANCHOR_DEPLETE.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
+                level.playSound(null, player, SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
                 setOmenLevel(itemstack, 0);
-                return InteractionResultHolder.sidedSuccess(itemstack, level.isClientSide());
+                return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
             }
         }
         return super.use(level, player, hand);
@@ -62,21 +67,12 @@ public class OminousCharmItem extends SingleStackItem implements IActivatable {
         setOmenLevel(stack, getOmenAmount(stack) + amount);
     }
 
-    public static void setOmenLevel(ItemStack stack, int amount){
-        if (stack.getTag() != null) {
-            stack.getTag().putInt(OMEN_LEVEL, Math.min(5, amount));
-        } else {
-            CompoundTag compound = stack.getOrCreateTag();
-            compound.putInt(OMEN_LEVEL, Math.min(5, amount));
-        }
+    public static void setOmenLevel(ItemStack stack, int amount) {
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(OMEN_LEVEL, Math.min(5, amount)));
     }
 
     public static int getOmenAmount(ItemStack stack) {
-        if (stack.getTag() != null) {
-            return stack.getTag().getInt(OMEN_LEVEL);
-        } else {
-            return 0;
-        }
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getIntOr(OMEN_LEVEL, 0);
     }
 
     public static boolean hasOmen(ItemStack stack) {
@@ -84,9 +80,8 @@ public class OminousCharmItem extends SingleStackItem implements IActivatable {
     }
 
     @Override
-    public void onCraftedBy(ItemStack pStack, Level pLevel, Player pPlayer) {
-        CompoundTag compound = pStack.getOrCreateTag();
-        compound.putInt(OMEN_LEVEL, 0);
+    public void onCraftedBy(ItemStack stack, Player player) {
+        setOmenLevel(stack, 0);
     }
 
     @Override

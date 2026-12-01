@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.utils.MobUtil;
 import net.minecraft.nbt.CompoundTag;
@@ -12,7 +15,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 
@@ -32,25 +35,28 @@ public abstract class SpellHurtingProjectile extends WaterHurtingProjectile {
         super(p_36826_, p_36827_, p_36828_, p_36829_, p_36830_, p_36831_);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_EXTRA_DAMAGE, 0.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_EXTRA_DAMAGE, 0.0F);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("BoltSpeed")){
-            this.boltSpeed = compound.getFloat("BoltSpeed");
+            this.boltSpeed = compound.getFloatOr("BoltSpeed", 0.0F);
         }
         if (compound.contains("ExtraDamage")) {
-            this.setExtraDamage(compound.getFloat("ExtraDamage"));
+            this.setExtraDamage(compound.getFloatOr("ExtraDamage", 0.0F));
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putFloat("BoltSpeed", this.boltSpeed);
         compound.putFloat("ExtraDamage", this.getExtraDamage());
+        saveOutput.store(compound);
     }
 
     public void setBoltSpeed(int increase){

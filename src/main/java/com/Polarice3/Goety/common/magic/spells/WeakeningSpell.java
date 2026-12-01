@@ -20,6 +20,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import org.jetbrains.annotations.Nullable;
 
@@ -55,11 +56,11 @@ public class WeakeningSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RADIUS.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RADIUS);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -69,22 +70,22 @@ public class WeakeningSpell extends Spell {
         int duration = spellStat.getDuration();
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            radius += WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            radius += WandUtil.getLevels(ModEnchantments.RADIUS, caster);
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster);
         }
         ColorUtil colorUtil = new ColorUtil(ChatFormatting.LIGHT_PURPLE);
         worldIn.sendParticles(new ShockwaveParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, radius, 1, true), caster.getX(), caster.getY() + 0.25F, caster.getZ(), 0, 0, 0, 0, 0);
         for (int i = -radius; i < radius; ++i){
             for (int k = -radius; k < radius; ++k){
                 BlockPos blockPos = caster.blockPosition().offset(i, 0, k);
-                if (worldIn.random.nextFloat() <= 0.25F){
+                if (worldIn.getRandom().nextFloat() <= 0.25F){
                     worldIn.sendParticles(ModParticleTypes.SPELL_SQUARE.get(), blockPos.getX(), blockPos.getY(), blockPos.getZ(), 0, colorUtil.red(), colorUtil.green(), colorUtil.blue(), 0.5F);
                 }
             }
         }
         for (LivingEntity livingEntity : worldIn.getEntitiesOfClass(LivingEntity.class, caster.getBoundingBox().inflate(radius))){
             if (!MobUtil.areAllies(caster, livingEntity)) {
-                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SAPPED.get(), MathHelper.secondsToTicks(duration), potency + 4));
+                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SAPPED, MathHelper.secondsToTicks(duration), potency + 4));
                 livingEntity.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, MathHelper.secondsToTicks(duration), potency));
                 livingEntity.playSound(ModSounds.WEAKEN_CURSE.get());
             }

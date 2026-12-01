@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "l",
+    "s",
+    "l"
+  ],
+  "key": {
+    "l": "goety:marble_slab",
+    "s": "goety:marble"
+  },
+  "result": {
+    "id": "goety:pedestal_marble",
+    "count": 1
+  }
+}

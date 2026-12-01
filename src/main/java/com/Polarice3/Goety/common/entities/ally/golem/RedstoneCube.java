@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.ally.golem;
 
+import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
 import com.Polarice3.Goety.common.network.ModNetwork;
@@ -9,6 +10,7 @@ import com.Polarice3.Goety.config.MobsConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.*;
+import com.Polarice3.Goety.mixin.LivingEntityAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.nbt.CompoundTag;
@@ -36,10 +38,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -63,9 +64,9 @@ public class RedstoneCube extends AbstractGolemServant{
 
     public RedstoneCube(EntityType<? extends Owned> type, Level worldIn) {
         super(type, worldIn);
-        this.setPathfindingMalus(BlockPathTypes.DANGER_FIRE, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.UNPASSABLE_RAIL, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.DAMAGE_FIRE, 0.0F);
+        this.setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, 0.0F);
+        this.setPathfindingMalus(PathType.UNPASSABLE_RAIL, 0.0F);
+        this.setPathfindingMalus(PathType.FIRE, 0.0F);
     }
 
     protected void registerGoals() {
@@ -81,7 +82,7 @@ public class RedstoneCube extends AbstractGolemServant{
                 .add(Attributes.MOVEMENT_SPEED, 0.3D)
                 .add(Attributes.ATTACK_DAMAGE, AttributesConfig.RedstoneCubeDamage.get())
                 .add(Attributes.ARMOR, AttributesConfig.RedstoneCubeArmor.get())
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 1.0D)
+                .add(Attributes.STEP_HEIGHT, 1.6D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.75D)
                 .add(Attributes.FOLLOW_RANGE, AttributesConfig.RedstoneCubeFollowRange.get());
     }
@@ -93,10 +94,10 @@ public class RedstoneCube extends AbstractGolemServant{
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.FOLLOW_RANGE), AttributesConfig.RedstoneCubeFollowRange.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
+        builder.define(ANIM_STATE, 0);
     }
 
     @Nullable
@@ -127,20 +128,20 @@ public class RedstoneCube extends AbstractGolemServant{
     }
 
     @Override
-    public boolean doHurtTarget(Entity entityIn) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
         if (entityIn instanceof Mob mob){
             if (mob.getTarget() != this){
                 mob.setTarget(this);
             }
         }
 
-        return super.doHurtTarget(entityIn);
+        return super.doHurtTarget(attackLevel, entityIn);
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @javax.annotation.Nullable SpawnGroupData pSpawnData, @javax.annotation.Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
-        if (pReason == MobSpawnType.MOB_SUMMONED){
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @javax.annotation.Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
+        if (pReason == EntitySpawnReason.MOB_SUMMONED){
             if (pLevel instanceof ServerLevel serverLevel){
                 int lava = 12 + pLevel.getRandom().nextInt(7);
                 for (int i = 0; i < lava; i++) {
@@ -153,7 +154,7 @@ public class RedstoneCube extends AbstractGolemServant{
     }
 
     public void handleDamageEvent(DamageSource p_270229_) {
-        this.invulnerableTime = 20;
+        this.setInvulnerableTime(20);
         this.hurtDuration = 10;
         this.hurtTime = this.hurtDuration;
         SoundEvent soundevent = this.getHurtSound(p_270229_);
@@ -162,8 +163,9 @@ public class RedstoneCube extends AbstractGolemServant{
         }
 
         this.hurt(this.damageSources().generic(), 0.0F);
-        this.lastDamageSource = p_270229_;
-        this.lastDamageStamp = this.level().getGameTime();
+        LivingEntityAccessor damageState = (LivingEntityAccessor) this;
+        damageState.goety$setLastDamageSource(p_270229_);
+        damageState.goety$setLastDamageStamp(this.level().getGameTime());
     }
 
     public void setAnimationState(String input) {
@@ -209,7 +211,7 @@ public class RedstoneCube extends AbstractGolemServant{
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         break;
@@ -248,30 +250,30 @@ public class RedstoneCube extends AbstractGolemServant{
     public void setMeleeAttacking(boolean attack) {
         this.setFlag(1, attack);
         this.attackTick = 0;
-        this.level.broadcastEntityEvent(this, (byte) 5);
+        this.level().broadcastEntityEvent(this, (byte) 5);
     }
 
     @Override
-    protected boolean isAffectedByFluids() {
+    public boolean isAffectedByFluids() {
         return false;
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (this.level.isClientSide()) {
+        if (this.level().isClientSide()) {
             if (this.isAlive()) {
                 this.idleAnimationState.animateWhen(!this.walkAnimation.isMoving() && this.isCurrentAnimation(IDLE), this.tickCount);
                 if (this.walkAnimation.isMoving()) {
                     if (this.onGround() && this.tickCount % 5 == 0) {
                         ColorUtil colorUtil = new ColorUtil(16711680);
-                        this.level.addParticle(ModParticleTypes.REDSTONE_DEBRIS.get(), this.getX(), this.getY() + 0.1F, this.getZ(), colorUtil.red, colorUtil.green, colorUtil.blue);
+                        this.level().addParticle(ModParticleTypes.REDSTONE_DEBRIS.get(), this.getX(), this.getY() + 0.1F, this.getZ(), colorUtil.red, colorUtil.green, colorUtil.blue);
                     }
                 }
             }
         }
         if (this.isAlive()) {
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 if (this.isMeleeAttacking()) {
                     this.getNavigation().stop();
                     ++this.attackTick;
@@ -292,7 +294,7 @@ public class RedstoneCube extends AbstractGolemServant{
                                     this.setMeleeAttacking(true);
                                 }
                                 if (this.attackTick == 8) {
-                                    this.doHurtTarget(this.getTarget());
+                                    MobUtil.tryMeleeAttack(this, this.getTarget());
                                     this.playSound(ModSounds.REDSTONE_CUBE_ATTACK.get(), 0.6F, 1.0F);
                                 }
                             } else {
@@ -314,7 +316,7 @@ public class RedstoneCube extends AbstractGolemServant{
                             for (int j = -16; j <= 16; ++j){
                                 for (int k = -16; k <= 16; ++k){
                                     BlockPos blockPos = this.blockPosition().offset(i, j, k);
-                                    if (this.level.getBlockState(blockPos).getBlock() == block){
+                                    if (this.level().getBlockState(blockPos).getBlock() == block){
                                         blockPosList.add(blockPos);
                                     }
                                 }
@@ -368,7 +370,7 @@ public class RedstoneCube extends AbstractGolemServant{
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             ItemStack itemstack = pPlayer.getItemInHand(pHand);
             Item item = itemstack.getItem();
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
@@ -401,11 +403,11 @@ public class RedstoneCube extends AbstractGolemServant{
                         this.heal(this.getMaxHealth() / 4.0F);
                         this.playSound(SoundEvents.IRON_GOLEM_REPAIR, 0.25F, 1.0F);
                     }
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
-                            double d0 = serverLevel.random.nextGaussian() * 0.02D;
-                            double d1 = serverLevel.random.nextGaussian() * 0.02D;
-                            double d2 = serverLevel.random.nextGaussian() * 0.02D;
+                            double d0 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                            double d1 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                            double d2 = serverLevel.getRandom().nextGaussian() * 0.02D;
                             serverLevel.sendParticles(DustParticleOptions.REDSTONE, this.getRandomX(1.0D), this.getRandomY(), this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                         }
                     }

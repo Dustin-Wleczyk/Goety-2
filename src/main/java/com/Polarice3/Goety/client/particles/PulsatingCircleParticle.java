@@ -1,11 +1,11 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
-import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 
 public class PulsatingCircleParticle extends GroundCircleParticle {
@@ -13,7 +13,7 @@ public class PulsatingCircleParticle extends GroundCircleParticle {
     public float radiusAmount = 0.1F;
 
     PulsatingCircleParticle(ClientLevel p_233976_, double p_233977_, double p_233978_, double p_233979_, SpriteSet spriteSet) {
-        super(p_233976_, p_233977_, p_233978_, p_233979_, 0.0D, 0.0D, 0.0D);
+        super(p_233976_, p_233977_, p_233978_, p_233979_, 0.0D, 0.0D, 0.0D, spriteSet);
         this.quadSize = 2.0F;
         this.lifetime = 30;
         this.gravity = 0.0F;
@@ -28,12 +28,12 @@ public class PulsatingCircleParticle extends GroundCircleParticle {
         return this.quadSize;
     }
 
-    public int getLightColor(float p_233983_) {
-        return LightTexture.FULL_BRIGHT;
+    public int getLightCoords(float p_233983_) {
+        return LightCoordsUtil.FULL_BRIGHT;
     }
 
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    protected Layer getLayer() {
+        return Layer.TRANSLUCENT;
     }
 
     @Override
@@ -64,7 +64,7 @@ public class PulsatingCircleParticle extends GroundCircleParticle {
             this.spriteSet = p_234008_;
         }
 
-        public Particle createParticle(PulsatingCircleParticleOption p_234019_, ClientLevel p_234020_, double p_234021_, double p_234022_, double p_234023_, double p_234024_, double p_234025_, double p_234026_) {
+        public Particle createParticle(PulsatingCircleParticleOption p_234019_, ClientLevel p_234020_, double p_234021_, double p_234022_, double p_234023_, double p_234024_, double p_234025_, double p_234026_, RandomSource providerRandom) {
             PulsatingCircleParticle particle = new PulsatingCircleParticle(p_234020_, p_234021_, p_234022_, p_234023_, this.spriteSet);
             particle.quadSize = p_234019_.size();
             return particle;

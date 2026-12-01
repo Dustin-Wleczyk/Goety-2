@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ele",
+    "lbl",
+    "ele"
+  ],
+  "key": {
+    "l": "#c:leathers",
+    "e": "goety:occult_fabric",
+    "b": "minecraft:glass_bottle"
+  },
+  "result": {
+    "id": "goety:brew_bag",
+    "count": 1
+  }
+}

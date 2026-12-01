@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.entities.ally.undead;
 
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.render.HauntedSkullTextures;
 import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import com.Polarice3.Goety.common.entities.ai.SummonTargetGoal;
@@ -15,7 +17,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
@@ -58,7 +60,7 @@ public class HauntedSkull extends Minion {
         this.targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, Creeper.class, true));
     }
 
-    public ResourceLocation getResourceLocation() {
+    public Identifier getResourceLocation() {
         return HauntedSkullTextures.TEXTURES.getOrDefault(this.getAnimation(), HauntedSkullTextures.TEXTURES.get(0));
     }
 
@@ -75,7 +77,7 @@ public class HauntedSkull extends Minion {
     public void tick() {
         super.tick();
         this.setNoGravity(true);
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             Vec3 vector3d = this.getDeltaMovement();
             double d0 = this.getX() + vector3d.x;
             double d1 = this.getY() + vector3d.y;
@@ -96,7 +98,7 @@ public class HauntedSkull extends Minion {
                 }
             }
             for(int j = 0; j < 2; ++j) {
-                this.level.addParticle(particleData, d0 + this.random.nextGaussian() * (double)0.3F, d1 + this.random.nextGaussian() * (double)0.3F, d2 + this.random.nextGaussian() * (double)0.3F, 0.0D, 0.0D, 0.0D);
+                this.level().addParticle(particleData, d0 + this.random.nextGaussian() * (double)0.3F, d1 + this.random.nextGaussian() * (double)0.3F, d2 + this.random.nextGaussian() * (double)0.3F, 0.0D, 0.0D, 0.0D);
             }
         }
     }
@@ -107,32 +109,35 @@ public class HauntedSkull extends Minion {
 
     public void move(MoverType typeIn, Vec3 pos) {
         super.move(typeIn, pos);
-        this.checkInsideBlocks();
+        this.applyEffectsFromBlocks();
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_TYPE_ID, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_TYPE_ID, 0);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_34008_) {
-        super.readAdditionalSaveData(p_34008_);
-        this.setAnimation(p_34008_.getInt("Animation"));
-        this.setBurning(p_34008_.getInt("Burning"));
-        this.setExplosionPower(p_34008_.getFloat("ExplosionPower"));
-        this.setUpgraded(p_34008_.getBoolean("Upgraded"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_34008_ = EntitySaveData.read(saveInput);
+        this.setAnimation(p_34008_.getIntOr("Animation", 0));
+        this.setBurning(p_34008_.getIntOr("Burning", 0));
+        this.setExplosionPower(p_34008_.getFloatOr("ExplosionPower", 0.0F));
+        this.setUpgraded(p_34008_.getBooleanOr("Upgraded", false));
         if (p_34008_.contains("Burning")){
-            this.burning = p_34008_.getInt("Burning");
+            this.burning = p_34008_.getIntOr("Burning", 0);
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag p_34015_) {
-        super.addAdditionalSaveData(p_34015_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_34015_ = new CompoundTag();
         p_34015_.putInt("Animation", this.getAnimation());
         p_34015_.putInt("Burning", this.getBurning());
         p_34015_.putFloat("ExplosionPower", this.getExplosionPower());
         p_34015_.putBoolean("Upgraded", this.isUpgraded());
+        saveOutput.store(p_34015_);
     }
 
     public float getExplosionPower() {
@@ -156,7 +161,7 @@ public class HauntedSkull extends Minion {
         if (this.getTrueOwner() instanceof Player player){
             if (CuriosFinder.findRing(player).getItem() == ModItems.RING_OF_WANT.get()){
                 if (CuriosFinder.findRing(player).isEnchanted()){
-                    float wanting = EnchantmentHelper.getTagEnchantmentLevel(ModEnchantments.WANTING.get(), CuriosFinder.findRing(player));
+                    float wanting = ModEnchantments.level(CuriosFinder.findRing(player), ModEnchantments.WANTING);
                     if (wanting > 0){
                         loot = true;
                     }
@@ -164,13 +169,10 @@ public class HauntedSkull extends Minion {
             }
         }
         LootingExplosion.Mode lootMode = loot ? LootingExplosion.Mode.LOOT : LootingExplosion.Mode.REGULAR;
-        ExplosionUtil.lootExplode(this.level, this, this.getX(), this.getY(), this.getZ(), this.explosionPower, false, Explosion.BlockInteraction.KEEP, lootMode);
+        ExplosionUtil.lootExplode(this.level(), this, this.getX(), this.getY(), this.getZ(), this.explosionPower, false, Explosion.BlockInteraction.KEEP, lootMode);
         this.discard();
     }
 
-    public MobType getMobType() {
-        return MobType.UNDEAD;
-    }
 
     public int getAnimation() {
         return this.entityData.get(DATA_TYPE_ID);
@@ -193,11 +195,11 @@ public class HauntedSkull extends Minion {
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_34002_, DifficultyInstance p_34003_, MobSpawnType p_34004_, @Nullable SpawnGroupData p_34005_, @Nullable CompoundTag p_34006_) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_34002_, DifficultyInstance p_34003_, EntitySpawnReason p_34004_, @Nullable SpawnGroupData p_34005_) {
         if (this.getTrueOwner() == null){
             this.setBoundOrigin(this.blockPosition());
         }
-        return super.finalizeSpawn(p_34002_, p_34003_, p_34004_, p_34005_, p_34006_);
+        return super.finalizeSpawn(p_34002_, p_34003_, p_34004_, p_34005_);
     }
 
     public boolean isUpgraded() {
@@ -246,7 +248,7 @@ public class HauntedSkull extends Minion {
                 } else {
                     for (int i = 0; i < 3; ++i) {
                         BlockPos blockpos1 = blockpos.offset(HauntedSkull.this.random.nextInt(15) - 7, HauntedSkull.this.random.nextInt(4) - 2, HauntedSkull.this.random.nextInt(15) - 7);
-                        if (BlockFinder.isEmptyBox(HauntedSkull.this.level, blockpos1)) {
+                        if (BlockFinder.isEmptyBox(HauntedSkull.this.level(), blockpos1)) {
                             HauntedSkull.this.moveControl.setWantedPosition((double) blockpos1.getX() + 0.5D, (double) blockpos1.getY() + 0.5D, (double) blockpos1.getZ() + 0.5D, 0.25D);
                             if (HauntedSkull.this.getTarget() == null) {
                                 HauntedSkull.this.getLookControl().setLookAt((double) blockpos1.getX() + 0.5D, (double) blockpos1.getY() + 0.5D, (double) blockpos1.getZ() + 0.5D, 180.0F, 20.0F);
@@ -295,7 +297,7 @@ public class HauntedSkull extends Minion {
                     double d1 = livingentity.getX() - HauntedSkull.this.getX();
                     double d2 = livingentity.getY(0.5D) - HauntedSkull.this.getY(0.5D);
                     double d3 = livingentity.getZ() - HauntedSkull.this.getZ();
-                    HauntedSkullProjectile soulSkull = new HauntedSkullProjectile(HauntedSkull.this, d1, d2, d3, HauntedSkull.this.level);
+                    HauntedSkullProjectile soulSkull = new HauntedSkullProjectile(HauntedSkull.this, d1, d2, d3, HauntedSkull.this.level());
                     if (HauntedSkull.this.getTrueOwner() != null) {
                         soulSkull.setOwner(HauntedSkull.this.getTrueOwner());
                     }
@@ -304,7 +306,7 @@ public class HauntedSkull extends Minion {
                     soulSkull.setUpgraded(HauntedSkull.this.isUpgraded());
                     soulSkull.setFiery(HauntedSkull.this.getBurning());
                     soulSkull.setExplosionPower(HauntedSkull.this.getExplosionPower());
-                    if (HauntedSkull.this.level.addFreshEntity(soulSkull)) {
+                    if (HauntedSkull.this.level().addFreshEntity(soulSkull)) {
                         HauntedSkull.this.playChargeCry();
                         HauntedSkull.this.discard();
                     }

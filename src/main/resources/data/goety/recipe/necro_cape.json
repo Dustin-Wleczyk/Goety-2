@@ -1,0 +1,20 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:magic_fabric",
+  "craftType": "necroturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:occult_fabric",
+    "goety:occult_fabric",
+    "goety:occult_fabric",
+    "goety:spirit_fabric",
+    "goety:spirit_fabric",
+    "goety:ectoplasm",
+    "#c:bones"
+  ],
+  "result": {
+    "id": "goety:necro_cape"
+  }
+}

@@ -15,15 +15,15 @@ public class TallEndGrassBlock extends EndPlantBlock {
    protected static final VoxelShape SHAPE = Block.box(0.0D, 0.0D, 0.0D, 16.0D, 14.0D, 16.0D);
 
    public TallEndGrassBlock() {
-      super(Properties.of()
+      super(ModBlocks.properties()
               .mapColor(MapColor.SAND)
               .replaceable()
-              .noCollission()
+              .noCollision()
               .instabreak()
               .lightLevel(l -> 4)
               .sound(SoundType.GRASS)
               .offsetType(BlockBehaviour.OffsetType.XYZ)
-              .pushReaction(PushReaction.DESTROY));
+              .pushReaction(PushReaction.POPPED));
    }
 
    public VoxelShape getShape(BlockState p_52419_, BlockGetter p_52420_, BlockPos p_52421_, CollisionContext p_52422_) {

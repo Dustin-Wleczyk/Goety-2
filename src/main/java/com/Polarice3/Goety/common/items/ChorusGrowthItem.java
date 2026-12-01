@@ -14,6 +14,10 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public class ChorusGrowthItem extends ItemBase {
 
+    public ChorusGrowthItem(Properties properties) {
+        super(properties);
+    }
+
     @Override
     public InteractionResult useOn(UseOnContext pContext) {
         Level level = pContext.getLevel();
@@ -52,6 +56,6 @@ public class ChorusGrowthItem extends ItemBase {
         level.setBlock(blockPos, toBlock.defaultBlockState(), 3);
         level.playSound(null, blockPos.getX(), blockPos.getY(), blockPos.getZ(), SoundEvents.BONE_MEAL_USE, SoundSource.BLOCKS, 1.0F, 1.0F);
         itemStack.shrink(1);
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
     }
 }

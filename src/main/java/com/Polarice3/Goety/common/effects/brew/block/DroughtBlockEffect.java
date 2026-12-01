@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.effects.brew.block;
 
+import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.common.effects.brew.BrewEffect;
 import com.Polarice3.Goety.config.BrewConfig;
 import net.minecraft.core.BlockPos;
@@ -7,7 +8,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -46,18 +46,18 @@ public class DroughtBlockEffect extends BrewEffect {
 
         }, (p_279054_) -> {
             if (p_279054_.equals(p_56809_)) {
-                return true;
+                return BlockPos.TraversalNodeStatus.ACCEPT;
             } else {
                 BlockState blockstate = p_56808_.getBlockState(p_279054_);
                 FluidState fluidstate = p_56808_.getFluidState(p_279054_);
-                if (!spongeState.canBeHydrated(p_56808_, p_56809_, fluidstate, p_279054_)) {
-                    return false;
+                if (!spongeState.canBeHydrated(p_56808_, p_56809_, fluidstate)) {
+                    return BlockPos.TraversalNodeStatus.SKIP;
                 } else {
                     Block block = blockstate.getBlock();
                     if (block instanceof BucketPickup) {
                         BucketPickup bucketpickup = (BucketPickup)block;
-                        if (!bucketpickup.pickupBlock(p_56808_, p_279054_, blockstate).isEmpty()) {
-                            return true;
+                        if (!bucketpickup.pickupBlock(null, p_56808_, p_279054_, blockstate).isEmpty()) {
+                            return BlockPos.TraversalNodeStatus.ACCEPT;
                         }
                     }
 
@@ -65,7 +65,7 @@ public class DroughtBlockEffect extends BrewEffect {
                         p_56808_.setBlock(p_279054_, Blocks.AIR.defaultBlockState(), 3);
                     } else {
                         if (!blockstate.is(Blocks.KELP) && !blockstate.is(Blocks.KELP_PLANT) && !blockstate.is(Blocks.SEAGRASS) && !blockstate.is(Blocks.TALL_SEAGRASS)) {
-                            return false;
+                            return BlockPos.TraversalNodeStatus.SKIP;
                         }
 
                         BlockEntity blockentity = blockstate.hasBlockEntity() ? p_56808_.getBlockEntity(p_279054_) : null;
@@ -73,7 +73,7 @@ public class DroughtBlockEffect extends BrewEffect {
                         p_56808_.setBlock(p_279054_, Blocks.AIR.defaultBlockState(), 3);
                     }
 
-                    return true;
+                    return BlockPos.TraversalNodeStatus.ACCEPT;
                 }
             }
         }) > 1;
@@ -81,7 +81,7 @@ public class DroughtBlockEffect extends BrewEffect {
 
     @Override
     public void applyEntityEffect(LivingEntity pTarget, @Nullable Entity pSource, int pAmplifier){
-        if (pTarget.getMobType() == MobType.WATER){
+        if (MobUtil.isAquatic(pTarget)){
             pTarget.hurt(pTarget.damageSources().dryOut(), pAmplifier + 5.0F);
         }
     }

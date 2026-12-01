@@ -1,22 +1,23 @@
 package com.Polarice3.Goety.client.render.layer;
 
-import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.ModRenderType;
 import com.Polarice3.Goety.client.render.model.WraithModel;
-import net.minecraft.client.renderer.RenderType;
+import com.Polarice3.Goety.client.render.model.WraithModel.State;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.EyesLayer;
-import net.minecraft.world.entity.Mob;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
 
-public class WraithGlowLayer<T extends Mob, M extends WraithModel<T>> extends EyesLayer<T, M> {
-    private static final RenderType RENDER_TYPE = ModRenderType.wraith(Goety.location("textures/entity/wraith/wraith_glow.png"));
+public class WraithGlowLayer extends EyesLayer<State, WraithModel> {
+    private final RenderType glow;
 
-    public WraithGlowLayer(RenderLayerParent<T, M> p_i50919_1_) {
-        super(p_i50919_1_);
+    public WraithGlowLayer(RenderLayerParent<State, WraithModel> renderer, Identifier texture) {
+        super(renderer);
+        this.glow = ModRenderType.wraith(texture);
     }
 
     @Override
     public RenderType renderType() {
-        return RENDER_TYPE;
+        return this.glow;
     }
 }

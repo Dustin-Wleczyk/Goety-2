@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:feng",
+  "width": 3,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.feng.title"
+  },
+  "author": {
+    "translate": "painting.goety.feng.author"
+  }
+}

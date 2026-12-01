@@ -1,11 +1,10 @@
 package com.Polarice3.Goety.compat;
 
 import com.Polarice3.Goety.Goety;
-import com.Polarice3.Goety.compat.curios.CuriosIntegration;
-import com.Polarice3.Goety.compat.patchouli.PatchouliIntegration;
+import com.Polarice3.Goety.dependency_replacements.patchouli.GoetyGuideIntegration;
 import com.google.common.collect.ImmutableMap;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -14,8 +13,7 @@ import java.util.function.Supplier;
 
 public final class OtherModCompat {
     private static final Map<String, Supplier<ICompatable>> MODULE_TYPES = ImmutableMap.<String, Supplier<ICompatable>>builder()
-            .put("curios", CuriosIntegration::new)
-            .put("patchouli", PatchouliIntegration::new)
+            .put("modonomicon", GoetyGuideIntegration::new)
             .build();
     private static final Map<String, ICompatable> MODULES = new HashMap<>();
 

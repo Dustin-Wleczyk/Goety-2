@@ -50,11 +50,11 @@ public class ChargeSpell extends TouchSpell {
         if (this.rightStaff(staff)) {
             this.chainCharge(worldIn, target, caster, 6.0D);
         } else {
-            if (!target.hasEffect(GoetyEffects.CHARGED.get())) {
+            if (!target.hasEffect(GoetyEffects.CHARGED)) {
                 this.playSound(worldIn, target, 1.0F, 0.5F);
-                target.addEffect(new MobEffectInstance(GoetyEffects.CHARGED.get(), MathHelper.secondsToTicks(30), 0, false, false));
+                target.addEffect(new MobEffectInstance(GoetyEffects.CHARGED, MathHelper.secondsToTicks(30), 0, false, false));
             } else {
-                MobEffectInstance instance = target.getEffect(GoetyEffects.CHARGED.get());
+                MobEffectInstance instance = target.getEffect(GoetyEffects.CHARGED);
                 if (instance != null) {
                     if (instance.getAmplifier() >= 1) {
                         DamageSource damageSource = ModDamageSource.directShock(caster);
@@ -65,7 +65,7 @@ public class ChargeSpell extends TouchSpell {
                     } else {
                         this.playSound(worldIn, target, 1.0F, 0.75F);
                     }
-                    EffectsUtil.amplifyEffect(target, GoetyEffects.CHARGED.get(), MathHelper.secondsToTicks(30), 3, false, false);
+                    EffectsUtil.amplifyEffect(target, GoetyEffects.CHARGED, MathHelper.secondsToTicks(30), 3, false, false);
                 }
             }
         }
@@ -88,18 +88,18 @@ public class ChargeSpell extends TouchSpell {
             if (!entities.isEmpty()) {
                 Entity entity = entities.get(serverLevel.getRandom().nextInt(entities.size()));
                 if (entity instanceof LivingEntity target) {
-                    if (!target.hasEffect(GoetyEffects.CHARGED.get())) {
+                    if (!target.hasEffect(GoetyEffects.CHARGED)) {
                         this.playSound(serverLevel, target, 1.0F, 0.5F);
-                        target.addEffect(new MobEffectInstance(GoetyEffects.CHARGED.get(), MathHelper.secondsToTicks(30), 0, false, false));
+                        target.addEffect(new MobEffectInstance(GoetyEffects.CHARGED, MathHelper.secondsToTicks(30), 0, false, false));
                     } else {
-                        MobEffectInstance instance = target.getEffect(GoetyEffects.CHARGED.get());
+                        MobEffectInstance instance = target.getEffect(GoetyEffects.CHARGED);
                         if (instance != null) {
                             if (instance.getAmplifier() >= 1) {
                                 target.hurt(ModDamageSource.directShock(pAttacker), SpellConfig.ChargeDamage.get().floatValue());
                             } else {
                                 this.playSound(serverLevel, target, 1.0F, 0.75F);
                             }
-                            EffectsUtil.amplifyEffect(target, GoetyEffects.CHARGED.get(), MathHelper.secondsToTicks(30), 3, false, false);
+                            EffectsUtil.amplifyEffect(target, GoetyEffects.CHARGED, MathHelper.secondsToTicks(30), 3, false, false);
                         }
                     }
                     if (prevTarget != target) {

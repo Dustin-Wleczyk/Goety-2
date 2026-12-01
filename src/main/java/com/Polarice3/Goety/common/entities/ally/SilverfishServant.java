@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.ally;
 
+import net.minecraft.world.phys.Vec3;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
@@ -32,12 +33,14 @@ public class SilverfishServant extends Summoned{
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
 
-    public double getMyRidingOffset() {
-        return 0.1D;
+    @Override
+    public Vec3 getVehicleAttachmentPoint(Entity vehicle) {
+        return new Vec3(0.0D, -(0.1D), 0.0D);
     }
 
-    protected float getStandingEyeHeight(Pose p_33540_, EntityDimensions p_33541_) {
-        return 0.13F;
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        return super.getDefaultDimensions(pose).withEyeHeight(0.13F);
     }
 
     public static AttributeSupplier.Builder setCustomAttributes() {
@@ -77,7 +80,4 @@ public class SilverfishServant extends Summoned{
         super.setYBodyRot(p_33553_);
     }
 
-    public MobType getMobType() {
-        return MobType.ARTHROPOD;
-    }
 }

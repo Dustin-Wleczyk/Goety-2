@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.api.entities;
 
+import net.minecraft.world.item.Items;
+
 import com.Polarice3.Goety.common.entities.ally.BlackBeast;
 import com.Polarice3.Goety.common.entities.ally.BlackWolf;
 import com.Polarice3.Goety.common.entities.ally.illager.CrusherServant;
@@ -22,7 +24,7 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.*;
 
 public interface IPoise {
@@ -85,13 +87,13 @@ public interface IPoise {
                                 increase += 20;
                             } else if (itemStack.is(ModTags.Items.DAGGERS) || itemStack.getItem() instanceof SickleItem || itemStack.getItem() instanceof FangedDaggerItem) {
                                 increase += 13;
-                            } else if (itemStack.is(ItemTags.SHOVELS) || itemStack.getItem() instanceof ShovelItem) {
+                            } else if (itemStack.is(ItemTags.SHOVELS)) {
                                 increase += 30;
-                            } else if (itemStack.is(ItemTags.PICKAXES) || itemStack.getItem() instanceof PickaxeItem) {
+                            } else if (itemStack.is(ItemTags.PICKAXES)) {
                                 increase += 30;
-                            } else if (itemStack.is(ItemTags.SWORDS) || itemStack.getItem() instanceof SwordItem) {
+                            } else if (itemStack.is(ItemTags.SWORDS)) {
                                 increase += 25;
-                            } else if (itemStack.is(ItemTags.AXES) || itemStack.getItem() instanceof AxeItem) {
+                            } else if (itemStack.is(ItemTags.AXES)) {
                                 increase += 28;
                             } else {
                                 increase += 10;
@@ -100,7 +102,7 @@ public interface IPoise {
                             increase += 10;
                         }
                     } else if (direct instanceof AbstractArrow arrow) {
-                        if (arrow.shotFromCrossbow()) {
+                        if (arrow.getWeaponItem() != null && arrow.getWeaponItem().is(Items.CROSSBOW)) {
                             increase += 35;
                         } else {
                             increase += 23;
@@ -134,10 +136,10 @@ public interface IPoise {
 
     default void readPoiseData(CompoundTag pCompound){
         if (pCompound.contains("Poise")) {
-            this.setPoise(pCompound.getInt("Poise"));
+            this.setPoise(pCompound.getIntOr("Poise", 0));
         }
         if (pCompound.contains("PoiseCool")) {
-            this.setPoiseCool(pCompound.getInt("PoiseCool"));
+            this.setPoiseCool(pCompound.getIntOr("PoiseCool", 0));
         }
     }
 

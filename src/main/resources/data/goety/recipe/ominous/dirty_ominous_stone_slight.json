@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "mmm",
+    "mlm",
+    "mmm"
+  ],
+  "key": {
+    "m": "goety:ominous_stone",
+    "l": "minecraft:dirt"
+  },
+  "result": {
+    "id": "goety:dirty_ominous_stone_slight",
+    "count": 8
+  }
+}

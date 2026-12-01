@@ -1,0 +1,18 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:cursed_ingot",
+  "craftType": "geoturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:sculk_catalyst",
+    "#c:gems/lapis",
+    "#c:ender_pearls",
+    "goety:ectoplasm",
+    "goety:soul_emerald"
+  ],
+  "result": {
+    "id": "goety:ring_of_thirst"
+  }
+}

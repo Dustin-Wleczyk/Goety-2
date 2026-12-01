@@ -1,16 +1,26 @@
 package com.Polarice3.Goety.common.advancements;
 
 import com.Polarice3.Goety.Goety;
-import net.minecraft.advancements.CriteriaTriggers;
-import net.minecraft.advancements.critereon.KilledTrigger;
-import net.minecraft.advancements.critereon.PlayerTrigger;
+import net.minecraft.advancements.triggers.CriterionTrigger;
+import net.minecraft.advancements.triggers.KilledTrigger;
+import net.minecraft.advancements.triggers.PlayerTrigger;
+import net.minecraft.core.registries.Registries;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
-public class ModCriteriaTriggers {
-    public static final KilledTrigger SERVANT_KILLED_ENTITY = new KilledTrigger(Goety.location("servant_killed_entity"));
-    public static final PlayerTrigger SERVANT_RAID_VICTORY = new PlayerTrigger(Goety.location("servant_raid_victory"));
+public final class ModCriteriaTriggers {
+    private static final DeferredRegister<CriterionTrigger<?>> TYPES = DeferredRegister.create(Registries.TRIGGER_TYPE, Goety.MOD_ID);
 
-    public static void init() {
-        CriteriaTriggers.register(SERVANT_KILLED_ENTITY);
-        CriteriaTriggers.register(SERVANT_RAID_VICTORY);
+    public static final DeferredHolder<CriterionTrigger<?>, KilledTrigger> SERVANT_KILLED_ENTITY =
+            TYPES.register("servant_killed_entity", KilledTrigger::new);
+    public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> SERVANT_RAID_VICTORY =
+            TYPES.register("servant_raid_victory", PlayerTrigger::new);
+
+    private ModCriteriaTriggers() {
+    }
+
+    public static void init(IEventBus bus) {
+        TYPES.register(bus);
     }
 }

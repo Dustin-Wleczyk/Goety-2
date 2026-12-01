@@ -1,10 +1,11 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
@@ -75,8 +76,8 @@ public class WindParticle extends WindTrailParticle {
         return 4;
     }
 
-    public int getLightColor(float pPartialTick) {
-        return LightTexture.FULL_BLOCK;
+    public int getLightCoords(float pPartialTick) {
+        return LightCoordsUtil.pack(15, 0);
     }
 
     public static class Provider implements ParticleProvider<WindParticleOption> {
@@ -84,7 +85,7 @@ public class WindParticle extends WindTrailParticle {
         public Provider(SpriteSet p_172490_) {
         }
 
-        public Particle createParticle(WindParticleOption typeIn, ClientLevel worldIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
+        public Particle createParticle(WindParticleOption typeIn, ClientLevel worldIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, RandomSource providerRandom) {
             return new WindParticle(worldIn, x, y, z, typeIn.getRed(), typeIn.getGreen(), typeIn.getBlue(), typeIn.getWidth(), typeIn.getHeight(), typeIn.getLife(), typeIn.getOwnerId());
         }
     }

@@ -1,0 +1,16 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:summon_tamed",
+  "activation_item": "minecraft:rotten_flesh",
+  "craftType": "overgrown",
+  "entity_to_summon": "goety:carrion_fly",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:poison_quill_seed",
+    "goety:grave_dust"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

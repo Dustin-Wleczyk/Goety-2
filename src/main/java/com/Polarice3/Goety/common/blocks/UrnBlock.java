@@ -1,19 +1,21 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.server.level.ServerLevel;
 import com.Polarice3.Goety.common.blocks.entities.UrnBlockEntity;
 import com.Polarice3.Goety.init.ModSoundTypes;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.Container;
 import net.minecraft.world.Containers;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
@@ -44,8 +46,8 @@ public class UrnBlock extends BaseEntityBlock implements SimpleWaterloggedBlock 
     private static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
 
     public UrnBlock() {
-        super(Properties.of()
-                .pushReaction(PushReaction.DESTROY)
+        super(ModBlocks.properties()
+                .pushReaction(PushReaction.POPPED)
                 .sound(ModSoundTypes.URN)
                 .strength(0.1F, 0));
         this.registerDefaultState(this.stateDefinition.any().setValue(WATERLOGGED, Boolean.FALSE));
@@ -67,16 +69,17 @@ public class UrnBlock extends BaseEntityBlock implements SimpleWaterloggedBlock 
         return SHAPE;
     }
 
-    public boolean isPathfindable(BlockState pState, BlockGetter pLevel, BlockPos pPos, PathComputationType pType) {
+    public boolean isPathfindable(BlockState pState, PathComputationType pType) {
         return false;
     }
 
-    public BlockState updateShape(BlockState p_276307_, Direction p_276322_, BlockState p_276280_, LevelAccessor p_276320_, BlockPos p_276270_, BlockPos p_276312_) {
+    public BlockState updateShape(BlockState p_276307_, LevelReader p_276320_, ScheduledTickAccess scheduledTicks, BlockPos p_276270_,
+            Direction p_276322_, BlockPos p_276312_, BlockState p_276280_, RandomSource shapeRandom) {
         if (p_276307_.getValue(WATERLOGGED)) {
-            p_276320_.scheduleTick(p_276270_, Fluids.WATER, Fluids.WATER.getTickDelay(p_276320_));
+            scheduledTicks.scheduleTick(p_276270_, Fluids.WATER, Fluids.WATER.getTickDelay(p_276320_));
         }
 
-        return super.updateShape(p_276307_, p_276322_, p_276280_, p_276320_, p_276270_, p_276312_);
+        return super.updateShape(p_276307_, p_276320_, scheduledTicks, p_276270_, p_276322_, p_276312_, p_276280_, shapeRandom);
     }
 
     public BlockState getStateForPlacement(BlockPlaceContext p_272711_) {
@@ -92,33 +95,16 @@ public class UrnBlock extends BaseEntityBlock implements SimpleWaterloggedBlock 
         return p_272593_.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(p_272593_);
     }
 
-    public void setPlacedBy(Level pLevel, BlockPos pPos, BlockState pState, @javax.annotation.Nullable LivingEntity pPlacer, ItemStack pStack) {
-        if (pStack.hasCustomHoverName()) {
-            BlockEntity tileentity = pLevel.getBlockEntity(pPos);
-            if (tileentity instanceof UrnBlockEntity urnBlock) {
-                urnBlock.setCustomName(pStack.getHoverName());
-            }
-        }
-
-    }
-
-    public void onRemove(BlockState pState, Level pLevel, BlockPos pPos, BlockState pNewState, boolean pIsMoving) {
-        if (!pState.is(pNewState.getBlock())) {
-            BlockEntity tileentity = pLevel.getBlockEntity(pPos);
-            if (tileentity instanceof Container) {
-                Containers.dropContents(pLevel, pPos, (Container)tileentity);
-                pLevel.updateNeighbourForOutputSignal(pPos, this);
-            }
-
-            super.onRemove(pState, pLevel, pPos, pNewState, pIsMoving);
-        }
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        Containers.updateNeighboursAfterDestroy(state, level, pos);
     }
 
     public boolean hasAnalogOutputSignal(BlockState pState) {
         return true;
     }
 
-    public int getAnalogOutputSignal(BlockState pBlockState, Level pLevel, BlockPos pPos) {
+    public int getAnalogOutputSignal(BlockState pBlockState, Level pLevel, BlockPos pPos, Direction direction) {
         return AbstractContainerMenu.getRedstoneSignalFromBlockEntity(pLevel.getBlockEntity(pPos));
     }
 

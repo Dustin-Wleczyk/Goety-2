@@ -1,0 +1,37 @@
+{
+  "parent": "goety:goety/read_haunting_scroll",
+  "display": {
+    "icon": {
+      "id": "minecraft:skeleton_skull"
+    },
+    "title": {
+      "translate": "advancements.goety.convert_black_beast.title"
+    },
+    "description": {
+      "translate": "advancements.goety.convert_black_beast.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "beast": {
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "goety:black_beast"
+          }
+        }
+      },
+      "trigger": "minecraft:summoned_entity"
+    }
+  },
+  "requirements": [
+    [
+      "beast"
+    ]
+  ]
+}

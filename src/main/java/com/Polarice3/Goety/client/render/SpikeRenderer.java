@@ -2,48 +2,52 @@ package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.model.SpikeModel;
+import com.Polarice3.Goety.client.render.model.SpikeModel.State;
 import com.Polarice3.Goety.common.entities.projectiles.Spike;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
-public class SpikeRenderer extends EntityRenderer<Spike> {
-    private static final ResourceLocation TEXTURE_LOCATION = Goety.location("textures/entity/projectiles/spike.png");
-    private final SpikeModel<Spike> model;
+public class SpikeRenderer extends EntityRenderer<Spike, State> {
+    private static final Identifier TEXTURE = Goety.location("textures/entity/projectiles/spike.png");
+    private final SpikeModel model;
 
-    public SpikeRenderer(EntityRendererProvider.Context p_i47208_1_) {
-        super(p_i47208_1_);
-        this.model = new SpikeModel<>(p_i47208_1_.bakeLayer(ModModelLayer.SPIKE));
+    public SpikeRenderer(EntityRendererProvider.Context context) {
+        super(context);
+        this.model = new SpikeModel(context.bakeLayer(ModModelLayer.SPIKE));
     }
 
-    public void render(Spike pEntity, float pEntityYaw, float pPartialTicks, PoseStack pMatrixStack, MultiBufferSource pBuffer, int pPackedLight) {
-        float f = pEntity.getAnimationProgress(pPartialTicks);
-        if (f != 0.0F) {
-            float f1 = 2.0F;
-            if (f > 0.9F) {
-                f1 = (float)((double)f1 * ((1.0D - (double)f) / (double)0.1F));
-            }
+    @Override
+    public State createRenderState() {
+        return new State();
+    }
 
-            pMatrixStack.pushPose();
-            pMatrixStack.mulPose(Axis.YP.rotationDegrees(90.0F - pEntity.getYRot()));
-            pMatrixStack.scale(-f1, -f1, f1);
-            float f2 = 0.03125F;
-            pMatrixStack.translate(0.0D, (double)-0.626F, 0.0D);
-            pMatrixStack.scale(0.5F, 0.5F, 0.5F);
-            this.model.setupAnim(pEntity, f, 0.0F, pPartialTicks/10, pEntity.getYRot(), pEntity.getXRot());
-            VertexConsumer ivertexbuilder = pBuffer.getBuffer(this.model.renderType(TEXTURE_LOCATION));
-            this.model.renderToBuffer(pMatrixStack, ivertexbuilder, pPackedLight, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
-            pMatrixStack.popPose();
-            super.render(pEntity, pEntityYaw, pPartialTicks, pMatrixStack, pBuffer, pPackedLight);
+    @Override
+    public void extractRenderState(Spike entity, State state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.progress = entity.getAnimationProgress(partialTick);
+        state.yaw = entity.getYRot();
+        state.spin = state.ageInTicks * 0.1F;
+    }
+
+    @Override
+    public void submit(State state, PoseStack pose, SubmitNodeCollector nodes, CameraRenderState camera) {
+        if (state.progress == 0.0F) {
+            return;
         }
-    }
-
-    public ResourceLocation getTextureLocation(Spike pEntity) {
-        return TEXTURE_LOCATION;
+        float scale = state.progress > 0.9F ? (1.0F - state.progress) * 20.0F : 2.0F;
+        pose.pushPose();
+        pose.rotateDegrees(Axis.YP, 90.0F - state.yaw);
+        pose.scale(-scale, -scale, scale);
+        pose.translate(0.0F, -0.626F, 0.0F);
+        pose.scale(0.5F, 0.5F, 0.5F);
+        nodes.submitModel(this.model, state, pose, TEXTURE, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
+        pose.popPose();
+        super.submit(state, pose, nodes, camera);
     }
 }

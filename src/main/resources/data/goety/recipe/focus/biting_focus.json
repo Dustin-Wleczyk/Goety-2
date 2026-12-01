@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sfs",
+    "fef",
+    "sfs"
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "f": "goety:magic_emerald",
+    "s": "goety:savage_tooth"
+  },
+  "result": {
+    "id": "goety:biting_focus",
+    "count": 1
+  }
+}

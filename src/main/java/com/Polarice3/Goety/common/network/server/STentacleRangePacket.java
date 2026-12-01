@@ -1,16 +1,26 @@
 package com.Polarice3.Goety.common.network.server;
 
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.entities.neutral.GulfTentacle;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.network.NetworkEvent;
 
-import java.util.function.Supplier;
 
-public class STentacleRangePacket {
+public class STentacleRangePacket implements CustomPacketPayload {
+    public static final Type<STentacleRangePacket> TYPE = new Type<>(Goety.location("channel/46"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, STentacleRangePacket> CODEC =
+            StreamCodec.ofMember(STentacleRangePacket::encode, STentacleRangePacket::decode);
+
+    @Override
+    public Type<STentacleRangePacket> type() {
+        return TYPE;
+    }
+
     private final int mob;
     private final float range;
 
@@ -19,25 +29,27 @@ public class STentacleRangePacket {
         this.range = range;
     }
 
-    public static void encode(STentacleRangePacket packet, FriendlyByteBuf buffer) {
+    public static void encode(STentacleRangePacket packet, RegistryFriendlyByteBuf buffer) {
         buffer.writeInt(packet.mob);
         buffer.writeFloat(packet.range);
     }
 
-    public static STentacleRangePacket decode(FriendlyByteBuf buffer) {
+    public static STentacleRangePacket decode(RegistryFriendlyByteBuf buffer) {
         return new STentacleRangePacket(buffer.readInt(), buffer.readFloat());
     }
 
-    public static void consume(STentacleRangePacket packet, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            Level level = Goety.PROXY.getLevel();
-            if (level instanceof ClientLevel clientWorld) {
-                Entity entity = clientWorld.getEntity(packet.mob);
-                if (entity instanceof GulfTentacle tentacle) {
-                    tentacle.setRange(packet.range);
+    public static final class ClientHandler {
+        public static void consume(STentacleRangePacket packet, IPayloadContext ctx) {
+            ctx.enqueueWork(() -> {
+                Level level = Goety.PROXY.getLevel();
+                if (level instanceof ClientLevel clientWorld) {
+                    Entity entity = clientWorld.getEntity(packet.mob);
+                    if (entity instanceof GulfTentacle tentacle) {
+                        tentacle.setRange(packet.range);
+                    }
                 }
-            }
-        });
-        ctx.get().setPacketHandled(true);
+            });
+
+        }
     }
 }

@@ -4,6 +4,7 @@ import com.Polarice3.Goety.common.world.processors.ModProcessors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import org.spongepowered.asm.mixin.Mixin;
@@ -25,8 +26,8 @@ public class StructureTemplateMixin {
                                                               RandomSource random, int flag, CallbackInfoReturnable<Boolean> cir) {
 
         if(structurePlaceSettings.getProcessors().stream().anyMatch(processor ->
-                ((StructureProcessorAccessor)processor).callGetType() == ModProcessors.WATERLOGGING_STOP_PROCESSOR.get())) {
-            structurePlaceSettings.setKeepLiquids(false);
+                processor.codec() == ModProcessors.WATERLOGGING_STOP_PROCESSOR.get())) {
+            structurePlaceSettings.setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING);
         }
     }
 }

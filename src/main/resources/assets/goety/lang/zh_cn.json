@@ -1199,23 +1199,23 @@
   "enchantment.goety.duration.desc": "使法术变的持久.",
   "enchantment.goety.velocity.desc": "提高魔法弹射物的速度。",
 
-  "key.goety.category": "诡厄巫法",
+  "key.category.goety.general": "诡厄巫法",
   "key.goety.wand": "打开法杖聚晶槽",
   "key.goety.focusCircle": "打开聚晶圆环",
   "key.goety.bag": "打开聚晶包",
 
-  "key.goety.lich.category": "诡厄巫法 巫妖",
+  "key.category.goety.lich": "诡厄巫法 巫妖",
   "key.goety.lich.lichForm": "巫妖模式",
   "key.goety.lich.nightVision": "巫妖夜视",
   "key.goety.lich.magnet": "巫妖吸引",
 
-  "key.goety.witch.category": "诡厄巫法 女巫",
+  "key.category.goety.witch": "诡厄巫法 女巫",
   "key.goety.witch.robe": "打开女巫袍",
   "key.goety.witch.extractPotions": "提取药剂",
   "key.goety.witch.brewBag": "打开药酿包",
   "key.goety.witch.brewCircle": "打开药酿圆环",
 
-  "key.goety.mount.category": "诡厄巫法 劫掠兽",
+  "key.category.goety.mount": "诡厄巫法 劫掠兽",
   "key.goety.mount.roar": "劫掠兽：咆哮",
   "key.goety.mount.freeRoam": "劫掠兽：自由模式",
 

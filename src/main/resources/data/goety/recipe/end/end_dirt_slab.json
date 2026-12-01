@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "#": "goety:end_dirt"
+  },
+  "pattern": [
+    "###"
+  ],
+  "result": {
+    "id": "goety:end_dirt_slab",
+    "count": 6
+  }
+}

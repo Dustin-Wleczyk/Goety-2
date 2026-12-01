@@ -3,11 +3,17 @@ package com.Polarice3.Goety.common.blocks.entities;
 import com.Polarice3.Goety.common.blocks.CursedInfuserBlock;
 import com.Polarice3.Goety.common.crafting.CursedInfuserRecipes;
 import com.Polarice3.Goety.common.crafting.ModRecipeSerializer;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.ParticleTypes;
+import com.Polarice3.Goety.utils.ItemSaveData;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -17,6 +23,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -25,7 +33,7 @@ import net.minecraft.world.phys.Vec3;
 import javax.annotation.Nullable;
 import java.util.Optional;
 
-public class CursedInfuserBlockEntity extends ModBlockEntity implements Clearable, WorldlyContainer {
+public class CursedInfuserBlockEntity extends ChunkLoadBlockEntity implements Clearable, WorldlyContainer {
     private static final int[] SLOTS = new int[]{0};
     private final NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
     private final int[] cookingProgress = new int[1];
@@ -36,9 +44,9 @@ public class CursedInfuserBlockEntity extends ModBlockEntity implements Clearabl
     }
 
     public void tick() {
-        if (this.level != null) {
+        if (this.level instanceof ServerLevel serverLevel) {
             boolean flag = checkSpawner();
-            if (!this.level.isClientSide) {
+            if (!this.level.isClientSide()) {
                 if (flag) {
                     this.makeParticles();
                     for (ItemStack item : this.items) {
@@ -46,11 +54,12 @@ public class CursedInfuserBlockEntity extends ModBlockEntity implements Clearabl
                             this.makeWorkParticles();
                         }
                     }
-                    this.work();
+                    this.work(serverLevel);
                 } else {
                     for (int i = 0; i < this.items.size(); ++i) {
                         if (this.cookingProgress[i] > 0) {
                             this.cookingProgress[i] = Mth.clamp(this.cookingProgress[i] - 2, 0, this.cookingTime[i]);
+                            this.setChanged();
                         }
                     }
                 }
@@ -59,18 +68,19 @@ public class CursedInfuserBlockEntity extends ModBlockEntity implements Clearabl
         }
     }
 
-    private void work() {
+    private void work(ServerLevel serverLevel) {
         if (this.level != null) {
             for(int i = 0; i < this.items.size(); ++i) {
                 ItemStack itemstack = this.items.get(i);
                 if (!itemstack.isEmpty()) {
-                    Container iinventory = new SimpleContainer(itemstack);
+                    SingleRecipeInput input = new SingleRecipeInput(itemstack);
                     if (this.level != null) {
-                        ItemStack itemstack1 = this.level.getRecipeManager()
-                                .getRecipeFor(ModRecipeSerializer.CURSED_INFUSER.get(), iinventory, this.level)
-                                .map((recipes) -> recipes.assemble(iinventory, this.level.registryAccess())).orElse(itemstack);
+                        ItemStack itemstack1 = serverLevel.getServer().getRecipeManager()
+                                .getRecipeFor(ModRecipeSerializer.CURSED_INFUSER.get(), input, this.level)
+                                .map(holder -> holder.value().assemble(input)).orElse(itemstack);
                         if (itemstack != itemstack1) {
                             this.cookingProgress[i]++;
+                            this.setChanged();
                         }
                         if (this.cookingProgress[i] % 20 == 0) {
                             this.level.playSound(null, this.getBlockPos(), SoundEvents.FURNACE_FIRE_CRACKLE, SoundSource.BLOCKS, 1.0F, 1.0F);
@@ -92,7 +102,7 @@ public class CursedInfuserBlockEntity extends ModBlockEntity implements Clearabl
     }
 
     public static void dropItemStack(Level level, double pX, double pY, double pZ, ItemStack stack) {
-        double d0 = EntityType.ITEM.getWidth();
+        double d0 = EntityTypes.ITEM.getWidth();
         double d1 = 1.0D - d0;
         double d2 = d0 / 2.0D;
         double d3 = Math.floor(pX) + level.getRandom().nextDouble() * d1 + d2;
@@ -101,7 +111,7 @@ public class CursedInfuserBlockEntity extends ModBlockEntity implements Clearabl
 
         while(!stack.isEmpty()) {
             ItemEntity itementity = new ItemEntity(level, pX, pY, pZ, stack.split(1));
-            itementity.setDeltaMovement(0.0D, level.random.triangle(0.2D, 0.11485000171139836D), 0.0D);
+            itementity.setDeltaMovement(0.0D, level.getRandom().triangle(0.2D, 0.11485000171139836D), 0.0D);
             level.addFreshEntity(itementity);
         }
 
@@ -115,7 +125,7 @@ public class CursedInfuserBlockEntity extends ModBlockEntity implements Clearabl
                     this.cookingTime[i] = pCookTime;
                     this.cookingProgress[i] = 0;
                     this.items.set(i, pStack.split(1));
-                    this.level.playSound(null, this.getBlockPos(), SoundEvents.ARMOR_EQUIP_GENERIC, SoundSource.BLOCKS, 1.0F, 1.0F);
+                    this.level.playSound(null, this.getBlockPos(), SoundEvents.ARMOR_EQUIP_GENERIC.value(), SoundSource.BLOCKS, 1.0F, 1.0F);
                     this.markUpdated();
                     return true;
                 }
@@ -182,9 +192,9 @@ public class CursedInfuserBlockEntity extends ModBlockEntity implements Clearabl
 
         if (serverLevel != null) {
             long t = serverLevel.getGameTime();
-            double d0 = (double)blockpos.getX() + serverLevel.random.nextDouble();
-            double d1 = (double)blockpos.getY() + serverLevel.random.nextDouble();
-            double d2 = (double)blockpos.getZ() + serverLevel.random.nextDouble();
+            double d0 = (double)blockpos.getX() + serverLevel.getRandom().nextDouble();
+            double d1 = (double)blockpos.getY() + serverLevel.getRandom().nextDouble();
+            double d2 = (double)blockpos.getZ() + serverLevel.getRandom().nextDouble();
             if (this.getBlockState().getValue(CursedInfuserBlock.WATERLOGGED)){
                 if (t % 20L == 0L) {
                     for (int p = 0; p < 4; ++p) {
@@ -208,9 +218,9 @@ public class CursedInfuserBlockEntity extends ModBlockEntity implements Clearabl
         ServerLevel serverLevel = (ServerLevel) this.level;
 
         if (serverLevel != null) {
-            double d0 = (double)blockpos.getX() + serverLevel.random.nextDouble();
-            double d1 = (double)blockpos.getY() + serverLevel.random.nextDouble();
-            double d2 = (double)blockpos.getZ() + serverLevel.random.nextDouble();
+            double d0 = (double)blockpos.getX() + serverLevel.getRandom().nextDouble();
+            double d1 = (double)blockpos.getY() + serverLevel.getRandom().nextDouble();
+            double d2 = (double)blockpos.getZ() + serverLevel.getRandom().nextDouble();
             if (this.getBlockState().getValue(CursedInfuserBlock.WATERLOGGED)){
                 for (int p = 0; p < 4; ++p) {
                     serverLevel.sendParticles(ParticleTypes.BUBBLE, d0, d1, d2, 1, 0, 0, 0, 0);
@@ -229,31 +239,44 @@ public class CursedInfuserBlockEntity extends ModBlockEntity implements Clearabl
         return this.items;
     }
 
-    public void readNetwork(CompoundTag compoundNBT) {
-        this.items.clear();
-        ContainerHelper.loadAllItems(compoundNBT, this.items);
-        if (compoundNBT.contains("CookingTimes", 11)) {
-            int[] aint = compoundNBT.getIntArray("CookingTimes");
-            System.arraycopy(aint, 0, this.cookingProgress, 0, Math.min(this.cookingTime.length, aint.length));
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        var restoredItems = ItemSaveData.readItems(input, this.items.size());
+        for (int slot = 0; slot < this.items.size(); slot++) {
+            this.items.set(slot, restoredItems.get(slot));
         }
-
-        if (compoundNBT.contains("CookingTotalTimes", 11)) {
-            int[] aint1 = compoundNBT.getIntArray("CookingTotalTimes");
-            System.arraycopy(aint1, 0, this.cookingTime, 0, Math.min(this.cookingTime.length, aint1.length));
-        }
-
+        java.util.Arrays.fill(this.cookingProgress, 0);
+        java.util.Arrays.fill(this.cookingTime, 0);
+        input.getIntArray("CookingTimes").ifPresent(values ->
+                System.arraycopy(values, 0, this.cookingProgress, 0, Math.min(this.cookingProgress.length, values.length)));
+        input.getIntArray("CookingTotalTimes").ifPresent(values ->
+                System.arraycopy(values, 0, this.cookingTime, 0, Math.min(this.cookingTime.length, values.length)));
     }
 
-    public CompoundTag writeNetwork(CompoundTag pCompound) {
-        this.saveMetadataAndItems(pCompound);
-        pCompound.putIntArray("CookingTimes", this.cookingProgress);
-        pCompound.putIntArray("CookingTotalTimes", this.cookingTime);
-        return pCompound;
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        ContainerHelper.saveAllItems(output, this.items);
+        output.putIntArray("CookingTimes", this.cookingProgress);
+        output.putIntArray("CookingTotalTimes", this.cookingTime);
     }
 
-    private CompoundTag saveMetadataAndItems(CompoundTag pCompound) {
-        ContainerHelper.saveAllItems(pCompound, this.items, true);
-        return pCompound;
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return this.saveWithoutMetadata(registries);
+    }
+
+    @Override
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    public void markUpdated() {
+        this.setChanged();
+        if (this.level != null) {
+            this.level.sendBlockUpdated(this.getBlockPos(), this.getBlockState(), this.getBlockState(), 3);
+        }
     }
 
     private boolean checkSpawner() {
@@ -261,7 +284,10 @@ public class CursedInfuserBlockEntity extends ModBlockEntity implements Clearabl
     }
 
     public Optional<CursedInfuserRecipes> getRecipes(ItemStack pStack) {
-        return this.items.stream().noneMatch(ItemStack::isEmpty) ? Optional.empty() : this.level.getRecipeManager().getRecipeFor(ModRecipeSerializer.CURSED_INFUSER.get(), new SimpleContainer(pStack), this.level);
+        if (!(this.level instanceof ServerLevel serverLevel)) {
+            return Optional.empty();
+        }
+        return this.items.stream().noneMatch(ItemStack::isEmpty) ? Optional.empty() : serverLevel.getServer().getRecipeManager().getRecipeFor(ModRecipeSerializer.CURSED_INFUSER.get(), new SingleRecipeInput(pStack), this.level).map(RecipeHolder::value);
     }
 
     @Override
@@ -280,7 +306,7 @@ public class CursedInfuserBlockEntity extends ModBlockEntity implements Clearabl
         if (optional.isEmpty()) return false;
         if (optional.get().isGrim()) return false;
         if (!this.checkSpawner()) return false;
-        return this.level != null && !this.level.isClientSide && this.placeItem(pItemStack, optional.get().getCookingTime());
+        return this.level != null && !this.level.isClientSide() && this.placeItem(pItemStack, optional.get().getCookingTime());
     }
 
     @Override

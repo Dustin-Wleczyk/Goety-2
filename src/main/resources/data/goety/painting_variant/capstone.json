@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:capstone",
+  "width": 3,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.capstone.title"
+  },
+  "author": {
+    "translate": "painting.goety.capstone.author"
+  }
+}

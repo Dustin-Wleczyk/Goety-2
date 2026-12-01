@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:thepants",
+  "width": 2,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.thepants.title"
+  },
+  "author": {
+    "translate": "painting.goety.thepants.author"
+  }
+}

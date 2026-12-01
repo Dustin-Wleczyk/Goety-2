@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#goety:bookshelves"
+  ],
+  "result": {
+    "id": "minecraft:bookshelf"
+  }
+}

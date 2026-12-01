@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "iqr",
+    "qtq",
+    "rqi"
+  ],
+  "key": {
+    "i": "#c:raw_materials/iron",
+    "q": "#c:gems/quartz",
+    "r": "#c:dusts/redstone",
+    "t": "#goety:totems"
+  },
+  "result": {
+    "id": "goety:empty_focus",
+    "count": 4
+  }
+}

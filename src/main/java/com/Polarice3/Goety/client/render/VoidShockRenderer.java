@@ -1,74 +1,85 @@
 package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.Goety;
-import com.Polarice3.Goety.client.render.model.VoidShockModel;
 import com.Polarice3.Goety.client.render.visual.TrailRenderer;
-import com.Polarice3.Goety.common.entities.projectiles.VoidShock;
 import com.Polarice3.Goety.utils.ColorUtil;
 import com.Polarice3.Goety.utils.TrailEffect;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.ChatFormatting;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.phys.Vec3;
+import com.Polarice3.Goety.client.render.model.VoidShockModel;
+import com.Polarice3.Goety.common.entities.projectiles.VoidShock;
+import net.minecraft.ChatFormatting;
+import net.minecraft.util.RandomSource;
 
-public class VoidShockRenderer extends EntityRenderer<VoidShock> {
-    private static final ResourceLocation OUTER_TEXTURES = Goety.location("textures/entity/projectiles/void_shock_outer.png");
-    private static final ResourceLocation INNER_TEXTURES = Goety.location("textures/entity/projectiles/void_shock_inner.png");
-    private static final ResourceLocation TRAIL_TEXTURE = Goety.location("textures/entity/projectiles/solid_trail.png");
-    private final VoidShockModel<VoidShock> model;
+public class VoidShockRenderer extends EntityRenderer<VoidShock, VoidShockRenderer.State> {
+    private static final RenderType INNER = RenderTypes.eyes(Goety.location("textures/entity/projectiles/void_shock_inner.png"));
+    private static final RenderType OUTER = RenderTypes.eyes(Goety.location("textures/entity/projectiles/void_shock_outer.png"));
+    private static final RenderType TRAIL = RenderTypes.entityCutout(Goety.location("textures/entity/projectiles/solid_trail.png"));
+    private static final ColorUtil TRAIL_COLOR = new ColorUtil(ChatFormatting.DARK_PURPLE);
     private final RandomSource random = RandomSource.create();
+    private final VoidShockModel model;
 
-    public VoidShockRenderer(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn);
-        this.model = new VoidShockModel<>(renderManagerIn.bakeLayer(ModModelLayer.VOID_SHOCK));
+    public VoidShockRenderer(EntityRendererProvider.Context context) {
+        super(context);
+        this.model = new VoidShockModel(context.bakeLayer(ModModelLayer.VOID_SHOCK));
     }
 
     @Override
-    public void render(VoidShock entity, float entityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-        poseStack.pushPose();
-        float f = Mth.rotLerp(partialTicks, entity.yRotO, entity.getYRot());
-        float f1 = Mth.lerp(partialTicks, entity.xRotO, entity.getXRot());
-        VertexConsumer VertexConsumer = buffer.getBuffer(RenderType.eyes(this.getTextureLocation(entity)));
-        this.model.setupAnim(entity, f, f1);
-        poseStack.translate(0.0F, 0.3F, 0.0F);
-        this.model.renderToBuffer(poseStack, VertexConsumer, packedLight, OverlayTexture.NO_OVERLAY, 1, 1, 1, 1);
-        VertexConsumer VertexConsumer2 = buffer.getBuffer(RenderType.eyes(OUTER_TEXTURES));
-        this.model.renderToBuffer(poseStack, VertexConsumer2, packedLight, OverlayTexture.NO_OVERLAY, 1, 1, 1, 0.4F);
-        poseStack.popPose();
-        if (entity.hasTrail()) {
-            float randomF = 0.04F;
-            ColorUtil colorUtil = new ColorUtil(ChatFormatting.DARK_PURPLE);
-            float r = colorUtil.red() + this.random.nextFloat() * randomF;
-            float g = colorUtil.green() + this.random.nextFloat() * randomF;
-            float b = colorUtil.blue() + this.random.nextFloat() * randomF;
-            poseStack.pushPose();
-            float x = (float) (Mth.lerp(partialTicks, entity.xOld, entity.getX()));
-            float y = (float) (Mth.lerp(partialTicks, entity.yOld, entity.getY()));
-            float z = (float) (Mth.lerp(partialTicks, entity.zOld, entity.getZ()));
-            entity.trail.prepareRender(new Vec3(x, y + entity.getBbHeight() / 2, z), partialTicks);
-            poseStack.translate(-x, -y, -z);
-            TrailRenderer.render(entity.trail, buffer.getBuffer(RenderType.entityCutoutNoCull(TRAIL_TEXTURE)), poseStack, TrailEffect.TrailOffsetFunction.FACE_CAMERA, true, r * 1.2F, g * 1.2F, b * 1.2F, 1, LightTexture.FULL_BRIGHT);
-            poseStack.popPose();
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void extractRenderState(VoidShock entity, State state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.extractRotation(entity, partialTick);
+        state.hasTarget = entity.hasTarget;
+        Vec3 center = new Vec3(state.x, state.y + entity.getBbHeight() * 0.5F, state.z);
+        state.trail = entity.hasTrail() ? TrailRenderer.capture(entity.trail, center, partialTick) : null;
+        if (state.trail != null) {
+            state.red = (TRAIL_COLOR.red() + this.random.nextFloat() * 0.04F) * 1.2F;
+            state.green = (TRAIL_COLOR.green() + this.random.nextFloat() * 0.04F) * 1.2F;
+            state.blue = (TRAIL_COLOR.blue() + this.random.nextFloat() * 0.04F) * 1.2F;
         }
     }
 
-    protected int getBlockLightLevel(VoidShock entityIn, BlockPos pos) {
+    @Override
+    protected int getBlockLightLevel(VoidShock entity, BlockPos pos) {
         return 15;
     }
 
     @Override
-    public ResourceLocation getTextureLocation(VoidShock entity) {
-        return INNER_TEXTURES;
+    public void submit(State state, PoseStack pose, SubmitNodeCollector nodes, CameraRenderState camera) {
+        pose.pushPose();
+        pose.translate(0.0F, 0.3F, 0.0F);
+        nodes.submitModel(this.model, state, pose, INNER, state.lightCoords, OverlayTexture.NO_OVERLAY, -1, null, state.outlineColor);
+        nodes.submitModel(this.model, state, pose, OUTER, state.lightCoords, OverlayTexture.NO_OVERLAY,
+                0x66FFFFFF, null, state.outlineColor);
+        pose.popPose();
+        if (state.trail != null) {
+            pose.pushPose();
+            pose.translate(-state.x, -state.y, -state.z);
+            TrailRenderer.submit(state.trail, TRAIL, pose, nodes, camera, TrailEffect.TrailOffsetFunction.FACE_CAMERA,
+                    true, state.red, state.green, state.blue, 1.0F, LightCoordsUtil.FULL_BRIGHT);
+            pose.popPose();
+        }
+        super.submit(state, pose, nodes, camera);
     }
 
+    public static final class State extends VoidShockModel.State {
+        private TrailRenderer.Snapshot trail;
+        private float red;
+        private float green;
+        private float blue;
+    }
 }

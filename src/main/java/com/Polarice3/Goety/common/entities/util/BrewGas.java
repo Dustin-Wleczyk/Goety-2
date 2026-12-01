@@ -1,5 +1,12 @@
 package com.Polarice3.Goety.common.entities.util;
 
+import com.Polarice3.Goety.utils.BrewPotionData;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import com.Polarice3.Goety.utils.LegacySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.effects.brew.BrewEffectInstance;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -12,9 +19,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -39,6 +43,15 @@ import java.util.List;
 import java.util.UUID;
 
 public class BrewGas extends Entity {
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (!this.isInvulnerableToBase(source)) {
+            this.markHurt();
+        }
+        return false;
+    }
+
     private static final EntityDataAccessor<Integer> DATA_COLOR = SynchedEntityData.defineId(BrewGas.class, EntityDataSerializers.INT);
     public List<MobEffectInstance> effects = Lists.newArrayList();
     public List<BrewEffectInstance> brewEffects = Lists.newArrayList();
@@ -78,61 +91,47 @@ public class BrewGas extends Entity {
     }
 
     @Override
-    protected void defineSynchedData() {
-        this.getEntityData().define(DATA_COLOR, 0xffffff);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_COLOR, 0xffffff);
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag p_20052_) {
-        if (p_20052_.contains("Effects", 9)) {
-            ListTag listtag = p_20052_.getList("Effects", 10);
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        CompoundTag p_20052_ = EntitySaveData.read(saveInput);
+        this.effects.clear();
+        LegacySaveData.readEffects(saveInput, "Effects").forEach(this::addEffect);
+        if (EntitySaveData.contains(p_20052_, "BrewEffects", 9)) {
+            ListTag listtag = p_20052_.getListOrEmpty("BrewEffects");
 
             for(int i = 0; i < listtag.size(); ++i) {
-                CompoundTag compoundtag = listtag.getCompound(i);
-                MobEffectInstance instance = MobEffectInstance.load(compoundtag);
-                if (instance != null) {
-                    this.addEffect(instance);
-                }
-            }
-        }
-        if (p_20052_.contains("BrewEffects", 9)) {
-            ListTag listtag = p_20052_.getList("BrewEffects", 10);
-
-            for(int i = 0; i < listtag.size(); ++i) {
-                CompoundTag compoundtag = listtag.getCompound(i);
-                BrewEffectInstance instance = BrewEffectInstance.load(compoundtag);
+                BrewEffectInstance instance = listtag.getCompound(i).map(BrewEffectInstance::load).orElse(null);
                 if (instance != null) {
                     this.addBrewEffect(instance);
                 }
             }
         }
-        if (p_20052_.hasUUID("Owner")) {
-            this.ownerUUID = p_20052_.getUUID("Owner");
+        if (p_20052_.read("Owner", UUIDUtil.CODEC).isPresent()) {
+            this.ownerUUID = p_20052_.read("Owner", UUIDUtil.CODEC).orElseThrow();
         }
-        if (p_20052_.contains("Color", 99)) {
-            this.setFixedColor(p_20052_.getInt("Color"));
+        if (EntitySaveData.contains(p_20052_, "Color", 99)) {
+            this.setFixedColor(p_20052_.getIntOr("Color", 0));
         }
         if (p_20052_.contains("Duration")) {
-            this.duration = p_20052_.getInt("Duration");
+            this.duration = p_20052_.getIntOr("Duration", 0);
         }
         if (p_20052_.contains("Area")) {
-            this.area = p_20052_.getInt("Area");
+            this.area = p_20052_.getIntOr("Area", 0);
         }
         if (p_20052_.contains("Age")) {
-            this.tickCount = p_20052_.getInt("Age");
+            this.tickCount = p_20052_.getIntOr("Age", 0);
         }
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag p_20139_) {
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        CompoundTag p_20139_ = new CompoundTag();
         if (!this.effects.isEmpty()) {
-            ListTag listtag = new ListTag();
-
-            for(MobEffectInstance mobeffectinstance : this.effects) {
-                listtag.add(mobeffectinstance.save(new CompoundTag()));
-            }
-
-            p_20139_.put("Effects", listtag);
+            saveOutput.store("Effects", MobEffectInstance.CODEC.listOf(), List.copyOf(this.effects));
         }
 
         if (!this.brewEffects.isEmpty()) {
@@ -145,7 +144,7 @@ public class BrewGas extends Entity {
             p_20139_.put("BrewEffects", listtag);
         }
         if (this.ownerUUID != null) {
-            p_20139_.putUUID("Owner", this.ownerUUID);
+            p_20139_.store("Owner", UUIDUtil.CODEC, this.ownerUUID);
         }
         if (this.fixedColor) {
             p_20139_.putInt("Color", this.getColor());
@@ -155,6 +154,7 @@ public class BrewGas extends Entity {
         }
         p_20139_.putInt("Area", this.area);
         p_20139_.putInt("Age", this.tickCount);
+        saveOutput.store(p_20139_);
     }
 
     public void setPos(double p_33449_, double p_33450_, double p_33451_) {
@@ -162,23 +162,23 @@ public class BrewGas extends Entity {
     }
 
     public boolean isInSolid() {
-        if (!this.level.getBlockState(this.blockPosition()).isAir() && !BlockFinder.canBeReplaced(this.level, this.blockPosition())){
+        if (!this.level().getBlockState(this.blockPosition()).isAir() && !BlockFinder.canBeReplaced(this.level(), this.blockPosition())){
             return true;
-        } else if (!this.level.getFluidState(this.blockPosition()).isEmpty() || this.level.getBlockState(this.blockPosition()).is(BlockTags.FIRE)){
+        } else if (!this.level().getFluidState(this.blockPosition()).isEmpty() || this.level().getBlockState(this.blockPosition()).is(BlockTags.FIRE)){
             return true;
         }
-        float f = this.getDimensions(Pose.STANDING).width * 0.8F;
+        float f = this.getDimensions(Pose.STANDING).width() * 0.8F;
         AABB aabb = AABB.ofSize(this.getEyePosition(), (double)f, 1.0E-6D, (double)f);
         return BlockPos.betweenClosedStream(aabb).anyMatch((p_201942_) -> {
-            BlockState blockstate = this.level.getBlockState(p_201942_);
-            return !blockstate.isAir() && blockstate.isSuffocating(this.level, p_201942_) && Shapes.joinIsNotEmpty(blockstate.getCollisionShape(this.level, p_201942_).move((double)p_201942_.getX(), (double)p_201942_.getY(), (double)p_201942_.getZ()), Shapes.create(aabb), BooleanOp.AND);
+            BlockState blockstate = this.level().getBlockState(p_201942_);
+            return !blockstate.isAir() && blockstate.isSuffocating(this.level(), p_201942_) && Shapes.joinIsNotEmpty(blockstate.getCollisionShape(this.level(), p_201942_).move((double)p_201942_.getX(), (double)p_201942_.getY(), (double)p_201942_.getZ()), Shapes.create(aabb), BooleanOp.AND);
         });
     }
 
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide) {
-            if (this.level instanceof ServerLevel serverLevel){
+        if (!this.level().isClientSide()) {
+            if (this.level() instanceof ServerLevel serverLevel){
                 serverLevel.sendParticles(ModParticleTypes.CULT_SPELL.get(), this.getRandomX(1.0D), this.getRandomY(), this.getRandomZ(1.0D), 0, MathHelper.rgbParticle(this.getColor())[0], MathHelper.rgbParticle(this.getColor())[1], MathHelper.rgbParticle(this.getColor())[2], 0.5F);
             }
             if (this.isInSolid()){
@@ -193,15 +193,15 @@ public class BrewGas extends Entity {
                         if (direction.getAxis().isHorizontal()) {
                             probability = 0.8D;
                         }
-                        if (this.level.random.nextDouble() < probability) {
+                        if (this.level().getRandom().nextDouble() < probability) {
                             BlockPos blockPos = this.blockPosition().relative(direction);
-                            BlockState blockState = this.level.getBlockState(blockPos);
+                            BlockState blockState = this.level().getBlockState(blockPos);
                             if (blockState.isAir() || blockState.canBeReplaced(Fluids.FLOWING_WATER)) {
-                                if (this.level.getEntitiesOfClass(BrewGas.class, new AABB(blockPos)).isEmpty()) {
-                                    BrewGas brewGas = new BrewGas(ModEntityType.BREW_EFFECT_GAS.get(), this.level);
+                                if (this.level().getEntitiesOfClass(BrewGas.class, new AABB(blockPos)).isEmpty()) {
+                                    BrewGas brewGas = new BrewGas(ModEntityType.BREW_EFFECT_GAS.get(), this.level());
                                     brewGas.setPos(blockPos.getX(), blockPos.getY(), blockPos.getZ());
                                     brewGas.setGas(this.effects, this.brewEffects, this.duration, this.area - 1, this.owner != null ? this.owner : null);
-                                    if (this.level.addFreshEntity(brewGas)) {
+                                    if (this.level().addFreshEntity(brewGas)) {
                                         expanded = true;
                                     }
                                 } else {
@@ -214,17 +214,17 @@ public class BrewGas extends Entity {
                         --this.area;
                     }
                 }
-            } else if (this.tickCount >= this.duration || this.level.random.nextInt(i) == 0) {
+            } else if (this.tickCount >= this.duration || this.level().getRandom().nextInt(i) == 0) {
                 this.discard();
             }
             if (!this.effects.isEmpty() || !this.brewEffects.isEmpty()) {
-                List<LivingEntity> list1 = this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox());
+                List<LivingEntity> list1 = this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox());
                 if (!list1.isEmpty()) {
                     for(LivingEntity livingentity : list1) {
-                        if (livingentity.isAffectedByPotions() && !livingentity.getTags().contains(ConstantPaths.gassed())) {
+                        if (livingentity.isAffectedByPotions() && !livingentity.entityTags().contains(ConstantPaths.gassed())) {
                             for(MobEffectInstance mobEffectInstance : this.effects) {
-                                if (mobEffectInstance.getEffect().isInstantenous()) {
-                                    mobEffectInstance.getEffect().applyInstantenousEffect(this, this.getOwner(), livingentity, mobEffectInstance.getAmplifier(), 0.5D);
+                                if (mobEffectInstance.getEffect().value().isInstantaneous()) {
+                                    BrewPotionData.applyInstant(mobEffectInstance, this, this.getOwner(), livingentity, 0.5D);
                                 } else {
                                     livingentity.addEffect(new MobEffectInstance(mobEffectInstance), this);
                                 }
@@ -278,8 +278,8 @@ public class BrewGas extends Entity {
 
     @Nullable
     public LivingEntity getOwner() {
-        if (this.owner == null && this.ownerUUID != null && this.level instanceof ServerLevel) {
-            Entity entity = ((ServerLevel)this.level).getEntity(this.ownerUUID);
+        if (this.owner == null && this.ownerUUID != null && this.level() instanceof ServerLevel) {
+            Entity entity = ((ServerLevel)this.level()).getEntity(this.ownerUUID);
             if (entity instanceof LivingEntity) {
                 this.owner = (LivingEntity)entity;
             }
@@ -289,10 +289,7 @@ public class BrewGas extends Entity {
     }
 
     public PushReaction getPistonPushReaction() {
-        return PushReaction.IGNORE;
+        return PushReaction.IGNORE_ENTITY;
     }
 
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return new ClientboundAddEntityPacket(this);
-    }
 }

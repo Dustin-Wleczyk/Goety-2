@@ -6,6 +6,7 @@ import com.Polarice3.Goety.utils.ItemHelper;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Maps;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
@@ -43,7 +44,7 @@ import java.util.function.ToIntFunction;
 
 public class WallCandlestickBlock extends Block implements SimpleWaterloggedBlock {
    public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
-   public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+   public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
    public static final BooleanProperty LIT = BlockStateProperties.LIT;
    public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
    public int lightLevel = 0;
@@ -74,12 +75,12 @@ public class WallCandlestickBlock extends Block implements SimpleWaterloggedBloc
       return (state) -> state.getValue(BlockStateProperties.LIT) ? lightLevel : 0;
    }
 
-   public InteractionResult use(BlockState p_152822_, Level p_152823_, BlockPos p_152824_, Player p_152825_, InteractionHand p_152826_, BlockHitResult p_152827_) {
-      ItemStack itemStack = p_152825_.getItemInHand(p_152826_);
+   protected InteractionResult useItemOn(ItemStack heldStack, BlockState p_152822_, Level p_152823_, BlockPos p_152824_, Player p_152825_, InteractionHand p_152826_, BlockHitResult p_152827_) {
+      ItemStack itemStack = heldStack;
       if (p_152822_.getValue(HALF) == DoubleBlockHalf.UPPER) {
          if (p_152825_.getAbilities().mayBuild && itemStack.isEmpty() && p_152822_.getValue(LIT)) {
             extinguish(p_152825_, p_152822_, p_152823_, p_152824_);
-            return InteractionResult.sidedSuccess(p_152823_.isClientSide);
+            return (p_152823_.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
          } else if ((itemStack.getItem() instanceof FlintAndSteelItem || itemStack.getItem() instanceof FireChargeItem) && !p_152822_.getValue(LIT)) {
             if (itemStack.getItem() instanceof FlintAndSteelItem) {
                p_152823_.playSound(p_152825_, p_152824_, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1.0F, p_152823_.getRandom().nextFloat() * 0.4F + 0.8F);
@@ -90,14 +91,14 @@ public class WallCandlestickBlock extends Block implements SimpleWaterloggedBloc
             }
             p_152823_.setBlockAndUpdate(p_152824_, p_152822_.setValue(LIT, Boolean.TRUE));
             p_152823_.gameEvent(p_152825_, GameEvent.BLOCK_CHANGE, p_152824_);
-            return InteractionResult.sidedSuccess(p_152823_.isClientSide);
+            return (p_152823_.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
          }
       }
       return InteractionResult.PASS;
    }
 
    public void onProjectileHit(Level p_151905_, BlockState p_151906_, BlockHitResult p_151907_, Projectile p_151908_) {
-      if (!p_151905_.isClientSide && p_151908_.isOnFire() && canLight(p_151906_)) {
+      if (!p_151905_.isClientSide() && p_151908_.isOnFire() && canLight(p_151906_)) {
          setLit(p_151905_, p_151906_, p_151907_.getBlockPos(), true);
       }
    }
@@ -116,20 +117,16 @@ public class WallCandlestickBlock extends Block implements SimpleWaterloggedBloc
       pLevel.setBlock(pPos.above(), pState.setValue(HALF, DoubleBlockHalf.UPPER).setValue(WATERLOGGED, pLevel.getFluidState(pPos.above()).getType() == Fluids.WATER), 3);
    }
 
-   public void playerWillDestroy(Level p_52755_, BlockPos p_52756_, BlockState p_52757_, Player p_52758_) {
-      if (!p_52755_.isClientSide && p_52758_.isCreative()) {
+   public BlockState playerWillDestroy(Level p_52755_, BlockPos p_52756_, BlockState p_52757_, Player p_52758_) {
+      if (!p_52755_.isClientSide() && p_52758_.isCreative()) {
          BlockFinder.preventCreativeDropFromBottomPart(p_52755_, p_52756_, p_52757_, p_52758_);
       }
 
-      super.playerWillDestroy(p_52755_, p_52756_, p_52757_, p_52758_);
+      return super.playerWillDestroy(p_52755_, p_52756_, p_52757_, p_52758_);
    }
 
    public static boolean canLight(BlockState p_152846_) {
       return p_152846_.hasProperty(LIT) && p_152846_.hasProperty(WATERLOGGED) && !p_152846_.getValue(LIT) && !p_152846_.getValue(WATERLOGGED);
-   }
-
-   public String getDescriptionId() {
-      return this.asItem().getDescriptionId();
    }
 
    public VoxelShape getShape(BlockState p_58152_, BlockGetter p_58153_, BlockPos p_58154_, CollisionContext p_58155_) {
@@ -168,7 +165,7 @@ public class WallCandlestickBlock extends Block implements SimpleWaterloggedBloc
          if (direction.getAxis().isHorizontal()) {
             Direction direction1 = direction.getOpposite();
             blockstate = blockstate.setValue(FACING, direction1);
-            if (blockstate.canSurvive(levelreader, blockpos) && blockpos.getY() < levelreader.getMaxBuildHeight() - 1 && levelreader.getBlockState(blockpos.above()).canBeReplaced(p_58126_)) {
+            if (blockstate.canSurvive(levelreader, blockpos) && blockpos.getY() < (levelreader.getMaxY() + 1) - 1 && levelreader.getBlockState(blockpos.above()).canBeReplaced(p_58126_)) {
                return blockstate.setValue(WATERLOGGED, flag);
             }
          }
@@ -177,12 +174,13 @@ public class WallCandlestickBlock extends Block implements SimpleWaterloggedBloc
       return null;
    }
 
-   public BlockState updateShape(BlockState pState, Direction pFacing, BlockState pFacingState, LevelAccessor pLevel, BlockPos pCurrentPos, BlockPos pFacingPos) {
+   public BlockState updateShape(BlockState pState, LevelReader pLevel, ScheduledTickAccess scheduledTicks, BlockPos pCurrentPos,
+           Direction pFacing, BlockPos pFacingPos, BlockState pFacingState, RandomSource shapeRandom) {
       DoubleBlockHalf doubleblockhalf = pState.getValue(HALF);
       if (pFacing.getAxis() == Direction.Axis.Y && doubleblockhalf == DoubleBlockHalf.LOWER == (pFacing == Direction.UP)) {
          return pFacingState.is(this) && pFacingState.getValue(HALF) != doubleblockhalf ? pState.setValue(LIT, pFacingState.getValue(LIT)) : Blocks.AIR.defaultBlockState();
       } else {
-         return doubleblockhalf == DoubleBlockHalf.LOWER && pFacing == Direction.DOWN && !pState.canSurvive(pLevel, pCurrentPos) ? Blocks.AIR.defaultBlockState() : super.updateShape(pState, pFacing, pFacingState, pLevel, pCurrentPos, pFacingPos);
+         return doubleblockhalf == DoubleBlockHalf.LOWER && pFacing == Direction.DOWN && !pState.canSurvive(pLevel, pCurrentPos) ? Blocks.AIR.defaultBlockState() : super.updateShape(pState, pLevel, scheduledTicks, pCurrentPos, pFacing, pFacingPos, pFacingState, shapeRandom);
       }
    }
 

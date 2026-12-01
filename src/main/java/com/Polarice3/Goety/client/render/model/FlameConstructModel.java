@@ -6,15 +6,17 @@ import net.minecraft.client.animation.AnimationChannel;
 import net.minecraft.client.animation.AnimationDefinition;
 import net.minecraft.client.animation.Keyframe;
 import net.minecraft.client.animation.KeyframeAnimations;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.world.entity.AnimationState;
 import net.minecraft.world.entity.Mob;
 
-public class FlameConstructModel<T extends Mob> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class FlameConstructModel extends EntityModel<FlameConstructModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart body;
 	private final ModelPart right_eye;
 	private final ModelPart right_iris;
@@ -31,7 +33,7 @@ public class FlameConstructModel<T extends Mob> extends HierarchicalModel<T> {
 	private final ModelPart left_back_leg;
 
 	public FlameConstructModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.body = root.getChild("body");
 		this.right_eye = this.body.getChild("right_eye");
 		this.right_iris = this.right_eye.getChild("right_iris");
@@ -92,35 +94,40 @@ public class FlameConstructModel<T extends Mob> extends HierarchicalModel<T> {
 		return LayerDefinition.create(meshdefinition, 96, 64);
 	}
 
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		AnimationState animationState = new AnimationState();
-		animationState.start(entity.tickCount);
-		this.animate(animationState, SCALE, ageInTicks);
-		if (entity instanceof FlameConstruct construct) {
-			if (construct.getAllAnimations().stream().noneMatch(AnimationState::isStarted) && !construct.walkAnimation.isMoving()) {
-				AnimationState fallback = new AnimationState();
-				fallback.start(0);
-				this.animate(fallback, construct.isHunkered() ? FlameConstructAnimations.HIDDEN_IDLE : FlameConstructAnimations.IDLE, ageInTicks);
-			}
-			if (!construct.isCurrentAnimation(FlameConstruct.BLAST)) {
-				this.animateWalk(FlameConstructAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
-			}
-			this.animate(construct.idleAnimationState, construct.isHunkered() ? FlameConstructAnimations.HIDDEN_IDLE : FlameConstructAnimations.IDLE, ageInTicks);
-			this.animate(construct.breathAnimationState, FlameConstructAnimations.BREATH, ageInTicks);
-			this.animate(construct.blastAnimationState, FlameConstructAnimations.BLAST, ageInTicks);
-			this.animate(construct.hunkerDownAnimationState, FlameConstructAnimations.HUNKER_DOWN, ageInTicks);
-			this.animate(construct.boredAnimationState, FlameConstructAnimations.BORED, ageInTicks);
-			this.animate(construct.peekAnimationState, FlameConstructAnimations.PEEK, ageInTicks);
-			this.animate(construct.standUpAnimationState, FlameConstructAnimations.STAND_UP, ageInTicks);
-		}
-	}
+    @Override
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        float age = state.ageInTicks;
+        this.keyframes.get(SCALE).apply(state.scaleAnimation, age);
+        AnimationDefinition idle = state.hunkered ? FlameConstructAnimations.HIDDEN_IDLE : FlameConstructAnimations.IDLE;
+        this.keyframes.get(idle).apply(state.fallback, age);
+        if (!state.blasting) {
+            this.keyframes.get(FlameConstructAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.5F, 20.0F);
+        }
+        this.keyframes.get(idle).apply(state.idle, age);
+        this.keyframes.get(FlameConstructAnimations.BREATH).apply(state.breath, age);
+        this.keyframes.get(FlameConstructAnimations.BLAST).apply(state.blast, age);
+        this.keyframes.get(FlameConstructAnimations.HUNKER_DOWN).apply(state.hunkerDown, age);
+        this.keyframes.get(FlameConstructAnimations.BORED).apply(state.bored, age);
+        this.keyframes.get(FlameConstructAnimations.PEEK).apply(state.peek, age);
+        this.keyframes.get(FlameConstructAnimations.STAND_UP).apply(state.standUp, age);
+    }
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
+    public static final class State extends LivingEntityRenderState {
+        public final AnimationState scaleAnimation = new AnimationState();
+        public final AnimationState fallback = new AnimationState();
+        public final AnimationState idle = new AnimationState();
+        public final AnimationState breath = new AnimationState();
+        public final AnimationState blast = new AnimationState();
+        public final AnimationState hunkerDown = new AnimationState();
+        public final AnimationState bored = new AnimationState();
+        public final AnimationState peek = new AnimationState();
+        public final AnimationState standUp = new AnimationState();
+        public boolean hunkered;
+        public boolean blasting;
+        public float glow;
+        public Identifier fire;
+    }
 
 	public static final AnimationDefinition SCALE = AnimationDefinition.Builder.withLength(0.0F).looping()
 			.addAnimation("fire", new AnimationChannel(AnimationChannel.Targets.POSITION,

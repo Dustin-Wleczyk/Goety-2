@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:empty_focus",
+  "craftType": "geoturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:storage_blocks/amethyst",
+    "goety:magic_emerald",
+    "#c:stones",
+    "#c:stones",
+    "#c:stones",
+    "#c:stones",
+    "#c:storage_blocks/amethyst",
+    "minecraft:tnt"
+  ],
+  "result": {
+    "id": "goety:barricade_focus"
+  }
+}

@@ -7,7 +7,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -20,24 +19,24 @@ import net.minecraft.world.level.Level;
 import javax.annotation.Nonnull;
 
 public class GroundGrimoire extends Item {
-    public GroundGrimoire() {
-        super(new Properties()
+    public GroundGrimoire(Properties properties) {
+        super(properties
                 .stacksTo(1)
                 .rarity(Rarity.RARE));
     }
 
     public boolean onLeftClickEntity(ItemStack stack, Player player, Entity entity) {
-        if (!entity.level.isClientSide) {
+        if (!entity.level().isClientSide()) {
             if (entity instanceof LivingEntity pTarget && pTarget instanceof IOwned owned && owned.getTrueOwner() == player) {
                 if (MobUtil.isShifting(player)) {
                     if (SEHelper.addGroundedEntityType(player, pTarget.getType())) {
                         pTarget.playSound(SoundEvents.PLAYER_LEVELUP, 1.0F, 0.25F);
-                        player.displayClientMessage(Component.translatable("info.goety.grimoire.addType", pTarget.getType().getDescription()), true);
+                        player.sendOverlayMessage(Component.translatable("info.goety.grimoire.addType", pTarget.getType().getDescription()));
                     }
                 } else {
                     if (SEHelper.addGroundedEntity(player, pTarget)) {
                         pTarget.playSound(SoundEvents.PLAYER_LEVELUP);
-                        player.displayClientMessage(Component.translatable("info.goety.grimoire.add", pTarget.getDisplayName()), true);
+                        player.sendOverlayMessage(Component.translatable("info.goety.grimoire.add", pTarget.getDisplayName()));
                     }
                 }
             }
@@ -48,17 +47,17 @@ public class GroundGrimoire extends Item {
     @Nonnull
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand hand){
-        if (!player.level.isClientSide) {
+        if (!player.level().isClientSide()) {
             if (MobUtil.isShifting(player)) {
                 if (SEHelper.removeGroundedEntityType(player, target.getType())) {
                     target.playSound(SoundEvents.PLAYER_LEVELUP, 1.0F, 0.25F);
-                    player.displayClientMessage(Component.translatable("info.goety.grimoire.removeType", target.getType().getDescription()), true);
+                    player.sendOverlayMessage(Component.translatable("info.goety.grimoire.removeType", target.getType().getDescription()));
                     return InteractionResult.SUCCESS;
                 }
             } else {
                 if (SEHelper.removeGroundedEntity(player, target)) {
                     target.playSound(SoundEvents.PLAYER_LEVELUP);
-                    player.displayClientMessage(Component.translatable("info.goety.grimoire.remove", target.getDisplayName()), true);
+                    player.sendOverlayMessage(Component.translatable("info.goety.grimoire.remove", target.getDisplayName()));
                     return InteractionResult.SUCCESS;
                 }
             }
@@ -67,29 +66,29 @@ public class GroundGrimoire extends Item {
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack itemstack = player.getItemInHand(hand);
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             if (MobUtil.isShifting(player)) {
                 if (SEHelper.getGroundedEntityTypes(player).isEmpty()){
-                    player.displayClientMessage(Component.translatable("info.goety.ground.emptyTypes"), false);
+                    player.sendSystemMessage(Component.translatable("info.goety.ground.emptyTypes"));
                 } else {
-                    player.displayClientMessage(Component.translatable("info.goety.ground.type"), false);
+                    player.sendSystemMessage(Component.translatable("info.goety.ground.type"));
                 }
                 for (EntityType<?> entityType : SEHelper.getGroundedEntityTypes(player)) {
-                    player.displayClientMessage(Component.translatable(entityType.getDescriptionId()), false);
+                    player.sendSystemMessage(Component.translatable(entityType.getDescriptionId()));
                 }
             } else {
                 if (SEHelper.getGroundedEntities(player).isEmpty()){
-                    player.displayClientMessage(Component.translatable("info.goety.ground.empty"), false);
+                    player.sendSystemMessage(Component.translatable("info.goety.ground.empty"));
                 } else {
-                    player.displayClientMessage(Component.translatable("info.goety.grimoire.ground"), false);
+                    player.sendSystemMessage(Component.translatable("info.goety.grimoire.ground"));
                 }
                 for (Entity entity : SEHelper.getGroundedEntities(player)) {
-                    player.displayClientMessage(entity.getDisplayName(), false);
+                    player.sendSystemMessage(entity.getDisplayName());
                 }
             }
         }
-        return InteractionResultHolder.consume(itemstack);
+        return InteractionResult.CONSUME;
     }
 }

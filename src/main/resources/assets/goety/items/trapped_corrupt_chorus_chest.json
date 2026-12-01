@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "goety:item/trapped_corrupt_chorus_chest",
+    "model": {
+      "type": "minecraft:chest",
+      "texture": "goety:corrupt_chorus/trapped"
+    }
+  }
+}

@@ -10,6 +10,7 @@ import com.Polarice3.Goety.common.blocks.entities.RitualBlockEntity;
 import com.Polarice3.Goety.common.entities.ally.illager.raider.Prisoner;
 import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.BlockFinder;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -17,6 +18,7 @@ import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
@@ -26,7 +28,7 @@ import net.minecraft.world.level.block.entity.LecternBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Predicate;
@@ -41,25 +43,25 @@ public class RitualRequirements extends RitualTypes {
 
     public static Mob getConvertEntity(TagKey<EntityType<?>> entityType, BlockPos pPos, Level pLevel){
         for (Mob mob : pLevel.getEntitiesOfClass(Mob.class, new AABB(pPos).inflate(RANGE))){
-            if (EntityType.WANDERING_TRADER.is(entityType) || EntityType.VILLAGER.is(entityType)) {
+            if (EntityTypes.WANDERING_TRADER.builtInRegistryHolder().is(entityType) || EntityTypes.VILLAGER.builtInRegistryHolder().is(entityType)) {
                 if (mob instanceof Prisoner prisoner) {
                     if (prisoner.isTrader()) {
-                        if (EntityType.WANDERING_TRADER.is(entityType)) {
+                        if (EntityTypes.WANDERING_TRADER.builtInRegistryHolder().is(entityType)) {
                             return prisoner;
                         } else {
                             return null;
                         }
                     } else {
-                        if (EntityType.VILLAGER.is(entityType)) {
+                        if (EntityTypes.VILLAGER.builtInRegistryHolder().is(entityType)) {
                             return prisoner;
                         } else {
                             return null;
                         }
                     }
-                } else if (mob.getType().is(entityType)){
+                } else if (mob.getType().builtInRegistryHolder().is(entityType)){
                     return mob;
                 }
-            } else if (mob.getType().is(entityType)){
+            } else if (mob.getType().builtInRegistryHolder().is(entityType)){
                 return mob;
             }
         }
@@ -69,7 +71,7 @@ public class RitualRequirements extends RitualTypes {
     public static boolean canSummon(Level level, Player castingPlayer, EntityType<?> summonType){
         if (level instanceof ServerLevel serverLevel){
             if (summonType != null) {
-                Entity summon = summonType.create(level);
+                Entity summon = summonType.create(level, EntitySpawnReason.MOB_SUMMONED);
                 if (summon instanceof IOwned owned) {
                     int count = 0;
                     for (ServerLevel serverLevel1 : serverLevel.getServer().getAllLevels()) {
@@ -82,7 +84,7 @@ public class RitualRequirements extends RitualTypes {
                         }
                     }
                     if (count >= owned.getSummonLimit(castingPlayer)) {
-                        castingPlayer.displayClientMessage(Component.translatable("info.goety.summon.limit"), true);
+                        castingPlayer.sendOverlayMessage(Component.translatable("info.goety.summon.limit"));
                         return false;
                     } else {
                         return true;
@@ -112,17 +114,17 @@ public class RitualRequirements extends RitualTypes {
     }
 
     public static boolean frostRitual(@Nullable Player pPlayer, BlockPos pPos, Level pLevel){
-        return pLevel.getBiome(pPos).get().coldEnoughToSnow(pPos) || getStructures(FROST, pPlayer, pPos, pLevel);
+        return pLevel.getBiome(pPos).value().coldEnoughToSnow(pPos, pLevel.getSeaLevel()) || getStructures(FROST, pPlayer, pPos, pLevel);
     }
 
     public static boolean skyRitual(@Nullable Player pPlayer, RitualBlockEntity pTileEntity, Level pLevel, BlockPos pPos){
-        return pPos.getY() >= 128 || pLevel.dimension().location().toString().contains("aether") || getStructures(SKY, pPlayer, pPos, pTileEntity.getLevel());
+        return pPos.getY() >= 128 || pLevel.dimension().identifier().toString().contains("aether") || getStructures(SKY, pPlayer, pPos, pTileEntity.getLevel());
     }
 
     public static boolean deepRitual(@Nullable Player pPlayer, RitualBlockEntity pTileEntity, Level pLevel, BlockPos pPos){
         if (!(pTileEntity.getBlockState().hasProperty(BlockStateProperties.WATERLOGGED) && pTileEntity.getBlockState().getValue(BlockStateProperties.WATERLOGGED))) {
             if (pPlayer != null) {
-                pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.waterlogged"), true);
+                pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.waterlogged"));
             }
             return false;
         }
@@ -147,19 +149,19 @@ public class RitualRequirements extends RitualTypes {
                 Predicate<BlockState> third = blockState -> blockState.getBlock() instanceof CarvedPumpkinBlock;
                 if (!finder.hasBlocks(first, 15)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.LADDER.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.LADDER.getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(second, 15)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.RAIL.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.RAIL.getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(third, 1)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.CARVED_PUMPKIN.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.CARVED_PUMPKIN.getName()));
                     }
                     return false;
                 }
@@ -167,22 +169,22 @@ public class RitualRequirements extends RitualTypes {
             case NECROTURGY -> {
                 Predicate<BlockState> first = blockState -> blockState.getBlock() instanceof SculkBlock || blockState.is(ModBlocks.GRAVE_SOIL.get());
                 Predicate<BlockState> second = blockState -> blockState.getBlock() instanceof SlabBlock;
-                Predicate<BlockState> third = blockState -> blockState.getBlock() instanceof FlowerPotBlock flowerPotBlock && flowerPotBlock.getContent() != Blocks.AIR;
+                Predicate<BlockState> third = blockState -> blockState.getBlock() instanceof FlowerPotBlock flowerPotBlock && flowerPotBlock.getPotted() != Blocks.AIR;
                 if (!finder.hasBlocks(first, 16)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocksMulti", Blocks.SCULK.getName(), ModBlocks.GRAVE_SOIL.get().getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocksMulti", Blocks.SCULK.getName(), ModBlocks.GRAVE_SOIL.get().getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(second, 16)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noSlabs"), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noSlabs"));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(third, 8)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noFill", Blocks.FLOWER_POT.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noFill", Blocks.FLOWER_POT.getName()));
                     }
                     return false;
                 }
@@ -193,19 +195,19 @@ public class RitualRequirements extends RitualTypes {
                 Predicate<BlockState> third = blockState -> blockState.getBlock().getDescriptionId().contains("anvil");
                 if (!finder.hasBlocks(first, 1)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.LAVA_CAULDRON.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.LAVA_CAULDRON.getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(second, 2)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.FURNACE.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.FURNACE.getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(third, 1)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.ANVIL.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.ANVIL.getName()));
                     }
                     return false;
                 }
@@ -216,35 +218,35 @@ public class RitualRequirements extends RitualTypes {
                 Predicate<BlockState> third = blockState -> blockState.getBlock().getDescriptionId().contains("deepslate");
                 if (!finder.hasBlocks(first, 8)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.AMETHYST_BLOCK.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.AMETHYST_BLOCK.getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(second, 1)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.SMITHING_TABLE.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.SMITHING_TABLE.getName()));
                     }
                     return false;
                 }
                 RitualChecker finder1 = new RitualChecker(pLevel, pPos, third, RANGE, 16) {
                     @Override
                     public boolean isCorrectBlock(BlockState blockState, BlockPos blockPos) {
-                        return super.isCorrectBlock(blockState, blockPos) && blockState.isSolidRender(this.level, blockPos);
+                        return super.isCorrectBlock(blockState, blockPos) && blockState.isSolidRender();
                     }
                 };
                 if (!finder1.checkBlocks()) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noFullBlocks", Blocks.DEEPSLATE.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noFullBlocks", Blocks.DEEPSLATE.getName()));
                     }
                     return false;
                 }
             }
             case MAGIC -> {
                 Predicate<BlockState> second = blockState -> blockState.getBlock() instanceof LecternBlock;
-                Predicate<BlockState> third = blockState -> blockState.getBlock() instanceof EnchantmentTableBlock;
+                Predicate<BlockState> third = blockState -> blockState.getBlock() instanceof EnchantingTableBlock;
                 if (!BlockFinder.getNearbyEnchantPower(pLevel, pPos, RANGE, 16)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noEnchant"), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noEnchant"));
                     }
                     return false;
                 }
@@ -256,36 +258,36 @@ public class RitualRequirements extends RitualTypes {
                 };
                 if (!finder1.checkBlocks()) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noFill", Blocks.LECTERN.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noFill", Blocks.LECTERN.getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(third, 1)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.ENCHANTING_TABLE.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.ENCHANTING_TABLE.getName()));
                     }
                     return false;
                 }
             }
             case SABBATH -> {
                 Predicate<BlockState> first = blockState -> blockState.is(Blocks.CRYING_OBSIDIAN);
-                Predicate<BlockState> second = blockState -> blockState.is(Tags.Blocks.OBSIDIAN);
+                Predicate<BlockState> second = blockState -> blockState.is(Tags.Blocks.OBSIDIANS_NORMAL);
                 Predicate<BlockState> third = blockState -> blockState.getBlock() instanceof SoulFireBlock;
                 if (!finder.hasBlocks(first, 8)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.CRYING_OBSIDIAN.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.CRYING_OBSIDIAN.getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(second, 16)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.OBSIDIAN.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.OBSIDIAN.getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(third, 4)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.SOUL_FIRE.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.SOUL_FIRE.getName()));
                     }
                     return false;
                 }
@@ -296,19 +298,19 @@ public class RitualRequirements extends RitualTypes {
                 Predicate<BlockState> third = blockState -> blockState.is(Blocks.GLOWSTONE);
                 if (!finder.hasBlocks(first, 8)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.BASALT.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.BASALT.getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(second, 16)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.BLACKSTONE.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.BLACKSTONE.getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(third, 4)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.GLOWSTONE.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.GLOWSTONE.getName()));
                     }
                     return false;
                 }
@@ -319,19 +321,19 @@ public class RitualRequirements extends RitualTypes {
                 Predicate<BlockState> third = blockState -> blockState.is(Blocks.NETHER_WART);
                 if (!finder.hasBlocks(first, 4)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.WITHER_SKELETON_SKULL.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.WITHER_SKELETON_SKULL.getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(second, 32)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.NETHER_BRICKS.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.NETHER_BRICKS.getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(third, 8)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.NETHER_WART.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.NETHER_WART.getName()));
                     }
                     return false;
                 }
@@ -342,19 +344,19 @@ public class RitualRequirements extends RitualTypes {
                 Predicate<BlockState> third = blockState -> blockState.getBlock().getDescriptionId().contains("purpur");
                 if (!finder.hasBlocks(first, 16)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", ModBlocks.VOID_BLOCK.get().getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", ModBlocks.VOID_BLOCK.get().getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(second, 64)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.END_STONE.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.END_STONE.getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(third, 32)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.PURPUR_BLOCK.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.PURPUR_BLOCK.getName()));
                     }
                     return false;
                 }
@@ -365,19 +367,19 @@ public class RitualRequirements extends RitualTypes {
                 Predicate<BlockState> third = blockState -> blockState.is(ModBlocks.FREEZING_LAMP.get());
                 if (!finder.hasBlocks(first, 16)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.ICE.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.ICE.getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(second, 8)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.SNOW_BLOCK.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.SNOW_BLOCK.getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(third, 4)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", ModBlocks.FREEZING_LAMP.get().getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", ModBlocks.FREEZING_LAMP.get().getName()));
                     }
                     return false;
                 }
@@ -388,19 +390,19 @@ public class RitualRequirements extends RitualTypes {
                 Predicate<BlockState> third = blockState -> blockState.is(ModTags.Blocks.INDENTED_GOLD_BLOCKS);
                 if (!finder.hasBlocks(first, 8)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", ModBlocks.MARBLE_BLOCK.get().getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", ModBlocks.MARBLE_BLOCK.get().getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(second, 16)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", ModBlocks.JADE_TILES.get().getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", ModBlocks.JADE_TILES.get().getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(third, 4)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", ModBlocks.INDENTED_GOLD_BLOCK.get().getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", ModBlocks.INDENTED_GOLD_BLOCK.get().getName()));
                     }
                     return false;
                 }
@@ -411,19 +413,19 @@ public class RitualRequirements extends RitualTypes {
                 Predicate<BlockState> third = blockState -> blockState.getBlock() instanceof ChainBlock;
                 if (!finder.hasBlocks(first, 12)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.COPPER_BLOCK.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.COPPER_BLOCK.weathering().unaffected().getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(second, 4)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.LIGHTNING_ROD.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.LIGHTNING_ROD.weathering().unaffected().getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(third, 20)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.CHAIN.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.IRON_CHAIN.getName()));
                     }
                     return false;
                 }
@@ -434,19 +436,19 @@ public class RitualRequirements extends RitualTypes {
                 Predicate<BlockState> third = blockState -> blockState.getBlock().getDescriptionId().contains("granite");
                 if (!finder.hasBlocks(first, 4)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.SEA_LANTERN.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.SEA_LANTERN.getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(second, 16)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.PRISMARINE.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.PRISMARINE.getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(third, 16)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.GRANITE.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.GRANITE.getName()));
                     }
                     return false;
                 }
@@ -457,19 +459,19 @@ public class RitualRequirements extends RitualTypes {
                 Predicate<BlockState> third = blockState -> blockState.getBlock().getDescriptionId().contains("moss");
                 if (!finder.hasBlocks(first, 32)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noLeaves"), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noLeaves"));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(second, 16)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", ModBlocks.OVERGROWN_ROOTS.get().getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", ModBlocks.OVERGROWN_ROOTS.get().getName()));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(third, 16)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.MOSS_BLOCK.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.MOSS_BLOCK.getName()));
                     }
                     return false;
                 }
@@ -479,19 +481,19 @@ public class RitualRequirements extends RitualTypes {
                 Predicate<BlockState> third = blockState -> blockState.getBlock() instanceof AbstractSkullBlock || blockState.getBlock() instanceof TallSkullBlock || blockState.getBlock() instanceof WallTallSkullBlock;
                 if (!finder.hasBlocks(first, 1)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", ModBlocks.CRYSTAL_BALL.get().getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", ModBlocks.CRYSTAL_BALL.get().getName()));
                     }
                     return false;
                 }
                 if (!BlockFinder.getNearbyLitCandles(pLevel, pPos, finder.getXRange(), finder.getYRange(), finder.getZRange(), 16)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noCandles"), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noCandles"));
                     }
                     return false;
                 }
                 if (!finder.hasBlocks(third, 1)) {
                     if (pPlayer != null) {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.SKELETON_SKULL.getName()), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.noBlocks", Blocks.SKELETON_SKULL.getName()));
                     }
                     return false;
                 }

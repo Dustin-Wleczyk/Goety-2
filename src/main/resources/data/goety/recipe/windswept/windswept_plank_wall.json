@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#",
+    "S",
+    "#"
+  ],
+  "key": {
+    "#": "goety:windswept_planks",
+    "S": "goety:windswept_slab"
+  },
+  "result": {
+    "id": "goety:windswept_plank_wall",
+    "count": 3
+  }
+}

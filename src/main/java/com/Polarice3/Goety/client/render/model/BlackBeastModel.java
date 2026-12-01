@@ -3,8 +3,9 @@ package com.Polarice3.Goety.client.render.model;
 import com.Polarice3.Goety.client.render.animation.BlackBeastAnimations;
 import com.Polarice3.Goety.common.entities.ally.BlackBeast;
 import com.google.common.collect.ImmutableList;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
@@ -13,8 +14,8 @@ import net.minecraft.world.entity.Pose;
 
 import java.util.List;
 
-public class BlackBeastModel<T extends BlackBeast> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class BlackBeastModel extends EntityModel<BlackBeastModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart stalker;
 	private final ModelPart body;
 	private final ModelPart pelvis;
@@ -25,7 +26,7 @@ public class BlackBeastModel<T extends BlackBeast> extends HierarchicalModel<T> 
 	private final List<ModelPart> parts;
 
 	public BlackBeastModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.stalker = root.getChild("stalker");
 		this.body = this.stalker.getChild("body");
 		this.pelvis = this.body.getChild("pelvis");
@@ -33,7 +34,7 @@ public class BlackBeastModel<T extends BlackBeast> extends HierarchicalModel<T> 
 		this.torso = this.upper.getChild("torso");
 		this.neck = this.torso.getChild("neck");
 		this.head = this.neck.getChild("head");
-		this.parts = root.getAllParts().filter((p_170824_) -> {
+		this.parts = root.getAllParts().stream().filter((p_170824_) -> {
 			return !p_170824_.isEmpty();
 		}).collect(ImmutableList.toImmutableList());
 	}
@@ -163,41 +164,50 @@ public class BlackBeastModel<T extends BlackBeast> extends HierarchicalModel<T> 
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isSummoning() && !entity.isMeleeAttacking() && !entity.isDeadOrDying()){
-			this.animateHeadLookTarget(entity, netHeadYaw, headPitch);
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        float ageInTicks = state.ageInTicks;
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
+		if (!state.summoning && !state.attacking && !state.dying){
+			this.animateHeadLookTarget(state, state.yRot, state.xRot);
 		}
-		this.animate(entity.idleAnimationState, BlackBeastAnimations.IDLE, ageInTicks);
-		if (entity.canAnimateMove()) {
-			if (entity.isInWater()){
-				this.animateWalk(BlackBeastAnimations.SWIM, limbSwing, limbSwingAmount, 2.5F, 20.0F);
-			} else if (entity.getPose() == Pose.CROUCHING){
-				this.animateWalk(BlackBeastAnimations.CROUCH_WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
+		this.keyframes.get(BlackBeastAnimations.IDLE).apply(state.idle, ageInTicks);
+		if (state.moving) {
+			if (state.inWater){
+				this.keyframes.get(BlackBeastAnimations.SWIM).applyWalk(limbSwing, limbSwingAmount, 2.5F, 20.0F);
+			} else if (state.hasPose(Pose.CROUCHING)){
+				this.keyframes.get(BlackBeastAnimations.CROUCH_WALK).applyWalk(limbSwing, limbSwingAmount, 2.5F, 20.0F);
 			} else {
-				this.animateWalk(BlackBeastAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
+				this.keyframes.get(BlackBeastAnimations.WALK).applyWalk(limbSwing, limbSwingAmount, 2.5F, 20.0F);
 			}
 		}
-		this.animate(entity.attackAnimationState, entity.leftSwiped ? BlackBeastAnimations.ATTACK : BlackBeastAnimations.ATTACK2, ageInTicks);
-		this.animate(entity.roarAnimationState, BlackBeastAnimations.ROAR, ageInTicks);
-		this.animate(entity.sitAnimationState, BlackBeastAnimations.SIT, ageInTicks);
-		this.animate(entity.toSitAnimationState, BlackBeastAnimations.TO_SIT, ageInTicks);
-		this.animate(entity.toStandAnimationState, BlackBeastAnimations.TO_STAND, ageInTicks);
-		this.animate(entity.deathAnimationState, BlackBeastAnimations.DEATH, ageInTicks);
+		this.keyframes.get(state.leftSwiped ? BlackBeastAnimations.ATTACK : BlackBeastAnimations.ATTACK2).apply(state.attack, ageInTicks);
+		this.keyframes.get(BlackBeastAnimations.ROAR).apply(state.roar, ageInTicks);
+		this.keyframes.get(BlackBeastAnimations.SIT).apply(state.sit, ageInTicks);
+		this.keyframes.get(BlackBeastAnimations.TO_SIT).apply(state.toSit, ageInTicks);
+		this.keyframes.get(BlackBeastAnimations.TO_STAND).apply(state.toStand, ageInTicks);
+		this.keyframes.get(BlackBeastAnimations.DEATH).apply(state.death, ageInTicks);
 	}
 
-	private void animateHeadLookTarget(T entity, float netHeadYaw, float headPitch) {
-		this.head.zRot = entity.getHeadRollAngle(Minecraft.getInstance().getPartialTick());
+	private void animateHeadLookTarget(State state, float netHeadYaw, float headPitch) {
+		this.head.zRot = state.headRoll;
 		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
 	}
 
 	public ModelPart getRandomModelPart(RandomSource p_233439_) {
 		return this.parts.get(p_233439_.nextInt(this.parts.size()));
 	}
+    public static final class State extends LivingEntityRenderState {
+        public final AnimationState idle = new AnimationState();
+        public final AnimationState attack = new AnimationState();
+        public final AnimationState roar = new AnimationState();
+        public final AnimationState sit = new AnimationState();
+        public final AnimationState toSit = new AnimationState();
+        public final AnimationState toStand = new AnimationState();
+        public final AnimationState death = new AnimationState();
+        public boolean summoning, attacking, dying, moving, inWater, leftSwiped, pretty;
+        public float headRoll;
+    }
 }

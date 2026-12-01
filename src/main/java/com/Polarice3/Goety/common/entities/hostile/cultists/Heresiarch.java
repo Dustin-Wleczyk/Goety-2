@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.hostile.cultists;
 
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -53,8 +56,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -62,7 +65,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 
-public class Heresiarch extends Cultist {
+public class Heresiarch extends Cultist  implements MagicDamageModifier {
     private static final EntityDataAccessor<Integer> ANIM_STATE = SynchedEntityData.defineId(Heresiarch.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> START_TELEPORTING = SynchedEntityData.defineId(Heresiarch.class, EntityDataSerializers.BOOLEAN);
     public static String IDLE = "idle";
@@ -114,7 +117,6 @@ public class Heresiarch extends Cultist {
         super(type, worldIn);
         this.bossInfo = new ModServerBossInfo(this, BossEvent.BossBarColor.RED, false, false);
         this.xpReward = 99;
-        this.noCulling = true;
     }
 
     @Override
@@ -164,41 +166,44 @@ public class Heresiarch extends Cultist {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.HeresiarchDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ANIM_STATE, 0);
-        this.entityData.define(START_TELEPORTING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ANIM_STATE, 0);
+        builder.define(START_TELEPORTING, false);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("HysteriaCool", this.hysteriaCool);
         pCompound.putInt("MeleeCool", this.meleeCool);
         pCompound.putInt("SpellType", this.spellType);
         pCompound.putInt("HitTimes", this.hitTimes);
         pCompound.putInt("LastHitTime", this.lastHitTime);
         pCompound.putInt("Overwhelmed", this.overwhelmed);
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("HysteriaCool")) {
-            this.hysteriaCool = pCompound.getInt("HysteriaCool");
+            this.hysteriaCool = pCompound.getIntOr("HysteriaCool", 0);
         }
         if (pCompound.contains("MeleeCool")) {
-            this.meleeCool = pCompound.getInt("MeleeCool");
+            this.meleeCool = pCompound.getIntOr("MeleeCool", 0);
         }
         if (pCompound.contains("SpellType")) {
-            this.spellType = pCompound.getInt("SpellType");
+            this.spellType = pCompound.getIntOr("SpellType", 0);
         }
         if (pCompound.contains("HitTimes")) {
-            this.hitTimes = pCompound.getInt("HitTimes");
+            this.hitTimes = pCompound.getIntOr("HitTimes", 0);
         }
         if (pCompound.contains("LastHitTime")) {
-            this.lastHitTime = pCompound.getInt("LastHitTime");
+            this.lastHitTime = pCompound.getIntOr("LastHitTime", 0);
         }
         if (pCompound.contains("Overwhelmed")) {
-            this.overwhelmed = pCompound.getInt("overwhelmed");
+            this.overwhelmed = pCompound.getIntOr("overwhelmed", 0);
         }
         if (this.hasCustomName()) {
             this.bossInfo.setName(this.getDisplayName());
@@ -239,8 +244,8 @@ public class Heresiarch extends Cultist {
                 target = this.getTarget();
             }
             for (Cultist cultist : this.getList()) {
-                if (this.level instanceof ServerLevel serverLevel) {
-                    cultist.addEffect(new MobEffectInstance(GoetyEffects.HYSTERIA.get(), MathHelper.secondsToTicks(45), 0, false, false));
+                if (this.level() instanceof ServerLevel serverLevel) {
+                    cultist.addEffect(new MobEffectInstance(GoetyEffects.HYSTERIA, MathHelper.secondsToTicks(45), 0, false, false));
                     ServerParticleUtil.addParticlesAroundSelf(serverLevel, ParticleTypes.ANGRY_VILLAGER, cultist);
                     if (target != null) {
                         cultist.setTarget(target);
@@ -252,8 +257,8 @@ public class Heresiarch extends Cultist {
     }
 
     public List<Cultist> getList() {
-        List<Cultist> list = this.level.getEntitiesOfClass(Cultist.class, this.getBoundingBox().inflate(16.0D));
-        list.removeIf(cultist -> cultist.getType().is(Tags.EntityTypes.BOSSES) || cultist.getType().is(ModTags.EntityTypes.MINI_BOSSES));
+        List<Cultist> list = this.level().getEntitiesOfClass(Cultist.class, this.getBoundingBox().inflate(16.0D));
+        list.removeIf(cultist -> cultist.getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES) || cultist.getType().builtInRegistryHolder().is(ModTags.EntityTypes.MINI_BOSSES));
         list.removeIf(cultist -> !cultist.hasLineOfSight(this) && MobUtil.areAllies(cultist, this.getTarget()));
         return list;
     }
@@ -337,7 +342,7 @@ public class Heresiarch extends Cultist {
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                     case 7:
@@ -377,9 +382,9 @@ public class Heresiarch extends Cultist {
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, MobSpawnType reason, @javax.annotation.Nullable SpawnGroupData spawnDataIn, @javax.annotation.Nullable CompoundTag dataTag) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, EntitySpawnReason reason, @javax.annotation.Nullable SpawnGroupData spawnDataIn) {
         this.populateDefaultEquipmentSlots(worldIn.getRandom(), difficultyIn);
-        this.populateDefaultEquipmentEnchantments(worldIn.getRandom(), difficultyIn);
+        this.populateDefaultEquipmentEnchantments(worldIn, worldIn.getRandom(), difficultyIn);
         if (!this.hasCustomName()){
             int random = this.random.nextInt(12);
             int random2 = this.random.nextInt(12);
@@ -387,10 +392,10 @@ public class Heresiarch extends Cultist {
             Component component1 = Component.translatable("name.goety.heresiarch." + random2);
             this.setCustomName(Component.translatable(component.getString() +  component1.getString()));
         }
-        if (reason == MobSpawnType.STRUCTURE) {
+        if (reason == EntitySpawnReason.STRUCTURE) {
             this.heal(this.getMaxHealth());
         }
-        return super.finalizeSpawn(worldIn, difficultyIn, reason, spawnDataIn, dataTag);
+        return super.finalizeSpawn(worldIn, difficultyIn, reason, spawnDataIn);
     }
 
     @Override
@@ -427,7 +432,7 @@ public class Heresiarch extends Cultist {
 
     @Override
     public void push(Entity p_21294_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (!this.isCurrentAnimation(CHANT) && this.tickCount >= 20) {
                 super.push(p_21294_);
             }
@@ -435,7 +440,7 @@ public class Heresiarch extends Cultist {
     }
 
     protected void doPush(Entity p_20971_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (!this.isCurrentAnimation(CHANT) && this.tickCount >= 20) {
                 super.doPush(p_20971_);
             }
@@ -459,7 +464,7 @@ public class Heresiarch extends Cultist {
         this.bossInfo.setProgress(this.getHealth() / this.getMaxHealth());
         this.bossInfo.setVisible(!this.isCurrentAnimation(CHANT) && !this.isCurrentAnimation(INSPECT));
         MiscCapHelper.updateMobTarget(this);
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             this.prevRuneScale = this.runeScale;
             if (this.isCurrentAnimation(Heresiarch.BARRAGE)) {
                 this.runeScale += 0.3F;
@@ -474,7 +479,7 @@ public class Heresiarch extends Cultist {
     @Override
     public void aiStep() {
         super.aiStep();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.hysteriaCool > 0) {
                 --this.hysteriaCool;
             }
@@ -498,7 +503,7 @@ public class Heresiarch extends Cultist {
                 if (this.getLeader() instanceof ObsidianMonolith obsidianMonolith){
                     this.setMonolith(obsidianMonolith);
                 } else {
-                    for (ObsidianMonolith monolith1 : this.level.getEntitiesOfClass(ObsidianMonolith.class, this.getBoundingBox().inflate(64.0D, 8.0D, 64.0D))){
+                    for (ObsidianMonolith monolith1 : this.level().getEntitiesOfClass(ObsidianMonolith.class, this.getBoundingBox().inflate(64.0D, 8.0D, 64.0D))){
                         if (monolith1.getTrueOwner() == null || monolith1.getTrueOwner() instanceof Cultist){
                             this.setMonolith(monolith1);
                         }
@@ -513,14 +518,14 @@ public class Heresiarch extends Cultist {
                 try {
                     if (this.getTarget() != null) {
                         if (this.tickCount % 20 == 0) {
-                            if (this.level.getRandom().nextInt(64) == 0) {
-                                int i = this.level.getEntitiesOfClass(Maverick.class, this.getMonolith().getBoundingBox().inflate(24.0D, 16.0D, 24.0D), livingEntity -> livingEntity.isAlive() && MobUtil.areAllies(livingEntity, this)).size();
+                            if (this.level().getRandom().nextInt(64) == 0) {
+                                int i = this.level().getEntitiesOfClass(Maverick.class, this.getMonolith().getBoundingBox().inflate(24.0D, 16.0D, 24.0D), livingEntity -> livingEntity.isAlive() && MobUtil.areAllies(livingEntity, this)).size();
                                 if (i < 8) {
                                     this.getMonolith().summonMavericks();
                                 }
                             }
-                            if (this.level.getRandom().nextInt(256) == 0) {
-                                int i = this.level.getEntitiesOfClass(Heretic.class, this.getMonolith().getBoundingBox().inflate(24.0D, 16.0D, 24.0D), livingEntity -> livingEntity.isAlive() && MobUtil.areAllies(livingEntity, this)).size();
+                            if (this.level().getRandom().nextInt(256) == 0) {
+                                int i = this.level().getEntitiesOfClass(Heretic.class, this.getMonolith().getBoundingBox().inflate(24.0D, 16.0D, 24.0D), livingEntity -> livingEntity.isAlive() && MobUtil.areAllies(livingEntity, this)).size();
                                 if (i < 2) {
                                     this.getMonolith().summonHeretics();
                                 }
@@ -551,22 +556,21 @@ public class Heresiarch extends Cultist {
         }
     }
 
-    protected float getDamageAfterMagicAbsorb(DamageSource damageSource, float damage) {
-        damage = super.getDamageAfterMagicAbsorb(damageSource, damage);
-        if (damageSource.getEntity() == this) {
+    public float adjustMagicDamage(DamageSource source, float damage, boolean applyEffects) {
+        if (source.getEntity() == this) {
             damage = 0.0F;
         }
 
-        if (damageSource.is(DamageTypeTags.WITCH_RESISTANT_TO) || damageSource.is(DamageTypeTags.IS_FIRE)) {
+        if (source.is(DamageTypeTags.WITCH_RESISTANT_TO) || source.is(DamageTypeTags.IS_FIRE)) {
             damage *= 0.15F;
         }
 
         return damage;
     }
 
-    protected void dropCustomDeathLoot(DamageSource pSource, int pLooting, boolean pRecentlyHit) {
-        super.dropCustomDeathLoot(pSource, pLooting, pRecentlyHit);
-        ItemEntity itementity = this.spawnAtLocation(ModItems.MALEFIC_HELM.get());
+    protected void dropCustomDeathLoot(ServerLevel lootLevel, DamageSource pSource, boolean pRecentlyHit) {
+        super.dropCustomDeathLoot(lootLevel, pSource, pRecentlyHit);
+        ItemEntity itementity = this.spawnAtLocation(lootLevel, ModItems.MALEFIC_HELM.get());
         if (itementity != null) {
             itementity.setExtendedLifetime();
         }
@@ -574,11 +578,11 @@ public class Heresiarch extends Cultist {
     }
 
     @Override
-    protected float getStandingEyeHeight(Pose poseIn, EntityDimensions sizeIn) {
-        return 2.25F;
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        return super.getDefaultDimensions(pose).withEyeHeight(2.25F);
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         if (pSource.getEntity() instanceof LivingEntity livingentity && livingentity != this){
             if (pAmount >= 6 && this.overwhelmed <= 0) {
                 this.hitTimes += 1;
@@ -589,7 +593,7 @@ public class Heresiarch extends Cultist {
             }
         }
 
-        return super.hurt(pSource, pAmount);
+        return super.hurtServer(damageLevel, pSource, pAmount);
     }
 
     @Override
@@ -604,18 +608,18 @@ public class Heresiarch extends Cultist {
         this.prevX = this.getX();
         this.prevY = this.getY();
         this.prevZ = this.getZ();
-        if (!this.level.isClientSide() && this.isAlive()) {
+        if (!this.level().isClientSide() && this.isAlive()) {
             Vec3 vec3 = this.position();
             if (this.getMonolith() != null) {
                 vec3 = this.getMonolith().position();
             }
             for (int i = 0; i < 128; ++i) {
-                double d3 = vec3.x + (this.level.getRandom().nextDouble() - 0.5D) * 32.0D;
+                double d3 = vec3.x + (this.level().getRandom().nextDouble() - 0.5D) * 32.0D;
                 double d4 = this.getTarget() != null ? this.getTarget().getY() : vec3.y;
-                double d5 = vec3.z + (this.level.getRandom().nextDouble() - 0.5D) * 32.0D;
+                double d5 = vec3.z + (this.level().getRandom().nextDouble() - 0.5D) * 32.0D;
                 BlockPos blockPos = BlockPos.containing(d3, d4, d5);
                 boolean flag = this.getTarget() == null || i >= 126 || BlockFinder.canSeeBlock(this.getTarget(), blockPos);
-                net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(this, d3, d4, d5);
+                net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(this, d3, d4, d5);
                 if (event.isCanceled()) {
                     break;
                 }
@@ -625,7 +629,7 @@ public class Heresiarch extends Cultist {
                         flag = false;
                     }
                 }
-                if (flag && this.randomTeleport(newPos.x, newPos.y, newPos.z, false)) {
+                if (flag && this.randomTeleport(newPos.x, newPos.y, newPos.z, false, state -> false)) {
                     ModNetwork.sendToALL(new SRepositionPacket(this.getId(), this.getX(), this.getY(), this.getZ()));
                     this.teleportHits();
                     break;
@@ -635,7 +639,7 @@ public class Heresiarch extends Cultist {
     }
 
     public void teleportHits(){
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             int i = 16;
 
             for(int j = 0; j < i; ++j) {
@@ -649,9 +653,9 @@ public class Heresiarch extends Cultist {
                 serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE, d1, d2, d3, 0, (double)f, (double)f1, (double)f2, 1.0F);
             }
         }
-        this.level.gameEvent(GameEvent.TELEPORT, this.position(), GameEvent.Context.of(this));
+        this.level().gameEvent(GameEvent.TELEPORT, this.position(), GameEvent.Context.of(this));
         if (!this.isSilent()) {
-            this.level.playSound((Player) null, this.prevX, this.prevY, this.prevZ, SoundEvents.ENDERMAN_TELEPORT, this.getSoundSource(), 1.0F, 1.0F);
+            this.level().playSound((Player) null, this.prevX, this.prevY, this.prevZ, SoundEvents.ENDERMAN_TELEPORT, this.getSoundSource(), 1.0F, 1.0F);
             this.playSound(SoundEvents.ENDERMAN_TELEPORT, 1.0F, 1.0F);
         }
     }
@@ -717,8 +721,8 @@ public class Heresiarch extends Cultist {
             d0 = d0 / d3;
             d1 = d1 / d3;
             d2 = d2 / d3;
-            double d4 = pSource.level.getRandom().nextDouble();
-            if (pSource.level instanceof ServerLevel serverWorld) {
+            double d4 = pSource.level().getRandom().nextDouble();
+            if (pSource.level() instanceof ServerLevel serverWorld) {
                 while (d4 < d3) {
                     d4 += 0.5D;
                     serverWorld.sendParticles(ModParticleTypes.CHANT.get(), pSource.getX() + d0 * d4, pSource.getY() + d1 * d4 + (double) pSource.getEyeHeight(), pSource.getZ() + d2 * d4, 1, 0.0D, 0.0D, 0.0D, 0.0D);
@@ -916,8 +920,8 @@ public class Heresiarch extends Cultist {
             if (this.blessTick == 30) {
                 if (!this.heresiarch.getList().isEmpty()) {
                     for (Cultist cultist : this.heresiarch.getList()) {
-                        if (this.heresiarch.level instanceof ServerLevel serverLevel) {
-                            cultist.addEffect(new MobEffectInstance(GoetyEffects.HYSTERIA.get(), MathHelper.secondsToTicks(45), 0, false, false));
+                        if (this.heresiarch.level() instanceof ServerLevel serverLevel) {
+                            cultist.addEffect(new MobEffectInstance(GoetyEffects.HYSTERIA, MathHelper.secondsToTicks(45), 0, false, false));
                             cultist.playSound(SoundEvents.FIRECHARGE_USE, 1.0F, 1.0F);
                             ServerParticleUtil.addParticlesAroundSelf(serverLevel, ParticleTypes.ANGRY_VILLAGER, cultist);
                             cultist.setLastHurtByMob(this.getTarget());
@@ -972,23 +976,23 @@ public class Heresiarch extends Cultist {
             if (this.summonTick == 20) {
                 int x = (int) (MobUtil.getHorizontalLeftLookAngle(this.heresiarch).x * 2);
                 int z = (int) (MobUtil.getHorizontalLeftLookAngle(this.heresiarch).z * 2);
-                BlockPos left = new BlockPos(this.heresiarch.blockPosition().offset(x, 3, z));
-                left = BlockFinder.findGroundBelow(this.heresiarch.level, left);
-                BurningHoglin hoglin = new BurningHoglin(ModEntityType.BURNING_HOGLIN.get(), this.heresiarch.level);
+                BlockPos left = this.heresiarch.blockPosition().offset(x, 3, z).immutable();
+                left = BlockFinder.findGroundBelow(this.heresiarch.level(), left);
+                BurningHoglin hoglin = new BurningHoglin(ModEntityType.BURNING_HOGLIN.get(), this.heresiarch.level());
                 hoglin.setTrueOwner(this.heresiarch);
                 hoglin.setPos(Vec3.atBottomCenterOf(left));
                 if (this.halfHealth()) {
                     hoglin.setWindUpTime(10);
                 }
                 hoglin.setLimitedLife(100);
-                if (this.heresiarch.level instanceof ServerLevel serverLevel) {
-                    ForgeEventFactory.onFinalizeSpawn(hoglin, serverLevel, serverLevel.getCurrentDifficultyAt(this.heresiarch.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+                if (this.heresiarch.level() instanceof ServerLevel serverLevel) {
+                    EventHooks.finalizeMobSpawn(hoglin, serverLevel, serverLevel.getCurrentDifficultyAt(this.heresiarch.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
                     ServerParticleUtil.summonUndeadParticles(serverLevel, hoglin, new ColorUtil(0xffa300), 0xffa300, 0xffff6e);
                 }
                 if (this.getTarget() != null) {
                     hoglin.setTarget(this.getTarget());
                 }
-                this.heresiarch.level.addFreshEntity(hoglin);
+                this.heresiarch.level().addFreshEntity(hoglin);
             }
         }
 
@@ -1035,7 +1039,7 @@ public class Heresiarch extends Cultist {
             if (this.blastTick == 10) {
                 if (this.getTarget() != null) {
                     int amount = this.halfHealth() ? 4 : 3;
-                    this.heresiarch.level.playSound(null, this.getTarget().getX(), this.getTarget().getY(), this.getTarget().getZ(), ModSounds.TOWER_WRAITH_ACID.get(), this.heresiarch.getSoundSource(), 2.0F, 0.5F);
+                    this.heresiarch.level().playSound(null, this.getTarget().getX(), this.getTarget().getY(), this.getTarget().getZ(), ModSounds.TOWER_WRAITH_ACID.get(), this.heresiarch.getSoundSource(), 2.0F, 0.5F);
                     for (int i = 0; i < amount; ++i) {
                         Vec3 vec3 = MobUtil.getFrontPos(this.getTarget(), 4.0D);
                         if (i == 1) {
@@ -1045,21 +1049,21 @@ public class Heresiarch extends Cultist {
                         } else if (i == 3) {
                             vec3 = MobUtil.getBackPos(this.getTarget(), 4.0D);
                         }
-                        EffectBlastTrap effectBlastTrap = new EffectBlastTrap(this.heresiarch.level, vec3);
+                        EffectBlastTrap effectBlastTrap = new EffectBlastTrap(this.heresiarch.level(), vec3);
                         effectBlastTrap.setOwner(this.heresiarch);
                         effectBlastTrap.setAreaOfEffect(1.5F);
                         effectBlastTrap.playSound = false;
                         if (i == 0) {
                             effectBlastTrap.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 1800));
                         } else if (i == 1) {
-                            effectBlastTrap.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 1800));
+                            effectBlastTrap.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 1800));
                         } else if (i == 2) {
-                            effectBlastTrap.addEffect(new MobEffectInstance(GoetyEffects.ACID_VENOM.get(), 900));
+                            effectBlastTrap.addEffect(new MobEffectInstance(GoetyEffects.ACID_VENOM, 900));
                         } else {
-                            effectBlastTrap.addEffect(new MobEffectInstance(GoetyEffects.SAPPED.get(), 1800, 1));
+                            effectBlastTrap.addEffect(new MobEffectInstance(GoetyEffects.SAPPED, 1800, 1));
                         }
                         MobUtil.moveDownToGround(effectBlastTrap);
-                        this.heresiarch.level.addFreshEntity(effectBlastTrap);
+                        this.heresiarch.level().addFreshEntity(effectBlastTrap);
                     }
                 }
             }
@@ -1136,9 +1140,9 @@ public class Heresiarch extends Cultist {
             double d0 = viewVector.x * viewDistance;
             double d1 = viewVector.y * viewDistance;
             double d2 = viewVector.z * viewDistance;
-            HellBolt hellBolt = new HellBolt(this.heresiarch, d0, d1, d2, this.heresiarch.level);
+            HellBolt hellBolt = new HellBolt(this.heresiarch, d0, d1, d2, this.heresiarch.level());
             hellBolt.setPos(hellBolt.getX() + d0, this.heresiarch.getEyeY() + d1, hellBolt.getZ() + d2);
-            this.heresiarch.level.addFreshEntity(hellBolt);
+            this.heresiarch.level().addFreshEntity(hellBolt);
         }
 
         @Override
@@ -1196,7 +1200,7 @@ public class Heresiarch extends Cultist {
                         vec3.x,
                         vec3.y,
                         vec3.z,
-                        this.heresiarch.level);
+                        this.heresiarch.level());
                 orb.setOwner(this.heresiarch);
                 orb.setOrange(true);
                 if (this.heresiarch.getTarget() != null) {
@@ -1210,11 +1214,11 @@ public class Heresiarch extends Cultist {
                 if (this.halfHealth()) {
                     ++i;
                 }
-                if (this.heresiarch.level.getDifficulty() == Difficulty.HARD) {
+                if (this.heresiarch.level().getDifficulty() == Difficulty.HARD) {
                     ++i;
                 }
                 orb.setBoltSpeed(i);
-                this.heresiarch.level.addFreshEntity(orb);
+                this.heresiarch.level().addFreshEntity(orb);
                 this.heresiarch.playSound(ModSounds.SHOCK_CAST.get(), 1.0F, (this.heresiarch.getRandom().nextFloat() - this.heresiarch.getRandom().nextFloat()) * 0.2F + 1.0F);
             }
         }

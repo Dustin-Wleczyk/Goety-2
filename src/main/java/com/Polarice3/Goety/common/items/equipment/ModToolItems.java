@@ -1,31 +1,32 @@
 package com.Polarice3.Goety.common.items.equipment;
 
+import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.api.items.IPersist;
-import com.Polarice3.Goety.common.items.ModItems;
 import com.Polarice3.Goety.common.items.ModTiers;
 import com.Polarice3.Goety.config.ItemConfig;
-import com.google.common.collect.ImmutableMultimap;
-import com.google.common.collect.Multimap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.item.*;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
+import org.jetbrains.annotations.Nullable;
 
-import javax.annotation.Nullable;
-import java.util.List;
 import java.util.function.Consumer;
 
-public class ModToolItems {
+@EventBusSubscriber(modid = Goety.MOD_ID)
+public final class ModToolItems {
+    private ModToolItems() {
+    }
 
-    public static class DarkSwordItem extends SwordItem implements IPersist {
-
-        public DarkSwordItem() {
-            super(ModTiers.DARK, 3, -2.4F, ModItems.baseProperties());
+    private abstract static class DarkToolItem extends Item implements IPersist {
+        protected DarkToolItem(Properties properties) {
+            super(properties);
         }
 
         @Override
@@ -33,53 +34,37 @@ public class ModToolItems {
             return this.isDamaged(stack);
         }
 
+        @Override
         public int getBarColor(ItemStack stack) {
-            if (this.isBroken(stack)) {
-                return 0x800000;
-            }
-            return super.getBarColor(stack);
+            return this.isBroken(stack) ? 0x800000 : super.getBarColor(stack);
         }
 
         @Override
-        public int getBarWidth(ItemStack stack){
-            if (this.isBroken(stack)) {
-                return 13;
-            }
-            return super.getBarWidth(stack);
+        public int getBarWidth(ItemStack stack) {
+            return this.isBroken(stack) ? 13 : super.getBarWidth(stack);
         }
 
-        public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, T entity, Consumer<T> onBroken) {
-            if (ItemConfig.DarkToolsPersist.get()) {
-                if (stack.getDamageValue() + amount >= stack.getMaxDamage()) {
-                    if (stack.getDamageValue() != stack.getMaxDamage() - 1) {
-                        stack.setDamageValue(stack.getMaxDamage() - 1);
-                        onBroken.accept(entity);
-                    }
-                    return 0;
+        @Override
+        public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, @Nullable T entity,
+                                                       Consumer<ItemStack> onBroken) {
+            if (ItemConfig.DarkToolsPersist.get() && stack.getDamageValue() + amount >= stack.getMaxDamage()) {
+                if (stack.getDamageValue() != stack.getMaxDamage() - 1) {
+                    stack.setDamageValue(stack.getMaxDamage() - 1);
+                    onBroken.accept(stack);
                 }
+                return 0;
             }
             return amount;
         }
 
         @Override
         public boolean isBroken(ItemStack stack) {
-            return IPersist.super.isBroken(stack) && ItemConfig.DarkToolsPersist.get();
-        }
-
-        public float getDestroySpeed(ItemStack stack, BlockState blockState) {
-            if (this.isNotBroken(stack) || !ItemConfig.DarkToolsPersist.get()) {
-                return super.getDestroySpeed(stack, blockState);
-            }
-            return 1.0F;
+            return ItemConfig.DarkToolsPersist.get() && IPersist.super.isBroken(stack);
         }
 
         @Override
-        public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
-            if (this.isNotBroken(stack) || !ItemConfig.DarkToolsPersist.get()) {
-                return super.getAttributeModifiers(slot, stack);
-            } else {
-                return ImmutableMultimap.of();
-            }
+        public float getDestroySpeed(ItemStack stack, BlockState state) {
+            return this.isBroken(stack) ? 1.0F : super.getDestroySpeed(stack, state);
         }
 
         @Override
@@ -87,303 +72,53 @@ public class ModToolItems {
             return super.shouldCauseReequipAnimation(oldStack, newStack, slotChanged) && slotChanged;
         }
 
-        public void appendHoverText(ItemStack stack, @Nullable Level worldIn, List<Component> tooltip, TooltipFlag flagIn) {
-            super.appendHoverText(stack, worldIn, tooltip, flagIn);
-            if (ItemConfig.DarkToolsPersist.get() && this.isBroken(stack)) {
-                tooltip.add(Component.translatable("info.goety.armor.broken").withStyle(ChatFormatting.DARK_RED));
+        @Override
+        public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
+                                    Consumer<Component> tooltip, TooltipFlag flag) {
+            super.appendHoverText(stack, context, display, tooltip, flag);
+            if (this.isBroken(stack)) {
+                tooltip.accept(Component.translatable("info.goety.armor.broken").withStyle(ChatFormatting.DARK_RED));
             }
         }
     }
 
-    public static class DarkShovelItem extends ShovelItem implements IPersist {
-
-        public DarkShovelItem() {
-            super(ModTiers.DARK, 1.5F, -3.0F, ModItems.baseProperties());
-        }
-
-        @Override
-        public boolean isBarVisible(ItemStack stack) {
-            return this.isDamaged(stack);
-        }
-
-        public int getBarColor(ItemStack stack) {
-            if (this.isBroken(stack)) {
-                return 0x800000;
-            }
-            return super.getBarColor(stack);
-        }
-
-        @Override
-        public int getBarWidth(ItemStack stack){
-            if (this.isBroken(stack)) {
-                return 13;
-            }
-            return super.getBarWidth(stack);
-        }
-
-        public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, T entity, Consumer<T> onBroken) {
-            if (ItemConfig.DarkToolsPersist.get()) {
-                if (stack.getDamageValue() + amount >= stack.getMaxDamage()) {
-                    if (stack.getDamageValue() != stack.getMaxDamage() - 1) {
-                        stack.setDamageValue(stack.getMaxDamage() - 1);
-                        onBroken.accept(entity);
-                    }
-                    return 0;
-                }
-            }
-            return amount;
-        }
-
-        @Override
-        public boolean isBroken(ItemStack stack) {
-            return IPersist.super.isBroken(stack) && ItemConfig.DarkToolsPersist.get();
-        }
-
-        public float getDestroySpeed(ItemStack stack, BlockState blockState) {
-            if (this.isNotBroken(stack) || !ItemConfig.DarkToolsPersist.get()) {
-                return super.getDestroySpeed(stack, blockState);
-            }
-            return 1.0F;
-        }
-
-        @Override
-        public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
-            if (this.isNotBroken(stack) || !ItemConfig.DarkToolsPersist.get()) {
-                return super.getAttributeModifiers(slot, stack);
-            } else {
-                return ImmutableMultimap.of();
-            }
-        }
-
-        @Override
-        public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
-            return super.shouldCauseReequipAnimation(oldStack, newStack, slotChanged) && slotChanged;
-        }
-
-        public void appendHoverText(ItemStack stack, @Nullable Level worldIn, List<Component> tooltip, TooltipFlag flagIn) {
-            super.appendHoverText(stack, worldIn, tooltip, flagIn);
-            if (ItemConfig.DarkToolsPersist.get() && this.isBroken(stack)) {
-                tooltip.add(Component.translatable("info.goety.armor.broken").withStyle(ChatFormatting.DARK_RED));
-            }
+    @SubscribeEvent
+    public static void suppressBrokenToolModifiers(ItemAttributeModifierEvent event) {
+        ItemStack stack = event.getItemStack();
+        if (stack.getItem() instanceof IPersist tool
+                && (stack.getItem() instanceof DarkToolItem || stack.getItem() instanceof HarvestingBladeItem || stack.getItem() instanceof PhilosophersMaceItem)
+                && tool.isBroken(stack)) {
+            event.removeIf(entry -> true);
         }
     }
 
-    public static class DarkPickaxeItem extends PickaxeItem implements IPersist {
-
-        public DarkPickaxeItem() {
-            super(ModTiers.DARK, 1, -2.8F, ModItems.baseProperties());
-        }
-
-        @Override
-        public boolean isBarVisible(ItemStack stack) {
-            return this.isDamaged(stack);
-        }
-
-        public int getBarColor(ItemStack stack) {
-            if (this.isBroken(stack)) {
-                return 0x800000;
-            }
-            return super.getBarColor(stack);
-        }
-
-        @Override
-        public int getBarWidth(ItemStack stack){
-            if (this.isBroken(stack)) {
-                return 13;
-            }
-            return super.getBarWidth(stack);
-        }
-
-        public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, T entity, Consumer<T> onBroken) {
-            if (ItemConfig.DarkToolsPersist.get()) {
-                if (stack.getDamageValue() + amount >= stack.getMaxDamage()) {
-                    if (stack.getDamageValue() != stack.getMaxDamage() - 1) {
-                        stack.setDamageValue(stack.getMaxDamage() - 1);
-                        onBroken.accept(entity);
-                    }
-                    return 0;
-                }
-            }
-            return amount;
-        }
-
-        @Override
-        public boolean isBroken(ItemStack stack) {
-            return IPersist.super.isBroken(stack) && ItemConfig.DarkToolsPersist.get();
-        }
-
-        public float getDestroySpeed(ItemStack stack, BlockState blockState) {
-            if (this.isNotBroken(stack) || !ItemConfig.DarkToolsPersist.get()) {
-                return super.getDestroySpeed(stack, blockState);
-            }
-            return 1.0F;
-        }
-
-        @Override
-        public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
-            if (this.isNotBroken(stack) || !ItemConfig.DarkToolsPersist.get()) {
-                return super.getAttributeModifiers(slot, stack);
-            } else {
-                return ImmutableMultimap.of();
-            }
-        }
-
-        @Override
-        public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
-            return super.shouldCauseReequipAnimation(oldStack, newStack, slotChanged) && slotChanged;
-        }
-
-        public void appendHoverText(ItemStack stack, @Nullable Level worldIn, List<Component> tooltip, TooltipFlag flagIn) {
-            super.appendHoverText(stack, worldIn, tooltip, flagIn);
-            if (ItemConfig.DarkToolsPersist.get() && this.isBroken(stack)) {
-                tooltip.add(Component.translatable("info.goety.armor.broken").withStyle(ChatFormatting.DARK_RED));
-            }
+    public static final class DarkSwordItem extends DarkToolItem {
+        public DarkSwordItem(Properties properties) {
+            super(properties.sword(ModTiers.DARK.material(), 3.0F, -2.4F));
         }
     }
 
-    public static class DarkAxeItem extends AxeItem implements IPersist {
-
-        public DarkAxeItem() {
-            super(ModTiers.DARK, 5.0F, -3.0F, ModItems.baseProperties());
-        }
-
-        @Override
-        public boolean isBarVisible(ItemStack stack) {
-            return this.isDamaged(stack);
-        }
-
-        public int getBarColor(ItemStack stack) {
-            if (this.isBroken(stack)) {
-                return 0x800000;
-            }
-            return super.getBarColor(stack);
-        }
-
-        @Override
-        public int getBarWidth(ItemStack stack){
-            if (this.isBroken(stack)) {
-                return 13;
-            }
-            return super.getBarWidth(stack);
-        }
-
-        public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, T entity, Consumer<T> onBroken) {
-            if (ItemConfig.DarkToolsPersist.get()) {
-                if (stack.getDamageValue() + amount >= stack.getMaxDamage()) {
-                    if (stack.getDamageValue() != stack.getMaxDamage() - 1) {
-                        stack.setDamageValue(stack.getMaxDamage() - 1);
-                        onBroken.accept(entity);
-                    }
-                    return 0;
-                }
-            }
-            return amount;
-        }
-
-        @Override
-        public boolean isBroken(ItemStack stack) {
-            return IPersist.super.isBroken(stack) && ItemConfig.DarkToolsPersist.get();
-        }
-
-        public float getDestroySpeed(ItemStack stack, BlockState blockState) {
-            if (this.isNotBroken(stack) || !ItemConfig.DarkToolsPersist.get()) {
-                return super.getDestroySpeed(stack, blockState);
-            }
-            return 1.0F;
-        }
-
-        @Override
-        public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
-            if (this.isNotBroken(stack) || !ItemConfig.DarkToolsPersist.get()) {
-                return super.getAttributeModifiers(slot, stack);
-            } else {
-                return ImmutableMultimap.of();
-            }
-        }
-
-        @Override
-        public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
-            return super.shouldCauseReequipAnimation(oldStack, newStack, slotChanged) && slotChanged;
-        }
-
-        public void appendHoverText(ItemStack stack, @Nullable Level worldIn, List<Component> tooltip, TooltipFlag flagIn) {
-            super.appendHoverText(stack, worldIn, tooltip, flagIn);
-            if (ItemConfig.DarkToolsPersist.get() && this.isBroken(stack)) {
-                tooltip.add(Component.translatable("info.goety.armor.broken").withStyle(ChatFormatting.DARK_RED));
-            }
+    public static final class DarkShovelItem extends DarkToolItem {
+        public DarkShovelItem(Properties properties) {
+            super(properties.shovel(ModTiers.DARK.material(), 1.5F, -3.0F));
         }
     }
 
-    public static class DarkHoeItem extends HoeItem implements IPersist {
-
-        public DarkHoeItem() {
-            super(ModTiers.DARK, -3, 0.0F, ModItems.baseProperties());
+    public static final class DarkPickaxeItem extends DarkToolItem {
+        public DarkPickaxeItem(Properties properties) {
+            super(properties.pickaxe(ModTiers.DARK.material(), 1.0F, -2.8F));
         }
+    }
 
-        @Override
-        public boolean isBarVisible(ItemStack stack) {
-            return this.isDamaged(stack);
+    public static final class DarkAxeItem extends DarkToolItem {
+        public DarkAxeItem(Properties properties) {
+            super(properties.axe(ModTiers.DARK.material(), 5.0F, -3.0F));
         }
+    }
 
-        public int getBarColor(ItemStack stack) {
-            if (this.isBroken(stack)) {
-                return 0x800000;
-            }
-            return super.getBarColor(stack);
-        }
-
-        @Override
-        public int getBarWidth(ItemStack stack){
-            if (this.isBroken(stack)) {
-                return 13;
-            }
-            return super.getBarWidth(stack);
-        }
-
-        public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, T entity, Consumer<T> onBroken) {
-            if (ItemConfig.DarkToolsPersist.get()) {
-                if (stack.getDamageValue() + amount >= stack.getMaxDamage()) {
-                    if (stack.getDamageValue() != stack.getMaxDamage() - 1) {
-                        stack.setDamageValue(stack.getMaxDamage() - 1);
-                        onBroken.accept(entity);
-                    }
-                    return 0;
-                }
-            }
-            return amount;
-        }
-
-        @Override
-        public boolean isBroken(ItemStack stack) {
-            return IPersist.super.isBroken(stack) && ItemConfig.DarkToolsPersist.get();
-        }
-
-        public float getDestroySpeed(ItemStack stack, BlockState blockState) {
-            if (this.isNotBroken(stack) || !ItemConfig.DarkToolsPersist.get()) {
-                return super.getDestroySpeed(stack, blockState);
-            }
-            return 1.0F;
-        }
-
-        @Override
-        public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
-            if (this.isNotBroken(stack) || !ItemConfig.DarkToolsPersist.get()) {
-                return super.getAttributeModifiers(slot, stack);
-            } else {
-                return ImmutableMultimap.of();
-            }
-        }
-
-        @Override
-        public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
-            return super.shouldCauseReequipAnimation(oldStack, newStack, slotChanged) && slotChanged;
-        }
-
-        public void appendHoverText(ItemStack stack, @Nullable Level worldIn, List<Component> tooltip, TooltipFlag flagIn) {
-            super.appendHoverText(stack, worldIn, tooltip, flagIn);
-            if (ItemConfig.DarkToolsPersist.get() && this.isBroken(stack)) {
-                tooltip.add(Component.translatable("info.goety.armor.broken").withStyle(ChatFormatting.DARK_RED));
-            }
+    public static final class DarkHoeItem extends DarkToolItem {
+        public DarkHoeItem(Properties properties) {
+            super(properties.hoe(ModTiers.DARK.material(), -3.0F, 0.0F));
         }
     }
 }

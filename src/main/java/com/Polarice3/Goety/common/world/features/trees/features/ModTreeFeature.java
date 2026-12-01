@@ -4,7 +4,6 @@ import com.Polarice3.Goety.common.world.features.configs.ModTreeFeatureConfig;
 import com.google.common.collect.Iterables;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
-import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
@@ -15,7 +14,7 @@ import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.feature.Feature;
-import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.feature.treedecorators.TreeDecorator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
@@ -31,17 +30,20 @@ import java.util.function.BiConsumer;
 /**
  * Stolen from @TeamTwilight: <a href="https://github.com/TeamTwilight/twilightforest/blob/1.20.1/src/main/java/twilightforest/world/components/feature/trees/TFTreeFeature.java">...</a>
  */
-public abstract class ModTreeFeature<T extends ModTreeFeatureConfig> extends Feature<T> {
-	public ModTreeFeature(Codec<T> configIn) {
-		super(configIn);
+public abstract class ModTreeFeature<T extends ModTreeFeatureConfig> implements Feature {
+	private final T configuration;
+
+	protected ModTreeFeature(T configuration) {
+		this.configuration = configuration;
+	}
+
+	protected final T configuration() {
+		return this.configuration;
 	}
 
 	@Override
-	public final boolean place(FeaturePlaceContext<T> context) {
-		WorldGenLevel worldgenlevel = context.level();
-		RandomSource randomsource = context.random();
-		BlockPos blockpos = context.origin();
-		T treeconfiguration = context.config();
+	public final boolean place(WorldGenLevel worldgenlevel, ChunkGenerator generator, RandomSource randomsource, BlockPos blockpos) {
+		T treeconfiguration = this.configuration;
 		Set<BlockPos> set = Sets.newHashSet();
 		Set<BlockPos> set1 = Sets.newHashSet();
 		Set<BlockPos> set2 = Sets.newHashSet();

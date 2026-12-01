@@ -2,16 +2,16 @@ package com.Polarice3.Goety.compat.jade;
 
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.entities.ally.undead.zombie.ZombieVillagerServant;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.npc.VillagerData;
-import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.npc.villager.VillagerData;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import snownee.jade.api.EntityAccessor;
 import snownee.jade.api.IEntityComponentProvider;
 import snownee.jade.api.ITooltip;
 import snownee.jade.api.config.IPluginConfig;
-import snownee.jade.util.CommonProxy;
 
 public enum ModProfessionProvider implements IEntityComponentProvider {
     INSTANCE;
@@ -28,10 +28,10 @@ public enum ModProfessionProvider implements IEntityComponentProvider {
         }
 
         if (data != null) {
-            int level = data.getLevel();
-            VillagerProfession profession = data.getProfession();
-            MutableComponent component = CommonProxy.getProfressionName(profession);
-            if (profession != VillagerProfession.NONE && profession != VillagerProfession.NITWIT && level > 0 && level <= 5) {
+            int level = data.level();
+            Holder<VillagerProfession> profession = data.profession();
+            MutableComponent component = Component.translatable("tooltip.jade.villager_profession", profession.value().name());
+            if (!profession.is(VillagerProfession.NONE) && !profession.is(VillagerProfession.NITWIT) && level > 0 && level <= 5) {
                 component.append(LEVEL_SEPARATOR).append(Component.translatable("merchant.level." + level));
             }
 
@@ -39,7 +39,7 @@ public enum ModProfessionProvider implements IEntityComponentProvider {
         }
     }
 
-    public ResourceLocation getUid() {
+    public Identifier getUid() {
         return Goety.location("villager_profession");
     }
 }

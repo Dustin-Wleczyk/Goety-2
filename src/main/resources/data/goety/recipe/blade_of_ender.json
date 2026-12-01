@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "minecraft:netherite_sword",
+  "craftType": "end",
+  "soulCost": 10,
+  "duration": 30,
+  "ingredients": [
+    "goety:void_echo",
+    "goety:void_echo",
+    "#c:gems/quartz",
+    "goety:dark_ingot",
+    "minecraft:ender_eye",
+    "minecraft:dragon_breath",
+    "minecraft:phantom_membrane",
+    "goety:wind_core"
+  ],
+  "result": {
+    "id": "goety:blade_of_ender"
+  }
+}

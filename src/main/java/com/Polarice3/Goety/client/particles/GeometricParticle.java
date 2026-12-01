@@ -4,6 +4,7 @@ import com.Polarice3.Goety.utils.ColorUtil;
 import com.Polarice3.Goety.utils.Vec3Util;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
@@ -20,7 +21,7 @@ import java.util.function.Function;
 /**
  * Stolen from @cerbon's Cerbon API codes:<a href="https://github.com/CERBON-MODS/CERBONs-API/blob/master/Common/src/main/java/com/cerbon/cerbons_api/api/general/particle/SimpleParticle.java">...</a>
  */
-public class GeometricParticle extends TextureSheetParticle {
+public class GeometricParticle extends SingleQuadParticle implements GoetyGeometryParticleGroup.Drawable {
     private final ParticleContext particleContext;
     private final IParticleGeometry particleGeometry;
     private final boolean cycleSprites;
@@ -38,7 +39,8 @@ public class GeometricParticle extends TextureSheetParticle {
     public float ageRatio = 1f;
 
     public GeometricParticle(ParticleContext particleContext, int particleAge, IParticleGeometry particleGeometry, boolean cycleSprites, boolean doCollision) {
-        super(particleContext.level, particleContext.pos().x(), particleContext.pos().y(), particleContext.pos().z());
+        super(particleContext.level(), particleContext.pos().x(), particleContext.pos().y(), particleContext.pos().z(),
+                particleContext.spriteSet().first());
         this.particleContext = particleContext;
         this.lifetime = particleAge;
         this.particleGeometry = particleGeometry;
@@ -56,8 +58,13 @@ public class GeometricParticle extends TextureSheetParticle {
     }
 
     @Override
-    public @NotNull ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+    protected Layer getLayer() {
+        return Layer.OPAQUE;
+    }
+
+    @Override
+    public @NotNull ParticleRenderType getGroup() {
+        return GoetyGeometryParticleGroup.SPRITE_MESH;
     }
 
     public @NotNull Vec3 getPos() {
@@ -170,8 +177,8 @@ public class GeometricParticle extends TextureSheetParticle {
     }
 
     @Override
-    protected int getLightColor(float partialTick) {
-        return this.brightnessOverride != null ? this.brightnessOverride.apply(this.ageRatio) : super.getLightColor(partialTick);
+    protected int getLightCoords(float partialTick) {
+        return this.brightnessOverride != null ? this.brightnessOverride.apply(this.ageRatio) : super.getLightCoords(partialTick);
     }
 
     @Override
@@ -189,27 +196,27 @@ public class GeometricParticle extends TextureSheetParticle {
         float m = this.getU1();
         float n = this.getV0();
         float o = this.getV1();
-        float p = getLightColor(partialTicks);
+        int p = getLightCoords(partialTicks);
 
-        vertexConsumer.vertex(
+        vertexConsumer.addVertex(
                 vector3fs[0].x(), vector3fs[0].y(),
                 vector3fs[0].z()
-        ).uv(m, o).color(this.rCol, this.gCol, this.bCol, this.alpha).uv2((int) p).endVertex();
+        ).setUv(m, o).setColor(this.rCol, this.gCol, this.bCol, this.alpha).setLight(p);
 
-        vertexConsumer.vertex(
+        vertexConsumer.addVertex(
                 vector3fs[1].x(), vector3fs[1].y(),
                 vector3fs[1].z()
-        ).uv(m, n).color(this.rCol, this.gCol, this.bCol, this.alpha).uv2((int) p).endVertex();
+        ).setUv(m, n).setColor(this.rCol, this.gCol, this.bCol, this.alpha).setLight(p);
 
-        vertexConsumer.vertex(
+        vertexConsumer.addVertex(
                 vector3fs[2].x(), vector3fs[2].y(),
                 vector3fs[2].z()
-        ).uv(l, n).color(this.rCol, this.gCol, this.bCol, this.alpha).uv2((int) p).endVertex();
+        ).setUv(l, n).setColor(this.rCol, this.gCol, this.bCol, this.alpha).setLight(p);
 
-        vertexConsumer.vertex(
+        vertexConsumer.addVertex(
                 vector3fs[3].x(), vector3fs[3].y(),
                 vector3fs[3].z()
-        ).uv(l, o).color(this.rCol, this.gCol, this.bCol, this.alpha).uv2((int) p).endVertex();
+        ).setUv(l, o).setColor(this.rCol, this.gCol, this.bCol, this.alpha).setLight(p);
     }
 
     public static class Provider implements ParticleProvider<SimpleParticleType> {
@@ -223,7 +230,7 @@ public class GeometricParticle extends TextureSheetParticle {
 
         @Nullable
         @Override
-        public Particle createParticle(@NotNull SimpleParticleType type, @NotNull ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
+        public Particle createParticle(@NotNull SimpleParticleType type, @NotNull ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, RandomSource providerRandom) {
             return particleProvider.apply(new ParticleContext(spriteSet, level, new Vec3(x, y, z), new Vec3(xSpeed, ySpeed, zSpeed), true));
         }
     }
@@ -267,7 +274,7 @@ public class GeometricParticle extends TextureSheetParticle {
                 float scale,
                 float rotation
         ) {
-            Vec3 vec3 = camera.getPosition();
+            Vec3 vec3 = camera.position();
             float f = (float) (Mth.lerp(tickDelta, prevPosX, x) - vec3.x());
             float g = (float) (Mth.lerp(tickDelta, prevPosY, y) - vec3.y());
             float h = (float) (Mth.lerp(tickDelta, prevPosZ, z) - vec3.z());
@@ -303,7 +310,7 @@ public class GeometricParticle extends TextureSheetParticle {
                 float scale,
                 float rotation
         ) {
-            Vec3 vec3 = camera.getPosition();
+            Vec3 vec3 = camera.position();
             float f = (float) (Mth.lerp(tickDelta, prevPosX, x) - vec3.x());
             float g = (float) (Mth.lerp(tickDelta, prevPosY, y) - vec3.y());
             float h = (float) (Mth.lerp(tickDelta, prevPosZ, z) - vec3.z());

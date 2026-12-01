@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.utils;
 
+import net.minecraft.world.item.ItemStackTemplate;
 import com.Polarice3.Goety.client.particles.*;
 import com.google.common.collect.Lists;
 import net.minecraft.core.BlockPos;
@@ -42,7 +43,7 @@ public class ServerParticleUtil {
 
         for(Direction direction : Direction.values()) {
             BlockPos blockpos = pPos.relative(direction);
-            if (!pLevel.getBlockState(blockpos).isSolidRender(pLevel, blockpos)) {
+            if (!pLevel.getBlockState(blockpos).isSolidRender()) {
                 Direction.Axis direction$axis = direction.getAxis();
                 double d1 = direction$axis == Direction.Axis.X ? 0.5D + d0 * (double)direction.getStepX() : (double)random.nextFloat();
                 double d2 = direction$axis == Direction.Axis.Y ? 0.5D + d0 * (double)direction.getStepY() : (double)random.nextFloat();
@@ -417,7 +418,7 @@ public class ServerParticleUtil {
     }
 
     public static <T extends ParticleOptions> void sendAlwaysVisibleParticles(ServerLevel serverLevel, T p_8768_, double p_8769_, double p_8770_, double p_8771_, int p_8772_, double p_8773_, double p_8774_, double p_8775_, double p_8776_) {
-        ClientboundLevelParticlesPacket clientboundlevelparticlespacket = new ClientboundLevelParticlesPacket(p_8768_, false, p_8769_, p_8770_, p_8771_, (float)p_8773_, (float)p_8774_, (float)p_8775_, (float)p_8776_, p_8772_);
+        ClientboundLevelParticlesPacket clientboundlevelparticlespacket = new ClientboundLevelParticlesPacket(p_8768_, false, false, p_8769_, p_8770_, p_8771_, (float)p_8773_, (float)p_8774_, (float)p_8775_, (float)p_8776_, p_8772_);
 
         for(int j = 0; j < serverLevel.getPlayers(serverPlayer -> true).size(); ++j) {
             ServerPlayer serverplayer = serverLevel.getPlayers(serverPlayer -> true).get(j);
@@ -480,6 +481,10 @@ public class ServerParticleUtil {
     }
 
     public static void spawnItemParticles(Entity entity, ItemStack itemStack, int amount) {
+        if (itemStack.isEmpty()) {
+            return;
+        }
+        ItemParticleOption particle = new ItemParticleOption(ParticleTypes.ITEM, ItemStackTemplate.fromNonEmptyStack(itemStack));
         for(int i = 0; i < amount; ++i) {
             Vec3 vec3 = new Vec3(((double)entity.level().getRandom().nextFloat() - 0.5D) * 0.1D, Math.random() * 0.1D + 0.1D, 0.0D);
             vec3 = vec3.xRot(-entity.getXRot() * ((float)Math.PI / 180F));
@@ -490,9 +495,9 @@ public class ServerParticleUtil {
             vec31 = vec31.yRot(-entity.getYRot() * ((float)Math.PI / 180F));
             vec31 = vec31.add(entity.getX(), entity.getEyeY(), entity.getZ());
             if (entity.level() instanceof ServerLevel serverLevel) {
-                serverLevel.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, itemStack), vec31.x, vec31.y, vec31.z, 1, vec3.x, vec3.y + 0.05D, vec3.z, 0.0D);
+                serverLevel.sendParticles(particle, vec31.x, vec31.y, vec31.z, 1, vec3.x, vec3.y + 0.05D, vec3.z, 0.0D);
             } else {
-                entity.level().addParticle(new ItemParticleOption(ParticleTypes.ITEM, itemStack), vec31.x, vec31.y, vec31.z, vec3.x, vec3.y + 0.05D, vec3.z);
+                entity.level().addParticle(particle, vec31.x, vec31.y, vec31.z, vec3.x, vec3.y + 0.05D, vec3.z);
             }
         }
 

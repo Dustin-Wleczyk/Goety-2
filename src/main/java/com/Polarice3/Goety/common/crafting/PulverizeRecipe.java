@@ -1,118 +1,102 @@
 package com.Polarice3.Goety.common.crafting;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.GsonHelper;
-import net.minecraft.world.Container;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.PlacementInfo;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeBookCategories;
+import net.minecraft.world.item.crafting.RecipeBookCategory;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraftforge.registries.ForgeRegistries;
 
-public class PulverizeRecipe implements Recipe<Container> {
-    public static Serializer SERIALIZER = new Serializer();
-    protected final ResourceLocation id;
-    public final Ingredient ingredient;
-    protected final ItemStack itemResult;
-    protected final Block blockResult;
+import java.util.Optional;
 
-    public PulverizeRecipe(ResourceLocation pId, Ingredient pIngredient, ItemStack pResult, Block pBlock) {
-        this.id = pId;
-        this.ingredient = pIngredient;
-        this.itemResult = pResult;
-        this.blockResult = pBlock;
+public final class PulverizeRecipe implements Recipe<SingleRecipeInput> {
+    private static final MapCodec<PulverizeRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+            Ingredient.CODEC.fieldOf("ingredient").forGetter(recipe -> recipe.ingredient),
+            ItemStackTemplate.CODEC.optionalFieldOf("item_result").forGetter(recipe -> recipe.itemResult),
+            BuiltInRegistries.BLOCK.byNameCodec().optionalFieldOf("block_result", Blocks.CAVE_AIR).forGetter(PulverizeRecipe::getBlockResult)
+    ).apply(instance, PulverizeRecipe::new));
+    public static final RecipeSerializer<PulverizeRecipe> SERIALIZER = new RecipeSerializer<>(
+            CODEC, ByteBufCodecs.fromCodecWithRegistries(CODEC.codec()));
+
+    private final Ingredient ingredient;
+    private final Optional<ItemStackTemplate> itemResult;
+    private final Block blockResult;
+
+    private PulverizeRecipe(Ingredient ingredient, Optional<ItemStackTemplate> itemResult, Block blockResult) {
+        this.ingredient = ingredient;
+        this.itemResult = itemResult;
+        this.blockResult = blockResult;
     }
 
     @Override
-    public boolean matches(Container pInv, Level pLevel) {
-        return this.ingredient.test(pInv.getItem(0));
+    public boolean matches(SingleRecipeInput input, Level level) {
+        return this.ingredient.test(input.item());
     }
 
     @Override
-    public ItemStack assemble(Container p_44001_, RegistryAccess p_267165_) {
-        return this.itemResult.copy();
+    public ItemStack assemble(SingleRecipeInput input) {
+        return this.itemResult.map(ItemStackTemplate::create).orElse(ItemStack.EMPTY);
     }
 
     @Override
-    public boolean canCraftInDimensions(int pWidth, int pHeight) {
+    public String group() {
+        return "";
+    }
+
+    @Override
+    public boolean isSpecial() {
         return true;
     }
 
     @Override
-    public ItemStack getResultItem(RegistryAccess p_267052_) {
-        return this.itemResult;
+    public boolean showNotification() {
+        return false;
+    }
+
+    @Override
+    public PlacementInfo placementInfo() {
+        return PlacementInfo.NOT_PLACEABLE;
+    }
+
+    @Override
+    public RecipeBookCategory recipeBookCategory() {
+        return RecipeBookCategories.CRAFTING_MISC;
+    }
+
+    public ItemStack getResultItem(RegistryAccess registries) {
+        return this.itemResult.map(ItemStackTemplate::create).orElse(ItemStack.EMPTY);
     }
 
     public NonNullList<Ingredient> getIngredients() {
-        NonNullList<Ingredient> nonnulllist = NonNullList.create();
-        nonnulllist.add(this.ingredient);
-        return nonnulllist;
+        var result = NonNullList.<Ingredient>createWithCapacity(1);
+        result.add(this.ingredient);
+        return result;
     }
 
-    public Block getBlockResult(){
+    public Block getBlockResult() {
         return this.blockResult;
     }
 
     @Override
-    public ResourceLocation getId() {
-        return this.id;
-    }
-
-    @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<PulverizeRecipe> getSerializer() {
         return SERIALIZER;
     }
 
     @Override
-    public RecipeType<?> getType() {
+    public RecipeType<PulverizeRecipe> getType() {
         return ModRecipeSerializer.PULVERIZE_TYPE.get();
-    }
-
-    public static class Serializer implements RecipeSerializer<PulverizeRecipe>{
-
-        public PulverizeRecipe fromJson(ResourceLocation pRecipeId, JsonObject pJson) {
-            JsonElement jsonelement = GsonHelper.isArrayNode(pJson, "ingredient") ? GsonHelper.getAsJsonArray(pJson, "ingredient") : GsonHelper.getAsJsonObject(pJson, "ingredient");
-            Ingredient ingredient = Ingredient.fromJson(jsonelement);
-            ItemStack itemstack = ItemStack.EMPTY;
-            if (pJson.has("item_result")) {
-                if (pJson.get("item_result").isJsonObject()) {
-                    itemstack = ShapedRecipe.itemStackFromJson(GsonHelper.getAsJsonObject(pJson, "item_result"));
-                } else {
-                    String s1 = GsonHelper.getAsString(pJson, "item_result");
-                    ResourceLocation resourcelocation = new ResourceLocation(s1);
-                    itemstack = new ItemStack(ForgeRegistries.ITEMS.getValue(resourcelocation));
-                }
-            }
-            Block block = Blocks.CAVE_AIR;
-            if (pJson.has("block_result")){
-                String s1 = GsonHelper.getAsString(pJson, "block_result");
-                ResourceLocation resourcelocation = new ResourceLocation(s1);
-                block = ForgeRegistries.BLOCKS.getValue(resourcelocation);
-            }
-
-            return new PulverizeRecipe(pRecipeId, ingredient, itemstack, block);
-        }
-
-        public PulverizeRecipe fromNetwork(ResourceLocation pRecipeId, FriendlyByteBuf pBuffer) {
-            Ingredient ingredient = Ingredient.fromNetwork(pBuffer);
-            ItemStack itemstack = pBuffer.readItem();
-            Block block = ForgeRegistries.BLOCKS.getValue(pBuffer.readResourceLocation());
-            return new PulverizeRecipe(pRecipeId, ingredient, itemstack, block);
-        }
-
-        public void toNetwork(FriendlyByteBuf pBuffer, PulverizeRecipe pRecipe) {
-            pRecipe.ingredient.toNetwork(pBuffer);
-            pBuffer.writeItem(pRecipe.itemResult);
-            ResourceLocation resourceLocation = ForgeRegistries.BLOCKS.getKey(pRecipe.blockResult);
-            if (resourceLocation != null) {
-                pBuffer.writeResourceLocation(resourceLocation);
-            }
-        }
     }
 }

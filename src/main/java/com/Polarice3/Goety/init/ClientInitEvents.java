@@ -1,10 +1,17 @@
 package com.Polarice3.Goety.init;
 
+import com.google.common.reflect.TypeToken;
+import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
+import net.minecraft.core.BlockPos;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.entity.player.AvatarRenderer;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.client.color.block.BlockTintSource;
+import net.neoforged.neoforge.client.model.standalone.SimpleUnbakedStandaloneModel;
 import com.Polarice3.Goety.Goety;
-import com.Polarice3.Goety.api.items.INamelessDyeable;
 import com.Polarice3.Goety.api.items.IPersist;
 import com.Polarice3.Goety.api.items.IPersistDecorator;
-import com.Polarice3.Goety.api.items.magic.ITotem;
 import com.Polarice3.Goety.client.events.BossBarEvent;
 import com.Polarice3.Goety.client.gui.overlay.*;
 import com.Polarice3.Goety.client.gui.screen.inventory.*;
@@ -14,222 +21,110 @@ import com.Polarice3.Goety.client.render.block.*;
 import com.Polarice3.Goety.client.render.layer.*;
 import com.Polarice3.Goety.client.render.model.*;
 import com.Polarice3.Goety.common.blocks.ModBlocks;
-import com.Polarice3.Goety.common.blocks.ModWoodType;
 import com.Polarice3.Goety.common.blocks.entities.BrewCauldronBlockEntity;
 import com.Polarice3.Goety.common.blocks.entities.ModBlockEntities;
-import com.Polarice3.Goety.common.blocks.fluids.ModFluids;
-import com.Polarice3.Goety.common.crafting.ModRecipeSerializer;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.vehicle.ModBoat;
-import com.Polarice3.Goety.common.items.ArcaCompassItem;
-import com.Polarice3.Goety.common.items.FlameCaptureItem;
 import com.Polarice3.Goety.common.items.ModItems;
-import com.Polarice3.Goety.common.items.WaystoneItem;
-import com.Polarice3.Goety.common.items.curios.EternalCauldronItem;
-import com.Polarice3.Goety.common.items.curios.OminousCharmItem;
 import com.Polarice3.Goety.common.items.magic.*;
-import com.Polarice3.Goety.common.items.revive.SoulJar;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.RecipeBookCategories;
-import net.minecraft.client.gui.screens.MenuScreens;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.minecraft.client.gui.screens.inventory.CraftingScreen;
-import net.minecraft.client.model.BoatModel;
-import net.minecraft.client.model.ChestBoatModel;
+import net.minecraft.client.model.object.boat.BoatModel;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.renderer.BiomeColors;
-import net.minecraft.client.renderer.ItemBlockRenderTypes;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.blockentity.HangingSignRenderer;
-import net.minecraft.client.renderer.blockentity.SignRenderer;
+import net.minecraft.client.renderer.blockentity.StandingSignRenderer;
 import net.minecraft.client.renderer.entity.*;
-import net.minecraft.client.renderer.item.CompassItemPropertyFunction;
-import net.minecraft.client.renderer.item.ItemProperties;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.alchemy.PotionUtils;
-import net.minecraft.world.level.FoliageColor;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.*;
-import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.*;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 
 import javax.annotation.Nullable;
-import java.lang.reflect.Field;
 import java.util.List;
-import java.util.Map;
 
-@Mod.EventBusSubscriber(modid = Goety.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Goety.MOD_ID, value = Dist.CLIENT)
 public class ClientInitEvents {
 
     @SubscribeEvent
     public static void clientInit(FMLClientSetupEvent event){
-        MenuScreens.register(ModContainerType.WAND.get(), SoulItemScreen::new);
-        MenuScreens.register(ModContainerType.FOCUS_BAG.get(), FocusBagScreen::new);
-        MenuScreens.register(ModContainerType.FOCUS_PACK.get(), FocusPackScreen::new);
-        MenuScreens.register(ModContainerType.BREW_BAG.get(), BrewBagScreen::new);
-        MenuScreens.register(ModContainerType.ETERNAL_CAULDRON.get(), EternalCauldronScreen::new);
-        MenuScreens.register(ModContainerType.DARK_ANVIL.get(), DarkAnvilScreen::new);
-        MenuScreens.register(ModContainerType.CRAFTING_FOCUS.get(), CraftingScreen::new);
         CuriosRenderer.register();
-        ModKeybindings.init();
-        IEventBus forgeBus = MinecraftForge.EVENT_BUS;
+        IEventBus forgeBus = NeoForge.EVENT_BUS;
         forgeBus.addListener(BossBarEvent::renderBossBar);
-        ItemBlockRenderTypes.setRenderLayer(ModFluids.END_MINERAL_FLUID_SOURCE.get(), RenderType.translucent());
-        ItemBlockRenderTypes.setRenderLayer(ModFluids.END_MINERAL_FLUID_FLOWING.get(), RenderType.translucent());
-        event.enqueueWork(() -> {
-            Sheets.addWoodType(ModWoodType.HAUNTED);
-            Sheets.addWoodType(ModWoodType.ROTTEN);
-            Sheets.addWoodType(ModWoodType.WINDSWEPT);
-            Sheets.addWoodType(ModWoodType.PINE);
-
-            ItemProperties.register(ModItems.TOTEM_OF_SOULS.get(), new ResourceLocation("souls"),
-                    (stack, world, living, seed) -> ((float) ITotem.currentSouls(stack)) / ITotem.maximumSouls(stack));
-            ItemProperties.register(ModItems.TOTEM_OF_SOULS.get(), new ResourceLocation("activated"),
-                    (stack, world, living, seed) -> TotemOfSouls.isActivated(stack) ? 1.0F : 0.0F);
-            ItemProperties.register(ModItems.FLAME_CAPTURE.get(), new ResourceLocation("capture"),
-                    (stack, world, living, seed) -> FlameCaptureItem.hasEntity(stack) ? 1.0F : 0.0F);
-            ItemProperties.register(ModItems.SOUL_JAR.get(), new ResourceLocation("type"),
-                    (stack, world, living, seed) -> SoulJar.isDrowned(stack) ? 1.0F : SoulJar.isWither(stack) ? 2.0F : SoulJar.isCairn(stack) ? 3.0F : SoulJar.isMossy(stack) ? 4.0F : 0.0F);
-            ItemProperties.register(ModItems.TAGLOCK_KIT.get(), new ResourceLocation("tagged"),
-                    (stack, world, living, seed) -> TaglockKit.hasEntity(stack) ? 1.0F : 0.0F);
-            ItemProperties.register(ModItems.WAYSTONE.get(), new ResourceLocation("store"),
-                    (stack, world, living, seed) -> WaystoneItem.hasBlock(stack) ? 1.0F : 0.0F);
-            ItemProperties.register(ModItems.TRANSFER_SCROLL.get(), new ResourceLocation("signed"),
-                    (stack, world, living, seed) -> TransferScroll.hasSummon(stack) ? 1.0F : 0.0F);
-            ItemProperties.register(ModItems.ARCA_COMPASS.get(), new ResourceLocation("angle")
-                    , new CompassItemPropertyFunction((p_234992_, p_234993_, p_234994_) -> {
-                        return ArcaCompassItem.getArcaPosition(p_234993_.getOrCreateTag());
-                    }));
-            ItemProperties.register(ModItems.HUNTERS_BOW.get(), new ResourceLocation("pull"),
-                    (stack, world, living, seed) -> {
-                        if (living == null) {
-                            return 0.0F;
-                        } else {
-                            return living.getUseItem() != stack ? 0.0F : (float)(stack.getUseDuration() - living.getUseItemRemainingTicks()) / 20;
-                        }
-                    });
-            ItemProperties.register(ModItems.HUNTERS_BOW.get(), new ResourceLocation("pulling")
-                    , (stack, world, living, seed) -> living != null && living.isUsingItem() && living.getUseItem() == stack ? 1.0F : 0.0F);
-            /*ItemProperties.register(ModItems.REVOLVER_CROSSBOW.get(), new ResourceLocation("pull")
-                    , (stack, world, living, seed) -> {
-                if (living == null) {
-                    return 0.0F;
-                } else {
-                    return RevolverCrossbowItem.isCharged(stack) ? 0.0F : (float)(stack.getUseDuration() - living.getUseItemRemainingTicks()) / (float)RevolverCrossbowItem.getChargeDuration(stack);
-                }
-            });
-            ItemProperties.register(ModItems.REVOLVER_CROSSBOW.get(), new ResourceLocation("pulling")
-                    , (stack, world, living, seed) -> living != null && living.isUsingItem() && living.getUseItem() == stack && !RevolverCrossbowItem.isCharged(stack) ? 1.0F : 0.0F);
-            ItemProperties.register(ModItems.REVOLVER_CROSSBOW.get(), new ResourceLocation("charged")
-                    , (stack, world, living, seed) -> RevolverCrossbowItem.isCharged(stack) ? 1.0F : 0.0F);
-            ItemProperties.register(ModItems.REVOLVER_CROSSBOW.get(), new ResourceLocation("firework")
-                    , (stack, world, living, seed) -> RevolverCrossbowItem.isCharged(stack) && RevolverCrossbowItem.containsChargedProjectile(stack, Items.FIREWORK_ROCKET) ? 1.0F : 0.0F);*/
-            ItemProperties.register(ModItems.CALL_FOCUS.get(), new ResourceLocation("active")
-                    , (stack, world, living, seed) -> CallFocus.hasSummon(stack) ? 1.0F : 0.0F);
-            ItemProperties.register(ModItems.TROOP_FOCUS.get(), new ResourceLocation("active")
-                    , (stack, world, living, seed) -> TroopFocus.hasSummonType(stack) ? 1.0F : 0.0F);
-            ItemProperties.register(ModItems.RECALL_FOCUS.get(), new ResourceLocation("active")
-                    , (stack, world, living, seed) -> RecallFocus.hasRecall(stack) ? 1.0F : 0.0F);
-            ItemProperties.register(ModItems.INFERNAL_TOME.get(), new ResourceLocation("active")
-                    , (stack, world, living, seed) -> living != null && living.isUsingItem() && (living.getUseItem() == stack || InfernalTome.isChanting(stack)) ? 1.0F : 0.0F);
-            ItemProperties.register(ModItems.OMINOUS_CHARM.get(), new ResourceLocation("active")
-                    , (stack, world, living, seed) -> OminousCharmItem.hasOmen(stack) ? 1.0F : 0.0F);
-            ItemProperties.register(ModItems.COMMAND_HORN.get(), new ResourceLocation("mode")
-                    , (stack, world, living, seed) -> {
-                        if (CommandHorn.isWander(stack)) {
-                            return 1.0F;
-                        } else if (CommandHorn.isStandBy(stack)) {
-                            return 2.0F;
-                        } else if (CommandHorn.isGuard(stack)) {
-                            return 3.0F;
-                        } else if (CommandHorn.isFollow(stack)) {
-                            return 4.0F;
-                        }
-                        return 0.0F;
-                    });
-            ItemProperties.register(ModItems.ESOTERIC_TESSERACT.get(), new ResourceLocation("active")
-                    , (stack, world, living, seed) -> EsotericTesseract.getServantsInTesseract(stack) > 0 ? 1.0F : 0.0F);
-            ItemProperties.register(ModItems.ETERNAL_CAULDRON.get(), new ResourceLocation("filled")
-                    , (stack, world, living, seed) -> !EternalCauldronItem.getBottle(stack).isEmpty() ? 1.0F : 0.0F);
-            ItemProperties.register(ModItems.NAMELESS_CROWN.get(), new ResourceLocation("colored")
-                    , (stack, world, living, seed) -> stack.getItem() instanceof INamelessDyeable dyeable && dyeable.hasCustomColor(stack) ? 1.0F : 0.0F);
-            ItemProperties.register(ModItems.NAMELESS_CAPE.get(), new ResourceLocation("colored")
-                    , (stack, world, living, seed) -> stack.getItem() instanceof INamelessDyeable dyeable && dyeable.hasCustomColor(stack) ? 1.0F : 0.0F);
-        });
     }
-
-    /**
-     * Ripped from @TeamTwilight's AddLayer codes: <a href="https://github.com/TeamTwilight/twilightforest/blob/1.20.x/src/main/java/twilightforest/client/TFClientSetup.java">...</a>
-     */
-    @Nullable
-    private static Field fieldEntityRenderer;
 
     @SubscribeEvent
-    @SuppressWarnings("unchecked")
-    public static void addLayers(EntityRenderersEvent.AddLayers event){
-        if (fieldEntityRenderer == null) {
-            try {
-                fieldEntityRenderer = EntityRenderersEvent.AddLayers.class.getDeclaredField("renderers");
-                fieldEntityRenderer.setAccessible(true);
-            } catch (NoSuchFieldException e) {
-                e.printStackTrace();
+    public static void registerKeys(RegisterKeyMappingsEvent event) {
+        ModKeybindings.register(event);
+    }
+
+    @SubscribeEvent
+    public static void registerMenuScreens(RegisterMenuScreensEvent event) {
+        event.register(ModContainerType.WAND.get(), SoulItemScreen::new);
+        event.register(ModContainerType.FOCUS_BAG.get(), FocusBagScreen::new);
+        event.register(ModContainerType.FOCUS_PACK.get(), FocusPackScreen::new);
+        event.register(ModContainerType.BREW_BAG.get(), BrewBagScreen::new);
+        event.register(ModContainerType.ETERNAL_CAULDRON.get(), EternalCauldronScreen::new);
+        event.register(ModContainerType.DARK_ANVIL.get(), DarkAnvilScreen::new);
+        event.register(ModContainerType.CRAFTING_FOCUS.get(), CraftingScreen::new);
+    }
+
+    @SubscribeEvent
+    public static void registerEntityEffectState(RegisterRenderStateModifiersEvent event) {
+        event.registerEntityModifier(new TypeToken<LivingEntityRenderer<LivingEntity, LivingEntityRenderState, ?>>() {},
+                EntityEffectsRenderState::extract);
+    }
+
+    @SubscribeEvent
+    public static void addLayers(EntityRenderersEvent.AddLayers event) {
+        for (var skin : event.getSkins()) {
+            var renderer = event.getPlayerRenderer(skin);
+            if (renderer != null) {
+                addPlayerLayers(renderer, event.getEntityModels());
             }
         }
-        if (fieldEntityRenderer != null) {
-            event.getSkins().forEach(skin -> {
-                LivingEntityRenderer<Player, EntityModel<Player>> livingEntityRenderer = event.getSkin(skin);
-                if (livingEntityRenderer != null) {
-                    addPlayerLayers(livingEntityRenderer, event.getEntityModels());
-                }
-            });
-            try {
-                ((Map<EntityType<?>, EntityRenderer<?>>) fieldEntityRenderer.get(event)).values().stream().
-                        filter(LivingEntityRenderer.class::isInstance).map(LivingEntityRenderer.class::cast).forEach(ClientInitEvents::addLivingLayer);
-            } catch (IllegalAccessException e) {
-                e.printStackTrace();
+        for (var type : event.getEntityTypes()) {
+            if (event.getRenderer(type) instanceof LivingEntityRenderer<?, ?, ?> renderer) {
+                addLivingLayers(renderer);
             }
         }
     }
 
-    private static <T extends LivingEntity, M extends EntityModel<T>> void addLivingLayer(LivingEntityRenderer<T, M> renderer) {
+    private static <S extends LivingEntityRenderState, M extends EntityModel<? super S>> void addLivingLayers(
+            LivingEntityRenderer<?, S, M> renderer) {
         renderer.addLayer(new FreezeLayer<>(renderer));
         renderer.addLayer(new EnchantLayer<>(renderer));
         renderer.addLayer(new MagicShieldLayer<>(renderer));
     }
 
-    private static void addPlayerLayers(LivingEntityRenderer<Player, EntityModel<Player>> renderer, EntityModelSet entityModelSet) {
-        renderer.addLayer(new FreezeLayer<>(renderer));
-        renderer.addLayer(new EnchantLayer<>(renderer));
-        renderer.addLayer(new MagicShieldLayer<>(renderer));
-        renderer.addLayer(new PlayerSoulArmorLayer<>(renderer, entityModelSet));
-        renderer.addLayer(new PlayerSoulShieldLayer<>(renderer, entityModelSet));
-        renderer.addLayer(new PlayerSpellShieldLayer<>(renderer, entityModelSet));
+    public static void addPlayerLayers(AvatarRenderer<AbstractClientPlayer> renderer, EntityModelSet models) {
+        addLivingLayers(renderer);
+        renderer.addLayer(new PlayerProtectionLayer(renderer, models));
     }
 
     @SubscribeEvent
-    public static void registerGUI(final RegisterGuiOverlaysEvent event){
-        event.registerAboveAll("ominous_charm", OminousCharmGui.OVERLAY);
-        event.registerAboveAll("eternal_cauldron", EternalCauldronGui.OVERLAY);
-        event.registerAbove(VanillaGuiOverlay.PLAYER_LIST.id(), "static_overlay", DreadOverlay.OVERLAY);
-        event.registerAbove(VanillaGuiOverlay.HOTBAR.id(), "soul_energy_hud", SoulEnergyGui.OVERLAY);
-        event.registerAbove(VanillaGuiOverlay.HOTBAR.id(), "ravager_roar_hud", RavagerRoarGui.OVERLAY);
-        event.registerAbove(VanillaGuiOverlay.EXPERIENCE_BAR.id(), "current_focus_hud", CurrentFocusGui.OVERLAY);
+    public static void registerGUI(final RegisterGuiLayersEvent event){
+        event.registerAboveAll(Goety.location("ominous_charm"), OminousCharmGui.OVERLAY);
+        event.registerAboveAll(Goety.location("eternal_cauldron"), EternalCauldronGui.OVERLAY);
+        event.registerAbove(VanillaGuiLayers.TAB_LIST, Goety.location("static_overlay"), DreadOverlay.OVERLAY);
+        event.registerAbove(VanillaGuiLayers.HOTBAR, Goety.location("soul_energy_hud"), SoulEnergyGui.OVERLAY);
+        event.registerAbove(VanillaGuiLayers.HOTBAR, Goety.location("ravager_roar_hud"), RavagerRoarGui.OVERLAY);
+        event.registerAbove(VanillaGuiLayers.CONTEXTUAL_INFO_BAR, Goety.location("current_focus_hud"), CurrentFocusGui.OVERLAY);
     }
 
     @SubscribeEvent
@@ -251,6 +146,7 @@ public class ClientInitEvents {
         event.registerLayerDefinition(ModModelLayer.HARPOON, HarpoonModel::createBodyLayer);
         event.registerLayerDefinition(ModModelLayer.POISON_QUILL, PoisonQuillModel::createBodyLayer);
         event.registerLayerDefinition(ModModelLayer.ICE_BOUQUET, IceBouquetModel::createBodyLayer);
+        event.registerLayerDefinition(ModModelLayer.CRYSTAL_EFFECT, IceStormRenderer::createBodyLayer);
         event.registerLayerDefinition(ModModelLayer.ICE_CHUNK, IceChunkModel::createBodyLayer);
         event.registerLayerDefinition(ModModelLayer.MASTER_FANG, MasterFangModel::createBodyLayer);
         event.registerLayerDefinition(ModModelLayer.VICIOUS_TOOTH, ViciousToothModel::createBodyLayer);
@@ -300,6 +196,7 @@ public class ClientInitEvents {
         event.registerLayerDefinition(ModModelLayer.DAMNED, DamnedModel::createBodyLayer);
         event.registerLayerDefinition(ModModelLayer.DAMNED_HUMAN, DamnedModel::createHumanLayer);
         event.registerLayerDefinition(ModModelLayer.ILLAGER_SERVANT, IllagerServantModel::createBodyLayer);
+        event.registerLayerDefinition(ModModelLayer.ILLAGER_SERVANT_BABY, IllagerServantModel::createBabyLayer);
         event.registerLayerDefinition(ModModelLayer.IMPERIAL_GUARD, ImperialGuardModel::createBodyLayer);
         event.registerLayerDefinition(ModModelLayer.VINDICATOR_CHEF, VindicatorChefModel::createBodyLayer);
         event.registerLayerDefinition(ModModelLayer.MOUNTAINEER, MountaineerModel::createBodyLayer);
@@ -314,6 +211,7 @@ public class ClientInitEvents {
         event.registerLayerDefinition(ModModelLayer.RAVAGER_ARMOR, ModRavagerModel::createArmorLayer);
         event.registerLayerDefinition(ModModelLayer.BLACK_WOLF, BlackWolfModel::createBodyLayer);
         event.registerLayerDefinition(ModModelLayer.BEAR, BearServantModel::createBodyLayer);
+        event.registerLayerDefinition(ModModelLayer.BEAR_BABY, BearServantModel::createBabyLayer);
         event.registerLayerDefinition(ModModelLayer.SNAPPER, SnapperModel::createBodyLayer);
         event.registerLayerDefinition(ModModelLayer.GNASHER, GnasherModel::createBodyLayer);
         event.registerLayerDefinition(ModModelLayer.BLACK_BEAST, BlackBeastModel::createBodyLayer);
@@ -369,6 +267,7 @@ public class ClientInitEvents {
         event.registerLayerDefinition(ModModelLayer.CONQUILLAGER, ConquillagerModel::createBodyLayer);
         event.registerLayerDefinition(ModModelLayer.PIKER, PikerModel::createBodyLayer);
         event.registerLayerDefinition(ModModelLayer.RIPPER, RipperModel::createBodyLayer);
+        event.registerLayerDefinition(ModModelLayer.RIPPER_BABY, RipperModel::createBabyLayer);
         event.registerLayerDefinition(ModModelLayer.TRAMPLER, TramplerModel::createBodyLayer);
         event.registerLayerDefinition(ModModelLayer.CRUSHER, CrusherModel::createBodyLayer);
         event.registerLayerDefinition(ModModelLayer.STORM_CASTER, StormCasterModel::createBodyLayer);
@@ -432,14 +331,13 @@ public class ClientInitEvents {
         event.registerLayerDefinition(ModModelLayer.WIDE_PAINTING, HauntedPaintingModel::createWideFrameLayer);
 
         for(ModBoat.Type boatType : ModBoat.Type.values()) {
-            event.registerLayerDefinition(ModBoatRenderer.createBoatModelName(boatType), BoatModel::createBodyModel);
-            event.registerLayerDefinition(ModBoatRenderer.createChestBoatModelName(boatType), ChestBoatModel::createBodyModel);
+            event.registerLayerDefinition(ModBoatRenderer.createBoatModelName(boatType), BoatModel::createBoatModel);
+            event.registerLayerDefinition(ModBoatRenderer.createChestBoatModelName(boatType), BoatModel::createChestBoatModel);
         }
     }
 
     @SubscribeEvent
     public static void onRegisterRenders(EntityRenderersEvent.RegisterRenderers event) {
-        ItemRenderer itemRenderer = Minecraft.getInstance().getItemRenderer();
         event.registerBlockEntityRenderer(ModBlockEntities.ARCA.get(), ArcaRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CURSED_INFUSER.get(), CursedInfuserRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.GRIM_INFUSER.get(), GrimInfuserRenderer::new);
@@ -493,7 +391,7 @@ public class ClientInitEvents {
         event.registerBlockEntityRenderer(ModBlockEntities.MOD_TRAPPED_CHEST.get(), ModChestRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CRYPT_CHEST.get(), CryptChestRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.LOFTY_CHEST.get(), LoftyChestRenderer::new);
-        event.registerBlockEntityRenderer(ModBlockEntities.SIGN_BLOCK_ENTITIES.get(), SignRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.SIGN_BLOCK_ENTITIES.get(), StandingSignRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.HANGING_SIGN_BLOCK_ENTITIES.get(), HangingSignRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.SARCOPHAGUS.get(), SarcophagusRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.PLUSHIE.get(), PlushieBlockEntityRenderer::new);
@@ -504,7 +402,7 @@ public class ClientInitEvents {
         event.registerEntityRenderer(ModEntityType.HELL_BOLT.get(), HellBoltRenderer::new);
         event.registerEntityRenderer(ModEntityType.HELL_BLAST.get(), HellBlastRenderer::new);
         event.registerEntityRenderer(ModEntityType.HELL_CHANT.get(), HellChantRenderer::new);
-        event.registerEntityRenderer(ModEntityType.SWORD.get(), (rendererManager) -> new SwordProjectileRenderer<>(rendererManager, itemRenderer, 1.25F, true));
+        event.registerEntityRenderer(ModEntityType.SWORD.get(), (rendererManager) -> new SwordProjectileRenderer<>(rendererManager, 1.25F, true));
         event.registerEntityRenderer(ModEntityType.ICE_SPIKE.get(), IceSpikeRenderer::new);
         event.registerEntityRenderer(ModEntityType.ICE_SPEAR.get(), IceSpearRenderer::new);
         event.registerEntityRenderer(ModEntityType.ICE_STORM.get(), IceStormRenderer::new);
@@ -514,7 +412,7 @@ public class ClientInitEvents {
         event.registerEntityRenderer(ModEntityType.DEATH_ARROW.get(), DeathArrowRenderer::new);
         event.registerEntityRenderer(ModEntityType.HARPOON.get(), HarpoonRenderer::new);
         event.registerEntityRenderer(ModEntityType.POISON_QUILL.get(), PoisonQuillRenderer::new);
-        event.registerEntityRenderer(ModEntityType.BONE_SHARD.get(), (rendererManager) -> new BoneShardRenderer<>(rendererManager, itemRenderer));
+        event.registerEntityRenderer(ModEntityType.BONE_SHARD.get(), BoneShardRenderer::new);
         event.registerEntityRenderer(ModEntityType.BREW.get(), ThrownItemRenderer::new);
         event.registerEntityRenderer(ModEntityType.REPROBATE_CARRY.get(), ReprobateCarryRenderer::new);
         event.registerEntityRenderer(ModEntityType.SCYTHE.get(), ScytheSlashRenderer::new);
@@ -680,7 +578,7 @@ public class ClientInitEvents {
         event.registerEntityRenderer(ModEntityType.HAUNTED_SKULL.get(), HauntedSkullRenderer::new);
         event.registerEntityRenderer(ModEntityType.SPRITE.get(), SpriteMobRenderer::new);
         event.registerEntityRenderer(ModEntityType.BURNING_HOGLIN.get(), BurningHoglinRenderer::new);
-        event.registerEntityRenderer(ModEntityType.DOPPELGANGER.get(), (render) -> new DoppelgangerRenderer(render, false));
+        event.registerEntityRenderer(ModEntityType.DOPPELGANGER.get(), DoppelgangerRenderer::new);
         event.registerEntityRenderer(ModEntityType.MINI_GHAST.get(), MiniGhastRenderer::new);
         event.registerEntityRenderer(ModEntityType.GHAST_SERVANT.get(), GhastServantRenderer::new);
         event.registerEntityRenderer(ModEntityType.BLAZE_SERVANT.get(), BlazeServantRenderer::new);
@@ -812,79 +710,48 @@ public class ClientInitEvents {
     }
 
     @SubscribeEvent
-    public static void colorBlock(RegisterColorHandlersEvent.Block event){
-        event.register(
-                (state, lightReader, pos, color) ->
-                        lightReader != null && pos != null ?
-                                Minecraft.getInstance().level != null
-                                && Minecraft.getInstance().level.getBlockEntity(pos) instanceof BrewCauldronBlockEntity cauldronBlock
-                                        ? cauldronBlock.getColor() :
-                                BiomeColors.getAverageWaterColor(lightReader, pos) : -1, ModBlocks.BREWING_CAULDRON.get());
-        event.register(
-                (state, lightReader, pos, color) ->
-                        lightReader != null && pos != null ?
-                                BiomeColors.getAverageWaterColor(lightReader, pos) :
-                                -1, ModBlocks.HAUNTED_JUG.get());
-        event.register(
-                (state, lightReader, pos, color) ->
-                        lightReader != null && pos != null ?
-                                BiomeColors.getAverageFoliageColor(lightReader, pos) :
-                                FoliageColor.getDefaultColor(), ModBlocks.HARDENED_LEAVES.get(), ModBlocks.ROTTEN_LEAVES.get());
-    }
+    public static void colorBlock(RegisterColorHandlersEvent.BlockTintSources event) {
+        event.register(List.of(new BlockTintSource() {
+            @Override
+            public int color(BlockState state) {
+                return -1;
+            }
 
-    @SubscribeEvent
-    public static void colorItem(RegisterColorHandlersEvent.Item event){
-        event.register((itemStack, i) -> i > 0 ? -1 : PotionUtils.getColor(itemStack),
-                ModItems.BREW.get(), ModItems.SPLASH_BREW.get(), ModItems.LINGERING_BREW.get(), ModItems.GAS_BREW.get());
-        event.register((itemStack, i) -> i > 0 ? -1 : itemStack.getItem() instanceof INamelessDyeable dyeable && dyeable.hasCustomColor(itemStack) ? dyeable.getColor(itemStack) : -1,
-                ModItems.NAMELESS_CROWN.get(), ModItems.NAMELESS_CAPE.get());
-        event.register((itemStack, i) -> 3694022, ModBlocks.HAUNTED_JUG.get());
-        event.register((itemStack, i) -> {
-            BlockState blockstate = ((BlockItem)itemStack.getItem()).getBlock().defaultBlockState();
-            return event.getBlockColors().getColor(blockstate, null, null, i);
-        }, ModBlocks.HARDENED_LEAVES.get(), ModBlocks.ROTTEN_LEAVES.get());
+            @Override
+            public int colorInWorld(BlockState state, BlockAndTintGetter level, BlockPos pos) {
+                if (level.getBlockEntity(pos) instanceof BrewCauldronBlockEntity cauldron) {
+                    return cauldron.getColor();
+                }
+                return BiomeColors.getAverageWaterColor(level, pos);
+            }
+        }), ModBlocks.BREWING_CAULDRON.get());
+        event.register(List.of(net.minecraft.client.color.block.BlockTintSources.water()), ModBlocks.HAUNTED_JUG.get());
+        event.register(List.of(net.minecraft.client.color.block.BlockTintSources.foliage()),
+                ModBlocks.HARDENED_LEAVES.get(), ModBlocks.ROTTEN_LEAVES.get());
     }
 
     @SubscribeEvent
     public static void modelBake(ModelEvent.ModifyBakingResult event) {
-        List<Map.Entry<ResourceLocation, BakedModel>> models =  event.getModels().entrySet().stream()
-                .filter(entry -> entry.getKey().getNamespace().equals(Goety.MOD_ID)
-                        && entry.getKey().getPath().contains("leaves")
-                        && !entry.getKey().getPath().contains("mcd")
-                        && !entry.getKey().getPath().contains("chorus")).toList();
-
-        models.forEach(entry -> event.getModels().put(entry.getKey(), new BakedLeavesModel(entry.getValue())));
-
-        List<Map.Entry<ResourceLocation, BakedModel>> models2 =  event.getModels().entrySet().stream()
-                .filter(entry -> entry.getKey().getNamespace().equals(Goety.MOD_ID)
-                        && entry.getKey().getPath().contains("leaves")
-                        && (entry.getKey().getPath().contains("mcd") || entry.getKey().getPath().contains("chorus"))).toList();
-
-        models2.forEach(entry -> event.getModels().put(entry.getKey(), new FullLeavesModel(entry.getValue())));
+        event.getBakingResult().blockStateModels().replaceAll((state, model) -> {
+            Identifier id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+            if (!id.getNamespace().equals(Goety.MOD_ID) || !id.getPath().contains("leaves")) {
+                return model;
+            }
+            return new BakedLeavesModel(model, id.getPath().contains("chorus") || id.getPath().contains("mcd"));
+        });
     }
 
     @SubscribeEvent
-    public static void registerModels(ModelEvent.RegisterAdditional event){
-        event.register(MagicShieldLayer.SHIELD);
+    public static void registerModels(ModelEvent.RegisterStandalone event) {
+        event.register(MagicShieldLayer.SHIELD, SimpleUnbakedStandaloneModel.simpleModelWrapper(Goety.location("item/magic_shield")));
         for (EndFloatingLanternRenderer.Part part : EndFloatingLanternRenderer.PARTS) {
-            event.register(part.model());
+            event.register(part.key(), SimpleUnbakedStandaloneModel.simpleModelWrapper(part.model()));
         }
     }
 
     @SubscribeEvent
-    public static void registerRecipeBookCategory(RegisterRecipeBookCategoriesEvent event){
-        event.registerRecipeCategoryFinder(ModRecipeSerializer.CURSED_INFUSER.get(), recipe -> RecipeBookCategories.UNKNOWN);
-        event.registerRecipeCategoryFinder(ModRecipeSerializer.SOUL_ABSORBER.get(), recipe -> RecipeBookCategories.UNKNOWN);
-        event.registerRecipeCategoryFinder(ModRecipeSerializer.RITUAL_TYPE.get(), recipe -> RecipeBookCategories.UNKNOWN);
-        event.registerRecipeCategoryFinder(ModRecipeSerializer.BRAZIER_TYPE.get(), recipe -> RecipeBookCategories.UNKNOWN);
-        event.registerRecipeCategoryFinder(ModRecipeSerializer.CAULDRON_TYPE.get(), recipe -> RecipeBookCategories.UNKNOWN);
-        event.registerRecipeCategoryFinder(ModRecipeSerializer.BREWING_TYPE.get(), recipe -> RecipeBookCategories.UNKNOWN);
-        event.registerRecipeCategoryFinder(ModRecipeSerializer.PULVERIZE_TYPE.get(), recipe -> RecipeBookCategories.UNKNOWN);
-    }
-
-    @SubscribeEvent
     public static void registerItemDecorators(RegisterItemDecorationsEvent event) {
-        for (Item item : ForgeRegistries.ITEMS.getValues()) {
+        for (Item item : BuiltInRegistries.ITEM.stream().toList()) {
             if (item instanceof IPersist) {
                 event.register(item, new IPersistDecorator());
             }

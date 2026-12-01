@@ -1,8 +1,8 @@
 package com.Polarice3.Goety.mixin;
 
 import com.Polarice3.Goety.common.entities.ally.SlimeServant;
-import net.minecraft.advancements.critereon.MinMaxBounds;
-import net.minecraft.advancements.critereon.SlimePredicate;
+import net.minecraft.advancements.predicates.MinMaxBounds;
+import net.minecraft.advancements.predicates.entity.CubeMobPredicate;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import javax.annotation.Nullable;
 
-@Mixin(SlimePredicate.class)
+@Mixin(CubeMobPredicate.class)
 public class SlimePredicateMixin {
 
     @Final

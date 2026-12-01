@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "goety:jade_block"
+  ],
+  "result": {
+    "id": "goety:jade",
+    "count": 9
+  }
+}

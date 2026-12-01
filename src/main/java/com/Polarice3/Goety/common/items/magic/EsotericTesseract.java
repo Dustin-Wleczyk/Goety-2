@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.items.magic;
 
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
+import com.Polarice3.Goety.utils.EntitySaveData;
 import com.Polarice3.Goety.api.entities.ally.IServant;
 import com.Polarice3.Goety.api.items.IPersist;
 import com.Polarice3.Goety.common.network.ModNetwork;
@@ -10,36 +13,35 @@ import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.utils.ItemHelper;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.common.capabilities.CapabilityProvider;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
@@ -52,11 +54,12 @@ public class EsotericTesseract extends Item implements IPersist {
     public static String LARGE = "Large";
     public static String HUGE = "Huge";
 
-    public EsotericTesseract() {
-        super(new Properties()
+    public EsotericTesseract(Properties properties) {
+        super(properties
                 .stacksTo(1)
                 .fireResistant()
                 .durability(ItemConfig.TesseractDurability.get() + 1)
+                .repairable(Tags.Items.ENDER_PEARLS)
                 .rarity(Rarity.RARE));
     }
 
@@ -81,11 +84,11 @@ public class EsotericTesseract extends Item implements IPersist {
     }
 
     @Override
-    public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, T entity, Consumer<T> onBroken) {
+    public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, @Nullable T entity, Consumer<ItemStack> onBroken) {
         if (stack.getDamageValue() + amount >= stack.getMaxDamage()) {
             if (stack.getDamageValue() != stack.getMaxDamage() - 1) {
                 stack.setDamageValue(stack.getMaxDamage() - 1);
-                onBroken.accept(entity);
+                onBroken.accept(stack);
             }
             return 0;
         }
@@ -93,21 +96,21 @@ public class EsotericTesseract extends Item implements IPersist {
     }
 
     public static boolean isSmall(Mob mob) {
-        return mob.getType().is(ModTags.EntityTypes.TESSERACT_SMALL);
+        return mob.getType().builtInRegistryHolder().is(ModTags.EntityTypes.TESSERACT_SMALL);
     }
 
     public static boolean isMedium(Mob mob) {
-        return mob.getType().is(ModTags.EntityTypes.TESSERACT_MEDIUM);
+        return mob.getType().builtInRegistryHolder().is(ModTags.EntityTypes.TESSERACT_MEDIUM);
     }
 
     public static boolean isLarge(Mob mob) {
-        return mob.getType().is(ModTags.EntityTypes.TESSERACT_LARGE);
+        return mob.getType().builtInRegistryHolder().is(ModTags.EntityTypes.TESSERACT_LARGE);
     }
 
     public boolean onLeftClickEntity(ItemStack stack, Player player, Entity target) {
-        if (target instanceof Mob mob && mob.isAlive() && mob instanceof OwnableEntity owned && owned.getOwner() == player && mob.canChangeDimensions()) {
+        if (target instanceof Mob mob && mob.isAlive() && mob instanceof OwnableEntity owned && owned.getOwner() == player && mob.canUsePortal(false)) {
             if (stack.getItem() == this && this.isNotBroken(stack)) {
-                if (!player.level.isClientSide) {
+                if (!player.level().isClientSide()) {
                     if (getServantsInTesseract(stack) < ItemConfig.TesseractCapacity.get()) {
                         boolean flag = true;
                         if (isLarge(mob)) {
@@ -124,7 +127,9 @@ public class EsotericTesseract extends Item implements IPersist {
                             }
                         }
                         if (flag) {
-                            putServantIntoTesseract(stack, mob, getServantsInTesseract(stack) + 1);
+                            if (!putServantIntoTesseract(stack, mob, getServantsInTesseract(stack) + 1)) {
+                                return true;
+                            }
                             player.playSound(SoundEvents.BOTTLE_FILL_DRAGONBREATH, 1.0F, 0.75F);
                             ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.BOTTLE_FILL_DRAGONBREATH, 1.0F, 0.75F));
                             mob.discard();
@@ -138,22 +143,22 @@ public class EsotericTesseract extends Item implements IPersist {
     }
 
     @Override
-    public int getUseDuration(ItemStack p_41454_) {
+    public int getUseDuration(ItemStack stack, LivingEntity user) {
         return 72000;
     }
 
     @Override
-    public UseAnim getUseAnimation(ItemStack p_41452_) {
-        return UseAnim.BOW;
+    public ItemUseAnimation getUseAnimation(ItemStack stack) {
+        return ItemUseAnimation.BOW;
     }
 
     @Override
     public void onUseTick(Level worldIn, LivingEntity livingEntityIn, ItemStack stack, int count) {
         super.onUseTick(worldIn, livingEntityIn, stack, count);
-        if (!worldIn.isClientSide) {
+        if (!worldIn.isClientSide()) {
             if (stack.is(this)) {
                 if (getServantsInTesseract(stack) > 0) {
-                    int time = this.getUseDuration(stack) - count;
+                    int time = this.getUseDuration(stack, livingEntityIn) - count;
                     if (time > 0 && time % 20 == 0) {
                         int servantCount = ejectSingleServant(stack, worldIn, livingEntityIn.blockPosition());
                         if (servantCount > 0) {
@@ -168,23 +173,23 @@ public class EsotericTesseract extends Item implements IPersist {
         }
     }
 
-    public InteractionResultHolder<ItemStack> use(Level worldIn, Player playerIn, InteractionHand handIn) {
+    public InteractionResult use(Level worldIn, Player playerIn, InteractionHand handIn) {
         ItemStack itemstack = playerIn.getItemInHand(handIn);
         if (getServantsInTesseract(itemstack) > 0) {
             playerIn.startUsingItem(handIn);
-            return InteractionResultHolder.consume(itemstack);
+            return InteractionResult.CONSUME;
         }
         return super.use(worldIn, playerIn, handIn);
     }
 
     public static List<String> getServantKeys(ItemStack stack) {
-        CompoundTag tag = stack.getTag();
-        if (tag == null) {
-            return new ArrayList<>();
-        }
+        return getServantKeys(readData(stack));
+    }
+
+    private static List<String> getServantKeys(CompoundTag tag) {
         List<String> keys = new ArrayList<>();
-        for (String key : tag.getAllKeys()) {
-            if (key.startsWith(SERVANT_PREFIX) && tag.contains(key, Tag.TAG_COMPOUND)) {
+        for (String key : tag.keySet()) {
+            if (key.startsWith(SERVANT_PREFIX) && tag.getCompound(key).isPresent()) {
                 keys.add(key);
             }
         }
@@ -202,11 +207,12 @@ public class EsotericTesseract extends Item implements IPersist {
 
     @Nullable
     public static String getNextServantKey(ItemStack stack) {
-        List<String> keys = getServantKeys(stack);
+        CompoundTag tag = readData(stack);
+        List<String> keys = getServantKeys(tag);
         if (keys.isEmpty()) {
             return null;
         }
-        String selected = stack.getTag() != null ? stack.getTag().getString(SELECTED) : "";
+        String selected = tag.getStringOr(SELECTED, "");
         return keys.contains(selected) ? selected : keys.get(0);
     }
 
@@ -214,7 +220,7 @@ public class EsotericTesseract extends Item implements IPersist {
         if (!getServantKeys(stack).contains(key)) {
             return false;
         }
-        stack.getOrCreateTag().putString(SELECTED, key);
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, data -> data.putString(SELECTED, key));
         return true;
     }
 
@@ -228,315 +234,227 @@ public class EsotericTesseract extends Item implements IPersist {
         return ItemStack.EMPTY;
     }
 
-    public static void putServantIntoTesseract(ItemStack tesseract, Mob mob, int count) {
-        CompoundTag tag = tesseract.getTag();
-        if (tag == null) {
-            tag = new CompoundTag();
+    private static CompoundTag readData(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+    }
+
+    public static boolean putServantIntoTesseract(ItemStack tesseract, Mob mob, int count) {
+        Identifier type = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType());
+        if (type == null) {
+            return false;
         }
-        CompoundTag servantTag = new CompoundTag();
-        ResourceLocation typesKey = ForgeRegistries.ENTITY_TYPES.getKey(mob.getType());
-
-        if (typesKey != null) {
-            servantTag.putString("ServantType", typesKey.toString());
-            if (mob.invulnerable) {
-                servantTag.putBoolean("Invulnerable", true);
-            }
-            if (mob.isSilent()) {
-                servantTag.putBoolean("Silent", mob.isSilent());
-            }
-            if (mob.isNoGravity()) {
-                servantTag.putBoolean("NoGravity", mob.isNoGravity());
-            }
-            if (!mob.canUpdate()) {
-                servantTag.putBoolean("CanUpdate", mob.canUpdate());
-            }
-
-            if (!mob.getTags().isEmpty()) {
-                ListTag listtag = new ListTag();
-
-                for(String s : mob.getTags()) {
-                    listtag.add(StringTag.valueOf(s));
-                }
-
-                servantTag.put("Tags", listtag);
-            }
-
-            if (!mob.getPersistentData().isEmpty()) {
-                servantTag.put("ForgeData", mob.getPersistentData().copy());
-            }
-            // Serialize capabilities. As serializeCaps() is protected, we have to use reflection
-            CompoundTag caps = null;
-            try {
-                Method serializeCaps = CapabilityProvider.class.getDeclaredMethod("serializeCaps");
-                serializeCaps.setAccessible(true);
-                caps = (CompoundTag) (serializeCaps.invoke(mob));
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-            if (caps != null) servantTag.put("ForgeCaps", caps);
-            // Serialize capabilities end
-            mob.addAdditionalSaveData(servantTag);
-            if (mob.hasCustomName()) {
-                servantTag.putString("CustomName", Component.Serializer.toJson(mob.getCustomName()));
-            }
-            if (isLarge(mob)) {
-                servantTag.putBoolean(HUGE, true);
-            } else if (isMedium(mob)) {
-                servantTag.putBoolean(LARGE, true);
-            } else if (isSmall(mob)) {
-                servantTag.putBoolean(BIG, true);
-            }
-            String mainName = "Servant_";
-            if (!tag.getAllKeys().isEmpty()) {
-                for (int i = 0; i < tag.getAllKeys().size(); ++i) {
-                    String name = mainName + count;
-                    if (tag.contains(name)) {
-                        count += 1;
-                    } else {
-                        break;
-                    }
-                }
-            }
-            String finalName  = mainName + count;
-            tag.put(finalName, servantTag);
+        CompoundTag servant = new CompoundTag();
+        servant.putString("ServantType", type.toString());
+        if (mob.isPermanentlyInvulnerable()) {
+            servant.putBoolean("Invulnerable", true);
         }
-        tesseract.setTag(tag);
+        if (mob.isSilent()) {
+            servant.putBoolean("Silent", true);
+        }
+        if (mob.isNoGravity()) {
+            servant.putBoolean("NoGravity", true);
+        }
+        if (!mob.entityTags().isEmpty()) {
+            ListTag tags = new ListTag();
+            mob.entityTags().forEach(tag -> tags.add(StringTag.valueOf(tag)));
+            servant.put("Tags", tags);
+        }
+        if (!mob.getPersistentData().isEmpty()) {
+            servant.put("ForgeData", mob.getPersistentData().copy());
+        }
+        EntitySaveData.saveAttachments(mob, servant);
+        EntitySaveData.saveAdditional(mob, servant);
+        if (mob.hasCustomName()) {
+            servant.store("CustomName", ComponentSerialization.CODEC,
+                    mob.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), mob.getCustomName());
+        }
+        if (isLarge(mob)) {
+            servant.putBoolean(HUGE, true);
+        } else if (isMedium(mob)) {
+            servant.putBoolean(LARGE, true);
+        } else if (isSmall(mob)) {
+            servant.putBoolean(BIG, true);
+        }
+        CustomData.update(DataComponents.CUSTOM_DATA, tesseract, data -> {
+            int index = count;
+            while (data.contains(SERVANT_PREFIX + index)) {
+                index++;
+            }
+            data.put(SERVANT_PREFIX + index, servant);
+        });
+        return true;
     }
 
     public static int getServantsInTesseract(ItemStack stack) {
-        int servantCount = 0;
-        if (stack.getTag() != null) {
-            for (String tagInfo : stack.getTag().getAllKeys()) {
-                if (tagInfo.contains("Servant")) {
-                    CompoundTag servantTag = stack.getTag().getCompound(tagInfo);
-                    if (servantTag.contains(HUGE)) {
-                        servantCount += ItemConfig.TesseractCapacity.get();
-                    } else if (servantTag.contains(LARGE)){
-                        servantCount += 4;
-                    } else if (servantTag.contains(BIG)){
-                        servantCount += 2;
-                    } else {
-                        servantCount++;
-                    }
-                }
-            }
+        CompoundTag tag = readData(stack);
+        return getServantKeys(tag).stream().mapToInt(key -> servantWeight(tag.getCompoundOrEmpty(key))).sum();
+    }
+
+    private static int servantWeight(CompoundTag servant) {
+        if (servant.contains(HUGE)) {
+            return ItemConfig.TesseractCapacity.get();
         }
-        return servantCount;
+        if (servant.contains(LARGE)) {
+            return 4;
+        }
+        return servant.contains(BIG) ? 2 : 1;
     }
 
     public static int ejectSingleServant(ItemStack stack, Level level, BlockPos pos) {
-        int servantCount = 0;
-        if (stack.getTag() != null) {
-            Optional<String> optional = Optional.ofNullable(getNextServantKey(stack));
-            if (optional.isPresent()) {
-                String tagInfo = optional.get();
-                if (tagInfo.contains("Servant")) {
-                    CompoundTag servantTag = stack.getTag().getCompound(tagInfo);
-                    if (servantTag.contains(HUGE)) {
-                        servantCount = ItemConfig.TesseractCapacity.get();
-                    } else if (servantTag.contains(LARGE)) {
-                        servantCount += 4;
-                    } else if (servantTag.contains(BIG)) {
-                        servantCount += 2;
-                    } else {
-                        servantCount++;
-                    }
-                    EntityType<?> entityType = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation(servantTag.getString("ServantType")));
-                    if (entityType != null) {
-                        Entity entity = entityType.create(level);
-                        if (entity instanceof Mob servant && entity instanceof OwnableEntity) {
-                            if (servantTag.contains("Invulnerable")) {
-                                servant.invulnerable = servantTag.getBoolean("Invulnerable");
-                            }
-                            if (servantTag.contains("Silent")) {
-                                servant.setSilent(servantTag.getBoolean("Silent"));
-                            }
-                            if (servantTag.contains("NoGravity")) {
-                                servant.setNoGravity(servantTag.getBoolean("NoGravity"));
-                            }
-                            if (servantTag.contains("CanUpdate")) {
-                                servant.canUpdate(servantTag.getBoolean("CanUpdate"));
-                            }
-                            if (servantTag.contains("Tags", 9)) {
-                                servant.getTags().clear();
-                                ListTag listtag3 = servantTag.getList("Tags", 8);
-                                int i = Math.min(listtag3.size(), 1024);
-
-                                for(int j = 0; j < i; ++j) {
-                                    servant.getTags().add(listtag3.getString(j));
-                                }
-                            }
-                            if (servantTag.contains("ForgeData", 10)) {
-                                servant.getPersistentData().merge(servantTag.getCompound("ForgeData"));
-                            }
-                            // Deserialize caps. Also we have to use reflection
-                            if (servantTag.contains("ForgeCaps", 10)) {
-                                try {
-                                    Method deserializeCaps = CapabilityProvider.class.getDeclaredMethod("deserializeCaps", CompoundTag.class);
-                                    deserializeCaps.setAccessible(true);
-                                    deserializeCaps.invoke(servant, servantTag.getCompound("ForgeCaps"));
-                                } catch (Exception e) {
-                                    throw new RuntimeException(e);
-                                }
-                            }
-                            // Deserialize caps end
-                            servant.readAdditionalSaveData(servantTag);
-                            if (!servantTag.getString("CustomName").isEmpty()) {
-                                servant.setCustomName(Component.Serializer.fromJson(servantTag.getString("CustomName")));
-                            }
-                            BlockPos blockPos = BlockFinder.SummonRadius(pos, servant, level, 4);
-                            servant.moveTo(blockPos.getX() + 0.5D, blockPos.getY(), blockPos.getZ() + 0.5D, 0.0F, 0.0F);
-                            if (level instanceof ServerLevel serverLevel) {
-                                level.addFreshEntity(servant);
-                                if (servant instanceof IServant servant1) {
-                                    servant1.setFollowing();
-                                }
-                                ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, ParticleTypes.PORTAL, servant);
-                            }
-                            if (!stack.isEmpty()) {
-                                stack.getTag().remove(tagInfo);
-                                stack.getTag().remove(SELECTED);
-                            }
-                        }
-                    }
-                }
-            }
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return 0;
         }
-        return servantCount;
+        String key = getNextServantKey(stack);
+        if (key == null) {
+            return 0;
+        }
+        CompoundTag servant = readData(stack).getCompoundOrEmpty(key);
+        Mob mob = restoreServant(serverLevel, servant);
+        if (mob == null || !spawnServant(serverLevel, mob, BlockFinder.SummonRadius(pos, mob, serverLevel, 4))) {
+            return 0;
+        }
+        ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, ParticleTypes.PORTAL, mob);
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, data -> {
+            data.remove(key);
+            data.remove(SELECTED);
+        });
+        return servantWeight(servant);
     }
 
     public static int ejectAllServants(ItemStack stack, Level level, BlockPos pos) {
-        int servantCount = 0;
-        if (stack.getTag() != null) {
-            for (String tagInfo : stack.getTag().getAllKeys()) {
-                if (tagInfo.contains("Servant")) {
-                    servantCount++;
-                    CompoundTag servantTag = stack.getTag().getCompound(tagInfo);
-                    EntityType<?> entityType = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation(servantTag.getString("ServantType")));
-                    if (entityType != null) {
-                        Entity entity = entityType.create(level);
-                        if (entity instanceof Mob servant && entity instanceof OwnableEntity) {
-                            if (servantTag.contains("Invulnerable")) {
-                                servant.invulnerable = servantTag.getBoolean("Invulnerable");
-                            }
-                            if (servantTag.contains("Silent")) {
-                                servant.setSilent(servantTag.getBoolean("Silent"));
-                            }
-                            if (servantTag.contains("NoGravity")) {
-                                servant.setNoGravity(servantTag.getBoolean("NoGravity"));
-                            }
-                            if (servantTag.contains("CanUpdate")) {
-                                servant.canUpdate(servantTag.getBoolean("CanUpdate"));
-                            }
-                            if (servantTag.contains("Tags", 9)) {
-                                servant.getTags().clear();
-                                ListTag listtag3 = servantTag.getList("Tags", 8);
-                                int i = Math.min(listtag3.size(), 1024);
-
-                                for(int j = 0; j < i; ++j) {
-                                    servant.getTags().add(listtag3.getString(j));
-                                }
-                            }
-                            if (servantTag.contains("ForgeData", 10)) {
-                                servant.getPersistentData().merge(servantTag.getCompound("ForgeData"));
-                            }
-
-                            servant.readAdditionalSaveData(servantTag);
-                            if (!servantTag.getString("CustomName").isEmpty()) {
-                                servant.setCustomName(Component.Serializer.fromJson(servantTag.getString("CustomName")));
-                            }
-                            BlockPos blockPos = pos;
-                            if (servantCount > 1) {
-                                blockPos = BlockFinder.SummonRadius(pos, servant, level, 3);
-                            }
-                            servant.moveTo(blockPos.getX() + 0.5D, blockPos.getY(), blockPos.getZ() + 0.5D, 0.0F, 0.0F);
-                            if (!level.isClientSide()) {
-                                level.addFreshEntity(servant);
-                                if (servant instanceof IServant servant1) {
-                                    servant1.setFollowing();
-                                }
-                            }
-                        }
-                    }
-                }
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return 0;
+        }
+        CompoundTag tag = readData(stack);
+        List<String> released = new ArrayList<>();
+        for (String key : getServantKeys(tag)) {
+            Mob mob = restoreServant(serverLevel, tag.getCompoundOrEmpty(key));
+            if (mob == null) {
+                continue;
+            }
+            BlockPos spawnPos = released.isEmpty() ? pos : BlockFinder.SummonRadius(pos, mob, serverLevel, 3);
+            if (spawnServant(serverLevel, mob, spawnPos)) {
+                released.add(key);
             }
         }
-        if (!stack.isEmpty()) {
-            stack.setTag(new CompoundTag());
+        if (!released.isEmpty()) {
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, data -> {
+                released.forEach(data::remove);
+                if (released.contains(data.getStringOr(SELECTED, ""))) {
+                    data.remove(SELECTED);
+                }
+            });
         }
-        return servantCount;
+        return released.size();
+    }
+
+    @Nullable
+    private static Mob restoreServant(ServerLevel level, CompoundTag tag) {
+        Identifier id = Identifier.tryParse(tag.getStringOr("ServantType", ""));
+        var type = BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null);
+        if (type == null || !(type.create(level, EntitySpawnReason.MOB_SUMMONED) instanceof Mob mob)
+                || !(mob instanceof OwnableEntity)) {
+            return null;
+        }
+        tag.getBoolean("Invulnerable").ifPresent(mob::setPermanentlyInvulnerable);
+        tag.getBoolean("Silent").ifPresent(mob::setSilent);
+        tag.getBoolean("NoGravity").ifPresent(mob::setNoGravity);
+        tag.getList("Tags").ifPresent(tags -> {
+            mob.entityTags().clear();
+            for (int i = 0; i < Math.min(tags.size(), 1024); i++) {
+                tags.getString(i).ifPresent(mob::addTag);
+            }
+        });
+        tag.getCompound("ForgeData").ifPresent(mob.getPersistentData()::merge);
+        EntitySaveData.loadAttachments(mob, tag);
+        EntitySaveData.loadAdditional(mob, tag);
+        Component name = readServantName(tag, level.registryAccess());
+        if (name != null) {
+            mob.setCustomName(name);
+        }
+        return mob;
+    }
+
+    @Nullable
+    private static Component readServantName(CompoundTag servant, @Nullable net.minecraft.core.HolderLookup.Provider registries) {
+        String old = servant.getStringOr("CustomName", "");
+        if (old.startsWith("{") || old.startsWith("[") || old.startsWith("\"")) {
+            try {
+                var ops = registries == null ? JsonOps.INSTANCE : registries.createSerializationContext(JsonOps.INSTANCE);
+                var decoded = ComponentSerialization.CODEC.parse(ops, JsonParser.parseString(old)).result();
+                if (decoded.isPresent()) {
+                    return decoded.get();
+                }
+            } catch (com.google.gson.JsonParseException ignored) {
+                // Accept a native literal name that starts with punctuation.
+            }
+        }
+        return servant.read("CustomName", ComponentSerialization.CODEC,
+                registries == null ? net.minecraft.nbt.NbtOps.INSTANCE : registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE))
+                .orElse(null);
+    }
+
+    private static boolean spawnServant(ServerLevel level, Mob servant, BlockPos pos) {
+        servant.snapTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
+        if (!level.addFreshEntity(servant)) {
+            return false;
+        }
+        if (servant instanceof IServant owned) {
+            owned.setFollowing();
+        }
+        return true;
     }
 
     @Override
     public void onDestroyed(ItemEntity entity, DamageSource source) {
         ItemStack stack = entity.getItem();
         if (getServantsInTesseract(stack) > 0) {
-            ejectAllServants(stack, entity.level, entity.blockPosition());
-            entity.level.playSound(null, entity.blockPosition(), SoundEvents.RESPAWN_ANCHOR_DEPLETE.get(), entity.getSoundSource(), 1.0F, 1.0F);
+            ejectAllServants(stack, entity.level(), entity.blockPosition());
+            entity.level().playSound(null, entity.blockPosition(), SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), entity.getSoundSource(), 1.0F, 1.0F);
         }
     }
 
     @Override
-    public boolean isValidRepairItem(ItemStack pToRepair, ItemStack pRepair) {
-        return pRepair.is(Tags.Items.ENDER_PEARLS) || super.isValidRepairItem(pToRepair, pRepair);
-    }
-
-    @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
+        CompoundTag data = readData(stack);
+        List<String> keys = getServantKeys(data);
         int servantCount = 0;
         List<String> servantNames = new ArrayList<>();
-        if (stack.getTag() != null) {
-            for (String tagInfo : stack.getTag().getAllKeys()) {
-                if (tagInfo.contains("Servant")) {
-                    CompoundTag servantTag = stack.getTag().getCompound(tagInfo);
-                    if (servantTag.contains(HUGE)) {
-                        servantCount = ItemConfig.TesseractCapacity.get();
-                    } else if (servantTag.contains(LARGE)) {
-                        servantCount += 4;
-                    } else if (servantTag.contains(BIG)) {
-                        servantCount += 2;
-                    } else {
-                        servantCount++;
-                    }
-                    EntityType<?> entityType = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation(servantTag.getString("ServantType")));
-                    String servantName = Component.translatable("info.goety.servant").toString();
-                    if (entityType != null) {
-                        servantName = I18n.get(entityType.getDescriptionId());
-                    }
-
-                    if (!servantTag.getString("CustomName").isEmpty()) {
-                        Component servantNameTag = Component.Serializer.fromJson(servantTag.getString("CustomName"));
-                        if (servantNameTag != null) {
-                            servantName = servantNameTag.getString();
-                        }
-                    }
-                    servantNames.add(servantName);
-                }
+        for (String key : keys) {
+            CompoundTag servant = data.getCompoundOrEmpty(key);
+            servantCount += servantWeight(servant);
+            Component name = readServantName(servant, context.registries());
+            if (name != null) {
+                servantNames.add(name.getString());
+            } else {
+                EntityType<?> type = BuiltInRegistries.ENTITY_TYPE
+                        .getOptional(Identifier.tryParse(servant.getStringOr("ServantType", ""))).orElse(null);
+                servantNames.add((type == null ? Component.translatable("info.goety.servant") : type.getDescription()).getString());
             }
         }
         if (this.isBroken(stack)) {
-            tooltip.add(Component.translatable("info.goety.armor.broken").withStyle(ChatFormatting.DARK_RED));
+            tooltip.accept(Component.translatable("info.goety.armor.broken").withStyle(ChatFormatting.DARK_RED));
         }
         if (servantCount <= 0) {
-            tooltip.add(Component.translatable("info.goety.tesseract").withStyle(ChatFormatting.DARK_PURPLE));
-            tooltip.add(Component.translatable("info.goety.tesseract.empty").withStyle(ChatFormatting.BLUE));
+            tooltip.accept(Component.translatable("info.goety.tesseract").withStyle(ChatFormatting.DARK_PURPLE));
+            tooltip.accept(Component.translatable("info.goety.tesseract.empty").withStyle(ChatFormatting.BLUE));
         } else {
-            tooltip.add(Component.translatable("info.goety.tesseract.unleash").withStyle(ChatFormatting.DARK_PURPLE));
+            tooltip.accept(Component.translatable("info.goety.tesseract.unleash").withStyle(ChatFormatting.DARK_PURPLE));
             if (ModKeybindings.wandCircle() != null) {
-                tooltip.add(Component.translatable("info.goety.tesseract.switch", ModKeybindings.wandCircle().getTranslatedKeyMessage()).withStyle(ChatFormatting.BLUE));
+                tooltip.accept(Component.translatable("info.goety.tesseract.switch", ModKeybindings.wandCircle().getTranslatedKeyMessage()).withStyle(ChatFormatting.BLUE));
             }
         }
-        tooltip.add(Component.translatable("info.goety.tesseract.contains", servantCount, ItemConfig.TesseractCapacity.get()).withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable("info.goety.tesseract.contains", servantCount, ItemConfig.TesseractCapacity.get()).withStyle(ChatFormatting.GRAY));
         if (!servantNames.isEmpty()) {
             for (int i = 0; i < servantNames.size(); i++) {
                 if (i < 3) {
-                    tooltip.add(Component.literal(servantNames.get(i)).withStyle(ChatFormatting.GRAY));
+                    tooltip.accept(Component.literal(servantNames.get(i)).withStyle(ChatFormatting.GRAY));
                 } else {
                     break;
                 }
             }
             if (servantNames.size() > 3) {
-                tooltip.add(Component.translatable("info.goety.tesseract.more", servantNames.size() - 3).withStyle(ChatFormatting.GRAY));
+                tooltip.accept(Component.translatable("info.goety.tesseract.more", servantNames.size() - 3).withStyle(ChatFormatting.GRAY));
             }
         }
     }

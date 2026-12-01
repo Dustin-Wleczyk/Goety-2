@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sas",
+    "lcl",
+    "sas"
+  ],
+  "key": {
+    "c": "goety:animation_core",
+    "l": "minecraft:lava_bucket",
+    "a": "#c:storage_blocks/amethyst",
+    "s": "#c:stones"
+  },
+  "result": {
+    "id": "goety:ministrous_focus",
+    "count": 1
+  }
+}

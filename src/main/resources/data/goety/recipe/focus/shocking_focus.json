@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sfs",
+    "fef",
+    "sfs"
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "f": "#c:gems/quartz",
+    "s": "#c:ingots/copper"
+  },
+  "result": {
+    "id": "goety:shocking_focus",
+    "count": 1
+  }
+}

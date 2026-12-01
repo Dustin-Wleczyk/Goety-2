@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.entity.InsideBlockEffectApplier;
+import net.minecraft.util.TriState;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -11,7 +14,6 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
@@ -24,24 +26,23 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.common.IPlantable;
 
 import javax.annotation.Nullable;
 
-public class MagicThornBlock extends Block implements IPlantable, SimpleWaterloggedBlock {
+public class MagicThornBlock extends Block implements SimpleWaterloggedBlock {
    protected static final VoxelShape COLLISION_SHAPE = Block.box(1.0D, 0.0D, 1.0D, 15.0D, 15.0D, 15.0D);
    protected static final VoxelShape OUTLINE_SHAPE = Block.box(1.0D, 0.0D, 1.0D, 15.0D, 16.0D, 15.0D);
    public static final BooleanProperty PERSISTENT = BlockStateProperties.PERSISTENT;
    public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
 
    public MagicThornBlock() {
-      super(Properties.of()
-              .pushReaction(PushReaction.DESTROY)
+      super(ModBlocks.properties()
+              .pushReaction(PushReaction.POPPED)
               .mapColor(MapColor.WOOD)
               .strength(2.0F)
               .randomTicks()
@@ -84,15 +85,16 @@ public class MagicThornBlock extends Block implements IPlantable, SimpleWaterlog
       return OUTLINE_SHAPE;
    }
 
-   public BlockState updateShape(BlockState p_51157_, Direction p_51158_, BlockState p_51159_, LevelAccessor p_51160_, BlockPos p_51161_, BlockPos p_51162_) {
+   public BlockState updateShape(BlockState p_51157_, LevelReader p_51160_, ScheduledTickAccess scheduledTicks, BlockPos p_51161_,
+           Direction p_51158_, BlockPos p_51162_, BlockState p_51159_, RandomSource shapeRandom) {
       if (!p_51157_.canSurvive(p_51160_, p_51161_)) {
-         p_51160_.scheduleTick(p_51161_, this, 1);
+         scheduledTicks.scheduleTick(p_51161_, this, 1);
       }
       if (p_51157_.getValue(WATERLOGGED)) {
-         p_51160_.scheduleTick(p_51161_, Fluids.WATER, Fluids.WATER.getTickDelay(p_51160_));
+         scheduledTicks.scheduleTick(p_51161_, Fluids.WATER, Fluids.WATER.getTickDelay(p_51160_));
       }
 
-      return super.updateShape(p_51157_, p_51158_, p_51159_, p_51160_, p_51161_, p_51162_);
+      return super.updateShape(p_51157_, p_51160_, scheduledTicks, p_51161_, p_51158_, p_51162_, p_51159_, shapeRandom);
    }
 
    public boolean canSurvive(BlockState p_51153_, LevelReader p_51154_, BlockPos p_51155_) {
@@ -101,10 +103,10 @@ public class MagicThornBlock extends Block implements IPlantable, SimpleWaterlog
             return false;
          }
       }
-      return (p_51154_.getBlockState(p_51155_.below()).isSolidRender(p_51154_, p_51155_.below()) || p_51154_.getBlockState(p_51155_.below()).is(this)) && !p_51154_.getBlockState(p_51155_.above()).liquid();
+      return (p_51154_.getBlockState(p_51155_.below()).isSolidRender() || p_51154_.getBlockState(p_51155_.below()).is(this)) && !p_51154_.getBlockState(p_51155_.above()).liquid();
    }
 
-   public void entityInside(BlockState p_51148_, Level p_51149_, BlockPos p_51150_, Entity p_51151_) {
+   public void entityInside(BlockState p_51148_, Level p_51149_, BlockPos p_51150_, Entity p_51151_, InsideBlockEffectApplier effectApplier, boolean isPrecise) {
       if (p_51151_ instanceof LivingEntity) {
          p_51151_.hurt(p_51151_.damageSources().sweetBerryBush(), 1.0F);
       }
@@ -123,23 +125,17 @@ public class MagicThornBlock extends Block implements IPlantable, SimpleWaterlog
       return this.defaultBlockState().setValue(PERSISTENT, Boolean.valueOf(true)).setValue(WATERLOGGED, Boolean.valueOf(fluidstate.getType() == Fluids.WATER));
    }
 
-   public boolean isPathfindable(BlockState p_51143_, BlockGetter p_51144_, BlockPos p_51145_, PathComputationType p_51146_) {
+   public boolean isPathfindable(BlockState p_51143_, PathComputationType p_51146_) {
       return false;
    }
 
-   public boolean canSustainPlant(BlockState state, BlockGetter world, BlockPos pos, Direction facing, IPlantable plantable) {
-      return state.getBlock() instanceof MagicThornBlock;
+   @Override
+   public TriState canSustainPlant(BlockState state, BlockGetter world, BlockPos pos, Direction facing, BlockState plant) {
+       return (state.getBlock() instanceof MagicThornBlock) ? TriState.TRUE : TriState.FALSE;
    }
 
    @Override
-   public BlockState getPlant(BlockGetter level, BlockPos pos) {
-      BlockState state = level.getBlockState(pos);
-      if (state.getBlock() != this) return defaultBlockState();
-      return state;
-   }
-
-   @Override
-   public BlockPathTypes getBlockPathType(BlockState state, BlockGetter world, BlockPos pos, @Nullable Mob entity) {
-      return BlockPathTypes.DAMAGE_OTHER;
+   public PathType getBlockPathType(BlockState state, BlockGetter world, BlockPos pos, @Nullable Mob entity) {
+      return PathType.DAMAGING;
    }
 }

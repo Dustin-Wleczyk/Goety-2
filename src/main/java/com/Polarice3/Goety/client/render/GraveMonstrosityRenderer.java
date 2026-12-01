@@ -1,141 +1,118 @@
 package com.Polarice3.Goety.client.render;
 
+import net.minecraft.world.phys.AABB;
 import com.Polarice3.Goety.Goety;
-import com.Polarice3.Goety.client.render.model.GraveMonstrosityModel;
-import com.Polarice3.Goety.common.entities.ally.undead.GraveMonstrosity;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.client.renderer.entity.RenderLayerParent;
-import net.minecraft.client.renderer.entity.layers.EyesLayer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
+import com.Polarice3.Goety.client.render.model.GraveMonstrosityModel;
+import com.Polarice3.Goety.client.render.model.GraveMonstrosityModel.State;
+import com.Polarice3.Goety.common.entities.ally.undead.GraveMonstrosity;
+import com.mojang.math.Axis;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector4f;
 
-public class GraveMonstrosityRenderer<T extends GraveMonstrosity> extends MobRenderer<T, GraveMonstrosityModel<T>> {
-    private static final ResourceLocation TEXTURES = Goety.location("textures/entity/servants/grave_monstrosity/grave_monstrosity.png");
-    private static final ResourceLocation GLOW = Goety.location("textures/entity/servants/grave_monstrosity/grave_monstrosity_glow.png");
+public class GraveMonstrosityRenderer<T extends GraveMonstrosity> extends MobRenderer<T, State, GraveMonstrosityModel> {
+    private static final Identifier TEXTURE = Goety.location("textures/entity/servants/grave_monstrosity/grave_monstrosity.png");
+    private static final RenderType EYES = RenderTypes.eyes(Goety.location("textures/entity/servants/grave_monstrosity/grave_monstrosity_eyes.png"));
+    private static final RenderType CONTAINED = RenderTypes.eyes(Goety.location("textures/entity/servants/grave_monstrosity/grave_monstrosity_contained.png"));
+    private static final RenderType GLOW = RenderTypes.entityTranslucentEmissive(Goety.location("textures/entity/servants/grave_monstrosity/grave_monstrosity_glow.png"));
+    private final GraveMonstrosityModel handModel;
 
-    public GraveMonstrosityRenderer(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new GraveMonstrosityModel<>(renderManagerIn.bakeLayer(ModModelLayer.GRAVE_MONSTROSITY)), 2.0F);
-        this.addLayer(new GlowEyesAndMouthLayer<>(this));
-        this.addLayer(new GMFireLayer<>(this));
-        this.addLayer(new GMContainedLayer<>(this));
-        this.addLayer(new GMEmissiveLayer<>(this, GLOW, (entity, partialTicks, ageInTicks) -> {
-            return !entity.isDeadOrDying() ? entity.getGlow : 0.0F;
-        }));
+    public GraveMonstrosityRenderer(EntityRendererProvider.Context context) {
+        super(context, new GraveMonstrosityModel(context.bakeLayer(ModModelLayer.GRAVE_MONSTROSITY)), 2.0F);
+        this.handModel = new GraveMonstrosityModel(context.bakeLayer(ModModelLayer.GRAVE_MONSTROSITY));
+        this.addLayer(new RenderLayer<State, GraveMonstrosityModel>(this) {
+            @Override
+            public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, State state, float yRot, float xRot) {
+                nodes.order(1).submitModel(getParentModel(), state, pose, EYES, LightCoordsUtil.FULL_SKY,
+                        OverlayTexture.NO_OVERLAY, state.outlineColor);
+                if (state.fire != null) {
+                    nodes.order(2).submitModel(getParentModel(), state, pose, getParentModel().renderType(state.fire), LightCoordsUtil.FULL_SKY,
+                            OverlayTexture.NO_OVERLAY, ARGB.white(0.15F), null, state.outlineColor);
+                    nodes.order(3).submitModel(getParentModel(), state, pose, ModRenderType.wraith(state.fire), LightCoordsUtil.FULL_SKY,
+                            OverlayTexture.NO_OVERLAY, state.outlineColor);
+                }
+                if (state.hasInventory) {
+                    nodes.order(4).submitModel(getParentModel(), state, pose, CONTAINED, LightCoordsUtil.FULL_SKY,
+                            OverlayTexture.NO_OVERLAY, state.outlineColor);
+                }
+                if (!state.isInvisible && state.glow > 0.0F) {
+                    nodes.order(5).submitModel(getParentModel(), state, pose, GLOW, light,
+                            LivingEntityRenderer.getOverlayCoords(state, 0.0F), ARGB.white(state.glow), null, state.outlineColor);
+                }
+            }
+        });
     }
 
     @Override
-    public void render(T pEntity, float entityYaw, float pPartialTicks, PoseStack pMatrixStack, MultiBufferSource bufferIn, int packedLightIn) {
-        super.render(pEntity, entityYaw, pPartialTicks, pMatrixStack, bufferIn, packedLightIn);
-        ChargeAuraRenderer.render(pEntity, pEntity.chargeAura, pPartialTicks, pMatrixStack, bufferIn);
-        this.captureRightHand(pEntity, pPartialTicks);
-    }
-
-    private void captureRightHand(T entity, float partialTicks) {
-        PoseStack stack = new PoseStack();
-        stack.mulPose(Axis.YP.rotationDegrees(180.0F - Mth.rotLerp(partialTicks, entity.yBodyRotO, entity.yBodyRot)));
-        stack.scale(-1.0F, -1.0F, 1.0F);
-        stack.translate(0.0F, -1.501F, 0.0F);
-        this.getModel().translateToRightHand(stack);
-        Vector4f hand = stack.last().pose().transform(new Vector4f(0.0F, 0.0F, 0.0F, 1.0F));
-        entity.setRightHandPos(new Vec3(Mth.lerp(partialTicks, entity.xo, entity.getX()) + hand.x(), Mth.lerp(partialTicks, entity.yo, entity.getY()) + hand.y(), Mth.lerp(partialTicks, entity.zo, entity.getZ()) + hand.z()));
+    protected AABB getBoundingBoxForCulling(T entity, float partialTick) {
+        AABB box = super.getBoundingBoxForCulling(entity, partialTick);
+        return entity.chargeAura.isVisible() ? box.inflate(entity.chargeAura.settings.depth() + 1.0D) : box;
     }
 
     @Override
-    public ResourceLocation getTextureLocation(T entity) {
-        return TEXTURES;
+    public State createRenderState() {
+        return new State();
     }
 
-    public static class GlowEyesAndMouthLayer<T extends GraveMonstrosity, M extends GraveMonstrosityModel<T>> extends EyesLayer<T, M>{
-        private static final ResourceLocation EYES = Goety.location("textures/entity/servants/grave_monstrosity/grave_monstrosity_eyes.png");
-
-        public GlowEyesAndMouthLayer(RenderLayerParent<T, M> p_116981_) {
-            super(p_116981_);
-        }
-
-        @Override
-        public void render(PoseStack p_116983_, MultiBufferSource p_116984_, int p_116985_, T p_116986_, float p_116987_, float p_116988_, float p_116989_, float p_116990_, float p_116991_, float p_116992_) {
-            super.render(p_116983_, p_116984_, p_116985_, p_116986_, p_116987_, p_116988_, p_116989_, p_116990_, p_116991_, p_116992_);
-        }
-
-        @Override
-        public RenderType renderType() {
-            return RenderType.eyes(EYES);
-        }
+    @Override
+    public Identifier getTextureLocation(State state) {
+        return TEXTURE;
     }
 
-    public static class GMFireLayer<T extends GraveMonstrosity, M extends GraveMonstrosityModel<T>> extends EyesLayer<T, M> {
-        private static final RenderType RENDER_TYPE = ModRenderType.wraith(Goety.location("textures/entity/servants/grave_monstrosity/fire/0.png"));
-
-        public GMFireLayer(RenderLayerParent<T, M> p_i50919_1_) {
-            super(p_i50919_1_);
-        }
-
-        public void render(PoseStack p_116983_, MultiBufferSource p_116984_, int p_116985_, T p_116986_, float p_116987_, float p_116988_, float p_116989_, float p_116990_, float p_116991_, float p_116992_) {
-            if (!p_116986_.isInvisible() && !p_116986_.isDeadOrDying()) {
-                ResourceLocation texture = Goety.location("textures/entity/servants/grave_monstrosity/fire/" + p_116986_.level.getGameTime() % 7 + ".png");
-                VertexConsumer ivertexbuilder = p_116984_.getBuffer(this.getParentModel().renderType(texture));
-                this.getParentModel().renderToBuffer(p_116983_, ivertexbuilder, 15728640, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 0.15F);
-                VertexConsumer vertexconsumer = p_116984_.getBuffer(ModRenderType.wraith(texture));
-                this.getParentModel().renderToBuffer(p_116983_, vertexconsumer, 15728640, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
-            }
-        }
-
-        @Override
-        public RenderType renderType() {
-            return RENDER_TYPE;
-        }
+    @Override
+    public void extractRenderState(T entity, State state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.dying = entity.isDeadOrDying();
+        state.looking = entity.isCurrentAnimation(GraveMonstrosity.IDLE);
+        state.moving = entity.canAnimateMove();
+        state.hasInventory = entity.hasInventory;
+        state.glow = state.dying ? 0.0F : entity.getGlow;
+        state.fire = state.isInvisible || state.dying ? null
+                : Goety.location("textures/entity/servants/grave_monstrosity/fire/" + entity.level().getGameTime() % 7 + ".png");
+        state.aura = ChargeAuraRenderer.capture(entity, entity.chargeAura, partialTick);
+        state.scale.start(entity.tickCount);
+        state.activate.copyFrom(entity.activateAnimationState);
+        state.idle.copyFrom(entity.idleAnimationState);
+        state.summon.copyFrom(entity.summonAnimationState);
+        state.attackCombo.copyFrom(entity.attackComboAnimationState);
+        state.attackComboEnd.copyFrom(entity.attackComboEndAnimationState);
+        state.attackSwipe.copyFrom(entity.attackSwipeAnimationState);
+        state.charge.copyFrom(entity.chargeAnimationState);
+        state.chargeLoop.copyFrom(entity.chargeLoopAnimationState);
+        state.chargePunch.copyFrom(entity.chargePunchAnimationState);
+        state.chargeEnd.copyFrom(entity.chargeEndAnimationState);
+        state.projectile.copyFrom(entity.projectileAnimationState);
+        state.call.copyFrom(entity.callAnimationState);
+        state.toSit.copyFrom(entity.toSitAnimationState);
+        state.toStand.copyFrom(entity.toStandAnimationState);
+        state.sit.copyFrom(entity.sitAnimationState);
+        state.staggered.copyFrom(entity.staggeredAnimationState);
+        state.death.copyFrom(entity.deathAnimationState);
+        this.handModel.setupAnim(state);
+        PoseStack handPose = new PoseStack();
+        handPose.rotateDegrees(Axis.YP, 180.0F - state.bodyRot);
+        handPose.scale(-1.0F, -1.0F, 1.0F);
+        handPose.translate(0.0F, -1.501F, 0.0F);
+        this.handModel.translateToRightHand(handPose);
+        Vector4f hand = handPose.last().pose().transform(new Vector4f(0.0F, 0.0F, 0.0F, 1.0F));
+        entity.setRightHandPos(new Vec3(state.x + hand.x(), state.y + hand.y(), state.z + hand.z()));
     }
 
-    public static class GMContainedLayer<T extends GraveMonstrosity, M extends GraveMonstrosityModel<T>> extends EyesLayer<T, M>{
-        private static final ResourceLocation EYES = Goety.location("textures/entity/servants/grave_monstrosity/grave_monstrosity_contained.png");
-
-        public GMContainedLayer(RenderLayerParent<T, M> p_116981_) {
-            super(p_116981_);
-        }
-
-        public void render(PoseStack p_116983_, MultiBufferSource p_116984_, int p_116985_, T p_116986_, float p_116987_, float p_116988_, float p_116989_, float p_116990_, float p_116991_, float p_116992_) {
-            if (p_116986_.hasInventory){
-                super.render(p_116983_, p_116984_, p_116985_, p_116986_, p_116987_, p_116988_, p_116989_, p_116990_, p_116991_, p_116992_);
-            }
-        }
-
-        @Override
-        public RenderType renderType() {
-            return RenderType.eyes(EYES);
-        }
+    @Override
+    public void submit(State state, PoseStack pose, SubmitNodeCollector nodes, CameraRenderState camera) {
+        super.submit(state, pose, nodes, camera);
+        ChargeAuraRenderer.submit(state.aura, pose, nodes);
     }
-
-    public static class GMEmissiveLayer<T extends GraveMonstrosity, M extends GraveMonstrosityModel<T>> extends RenderLayer<T, M> {
-        private final ResourceLocation texture;
-        private final GMEmissiveLayer.AlphaFunction<T> alphaFunction;
-
-        public GMEmissiveLayer(RenderLayerParent<T, M> p_234885_, ResourceLocation p_234886_, GMEmissiveLayer.AlphaFunction<T> p_234887_) {
-            super(p_234885_);
-            this.texture = p_234886_;
-            this.alphaFunction = p_234887_;
-        }
-
-        public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, T entity, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-            if (!entity.isInvisible()) {
-                VertexConsumer vertexconsumer = bufferIn.getBuffer(RenderType.entityTranslucentEmissive(this.texture));
-                this.getParentModel().renderToBuffer(matrixStackIn, vertexconsumer, packedLightIn, LivingEntityRenderer.getOverlayCoords(entity, 0.0F), 1.0F, 1.0F, 1.0F, this.alphaFunction.apply(entity, partialTicks, ageInTicks));
-            }
-        }
-
-        public interface AlphaFunction<T extends GraveMonstrosity> {
-            float apply(T p_234920_, float p_234921_, float p_234922_);
-        }
-    }
-
 }

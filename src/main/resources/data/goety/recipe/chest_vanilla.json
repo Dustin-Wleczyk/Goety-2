@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#goety:chests"
+  ],
+  "result": {
+    "id": "minecraft:chest"
+  }
+}

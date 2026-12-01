@@ -1,22 +1,20 @@
 package com.Polarice3.Goety.common.items.magic;
 
-import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.api.entities.ally.IServant;
 import com.Polarice3.Goety.api.items.IShowOutlines;
 import com.Polarice3.Goety.common.network.ModNetwork;
 import com.Polarice3.Goety.common.network.server.SPlayPlayerSoundPacket;
 import com.mojang.serialization.Codec;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -30,38 +28,28 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 //Based on @Minecraft-LightLand's codes:https://github.com/Minecraft-LightLand/ModularGolems/blob/1.20/src/main/java/dev/xkmc/modulargolems/content/item/card/PathRecordCard.java
 public class PatrolPlan extends Item implements IShowOutlines {
     private static final Codec<List<GlobalPos>> LIST_CODEC = GlobalPos.CODEC.listOf();
     private static final String PATROL_PATH = "PatrolPath";
 
-    public PatrolPlan() {
-        super(new Properties().rarity(Rarity.UNCOMMON));
+    public PatrolPlan(Properties properties) {
+        super(properties.rarity(Rarity.UNCOMMON));
     }
 
     public static List<GlobalPos> getList(ItemStack stack) {
-        CompoundTag tag = stack.getTag();
-        if (tag == null || !tag.contains(PATROL_PATH, Tag.TAG_LIST)) {
-            return new ArrayList<>();
-        }
-        return LIST_CODEC.parse(NbtOps.INSTANCE, tag.get(PATROL_PATH))
-                .resultOrPartial(Goety.LOGGER::error)
-                .<List<GlobalPos>>map(ArrayList::new)
-                .orElseGet(ArrayList::new);
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag()
+                .read(PATROL_PATH, LIST_CODEC).<List<GlobalPos>>map(ArrayList::new).orElseGet(ArrayList::new);
     }
 
     public static void setList(ItemStack stack, List<GlobalPos> list) {
-        if (list.isEmpty()) {
-            CompoundTag tag = stack.getTag();
-            if (tag != null) {
-                tag.remove(PATROL_PATH);
-            }
-            return;
+        if (!list.isEmpty()) {
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.store(PATROL_PATH, LIST_CODEC, list));
+        } else if (stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).contains(PATROL_PATH)) {
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.remove(PATROL_PATH));
         }
-        LIST_CODEC.encodeStart(NbtOps.INSTANCE, list)
-                .resultOrPartial(Goety.LOGGER::error)
-                .ifPresent(encoded -> stack.getOrCreateTag().put(PATROL_PATH, encoded));
     }
 
     public static void addPos(ItemStack stack, GlobalPos pos) {
@@ -81,17 +69,17 @@ public class PatrolPlan extends Item implements IShowOutlines {
         return true;
     }
 
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack itemstack = player.getItemInHand(hand);
         if (player.isShiftKeyDown() || player.isCrouching()){
-            itemstack.setTag(null);
-            player.displayClientMessage(Component.translatable("info.goety.patrol.clear"), true);
-            if (!level.isClientSide) {
+            setList(itemstack, List.of());
+            player.sendOverlayMessage(Component.translatable("info.goety.patrol.clear"));
+            if (!level.isClientSide()) {
                 ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.BOOK_PAGE_TURN, 1.0F, 0.5F));
             }
-            return InteractionResultHolder.sidedSuccess(itemstack, level.isClientSide());
+            return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
         }
-        return InteractionResultHolder.pass(itemstack);
+        return InteractionResult.PASS;
     }
 
     @Override
@@ -111,28 +99,28 @@ public class PatrolPlan extends Item implements IShowOutlines {
                 GlobalPos last = list.get(list.size() - 1);
                 if (!entry.dimension().equals(last.dimension())) {
                     if (player != null) {
-                        player.displayClientMessage(Component.translatable("info.goety.patrol.dimension"), true);
+                        player.sendOverlayMessage(Component.translatable("info.goety.patrol.dimension"));
                     }
                     return InteractionResult.FAIL;
                 }
                 if (!list.contains(entry) && entry.pos().distSqr(last.pos()) > 256) {
                     if (player != null) {
-                        player.displayClientMessage(Component.translatable("info.goety.patrol.distance"), true);
+                        player.sendOverlayMessage(Component.translatable("info.goety.patrol.distance"));
                     }
                     return InteractionResult.FAIL;
                 }
             }
             if (togglePos(stack, entry)) {
                 if (player != null) {
-                    player.displayClientMessage(Component.translatable("info.goety.patrol.add"), true);
-                    if (!level.isClientSide) {
+                    player.sendOverlayMessage(Component.translatable("info.goety.patrol.add"));
+                    if (!level.isClientSide()) {
                         ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.BOOK_PAGE_TURN, 1.0F, 1.0F));
                     }
                 }
             } else {
                 if (player != null) {
-                    player.displayClientMessage(Component.translatable("info.goety.patrol.remove"), true);
-                    if (!level.isClientSide) {
+                    player.sendOverlayMessage(Component.translatable("info.goety.patrol.remove"));
+                    if (!level.isClientSide()) {
                         ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.BOOK_PAGE_TURN, 1.0F, 0.5F));
                     }
                 }
@@ -143,23 +131,23 @@ public class PatrolPlan extends Item implements IShowOutlines {
 
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand hand) {
-        if (!player.level.isClientSide) {
+        if (!player.level().isClientSide()) {
             if (target instanceof IServant servant) {
                 if (servant.canPatrol()) {
                     if (servant.getTrueOwner() == player) {
                         if (player.isShiftKeyDown()) {
                             servant.clearPatrol();
-                            player.displayClientMessage(Component.translatable("info.goety.patrol.clear", target.getDisplayName()), true);
+                            player.sendOverlayMessage(Component.translatable("info.goety.patrol.clear", target.getDisplayName()));
                             return InteractionResult.SUCCESS;
                         }
 
                         List<GlobalPos> route = getList(stack);
                         if (route.isEmpty()) {
-                            player.displayClientMessage(Component.translatable("info.goety.patrol.empty"), true);
+                            player.sendOverlayMessage(Component.translatable("info.goety.patrol.empty"));
                             return InteractionResult.FAIL;
                         }
-                        if (!route.get(0).dimension().equals(target.level.dimension())) {
-                            player.displayClientMessage(Component.translatable("info.goety.patrol.dimension"), true);
+                        if (!route.get(0).dimension().equals(target.level().dimension())) {
+                            player.sendOverlayMessage(Component.translatable("info.goety.patrol.dimension"));
                             return InteractionResult.FAIL;
                         }
 
@@ -169,7 +157,7 @@ public class PatrolPlan extends Item implements IShowOutlines {
                         servant.setWandering(false);
                         servant.setStaying(false);
                         target.playSound(SoundEvents.ZOMBIE_VILLAGER_CONVERTED, 1.0F, 1.0F);
-                        player.displayClientMessage(Component.translatable("info.goety.patrol.assign", target.getDisplayName()), true);
+                        player.sendOverlayMessage(Component.translatable("info.goety.patrol.assign", target.getDisplayName()));
                         return InteractionResult.SUCCESS;
                     }
                 }
@@ -179,9 +167,9 @@ public class PatrolPlan extends Item implements IShowOutlines {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> list, TooltipFlag flag) {
-        super.appendHoverText(stack, level, list, flag);
-        list.add(Component.translatable("info.goety.patrol.number", getList(stack).size()).withStyle(ChatFormatting.BLUE));
-        list.add(Component.translatable("info.goety.patrol").withStyle(ChatFormatting.DARK_PURPLE));
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> list, TooltipFlag flag) {
+        super.appendHoverText(stack, context, display, list, flag);
+        list.accept(Component.translatable("info.goety.patrol.number", getList(stack).size()).withStyle(ChatFormatting.BLUE));
+        list.accept(Component.translatable("info.goety.patrol").withStyle(ChatFormatting.DARK_PURPLE));
     }
 }

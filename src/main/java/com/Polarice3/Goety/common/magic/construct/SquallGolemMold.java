@@ -8,12 +8,12 @@ import com.Polarice3.Goety.common.research.ResearchList;
 import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.SEHelper;
 import com.google.common.collect.ImmutableList;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -129,15 +129,15 @@ public class SquallGolemMold implements IMold {
 
     @Override
     public boolean spawnServant(Player player, ItemStack stack, Level level, BlockPos blockPos) {
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             if (level.getBlockState(blockPos).is(ModBlocks.JADE_BLOCK.get())) {
                 if (checkBlocks(level, blockPos)) {
                     if (SEHelper.hasResearch(player, ResearchList.MISTRAL)) {
-                        SquallGolem squallGolem = ModEntityType.SQUALL_GOLEM.get().create(level);
+                        SquallGolem squallGolem = ModEntityType.SQUALL_GOLEM.get().create(level, EntitySpawnReason.MOB_SUMMONED);
                         if (squallGolem != null) {
                             squallGolem.setTrueOwner(player);
-                            squallGolem.finalizeSpawn((ServerLevelAccessor) level, level.getCurrentDifficultyAt(squallGolem.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
-                            squallGolem.moveTo((double) blockPos.getX() + 0.5D, (double) blockPos.getY() + 0.05D, (double) blockPos.getZ() + 0.5D, 0.0F, 0.0F);
+                            squallGolem.finalizeSpawn((ServerLevelAccessor) level, ((ServerLevelAccessor) level).getCurrentDifficultyAt(squallGolem.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
+                            squallGolem.snapTo((double) blockPos.getX() + 0.5D, (double) blockPos.getY() + 0.05D, (double) blockPos.getZ() + 0.5D, 0.0F, 0.0F);
                             if (level.addFreshEntity(squallGolem)) {
                                 removeBlocks(level, blockPos);
                                 stack.shrink(1);
@@ -148,10 +148,10 @@ public class SquallGolemMold implements IMold {
                             }
                         }
                     } else {
-                        player.displayClientMessage(Component.translatable("info.goety.research.fail"), true);
+                        player.sendOverlayMessage(Component.translatable("info.goety.research.fail"));
                     }
                 } else {
-                    player.displayClientMessage(Component.translatable("info.goety.block.fail"), true);
+                    player.sendOverlayMessage(Component.translatable("info.goety.block.fail"));
                 }
             }
         }
@@ -159,7 +159,7 @@ public class SquallGolemMold implements IMold {
     }
 
     public static void removeBlocks(Level level, BlockPos blockPos){
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             for (BlockPos blockPos1 : STONE_BRICKS_LOCATIONS) {
                 BlockPos blockPos2 = blockPos.offset(blockPos1);
                 if (level.getBlockState(blockPos2).is(BlockTags.STONE_BRICKS)) {

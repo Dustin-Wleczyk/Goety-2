@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " c ",
+    "beb",
+    "bbb"
+  ],
+  "key": {
+    "c": "minecraft:sculk_catalyst",
+    "e": "goety:magic_emerald",
+    "b": "#goety:shade_stone"
+  },
+  "result": {
+    "id": "goety:sculk_devourer",
+    "count": 1
+  }
+}

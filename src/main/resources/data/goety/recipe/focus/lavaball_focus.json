@@ -1,0 +1,18 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:fireball_focus",
+  "craftType": "adept_nether",
+  "soulCost": 1,
+  "duration": 30,
+  "ingredients": [
+    "minecraft:ghast_tear",
+    "minecraft:tnt",
+    "minecraft:lava_bucket",
+    "minecraft:tnt",
+    "minecraft:lava_bucket"
+  ],
+  "result": {
+    "id": "goety:lavaball_focus"
+  }
+}

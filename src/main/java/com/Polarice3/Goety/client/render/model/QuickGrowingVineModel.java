@@ -1,21 +1,19 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.QuickGrowingVineAnimations;
-import com.Polarice3.Goety.common.entities.neutral.QuickGrowingVine;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class QuickGrowingVineModel<T extends QuickGrowingVine> extends HierarchicalModel<T> {
-	private final ModelPart root;
-	private final ModelPart vine;
+public class QuickGrowingVineModel extends EntityModel<QuickGrowingVineModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
+
 
 	public QuickGrowingVineModel(ModelPart root) {
-		this.root = root;
-		this.vine = root.getChild("vine");
+		super(root);
 	}
 
 	public static LayerDefinition createBodyLayer() {
@@ -140,21 +138,20 @@ public class QuickGrowingVineModel<T extends QuickGrowingVine> extends Hierarchi
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		this.animate(entity.idleAnimationState, QuickGrowingVineAnimations.IDLE, ageInTicks);
-		this.animate(entity.burstAnimationState, QuickGrowingVineAnimations.BURST, ageInTicks);
-		this.animate(entity.burrowAnimationState, QuickGrowingVineAnimations.BURROW, ageInTicks);
-		this.animate(entity.holdAnimationState, QuickGrowingVineAnimations.HOLD, ageInTicks);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		this.keyframes.get(QuickGrowingVineAnimations.IDLE).apply(state.idleAnimationState, state.ageInTicks);
+		this.keyframes.get(QuickGrowingVineAnimations.BURST).apply(state.burstAnimationState, state.ageInTicks);
+		this.keyframes.get(QuickGrowingVineAnimations.BURROW).apply(state.burrowAnimationState, state.ageInTicks);
+		this.keyframes.get(QuickGrowingVineAnimations.HOLD).apply(state.holdAnimationState, state.ageInTicks);
 	}
 
-	@Override
-	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-		this.vine.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
+    public static final class State extends LivingEntityRenderState {
+        public boolean alternate;
+        public boolean servant;
+        public final AnimationState idleAnimationState = new AnimationState();
+        public final AnimationState burstAnimationState = new AnimationState();
+        public final AnimationState burrowAnimationState = new AnimationState();
+        public final AnimationState holdAnimationState = new AnimationState();
+    }
 }

@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.level.redstone.Orientation;
 import com.Polarice3.Goety.common.blocks.entities.WindBlowerBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -49,7 +50,7 @@ public class WindBlowerBlock extends DirectionalBlock implements EntityBlock {
     }
 
     public void onPlace(BlockState p_55630_, Level p_55631_, BlockPos p_55632_, BlockState p_55633_, boolean p_55634_) {
-        if (!p_55633_.is(p_55630_.getBlock()) && !p_55631_.isClientSide) {
+        if (!p_55633_.is(p_55630_.getBlock()) && !p_55631_.isClientSide()) {
             int signal = p_55631_.getBestNeighborSignal(p_55632_);
             if (signal != p_55630_.getValue(POWER)) {
                 p_55631_.setBlock(p_55632_, p_55630_.setValue(POWER, signal), 4);
@@ -58,7 +59,7 @@ public class WindBlowerBlock extends DirectionalBlock implements EntityBlock {
     }
 
     @Override
-    public void neighborChanged(BlockState state, Level world, BlockPos pos, Block block, BlockPos fromPos, boolean isMoving) {
+    public void neighborChanged(BlockState state, Level world, BlockPos pos, Block block, @Nullable Orientation orientation, boolean isMoving) {
         int signal = world.getBestNeighborSignal(pos);
         if (signal != state.getValue(POWER)) {
             world.setBlock(pos, state.setValue(POWER, signal), 4);

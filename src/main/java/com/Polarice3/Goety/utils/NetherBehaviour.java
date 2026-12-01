@@ -16,17 +16,14 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraftforge.common.IPlantable;
-import net.minecraftforge.common.Tags;
-import org.apache.commons.lang3.mutable.MutableInt;
+import net.neoforged.neoforge.common.Tags;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Borrowed from @baguchan's Nether Invader codes with permission: <a href="https://github.com/baguchi/NetherInvader/blob/master/src/main/java/baguchan/nether_invader/utils/NetherBehaviour.java">...</a>
@@ -55,17 +52,17 @@ public interface NetherBehaviour {
 
     static boolean regrowNether(LevelAccessor accessor, BlockPos blockPos, BlockState originalState) {
         BlockState above = accessor.getBlockState(blockPos.above());
-        if ((originalState.is(BlockTags.NYLIUM) || originalState.getBlock() instanceof FungusBlock || above.getBlock() instanceof FungusBlock) && originalState.getBlock() instanceof BonemealableBlock bonemealableBlock) {
+        if ((originalState.is(BlockTags.NYLIUM) || originalState.getBlock() instanceof NetherFungusBlock || above.getBlock() instanceof NetherFungusBlock) && originalState.getBlock() instanceof BonemealableBlock bonemealableBlock) {
             if (accessor instanceof ServerLevel serverLevel) {
-                if (serverLevel.random.nextInt(16) == 0) {
-                    if (originalState.getBlock() instanceof FungusBlock){
-                        bonemealableBlock.performBonemeal(serverLevel, accessor.getRandom(), blockPos, originalState);
-                    } else if (above.getBlock() instanceof FungusBlock){
-                        bonemealableBlock.performBonemeal(serverLevel, accessor.getRandom(), blockPos.above(), originalState);
+                if (serverLevel.getRandom().nextInt(16) == 0) {
+                    if (originalState.getBlock() instanceof NetherFungusBlock){
+                        bonemealableBlock.performBonemeal(serverLevel, accessor.getRandom(), blockPos, originalState, BonemealSource.MOB);
+                    } else if (above.getBlock() instanceof NetherFungusBlock fungus){
+                        fungus.performBonemeal(serverLevel, accessor.getRandom(), blockPos.above(), above, BonemealSource.MOB);
                     }
                     return true;
-                } else if (serverLevel.random.nextInt(64) == 0){
-                    bonemealableBlock.performBonemeal(serverLevel, accessor.getRandom(), blockPos, originalState);
+                } else if (serverLevel.getRandom().nextInt(64) == 0){
+                    bonemealableBlock.performBonemeal(serverLevel, accessor.getRandom(), blockPos, originalState, BonemealSource.MOB);
                     return true;
                 }
             }
@@ -83,7 +80,7 @@ public interface NetherBehaviour {
             return true;
         }
 
-        if (originalState.is(BlockTags.LOGS_THAT_BURN)){
+        if (originalState.is(BlockTags.LOGS) && originalState.ignitedByLava(accessor, blockPos, Direction.UP)){
             BlockState blockstate = Blocks.BASALT.defaultBlockState();
             if (originalState.hasProperty(RotatedPillarBlock.AXIS)){
                 blockstate = Blocks.BASALT.defaultBlockState().setValue(RotatedPillarBlock.AXIS, originalState.getValue(RotatedPillarBlock.AXIS));
@@ -96,7 +93,9 @@ public interface NetherBehaviour {
 
         if (accessor instanceof Level level) {
             if (BlockFinder.canBeReplaced(level, blockPos) && !originalState.isAir() && !(originalState.getBlock() instanceof LiquidBlock) && !(originalState.getBlock() instanceof BaseFireBlock)) {
-                if ((level.random.nextFloat() <= 0.15F && !(originalState.getBlock() instanceof IPlantable)) || (originalState.getBlock() instanceof IPlantable plantable && !Blocks.NETHERRACK.defaultBlockState().canSustainPlant(accessor, blockPos.below(), Direction.UP, plantable))){
+                boolean plant = isPlant(originalState);
+                if ((level.getRandom().nextFloat() <= 0.15F && !plant)
+                        || (plant && !survivesOnNetherrack(accessor, blockPos, originalState))) {
                     BlockState fire = BaseFireBlock.getState(accessor, blockPos);
                     accessor.setBlock(blockPos, fire, 3);
                     accessor.levelEvent(2001, blockPos, Block.getId(fire));
@@ -118,7 +117,7 @@ public interface NetherBehaviour {
             accessor.levelEvent(2001, blockPos, Block.getId(blockstate));
             changeBiome(accessor, blockPos);
             return true;
-        } else if (originalState.getBlock() instanceof SnowyDirtBlock) {
+        } else if (originalState.getBlock() instanceof SnowyBlock) {
             BlockState blockstate = Blocks.CRIMSON_NYLIUM.defaultBlockState();
             Holder<Biome> holder = accessor.getBiome(blockPos);
             if (!holder.is(BiomeTags.IS_FOREST) && !holder.is(Tags.Biomes.IS_SWAMP) && !holder.is(Biomes.CRIMSON_FOREST)) {
@@ -126,35 +125,35 @@ public interface NetherBehaviour {
             }
             accessor.setBlock(blockPos, blockstate, 3);
             accessor.levelEvent(2001, blockPos, Block.getId(blockstate));
-            if (above.getBlock() instanceof IPlantable plantable && !blockstate.canSustainPlant(accessor, blockPos, Direction.UP, plantable)){
+            if (isPlant(above) && !above.canSurvive(accessor, blockPos.above())){
                 BlockState fire = BaseFireBlock.getState(accessor, blockPos.above());
                 accessor.setBlock(blockPos.above(), fire, 3);
                 accessor.levelEvent(2001, blockPos.above(), Block.getId(fire));
             }
             changeBiome(accessor, blockPos);
             return true;
-        } else if (originalState.is(Tags.Blocks.STONE)) {
+        } else if (originalState.is(Tags.Blocks.STONES)) {
             BlockState blockstate = Blocks.BLACKSTONE.defaultBlockState();
             accessor.setBlock(blockPos, blockstate, 3);
             accessor.levelEvent(2001, blockPos, Block.getId(blockstate));
             changeBiome(accessor, blockPos);
             return true;
-        } else if (originalState.is(Blocks.MUD) || originalState.is(Tags.Blocks.SAND)) {
+        } else if (originalState.is(Blocks.MUD) || originalState.is(Tags.Blocks.SANDS)) {
             BlockState blockstate = Blocks.SOUL_SAND.defaultBlockState();
             accessor.setBlock(blockPos, blockstate, 3);
             accessor.levelEvent(2001, blockPos, Block.getId(blockstate));
-            if (above.getBlock() instanceof IPlantable plantable && !blockstate.canSustainPlant(accessor, blockPos, Direction.UP, plantable)){
+            if (isPlant(above) && !above.canSurvive(accessor, blockPos.above())){
                 BlockState fire = BaseFireBlock.getState(accessor, blockPos.above());
                 accessor.setBlock(blockPos.above(), fire, 3);
                 accessor.levelEvent(2001, blockPos.above(), Block.getId(fire));
             }
             changeBiome(accessor, blockPos);
             return true;
-        } else if (originalState.is(Tags.Blocks.SANDSTONE)) {
+        } else if (originalState.is(Tags.Blocks.SANDSTONE_BLOCKS)) {
             BlockState blockstate = Blocks.SOUL_SOIL.defaultBlockState();
             accessor.setBlock(blockPos, blockstate, 3);
             accessor.levelEvent(2001, blockPos, Block.getId(blockstate));
-            if (above.getBlock() instanceof IPlantable plantable && !blockstate.canSustainPlant(accessor, blockPos, Direction.UP, plantable)){
+            if (isPlant(above) && !above.canSurvive(accessor, blockPos.above())){
                 BlockState fire = BaseFireBlock.getState(accessor, blockPos.above());
                 accessor.setBlock(blockPos.above(), fire, 3);
                 accessor.levelEvent(2001, blockPos.above(), Block.getId(fire));
@@ -165,7 +164,7 @@ public interface NetherBehaviour {
             BlockState blockstate = Blocks.NETHERRACK.defaultBlockState();
             accessor.setBlock(blockPos, blockstate, 3);
             accessor.levelEvent(2001, blockPos, Block.getId(blockstate));
-            if (above.getBlock() instanceof IPlantable plantable && !blockstate.canSustainPlant(accessor, blockPos, Direction.UP, plantable)){
+            if (isPlant(above) && !above.canSurvive(accessor, blockPos.above())){
                 BlockState fire = BaseFireBlock.getState(accessor, blockPos.above());
                 accessor.setBlock(blockPos.above(), fire, 3);
                 accessor.levelEvent(2001, blockPos.above(), Block.getId(fire));
@@ -176,64 +175,64 @@ public interface NetherBehaviour {
         return false;
     }
 
-    static void changeBiome(LevelAccessor levelAccessor, BlockPos blockPos) {
-        if (MobsConfig.ObsidianMonolithBiome.get()) {
-            MutableInt mutableint = new MutableInt(0);
-            BoundingBox boundingbox = new BoundingBox(blockPos.getX() - 1, blockPos.getY(), blockPos.getZ() - 1, blockPos.getX() + 1, blockPos.getY() + 20, blockPos.getZ() + 1);
-
-            List<ChunkAccess> list = new ArrayList<>();
-
-            if (levelAccessor instanceof ServerLevel serverLevel) {
-                for (int k = SectionPos.blockToSectionCoord(boundingbox.minZ()); k <= SectionPos.blockToSectionCoord(boundingbox.maxZ()); ++k) {
-                    for (int l = SectionPos.blockToSectionCoord(boundingbox.minX()); l <= SectionPos.blockToSectionCoord(boundingbox.maxX()); ++l) {
-                        ChunkAccess chunkaccess = serverLevel.getChunk(l, k, ChunkStatus.FULL, false);
-                        list.add(chunkaccess);
-                    }
-                }
-
-                for (ChunkAccess chunkaccess1 : list) {
-                    chunkaccess1.fillBiomesFromNoise(makeResolver(levelAccessor, mutableint, chunkaccess1, boundingbox), serverLevel.getChunkSource().randomState().sampler());
-                    chunkaccess1.setUnsaved(true);
-                }
-                serverLevel.getChunkSource().chunkMap.resendBiomesForChunks(list);
-            }
-        }
+    static boolean isPlant(BlockState state) {
+        Block block = state.getBlock();
+        return block instanceof BushBlock || block instanceof VegetationBlock || block instanceof GrowingPlantBlock
+                || block instanceof CactusBlock || block instanceof SugarCaneBlock || block instanceof BambooStalkBlock
+                || state.is(BlockTags.FLOWERS);
     }
 
-    private static BiomeResolver makeResolver(LevelAccessor levelAccessor, MutableInt p_262615_, ChunkAccess p_262698_, BoundingBox p_262622_) {
-        return (p_262550_, p_262551_, p_262552_, p_262553_) -> {
-            int i = QuartPos.toBlock(p_262550_);
-            int j = QuartPos.toBlock(p_262551_);
-            int k = QuartPos.toBlock(p_262552_);
-            Holder<Biome> holder = p_262698_.getNoiseBiome(p_262550_, p_262551_, p_262552_);
-            if (p_262622_.isInside(i, j, k) && !holder.is(BiomeTags.IS_NETHER)) {
-                p_262615_.increment();
-                if (holder.is(BiomeTags.IS_FOREST) || holder.is(Tags.Biomes.IS_SWAMP)) {
-                    Optional<Holder.Reference<Biome>> biomeHolder = levelAccessor.registryAccess().registryOrThrow(Registries.BIOME).getHolder(Biomes.CRIMSON_FOREST);
-                    if (biomeHolder.isPresent()) {
-                        return biomeHolder.get();
-                    }
+    private static boolean survivesOnNetherrack(LevelAccessor level, BlockPos pos, BlockState plant) {
+        BlockPos soilPos = pos.below();
+        BlockState soil = Blocks.NETHERRACK.defaultBlockState();
+        var allowed = soil.canSustainPlant(level, soilPos, Direction.UP, plant);
+        if (!allowed.isDefault()) {
+            return allowed.isTrue();
+        }
+        if (level.getBlockState(soilPos).is(Blocks.NETHERRACK)) {
+            return plant.canSurvive(level, pos);
+        }
+        return plant.getBlock() instanceof NetherFungusBlock
+                && (soil.is(BlockTags.SUPPORTS_CRIMSON_FUNGUS) || soil.is(BlockTags.SUPPORTS_WARPED_FUNGUS))
+                || (plant.getBlock() instanceof MushroomBlock && level.getRawBrightness(pos, 0) < 13);
+    }
+
+    static void changeBiome(LevelAccessor levelAccessor, BlockPos pos) {
+        if (!MobsConfig.ObsidianMonolithBiome.get() || !(levelAccessor instanceof ServerLevel level)) {
+            return;
+        }
+        BoundingBox bounds = new BoundingBox(pos.getX() - 1, pos.getY(), pos.getZ() - 1,
+                pos.getX() + 1, pos.getY() + 20, pos.getZ() + 1);
+        List<ChunkAccess> changed = new ArrayList<>();
+        for (int z = SectionPos.blockToSectionCoord(bounds.minZ()); z <= SectionPos.blockToSectionCoord(bounds.maxZ()); ++z) {
+            for (int x = SectionPos.blockToSectionCoord(bounds.minX()); x <= SectionPos.blockToSectionCoord(bounds.maxX()); ++x) {
+                ChunkAccess chunk = level.getChunk(x, z, ChunkStatus.FULL, false);
+                if (chunk != null) {
+                    chunk.fillBiomesFromNoise(makeResolver(level, chunk, bounds));
+                    changed.add(chunk);
                 }
-                if (holder.is(Tags.Biomes.IS_SANDY)) {
-                    Optional<Holder.Reference<Biome>> biomeHolder = levelAccessor.registryAccess().registryOrThrow(Registries.BIOME).getHolder(Biomes.SOUL_SAND_VALLEY);
-                    if (biomeHolder.isPresent()) {
-                        return biomeHolder.get();
-                    }
-                }
-                if (holder.is(Tags.Biomes.IS_MOUNTAIN)) {
-                    Optional<Holder.Reference<Biome>> biomeHolder = levelAccessor.registryAccess().registryOrThrow(Registries.BIOME).getHolder(Biomes.BASALT_DELTAS);
-                    if (biomeHolder.isPresent()) {
-                        return biomeHolder.get();
-                    }
-                }
-                Optional<Holder.Reference<Biome>> biomeHolder = levelAccessor.registryAccess().registryOrThrow(Registries.BIOME).getHolder(Biomes.NETHER_WASTES);
-                if (biomeHolder.isPresent()) {
-                    return biomeHolder.get();
-                }
-            } else {
-                return holder;
             }
-            return holder;
+        }
+        level.getChunkSource().chunkMap.resendBiomesForChunks(changed);
+    }
+
+    private static BiomeResolver makeResolver(ServerLevel level, ChunkAccess chunk, BoundingBox bounds) {
+        var biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
+        return (x, y, z) -> {
+            Holder<Biome> current = chunk.getNoiseBiome(x, y, z);
+            if (!bounds.isInside(QuartPos.toBlock(x), QuartPos.toBlock(y), QuartPos.toBlock(z)) || current.is(BiomeTags.IS_NETHER)) {
+                return current;
+            }
+            if (current.is(BiomeTags.IS_FOREST) || current.is(Tags.Biomes.IS_SWAMP)) {
+                return biomes.getOrThrow(Biomes.CRIMSON_FOREST);
+            }
+            if (current.is(Tags.Biomes.IS_SANDY)) {
+                return biomes.getOrThrow(Biomes.SOUL_SAND_VALLEY);
+            }
+            if (current.is(Tags.Biomes.IS_MOUNTAIN)) {
+                return biomes.getOrThrow(Biomes.BASALT_DELTAS);
+            }
+            return biomes.getOrThrow(Biomes.NETHER_WASTES);
         };
     }
 

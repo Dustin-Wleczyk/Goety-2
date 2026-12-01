@@ -1,0 +1,11 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "goety:item/splash_brew",
+    "tints": [
+      {
+        "type": "goety:brew"
+      }
+    ]
+  }
+}

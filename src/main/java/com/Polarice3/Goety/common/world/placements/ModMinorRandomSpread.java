@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
-import net.minecraft.core.RegistryCodecs;
+import net.minecraft.core.registries.codec.RegistryCodecs;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.util.ExtraCodecs;
@@ -12,12 +12,12 @@ import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadType;
-import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
+import com.mojang.serialization.MapCodec;
 
 import java.util.Optional;
 
 public class ModMinorRandomSpread extends RandomSpreadStructurePlacement {
-    public static final Codec<ModMinorRandomSpread> CODEC = RecordCodecBuilder.create((instance) -> instance.group(
+    private static final MapCodec<ModMinorRandomSpread> PLACEMENT_CODEC = RecordCodecBuilder.<ModMinorRandomSpread>mapCodec((instance) -> instance.group(
             Vec3i.offsetCodec(16).optionalFieldOf("locate_offset", Vec3i.ZERO).forGetter(ModMinorRandomSpread::locateOffset),
             FrequencyReductionMethod.CODEC.optionalFieldOf("frequency_reduction_method", FrequencyReductionMethod.DEFAULT).forGetter(ModMinorRandomSpread::frequencyReductionMethod),
             Codec.floatRange(0.0F, 1.0F).optionalFieldOf("frequency", 1.0F).forGetter(ModMinorRandomSpread::frequency),
@@ -29,6 +29,9 @@ public class ModMinorRandomSpread extends RandomSpreadStructurePlacement {
             RandomSpreadType.CODEC.optionalFieldOf("spread_type", RandomSpreadType.LINEAR).forGetter(ModMinorRandomSpread::spreadType),
             Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("min_distance_from_world_origin").forGetter(ModMinorRandomSpread::minDistanceFromWorldOrigin)
     ).apply(instance, instance.stable(ModMinorRandomSpread::new)));
+
+    public static final MapCodec<RandomSpreadStructurePlacement> CODEC =
+            PLACEMENT_CODEC.xmap(placement -> placement, ModMinorRandomSpread.class::cast);
 
     private final int spacing;
     private final int separation;
@@ -72,13 +75,14 @@ public class ModMinorRandomSpread extends RandomSpreadStructurePlacement {
         return false;
     }
 
-    public StructurePlacementType<?> type() {
-        return ModPlacementType.MOD_MINOR_RANDOM_SPREAD.get();
+    @Override
+    public MapCodec<RandomSpreadStructurePlacement> codec() {
+        return CODEC;
     }
 
     public record SuperExclusionZone(HolderSet<StructureSet> otherSet, int chunkCount) {
         public static final Codec<SuperExclusionZone> CODEC = RecordCodecBuilder.create(builder -> builder.group(
-                RegistryCodecs.homogeneousList(Registries.STRUCTURE_SET, StructureSet.DIRECT_CODEC).fieldOf("other_set").forGetter(SuperExclusionZone::otherSet),
+                RegistryCodecs.holderSet(Registries.STRUCTURE_SET, StructureSet.DIRECT_CODEC).fieldOf("other_set").forGetter(SuperExclusionZone::otherSet),
                 Codec.intRange(1, 16).fieldOf("chunk_count").forGetter(SuperExclusionZone::chunkCount)
         ).apply(builder, SuperExclusionZone::new));
 

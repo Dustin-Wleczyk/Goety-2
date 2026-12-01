@@ -1,0 +1,20 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "#goety:haunted_glasses",
+  "craftType": "necroturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "research": "haunting",
+  "ingredients": [
+    "#c:ender_pearls",
+    "#c:ingots/gold",
+    "#c:ingots/gold",
+    "#c:ingots/gold",
+    "#c:ingots/gold",
+    "minecraft:phantom_membrane"
+  ],
+  "result": {
+    "id": "goety:haunted_mirror"
+  }
+}

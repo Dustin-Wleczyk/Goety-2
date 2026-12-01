@@ -1,0 +1,8 @@
+{
+  "sound_event": "goety:rm_theme_disc",
+  "description": {
+    "translate": "item.goety.music_disc_rm.desc"
+  },
+  "length_in_seconds": 160.0,
+  "comparator_output": 14
+}

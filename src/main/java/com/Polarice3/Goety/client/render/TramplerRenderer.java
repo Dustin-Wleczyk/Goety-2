@@ -2,55 +2,63 @@ package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.model.TramplerModel;
+import com.Polarice3.Goety.client.render.model.TramplerModel.State;
 import com.Polarice3.Goety.common.entities.hostile.illagers.Trampler;
 import com.Polarice3.Goety.common.items.TramplerArmorItem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.geom.EntityModelSet;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.Identifier;
 
-public class TramplerRenderer extends MobRenderer<Trampler, TramplerModel<Trampler>> {
-    private static final ResourceLocation TEXTURE = Goety.location("textures/entity/illagers/trampler/trampler.png");
+public class TramplerRenderer extends MobRenderer<Trampler, State, TramplerModel> {
+    private static final Identifier TEXTURE = Goety.location("textures/entity/illagers/trampler/trampler.png");
 
-    public TramplerRenderer(EntityRendererProvider.Context p_174435_) {
-        super(p_174435_, new TramplerModel<>(p_174435_.bakeLayer(ModModelLayer.TRAMPLER)), 0.5F);
-        this.addLayer(new TramplerArmorLayer<>(this, p_174435_.getModelSet()));
+    public TramplerRenderer(EntityRendererProvider.Context context) {
+        super(context, new TramplerModel(context.bakeLayer(ModModelLayer.TRAMPLER)), 0.5F);
+        this.addLayer(new TramplerArmorLayer(this, context.getModelSet()));
     }
 
     @Override
-    protected void scale(Trampler p_115314_, PoseStack p_115315_, float p_115316_) {
-        p_115315_.scale(1.2F, 1.2F, 1.2F);
+    public State createRenderState() {
+        return new State();
     }
 
-    public ResourceLocation getTextureLocation(Trampler p_116292_) {
+    @Override
+    public void extractRenderState(Trampler entity, State state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.extractPose(entity, partialTick, entity.getStandingAnimationScale(partialTick), entity.getMouthAnim(partialTick));
+        state.armorTexture = entity.getArmor().getItem() instanceof TramplerArmorItem armor ? armor.getTexture() : null;
+    }
+
+    @Override
+    protected void scale(State state, PoseStack pose) {
+        pose.scale(1.2F, 1.2F, 1.2F);
+    }
+
+    @Override
+    public Identifier getTextureLocation(State state) {
         return TEXTURE;
     }
 
-    public static class TramplerArmorLayer<T extends Trampler> extends RenderLayer<T, TramplerModel<T>> {
-        private final TramplerModel<T> model;
+    static class TramplerArmorLayer extends RenderLayer<State, TramplerModel> {
+        private final TramplerModel model;
 
-        public TramplerArmorLayer(RenderLayerParent<T, TramplerModel<T>> p_174496_, EntityModelSet p_174497_) {
-            super(p_174496_);
-            this.model = new TramplerModel<>(p_174497_.bakeLayer(ModModelLayer.TRAMPLER));
+        TramplerArmorLayer(RenderLayerParent<State, TramplerModel> parent, EntityModelSet models) {
+            super(parent);
+            this.model = new TramplerModel(models.bakeLayer(ModModelLayer.TRAMPLER));
         }
 
-        public void render(PoseStack p_117032_, MultiBufferSource p_117033_, int p_117034_, T p_117035_, float p_117036_, float p_117037_, float p_117038_, float p_117039_, float p_117040_, float p_117041_) {
-            ItemStack itemstack = p_117035_.getArmor();
-            if (itemstack.getItem() instanceof TramplerArmorItem armorItem) {
-                this.getParentModel().copyPropertiesTo(this.model);
-                this.model.prepareMobModel(p_117035_, p_117036_, p_117037_, p_117038_);
-                this.model.setupAnim(p_117035_, p_117036_, p_117037_, p_117039_, p_117040_, p_117041_);
-
-                VertexConsumer vertexconsumer = p_117033_.getBuffer(RenderType.entityCutoutNoCull(armorItem.getTexture()));
-                this.model.renderToBuffer(p_117032_, vertexconsumer, p_117034_, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
+        @Override
+        public void submit(PoseStack pose, SubmitNodeCollector collector, int light, State state, float yaw, float pitch) {
+            if (state.armorTexture != null) {
+                collector.submitModel(this.model, state, pose, RenderTypes.entityCutout(state.armorTexture),
+                        light, OverlayTexture.NO_OVERLAY, state.outlineColor);
             }
         }
     }

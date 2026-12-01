@@ -5,7 +5,14 @@ import com.Polarice3.Goety.common.entities.hostile.cultists.Heresiarch;
 import com.Polarice3.Goety.utils.ModelUtil;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.ArmedModel;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
+import net.minecraft.world.entity.AnimationState;
+import com.Polarice3.Goety.utils.ModelPartPose;
+import com.Polarice3.Goety.utils.ModelSnapshot;
+import com.mojang.datafixers.util.Pair;
+import net.minecraft.world.phys.Vec3;
+import java.util.Map;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
@@ -16,8 +23,8 @@ import net.minecraft.world.entity.HumanoidArm;
 import java.util.List;
 import java.util.stream.Stream;
 
-public class HeresiarchModel<T extends Entity> extends HierarchicalModel<T> implements ArmedModel {
-	private final ModelPart root;
+public class HeresiarchModel extends EntityModel<HeresiarchModel.State> implements ArmedModel<HeresiarchModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart witch;
 	private final ModelPart upper_body;
 	private final ModelPart head;
@@ -28,7 +35,7 @@ public class HeresiarchModel<T extends Entity> extends HierarchicalModel<T> impl
 	public final List<String> allPartNames;
 
 	public HeresiarchModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.witch = root.getChild("witch");
 		this.upper_body = this.witch.getChild("upper_body");
 		this.head = this.upper_body.getChild("head");
@@ -36,7 +43,7 @@ public class HeresiarchModel<T extends Entity> extends HierarchicalModel<T> impl
 		this.right_arm = this.upper_body.getChild("right_arm");
 		this.left_arm = this.upper_body.getChild("left_arm");
 		this.knife = this.left_arm.getChild("knife");
-		this.allPartNames = Stream.concat(Stream.of("root"), ModelUtil.getAllPartNames(this.root)).toList();
+		this.allPartNames = Stream.concat(Stream.of("root"), ModelUtil.getAllPartNames(root)).toList();
 	}
 
 	public static LayerDefinition createBodyLayer() {
@@ -163,30 +170,34 @@ public class HeresiarchModel<T extends Entity> extends HierarchicalModel<T> impl
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		float f = 0.01F * (float)(entity.getId() % 10);
-		this.nose.xRot = Mth.sin((float)entity.tickCount * f) * 4.5F * ((float)Math.PI / 180F);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+        if (state.snapshot != null) {
+            ModelUtil.loadPoseFromSnapshot(state.snapshot, name -> ModelUtil.findPart(this.root(), name));
+            return;
+        }
+        float ageInTicks = state.ageInTicks;
+		float f = 0.01F * (float)(state.entityId % 10);
+		this.nose.xRot = Mth.sin((float)state.tick * f) * 4.5F * ((float)Math.PI / 180F);
 		this.nose.yRot = 0.0F;
-		this.nose.zRot = Mth.cos((float)entity.tickCount * f) * 2.5F * ((float)Math.PI / 180F);
-		if (entity instanceof Heresiarch heresiarch) {
-			this.animate(heresiarch.idleAnimationState, HeresiarchAnimations.IDLE, ageInTicks);
-			this.animate(heresiarch.blessAnimationState, HeresiarchAnimations.BLESS, ageInTicks);
-			this.animate(heresiarch.summonAnimationState, HeresiarchAnimations.SUMMON, ageInTicks);
-			this.animate(heresiarch.blastAnimationState, HeresiarchAnimations.BLAST, ageInTicks);
-			this.animate(heresiarch.shootAnimationState, HeresiarchAnimations.SHOOT, ageInTicks);
-			this.animate(heresiarch.barrageAnimationState, HeresiarchAnimations.BARRAGE, ageInTicks);
-			this.animate(heresiarch.meleeAnimationState, HeresiarchAnimations.MELEE, ageInTicks);
-			this.animate(heresiarch.chantAnimationState, HeresiarchAnimations.CHANT, ageInTicks);
+		this.nose.zRot = Mth.cos((float)state.tick * f) * 2.5F * ((float)Math.PI / 180F);
+			this.keyframes.get(HeresiarchAnimations.IDLE).apply(state.idle, ageInTicks);
+			this.keyframes.get(HeresiarchAnimations.BLESS).apply(state.bless, ageInTicks);
+			this.keyframes.get(HeresiarchAnimations.SUMMON).apply(state.summon, ageInTicks);
+			this.keyframes.get(HeresiarchAnimations.BLAST).apply(state.blast, ageInTicks);
+			this.keyframes.get(HeresiarchAnimations.SHOOT).apply(state.shoot, ageInTicks);
+			this.keyframes.get(HeresiarchAnimations.BARRAGE).apply(state.barrage, ageInTicks);
+			this.keyframes.get(HeresiarchAnimations.MELEE).apply(state.melee, ageInTicks);
+			this.keyframes.get(HeresiarchAnimations.CHANT).apply(state.chant, ageInTicks);
 
-			if (heresiarch.isCurrentAnimation(Heresiarch.IDLE) || heresiarch.isCurrentAnimation(Heresiarch.INSPECT)) {
-				this.animateWalk(HeresiarchAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
+			if (state.walking) {
+				this.keyframes.get(HeresiarchAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.5F, 20.0F);
 			}
 
-			if (heresiarch.isCurrentAnimation(Heresiarch.INSPECT)) {
+			if (state.inspecting) {
 				this.head.xRot = 0.5F;
 				this.head.yRot = 0.0F;
-				if (heresiarch.isLeftHanded()) {
+				if (state.mainArm == HumanoidArm.LEFT) {
 					this.left_arm.yRot = 0.5F;
 					this.left_arm.xRot = -0.9F;
 				} else {
@@ -194,36 +205,40 @@ public class HeresiarchModel<T extends Entity> extends HierarchicalModel<T> impl
 					this.right_arm.xRot = -0.9F;
 				}
 			} else {
-				this.animateHeadLookTarget(netHeadYaw, headPitch);
+				this.animateHeadLookTarget(state.yRot, state.xRot);
 			}
-			this.knife.visible = heresiarch.isCurrentAnimation(Heresiarch.MELEE);
-		} else {
-			this.disableItems();
-		}
-	}
-
-	public void disableItems() {
-		this.knife.visible = false;
-	}
+			this.knife.visible = state.attacking;
+    }
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
 		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
 
 	private ModelPart getThisArm(HumanoidArm p_191216_1_) {
 		return p_191216_1_ == HumanoidArm.LEFT ? this.left_arm : this.right_arm;
 	}
 
 	@Override
-	public void translateToHand(HumanoidArm sideIn, PoseStack matrixStackIn) {
+	public void translateToHand(State state, HumanoidArm sideIn, PoseStack matrixStackIn) {
 		this.witch.translateAndRotate(matrixStackIn);
 		this.upper_body.translateAndRotate(matrixStackIn);
 		this.getThisArm(sideIn).translateAndRotate(matrixStackIn);
 	}
+    public static final class State extends ArmedEntityRenderState {
+        public final AnimationState idle = new AnimationState();
+        public final AnimationState bless = new AnimationState();
+        public final AnimationState summon = new AnimationState();
+        public final AnimationState blast = new AnimationState();
+        public final AnimationState shoot = new AnimationState();
+        public final AnimationState barrage = new AnimationState();
+        public final AnimationState melee = new AnimationState();
+        public final AnimationState chant = new AnimationState();
+        public boolean walking, inspecting, attacking, currency;
+        public int entityId, tick;
+        public float runeHeight, runeScale;
+        public List<Pair<Vec3, ModelSnapshot>> afterimages = List.of();
+        public Map<String, ModelPartPose> snapshot;
+    }
 }

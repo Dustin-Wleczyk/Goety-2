@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:koganusan",
+  "width": 2,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.koganusan.title"
+  },
+  "author": {
+    "translate": "painting.goety.koganusan.author"
+  }
+}

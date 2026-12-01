@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "e",
+    "b",
+    "c"
+  ],
+  "key": {
+    "e": "minecraft:sculk_sensor",
+    "b": "minecraft:sculk_catalyst",
+    "c": "minecraft:sculk_shrieker"
+  },
+  "result": {
+    "id": "goety:sculk_relay",
+    "count": 1
+  }
+}

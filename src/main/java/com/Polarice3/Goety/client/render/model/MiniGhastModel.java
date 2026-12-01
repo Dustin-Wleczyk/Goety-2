@@ -1,19 +1,19 @@
 package com.Polarice3.Goety.client.render.model;
 
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 
-public class MiniGhastModel<T extends Entity> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class MiniGhastModel extends EntityModel<LivingEntityRenderState> {
 	private final ModelPart ghast;
 	private final ModelPart[] tentacles = new ModelPart[9];
 
 	public MiniGhastModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.ghast = this.root.getChild("ghast");
 		for(int i = 0; i < this.tentacles.length; ++i) {
 			this.tentacles[i] = this.ghast.getChild(createTentacleName(i));
@@ -52,15 +52,13 @@ public class MiniGhastModel<T extends Entity> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+	public void setupAnim(LivingEntityRenderState state) {
+		super.setupAnim(state);
 		for(int i = 0; i < this.tentacles.length; ++i) {
-			this.tentacles[i].xRot = 0.2F * Mth.sin(ageInTicks * 0.3F + (float)i) + 0.4F;
+			this.tentacles[i].xRot = 0.2F * Mth.sin(state.ageInTicks * 0.3F + (float)i) + 0.4F;
 		}
-		this.ghast.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.ghast.xRot = headPitch * ((float)Math.PI / 180F);
+		this.ghast.yRot = state.yRot * ((float)Math.PI / 180F);
+		this.ghast.xRot = state.xRot * ((float)Math.PI / 180F);
 	}
 
-	public ModelPart root() {
-		return this.root;
-	}
 }

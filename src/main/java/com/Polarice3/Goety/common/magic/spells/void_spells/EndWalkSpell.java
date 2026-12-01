@@ -19,6 +19,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import org.jetbrains.annotations.Nullable;
 
@@ -54,10 +55,10 @@ public class EndWalkSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -67,17 +68,17 @@ public class EndWalkSpell extends Spell {
         int duration = spellStat.getDuration();
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            duration = MathHelper.secondsToTicks(5) * WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            duration = MathHelper.secondsToTicks(5) * WandUtil.getLevels(ModEnchantments.DURATION, caster);
         }
         if (caster instanceof Player player){
-            player.addEffect(new MobEffectInstance(GoetyEffects.SHADOW_WALK.get(), SpellConfig.EndWalkEffectDuration.get() + duration, potency, false, false, true));
+            player.addEffect(new MobEffectInstance(GoetyEffects.SHADOW_WALK, SpellConfig.EndWalkEffectDuration.get() + duration, potency, false, false, true));
             for(int i = 0; i < 16; ++i) {
                 double d0 = MathHelper.rgbToSpeed(96.0D);
                 double d1 = MathHelper.rgbToSpeed(62.0D);
                 double d2 = MathHelper.rgbToSpeed(92.0D);
                 worldIn.sendParticles(ModParticleTypes.CULT_SPELL.get(), caster.getRandomX(1.0D), caster.getRandomY(), caster.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
             }
-            SEHelper.setEndWalk(player, player.blockPosition(), player.level.dimension());
+            SEHelper.setEndWalk(player, player.blockPosition(), player.level().dimension());
             ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(ModSounds.END_WALK.get(), 1.0F, 1.0F));
         }
     }

@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import com.Polarice3.Goety.utils.ItemHelper;
 import com.Polarice3.Goety.common.blocks.ModBlocks;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ally.spider.SpiderServant;
@@ -23,7 +24,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.MushroomBlock;
 import net.minecraft.world.level.block.WebBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 
 public class SpiderNestBlockEntity extends TrainingBlockEntity {
 
@@ -37,7 +38,7 @@ public class SpiderNestBlockEntity extends TrainingBlockEntity {
         if (this.isTraining()){
             if (this.trainTime != this.getMaxTrainTime()){
                 if (level instanceof ServerLevel serverLevel) {
-                    if (level.random.nextInt(10) == 0) {
+                    if (level.getRandom().nextInt(10) == 0) {
                         ServerParticleUtil.blockBreakParticles(new BlockParticleOption(ParticleTypes.BLOCK, blockState), blockPos, blockState, serverLevel);
                     }
                 }
@@ -46,10 +47,10 @@ public class SpiderNestBlockEntity extends TrainingBlockEntity {
                 }
             } else {
                 if (level instanceof ServerLevel serverLevel) {
-                    if (level.random.nextInt(10) == 0) {
-                        double d0 = (double)this.worldPosition.getX() + level.random.nextDouble();
-                        double d1 = (double)this.worldPosition.getY() + level.random.nextDouble();
-                        double d2 = (double)this.worldPosition.getZ() + level.random.nextDouble();
+                    if (level.getRandom().nextInt(10) == 0) {
+                        double d0 = (double)this.worldPosition.getX() + level.getRandom().nextDouble();
+                        double d1 = (double)this.worldPosition.getY() + level.getRandom().nextDouble();
+                        double d2 = (double)this.worldPosition.getZ() + level.getRandom().nextDouble();
                         serverLevel.sendParticles(ParticleTypes.FLAME, d0, d1, d2, 1, 0.0D, 0.0D, 0.0D, 0.0D);
                     }
                 }
@@ -75,7 +76,7 @@ public class SpiderNestBlockEntity extends TrainingBlockEntity {
             } else if (BlockFinder.findStructure(serverLevel, blockPos, StructureTags.MINESHAFT)
                     || (getBlocks(blockState -> blockState.is(Blocks.PODZOL), 8)
                     && getBlocks(blockState -> blockState.getBlock() instanceof MushroomBlock, 8)
-                    && getBlocks(blockState -> blockState.is(Tags.Blocks.STONE), 8))){
+                    && getBlocks(blockState -> blockState.is(Tags.BlockItems.STONES.block()), 8))){
                 if (this.getTrainMob() != ModEntityType.CAVE_SPIDER_SERVANT.get()){
                     this.setEntityType(ModEntityType.CAVE_SPIDER_SERVANT.get());
                     this.markUpdated();
@@ -131,6 +132,6 @@ public class SpiderNestBlockEntity extends TrainingBlockEntity {
 
     @Override
     public boolean isFuel(ItemStack itemStack) {
-        return itemStack.getItem().isEdible() && this.getPlayer() != null && itemStack.getItem().getFoodProperties(itemStack, this.getPlayer()).isMeat();
+        return this.getPlayer() != null && ItemHelper.isMeat(itemStack);
     }
 }

@@ -1,10 +1,13 @@
 package com.Polarice3.Goety.mixin;
 
-import com.Polarice3.Goety.api.entities.IOwned;
+import java.util.Optional;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.api.entities.GoetyMobLoot;
+import com.Polarice3.Goety.common.capabilities.misc.MiscProvider;
+import com.Polarice3.Goety.common.capabilities.witchbarter.WitchBarterProvider;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.neutral.AbstractVine;
-import com.Polarice3.Goety.config.MainConfig;
-import com.Polarice3.Goety.config.MobsConfig;
 import com.Polarice3.Goety.init.ModSoundTypes;
 import com.Polarice3.Goety.utils.*;
 import net.minecraft.core.BlockPos;
@@ -17,6 +20,7 @@ import net.minecraft.world.level.block.PowderSnowBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.WebBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -28,6 +32,22 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Entity.class)
 public abstract class EntityMixin {
+
+    @Inject(method = "getLootTable", at = @At("HEAD"), cancellable = true)
+    private void goety$defaultLootTable(CallbackInfoReturnable<Optional<ResourceKey<LootTable>>> callback) {
+        // Mob calls this default path only when a save has no explicit DeathLootTable.
+        if ((Object) this instanceof GoetyMobLoot mob) {
+            callback.setReturnValue(mob.goety$getDefaultLootTable());
+        }
+    }
+
+    @Inject(method = "load", at = @At("TAIL"))
+    private void goety$loadLegacyMobAttachments(ValueInput input, CallbackInfo ci) {
+        if ((Object) this instanceof LivingEntity living) {
+            MiscProvider.loadLegacy(living, input);
+            WitchBarterProvider.loadLegacy(living, input);
+        }
+    }
 
     @ModifyVariable(at = @At("HEAD"), method = "turn", ordinal = 0, argsOnly = true)
     private double I$XRotate(double value) {
@@ -51,32 +71,9 @@ public abstract class EntityMixin {
             cancellable = true
     )
     private void goety2$isAlliedTo(Entity entity, CallbackInfoReturnable<Boolean> cir) {
-        Entity thisEntity = (Entity) (Object) this;
-        Player player = null;
-        if (entity instanceof Player player1) {
-            player = player1;
-        } else if (MobUtil.getOwner(entity) instanceof Player player1) {
-            player = player1;
+        if (MobUtil.hasGoetyAlliance((Entity) (Object) this, entity)) {
+            cir.setReturnValue(true);
         }
-        if (player != null) {
-            if (thisEntity instanceof LivingEntity livingEntity) {
-                if (MainConfig.GoodwillFullAlly.get()) {
-                    if (SEHelper.isAlly(player, livingEntity)) {
-                        cir.setReturnValue(true);
-                    }
-                }
-            }
-        }
-        if (thisEntity instanceof Player player1) {
-            if (MobsConfig.OwnerAttackCancel.get()) {
-                if (entity instanceof IOwned owned) {
-                    if (owned.getMasterOwner() == player1) {
-                        cir.setReturnValue(true);
-                    }
-                }
-            }
-        }
-
     }
 
     @Inject(
@@ -88,7 +85,7 @@ public abstract class EntityMixin {
         if(other instanceof AbstractVine vine && vine.passableEntities((Entity)(Object)this)){
             cir.setReturnValue(false);
         }
-        if ((Entity) (Object) this instanceof LivingEntity livingEntity && livingEntity.hasEffect(GoetyEffects.TANGLED.get())) {
+        if ((Entity) (Object) this instanceof LivingEntity livingEntity && livingEntity.hasEffect(GoetyEffects.TANGLED)) {
             cir.setReturnValue(false);
         }
     }
@@ -98,14 +95,14 @@ public abstract class EntityMixin {
             at = @At(value = "HEAD"),
             cancellable = true)
     public void push(double p_20286_, double p_20287_, double p_20288_, CallbackInfo callbackInfo) {
-        if ((Entity) (Object) this instanceof LivingEntity livingEntity && livingEntity.hasEffect(GoetyEffects.TANGLED.get())) {
+        if ((Entity) (Object) this instanceof LivingEntity livingEntity && livingEntity.hasEffect(GoetyEffects.TANGLED)) {
             callbackInfo.cancel();
         }
     }
 
     @Inject(method = "isSwimming", at = @At("HEAD"), cancellable = true)
     public void isSwimming(CallbackInfoReturnable<Boolean> callbackInfoReturnable) {
-        if ((Entity) (Object) this instanceof LivingEntity livingEntity && livingEntity.hasEffect(GoetyEffects.PLUNGE.get())) {
+        if ((Entity) (Object) this instanceof LivingEntity livingEntity && livingEntity.hasEffect(GoetyEffects.PLUNGE)) {
             callbackInfoReturnable.setReturnValue(false);
         }
     }
@@ -113,10 +110,10 @@ public abstract class EntityMixin {
     @Inject(method = "playStepSound(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V", at = @At(value = "TAIL"))
     protected void playStepSound(BlockPos blockPos, BlockState blockState, CallbackInfo callbackInfo) {
         Entity entity = (Entity) (Object) this;
-        SoundType soundtype = blockState.getSoundType(entity.level, blockPos, entity);
+        SoundType soundtype = blockState.getSoundType(entity.level(), blockPos, entity);
         if (soundtype == ModSoundTypes.MOD_METAL){
-            entity.playSound(SoundEvents.STONE_STEP, (soundtype.getVolume() * 0.15F) * Mth.randomBetween(entity.level.getRandom(), 0.8F, 1.0F), Mth.randomBetween(entity.level.getRandom(), 0.8F, 1.0F));
-            entity.playSound(SoundEvents.ZOMBIE_ATTACK_IRON_DOOR, (soundtype.getVolume() * 0.15F) * Mth.randomBetween(entity.level.getRandom(), 0.8F, 1.0F), Mth.randomBetween(entity.level.getRandom(), 0.8F, 1.0F));
+            entity.playSound(SoundEvents.STONE_STEP, (soundtype.getVolume() * 0.15F) * Mth.randomBetween(entity.level().getRandom(), 0.8F, 1.0F), Mth.randomBetween(entity.level().getRandom(), 0.8F, 1.0F));
+            entity.playSound(SoundEvents.ZOMBIE_ATTACK_IRON_DOOR, (soundtype.getVolume() * 0.15F) * Mth.randomBetween(entity.level().getRandom(), 0.8F, 1.0F), Mth.randomBetween(entity.level().getRandom(), 0.8F, 1.0F));
         }
     }
 
@@ -125,7 +122,7 @@ public abstract class EntityMixin {
         Entity entity = (Entity) (Object) this;
         if (entity instanceof LivingEntity livingEntity){
             if (blockState.getBlock() instanceof WebBlock) {
-                if (livingEntity.hasEffect(GoetyEffects.CLIMBING.get())) {
+                if (livingEntity.hasEffect(GoetyEffects.CLIMBING)) {
                     callbackInfo.cancel();
                 }
             }

@@ -1,0 +1,16 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:cursed_ingot",
+  "craftType": "geoturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#minecraft:soul_fire_base_blocks",
+    "#c:gems/emerald",
+    "minecraft:sculk_catalyst"
+  ],
+  "result": {
+    "id": "goety:ominous_charm"
+  }
+}

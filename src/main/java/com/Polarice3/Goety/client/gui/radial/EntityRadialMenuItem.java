@@ -1,17 +1,25 @@
 package com.Polarice3.Goety.client.gui.radial;
 
+import net.minecraft.world.entity.EntitySpawnReason;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.nbt.NbtOps;
+import com.mojang.serialization.JsonOps;
+import com.google.gson.JsonParser;
+import org.joml.Vector3f;
+import java.util.Optional;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.joml.Quaternionf;
 
 import javax.annotation.Nullable;
@@ -54,15 +62,23 @@ public class EntityRadialMenuItem extends RadialMenuItem {
     }
 
     public Component getName() {
-        String json = this.servantTag.getString("CustomName");
-        if (!json.isEmpty()) {
+        var level = Minecraft.getInstance().level;
+        var ops = level == null ? NbtOps.INSTANCE : level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        var name = this.servantTag.read("CustomName", ComponentSerialization.CODEC, ops);
+        if (name.isPresent()) {
+            return name.get();
+        }
+        String legacy = this.servantTag.getStringOr("CustomName", "");
+        if (!legacy.isBlank()) {
             try {
-                Component name = Component.Serializer.fromJson(json);
-                if (name != null) {
-                    return name;
+                var decoded = ComponentSerialization.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(legacy)).result();
+                if (decoded.isPresent()) {
+                    return decoded.get();
                 }
-            } catch (Exception ignored) {
+            } catch (IllegalArgumentException | com.google.gson.JsonParseException ignored) {
+                // Some legacy captures stored a plain name.
             }
+            return Component.literal(legacy);
         }
         EntityType<?> type = getType(this.servantTag);
         return type != null ? type.getDescription() : Component.translatable("info.goety.servant");
@@ -74,13 +90,11 @@ public class EntityRadialMenuItem extends RadialMenuItem {
         if (entity != null) {
             renderSpinning(context.guiGraphics(), entity, context.x(), context.y(), SLICE_SIZE * (this.isHovered() ? 1.15F : 1.0F));
         } else {
-            context.guiGraphics().drawCenteredString(context.fontRenderer(), this.getName(), (int) context.x(), (int) context.y() - 4, 0xffffff);
+            context.guiGraphics().centeredText(context.fontRenderer(), this.getName(), (int) context.x(), (int) context.y() - 4, 0xFFFFFFFF);
         }
         if (this.next) {
-            context.guiGraphics().pose().pushPose();
-            context.guiGraphics().pose().translate(0.0F, 0.0F, 300.0F);
-            context.guiGraphics().drawCenteredString(context.fontRenderer(), "▲", (int) context.x(), (int) (context.y() + SLICE_SIZE * 0.5F), 16777045);
-            context.guiGraphics().pose().popPose();
+            context.guiGraphics().nextStratum();
+            context.guiGraphics().centeredText(context.fontRenderer(), "▲", (int) context.x(), (int) (context.y() + SLICE_SIZE * 0.5F), 0xFFFFFF55);
         }
     }
 
@@ -89,18 +103,18 @@ public class EntityRadialMenuItem extends RadialMenuItem {
         List<Component> lines = new ArrayList<>();
         lines.add(this.getName());
         if (this.servantTag.contains("Health")) {
-            lines.add(Component.translatable("info.goety.tesseract.health", String.format("%.1f", this.servantTag.getFloat("Health"))).withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("info.goety.tesseract.health", String.format("%.1f", this.servantTag.getFloatOr("Health", 0.0F))).withStyle(ChatFormatting.GRAY));
         }
         lines.add(this.next
                 ? Component.translatable("info.goety.tesseract.next").withStyle(ChatFormatting.GOLD)
                 : Component.translatable("info.goety.tesseract.select").withStyle(ChatFormatting.DARK_PURPLE));
-        context.guiGraphics().renderComponentTooltip(context.fontRenderer(), lines, (int) context.x(), (int) context.y());
+        context.guiGraphics().setTooltipForNextFrame(context.fontRenderer(), lines, Optional.empty(), (int) context.x(), (int) context.y());
     }
 
     @Nullable
     public static EntityType<?> getType(CompoundTag servantTag) {
-        ResourceLocation id = ResourceLocation.tryParse(servantTag.getString("ServantType"));
-        return id != null && ForgeRegistries.ENTITY_TYPES.containsKey(id) ? ForgeRegistries.ENTITY_TYPES.getValue(id) : null;
+        Identifier id = Identifier.tryParse(servantTag.getStringOr("ServantType", ""));
+        return id != null && BuiltInRegistries.ENTITY_TYPE.containsKey(id) ? BuiltInRegistries.ENTITY_TYPE.getValue(id) : null;
     }
 
     @Nullable
@@ -112,7 +126,7 @@ public class EntityRadialMenuItem extends RadialMenuItem {
         }
         Entity entity;
         try {
-            entity = type.create(minecraft.level);
+            entity = type.create(minecraft.level, EntitySpawnReason.LOAD);
         } catch (Throwable throwable) {
             return null;
         }
@@ -120,43 +134,35 @@ public class EntityRadialMenuItem extends RadialMenuItem {
             return null;
         }
         try {
-            living.readAdditionalSaveData(servantTag.copy());
+            EntitySaveData.loadAdditional(living, servantTag.copy());
         } catch (Throwable ignored) {
         }
         return living;
     }
 
-    public static void renderSpinning(GuiGraphics guiGraphics, LivingEntity entity, float x, float y, float size) {
+    public static void renderSpinning(GuiGraphicsExtractor graphics, LivingEntity entity, float x, float y, float size) {
         Minecraft minecraft = Minecraft.getInstance();
         float largest = Math.max(entity.getBbWidth(), entity.getBbHeight());
         int scale = Math.max(1, Mth.floor(size / Math.max(largest, 0.25F)));
-        float ticks = (minecraft.player != null ? minecraft.player.tickCount : 0) + minecraft.getFrameTime();
+        float ticks = (minecraft.player != null ? minecraft.player.tickCount : 0)
+                + minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         float yaw = 180.0F + ticks * SPIN_DEGREES_PER_TICK;
-
-        float bodyRot = entity.yBodyRot, bodyRotO = entity.yBodyRotO;
-        float yRot = entity.getYRot(), yRotO = entity.yRotO;
-        float xRot = entity.getXRot(), xRotO = entity.xRotO;
-        float headRot = entity.yHeadRot, headRotO = entity.yHeadRotO;
-
-        entity.yBodyRot = entity.yBodyRotO = yaw;
-        entity.setYRot(yaw);
-        entity.yRotO = yaw;
-        entity.setXRot(0.0F);
-        entity.xRotO = 0.0F;
-        entity.yHeadRot = entity.yHeadRotO = yaw;
+        var state = minecraft.getEntityRenderDispatcher().extractEntity(entity, 1.0F);
+        state.shadowPieces.clear();
+        state.outlineColor = 0;
+        if (state instanceof LivingEntityRenderState living) {
+            living.bodyRot = yaw;
+            living.yRot = 0.0F;
+            living.xRot = 0.0F;
+        }
 
         Quaternionf tilt = new Quaternionf().rotateX(TILT_DEGREES * Mth.DEG_TO_RAD);
-        Quaternionf pose = new Quaternionf().rotateZ((float) Math.PI).mul(tilt);
-        int feetY = Mth.floor(y + entity.getBbHeight() * scale * 0.5F);
-        InventoryScreen.renderEntityInInventory(guiGraphics, Mth.floor(x), feetY, scale, pose, new Quaternionf(tilt), entity);
-
-        entity.yBodyRot = bodyRot;
-        entity.yBodyRotO = bodyRotO;
-        entity.setYRot(yRot);
-        entity.yRotO = yRotO;
-        entity.setXRot(xRot);
-        entity.xRotO = xRotO;
-        entity.yHeadRot = headRot;
-        entity.yHeadRotO = headRotO;
+        Quaternionf pose = new Quaternionf().rotateZ(Mth.PI).mul(tilt);
+        Vector3f translation = new Vector3f(0.0F, state.boundingBoxHeight / 2.0F, 0.0F);
+        int radius = Mth.ceil(size * 0.75F);
+        int centerX = Mth.floor(x);
+        int centerY = Mth.floor(y);
+        graphics.entity(state, scale, translation, pose, tilt,
+                centerX - radius, centerY - radius, centerX + radius, centerY + radius);
     }
 }

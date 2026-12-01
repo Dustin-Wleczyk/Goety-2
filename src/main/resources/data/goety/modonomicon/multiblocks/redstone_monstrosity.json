@@ -1,0 +1,73 @@
+{
+  "type": "modonomicon:dense",
+  "pattern": [
+    [
+      "_____LLLLL_____",
+      "____LDSDSDL____",
+      "___LSRRRRRSL___",
+      "__LDRRRRRRRDL__",
+      "_LSRRRRRRRRRSL_",
+      "LDRRRRRRRRRRRDL",
+      "LSRRRRRRRRRRRSL",
+      "LDRRRRRCRRRRRDL",
+      "LSRRRRRRRRRRRSL",
+      "LDRRRRRRRRRRRDL",
+      "_LSRRRRRRRRRSL_",
+      "__LDRRRRRRRDL__",
+      "___LSRRRRRSL___",
+      "____LDSDSDL____",
+      "_____LLLLL_____"
+    ],
+    [
+      "_______________",
+      "_____LLLLL_____",
+      "____LDSDSDL____",
+      "___LSSDSDSSL___",
+      "__LSSSSSSSSSL__",
+      "_LDSSSSSSSSSDL_",
+      "_LSDSSSDSSSDSL_",
+      "_LDSSSD0DSSSDL_",
+      "_LSDSSSDSSSDSL_",
+      "_LDSSSSSSSSSDL_",
+      "__LSSSSSSSSSL__",
+      "___LSSDSDSSL___",
+      "____LDSDSDL____",
+      "_____LLLLL_____",
+      "_______________"
+    ]
+  ],
+  "mapping": {
+    "L": {
+      "type": "modonomicon:block",
+      "block": "minecraft:lava"
+    },
+    "D": {
+      "type": "modonomicon:block",
+      "block": "goety:diamond_mold_block"
+    },
+    "R": {
+      "type": "modonomicon:tag",
+      "tag": "c:storage_blocks/redstone",
+      "display": "minecraft:redstone_block"
+    },
+    "C": {
+      "type": "modonomicon:block",
+      "block": "goety:monstrous_core"
+    },
+    "S": {
+      "type": "modonomicon:predicate",
+      "predicate": "goety:bricks",
+      "display": "minecraft:stone_bricks",
+      "counts_towards_total_blocks": true
+    },
+    "0": {
+      "type": "modonomicon:predicate",
+      "predicate": "goety:bricks",
+      "display": "minecraft:stone_bricks",
+      "counts_towards_total_blocks": true
+    },
+    "_": {
+      "type": "modonomicon:any"
+    }
+  }
+}

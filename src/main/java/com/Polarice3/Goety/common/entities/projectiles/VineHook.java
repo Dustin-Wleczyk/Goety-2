@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.server.level.ServerEntity;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.magic.spells.wild.GrappleSpell;
 import com.Polarice3.Goety.utils.SEHelper;
@@ -34,7 +38,6 @@ public class VineHook extends Projectile {
 
     public VineHook(EntityType<? extends VineHook> entityType, Level level) {
         super(entityType, level);
-        this.noCulling = true;
     }
 
     public VineHook(Level level, Player player, float speed) {
@@ -45,9 +48,9 @@ public class VineHook extends Projectile {
     }
 
     @Override
-    protected void defineSynchedData() {
-        this.entityData.define(ATTACHED, false);
-        this.entityData.define(LENGTH, 0.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(ATTACHED, false);
+        builder.define(LENGTH, 0.0F);
     }
 
     @Override
@@ -63,20 +66,20 @@ public class VineHook extends Projectile {
             Vec3 vec31 = this.getDeltaMovement();
             this.setDeltaMovement(vec31.x, vec31.y - (double)this.getGravity(), vec31.z);
         }
-        if (player != null && (this.level.isClientSide() || !this.shouldRetract(player))) {
+        if (player != null && (this.level().isClientSide() || !this.shouldRetract(player))) {
             HitResult hitResult = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
             if (hitResult.getType() != HitResult.Type.MISS) {
                 this.onHit(hitResult);
             }
 
             this.setPos(hitResult.getLocation());
-            this.checkInsideBlocks();
+            this.applyEffectsFromBlocks();
         } else {
             this.discard();
         }
     }
 
-    protected float getGravity() {
+    protected double getDefaultGravity() {
         return 0.03F;
     }
 
@@ -110,18 +113,21 @@ public class VineHook extends Projectile {
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compoundTag) {
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        CompoundTag compoundTag = new CompoundTag();
         compoundTag.putBoolean("Attached", this.isAttached());
         compoundTag.putFloat("Length", this.getLength());
         compoundTag.putBoolean("Staff", this.isStaff());
+        saveOutput.store(compoundTag);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compoundTag) {
-        this.setAttached(compoundTag.getBoolean("Attached"));
-        this.setLength(compoundTag.getFloat("Length"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        CompoundTag compoundTag = EntitySaveData.read(saveInput);
+        this.setAttached(compoundTag.getBooleanOr("Attached", false));
+        this.setLength(compoundTag.getFloatOr("Length", 0.0F));
         if (compoundTag.contains("Staff")) {
-            this.staff = compoundTag.getBoolean("Staff");
+            this.staff = compoundTag.getBooleanOr("Staff", false);
         }
     }
 
@@ -185,21 +191,21 @@ public class VineHook extends Projectile {
     }
 
     @Override
-    public boolean canChangeDimensions() {
+    public boolean canTeleport(Level from, Level to) {
         return false;
     }
 
     @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
+    public Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity tracker) {
         Entity entity = this.getOwner();
-        return new ClientboundAddEntityPacket(this, entity == null ? this.getId() : entity.getId());
+        return new ClientboundAddEntityPacket(this, tracker, entity == null ? this.getId() : entity.getId());
     }
 
     @Override
     public void recreateFromPacket(ClientboundAddEntityPacket clientboundAddEntityPacket) {
         super.recreateFromPacket(clientboundAddEntityPacket);
         if (this.getPlayerOwner() == null) {
-            this.kill();
+            this.discard();
         }
     }
 }

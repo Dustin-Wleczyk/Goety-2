@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.hostile;
 
+import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.api.entities.GoetyMobLoot;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IHiding;
 import com.Polarice3.Goety.client.particles.TeleportInShockwaveParticleOption;
 import com.Polarice3.Goety.client.particles.TeleportShockwaveParticleOption;
@@ -25,7 +31,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -65,22 +71,21 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.pathfinder.AmphibiousNodeEvaluator;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.ForgeEventFactory;
-import net.minecraftforge.fluids.FluidType;
+import net.neoforged.neoforge.fluids.FluidType;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
 import java.util.*;
 import java.util.function.Predicate;
 
-public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
+public class Wight extends Summoned implements Enemy, NeutralMob, IHiding, GoetyMobLoot {
     private static final EntityDataAccessor<Boolean> IS_CLONE = SynchedEntityData.defineId(Wight.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_HIDE = SynchedEntityData.defineId(Wight.class, EntityDataSerializers.BOOLEAN);
     protected static final EntityDataAccessor<Byte> DATA_FLAGS_ID = SynchedEntityData.defineId(Wight.class, EntityDataSerializers.BYTE);
@@ -106,9 +111,9 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
     public double prevY;
     public double prevZ;
     public boolean attackFast;
-    private int remainingPersistentAngerTime;
+    private long persistentAngerEndTime = NO_ANGER_END_TIME;
     @Nullable
-    private UUID persistentAngerTarget;
+    private EntityReference<LivingEntity> persistentAngerTarget;
     protected final WaterBoundPathNavigation waterNavigation;
     protected final GroundPathNavigation groundNavigation;
     public DamageSource deathBlow = this.damageSources().generic();
@@ -125,13 +130,13 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
         this.setHostile(true);
         this.waterNavigation = new WightAquaticNavigation(this, worldIn);
         this.groundNavigation = new WightNavigation(this, worldIn);
-        this.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.WATER_BORDER, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.LEAVES,0.0F);
-        this.setPathfindingMalus(BlockPathTypes.UNPASSABLE_RAIL,0.0F);
-        this.setPathfindingMalus(BlockPathTypes.DOOR_OPEN,0.0F);
-        this.setPathfindingMalus(BlockPathTypes.DOOR_IRON_CLOSED,0.0F);
-        this.setPathfindingMalus(BlockPathTypes.DOOR_WOOD_CLOSED,0.0F);
+        this.setPathfindingMalus(PathType.WATER, 0.0F);
+        this.setPathfindingMalus(PathType.WATER_BORDER, 0.0F);
+        this.setPathfindingMalus(PathType.LEAVES,0.0F);
+        this.setPathfindingMalus(PathType.UNPASSABLE_RAIL,0.0F);
+        this.setPathfindingMalus(PathType.DOOR_OPEN,0.0F);
+        this.setPathfindingMalus(PathType.DOOR_IRON_CLOSED,0.0F);
+        this.setPathfindingMalus(PathType.DOOR_WOOD_CLOSED,0.0F);
     }
 
     protected void registerGoals() {
@@ -164,16 +169,17 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.WightDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(IS_CLONE, false);
-        this.entityData.define(DATA_HIDE, false);
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(IS_CLONE, false);
+        builder.define(DATA_HIDE, false);
+        builder.define(DATA_FLAGS_ID, (byte)0);
+        builder.define(ANIM_STATE, 0);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_32520_) {
-        super.addAdditionalSaveData(p_32520_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_32520_ = new CompoundTag();
         p_32520_.putInt("HidingTime", this.hidingTime);
         p_32520_.putInt("HidingCooldown", this.hidingCooldown);
         p_32520_.putInt("RegenHeal", this.regenHeal);
@@ -181,22 +187,31 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
         p_32520_.putInt("TeleportCool", this.teleportCool);
         p_32520_.putBoolean("Hiding", this.isHiding());
         p_32520_.putBoolean("Clone", this.isHallucination());
-        this.addPersistentAngerSaveData(p_32520_);
+        this.addPersistentAngerSaveData(saveOutput);
+        saveOutput.store(p_32520_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_32511_) {
-        super.readAdditionalSaveData(p_32511_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_32511_ = EntitySaveData.read(saveInput);
         if (this.hasCustomName()) {
             this.bossInfo.setName(this.getDisplayName());
         }
-        this.setHallucination(p_32511_.getBoolean("Clone"));
-        this.setHide(p_32511_.getBoolean("Hiding"));
-        this.hidingTime = p_32511_.getInt("HidingTime");
-        this.hidingCooldown = p_32511_.getInt("HidingCooldown");
-        this.regenHeal = p_32511_.getInt("RegenHeal");
-        this.spawnCool = p_32511_.getInt("SpawnCool");
-        this.teleportCool = p_32511_.getInt("TeleportCool");
-        this.readPersistentAngerSaveData(this.level, p_32511_);
+        this.setHallucination(p_32511_.getBooleanOr("Clone", false));
+        this.setHide(p_32511_.getBooleanOr("Hiding", false));
+        this.hidingTime = p_32511_.getIntOr("HidingTime", 0);
+        this.hidingCooldown = p_32511_.getIntOr("HidingCooldown", 0);
+        this.regenHeal = p_32511_.getIntOr("RegenHeal", 0);
+        this.spawnCool = p_32511_.getIntOr("SpawnCool", 0);
+        this.teleportCool = p_32511_.getIntOr("TeleportCool", 0);
+        this.readPersistentAngerSaveData(this.level(), saveInput);
+        if (this.level() instanceof ServerLevel && this.persistentAngerTarget == null) {
+            this.setPersistentAngerTarget(EntityReference.read(saveInput, "AngryAt"));
+            var legacyTarget = EntityReference.getLivingEntity(this.persistentAngerTarget, this.level());
+            if (legacyTarget != null) {
+                this.setTarget(legacyTarget);
+            }
+        }
     }
 
     public boolean isEasterEgg(){
@@ -207,23 +222,23 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
     }
 
     public void startPersistentAngerTimer() {
-        this.setRemainingPersistentAngerTime(MathHelper.minutesToTicks(10));
+        this.setTimeToRemainAngry(MathHelper.minutesToTicks(10));
     }
 
-    public void setRemainingPersistentAngerTime(int p_32515_) {
-        this.remainingPersistentAngerTime = p_32515_;
+    public void setPersistentAngerEndTime(long endTime) {
+        this.persistentAngerEndTime = endTime;
     }
 
-    public int getRemainingPersistentAngerTime() {
-        return this.remainingPersistentAngerTime;
+    public long getPersistentAngerEndTime() {
+        return this.persistentAngerEndTime;
     }
 
-    public void setPersistentAngerTarget(@Nullable UUID p_32509_) {
+    public void setPersistentAngerTarget(@Nullable EntityReference<LivingEntity> p_32509_) {
         this.persistentAngerTarget = p_32509_;
     }
 
     @Nullable
-    public UUID getPersistentAngerTarget() {
+    public EntityReference<LivingEntity> getPersistentAngerTarget() {
         return this.persistentAngerTarget;
     }
 
@@ -314,7 +329,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_219422_) {
         if (ANIM_STATE.equals(p_219422_)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         break;
@@ -353,13 +368,9 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
         super.onSyncedDataUpdated(p_219422_);
     }
 
-    @Override
-    public @NotNull MobType getMobType() {
-        return MobType.UNDEAD;
-    }
 
     @Override
-    public float getStepHeight() {
+    public float maxUpStep() {
         return 1.0F;
     }
 
@@ -373,7 +384,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
 
     protected void tickDeath() {
         ++this.deathTime;
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             for (int i = 0; i < 2; ++i) {
                 serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE, this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0, 0.0D, 0.0D, 0.0D, 0.5F);
             }
@@ -409,14 +420,6 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
         return 40;
     }
 
-    protected float getStandingEyeHeight(Pose p_32517_, EntityDimensions p_32518_) {
-        if (this.isHiding()){
-            return 0.1F;
-        } else {
-            return super.getStandingEyeHeight(p_32517_, p_32518_);
-        }
-    }
-
     @Override
     public boolean isInvisible() {
         return super.isInvisible() || this.isHiding() || this.isHallucination();
@@ -448,8 +451,8 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
     }
 
     @Override
-    public boolean isInvulnerableTo(DamageSource p_20122_) {
-        return super.isInvulnerableTo(p_20122_) || this.isHiding();
+    public boolean isInvulnerableTo(ServerLevel damageLevel, DamageSource p_20122_) {
+        return super.isInvulnerableTo(damageLevel, p_20122_) || this.isHiding();
     }
 
     public boolean canBeSeenByAnyone() {
@@ -488,7 +491,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
     public void setScreaming(boolean scream) {
         this.setWightFlags(2, scream);
         this.screamTick = 0;
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (scream) {
                 this.setAnimationState(UNLEASH);
                 this.applyDarkness();
@@ -511,7 +514,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
     public void setSummoning(boolean scream) {
         this.setWightFlags(8, scream);
         this.screamTick = 0;
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (scream) {
                 this.setAnimationState(SUMMON);
             }
@@ -528,7 +531,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
 
     public void spawnHallucination(){
         this.setHallucination(true);
-        this.level.broadcastEntityEvent(this, (byte) 6);
+        this.level().broadcastEntityEvent(this, (byte) 6);
     }
 
     public boolean isHiding() {
@@ -540,34 +543,34 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
     }
 
     @Override
-    public ResourceLocation getDefaultLootTable() {
-        return !this.isHallucination() ? super.getDefaultLootTable() : null;
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
+        return !this.isHallucination() ? this.getType().getDefaultLootTable() : Optional.empty();
     }
 
     public void applyDarkness(){
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             MobEffectInstance mobeffectinstance = new MobEffectInstance(MobEffects.DARKNESS, MathHelper.secondsToTicks(6), 0, false, false);
             MobEffectUtil.addEffectToPlayersAround(serverLevel, this, this.position(), (double)20, mobeffectinstance, 200);
         }
         if (!this.isSilent()){
-            this.level.playSound((Player)null, this.prevX, this.prevY, this.prevZ, ModSounds.WIGHT_TELEPORT_SCREAM.get(), this.getSoundSource(), this.getSoundVolume() + 1.0F, this.getVoicePitch());
+            this.level().playSound((Player)null, this.prevX, this.prevY, this.prevZ, ModSounds.WIGHT_TELEPORT_SCREAM.get(), this.getSoundSource(), this.getSoundVolume() + 1.0F, this.getVoicePitch());
             this.playSound(ModSounds.WIGHT_TELEPORT_SCREAM.get(), this.getSoundVolume() + 1.0F, this.getVoicePitch());
         }
     }
 
     @Override
-    public EntityDimensions getDimensions(Pose p_21047_) {
+    protected EntityDimensions getDefaultDimensions(Pose p_21047_) {
         if (this.isHiding()){
-            return EntityDimensions.scalable(0.1F, 0.1F);
+            return EntityDimensions.scalable(0.1F, 0.1F).withEyeHeight(0.1F);
         } else if (p_21047_ == Pose.CROUCHING){
-            return super.getDimensions(p_21047_).scale(1.0F, 0.25F);
+            return super.getDefaultDimensions(p_21047_).scale(1.0F, 0.25F);
         } else {
-            return super.getDimensions(p_21047_);
+            return super.getDefaultDimensions(p_21047_);
         }
     }
 
-    public boolean hurt(DamageSource p_32494_, float p_32495_) {
-        if (this.isInvulnerableTo(p_32494_)) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_32494_, float p_32495_) {
+        if (this.isInvulnerableTo(damageLevel, p_32494_)) {
             return false;
         } else {
             if (p_32494_.is(DamageTypes.IN_WALL) || p_32494_.is(DamageTypes.DROWN)){
@@ -577,7 +580,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
             if (!this.isMeleeAttacking() && this.attackTick <= 0) {
                 if (this.teleportCool <= 0) {
                     if (!(p_32494_ instanceof NoKnockBackDamageSource) && p_32495_ < this.getHealth()) {
-                        if (!this.level.isClientSide() && ((p_32495_ < this.getHealth() && p_32494_.getEntity() instanceof LivingEntity) || (!(p_32494_.getEntity() instanceof LivingEntity) && !p_32494_.is(DamageTypeTags.IS_FIRE) && !p_32494_.is(DamageTypeTags.WITCH_RESISTANT_TO)))) {
+                        if (!this.level().isClientSide() && ((p_32495_ < this.getHealth() && p_32494_.getEntity() instanceof LivingEntity) || (!(p_32494_.getEntity() instanceof LivingEntity) && !p_32494_.is(DamageTypeTags.IS_FIRE) && !p_32494_.is(DamageTypeTags.WITCH_RESISTANT_TO)))) {
                             if (this.teleport()) {
                                 this.teleportCool = MathHelper.secondsToTicks(2);
                             }
@@ -594,7 +597,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
                 this.deathBlow = p_32494_;
             }
 
-            return super.hurt(p_32494_, p_32495_);
+            return super.hurtServer(damageLevel, p_32494_, p_32495_);
         }
     }
 
@@ -606,12 +609,12 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
     }
 
     @Override
-    public boolean canChangeDimensions() {
+    public boolean canTeleport(Level from, Level to) {
         return false;
     }
 
     public void updateSwimming() {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.isEffectiveAi() && this.isInWater()) {
                 this.navigation = this.waterNavigation;
                 this.setSwimming(true);
@@ -637,12 +640,13 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
     }
 
     public void breakBlocksAround() {
-        if (this.isDeadOrDying() || this.isHallucination() || !ForgeEventFactory.getMobGriefingEvent(this.level, this)) {
+        if (this.isDeadOrDying() || this.isHallucination() || !MobUtil.canEntityGrief(this.level(), this)) {
             return;
         }
 
-        for (BlockPos blockPos : BlockPos.withinManhattan(this.blockPosition().above(), 1, 1, 1)) {
-            BlockState blockState = this.level.getBlockState(blockPos);
+        BlockPos center = this.blockPosition().above();
+        for (BlockPos blockPos : BlockPos.betweenClosed(center.offset(-1, -1, -1), center.offset(1, 1, 1))) {
+            BlockState blockState = this.level().getBlockState(blockPos);
             if (blockState.isAir() || blockState.is(Blocks.LAVA) || blockState.is(Blocks.WATER)) {
                 continue;
             }
@@ -651,18 +655,18 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
 
             if (blockPos.getX() == this.getBlockX() && blockPos.getZ() == this.getBlockZ() && this.blockPosition().getY() < blockPos.getY() && this.isClimbing()) {
                 if (!blockState.isAir() && blockState.getBlock() instanceof LeavesBlock) {
-                    this.level.destroyBlock(blockPos, false);
+                    this.level().destroyBlock(blockPos, false);
                 }
             }
 
             if (block instanceof TrapDoorBlock && blockState.hasProperty(TrapDoorBlock.OPEN)) {
                 if (blockPos.getY() > this.getBlockY()) {
                     if (!blockState.getValue(TrapDoorBlock.OPEN)) {
-                        this.level.setBlockAndUpdate(blockPos, blockState.setValue(TrapDoorBlock.OPEN, true));
+                        this.level().setBlockAndUpdate(blockPos, blockState.setValue(TrapDoorBlock.OPEN, true));
                     }
                 } else {
                     if (blockState.getValue(TrapDoorBlock.OPEN)) {
-                        this.level.setBlockAndUpdate(blockPos, blockState.setValue(TrapDoorBlock.OPEN, false));
+                        this.level().setBlockAndUpdate(blockPos, blockState.setValue(TrapDoorBlock.OPEN, false));
                     }
                 }
                 continue;
@@ -673,8 +677,8 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
             }
 
             if (block instanceof DoorBlock) {
-                this.level.destroyBlock(blockPos, true);
-                this.level.playLocalSound(blockPos, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.BLOCKS, 2.0F, 1.0F, true);
+                this.level().destroyBlock(blockPos, true);
+                this.level().playLocalSound(blockPos, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.BLOCKS, 2.0F, 1.0F, true);
             }
         }
     }
@@ -691,11 +695,11 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
         BlockPos standPos0 = this.blockPosition().offset(0, 2, 0);
         BlockPos standPos1 = this.blockPosition().offset(0, 1, 0);
 
-        boolean frontStand = this.level.getBlockState(standPos0.relative(this.getDirection())).getCollisionShape(this.level, standPos0.relative(this.getDirection())).isEmpty()
-                && this.level.getBlockState(standPos1.relative(this.getDirection())).getCollisionShape(this.level, standPos1.relative(this.getDirection())).isEmpty();
+        boolean frontStand = this.level().getBlockState(standPos0.relative(this.getDirection())).getCollisionShape(this.level(), standPos0.relative(this.getDirection())).isEmpty()
+                && this.level().getBlockState(standPos1.relative(this.getDirection())).getCollisionShape(this.level(), standPos1.relative(this.getDirection())).isEmpty();
 
-        boolean shouldStand = this.level.getBlockState(standPos0).getCollisionShape(this.level, standPos0).isEmpty()
-                && this.level.getBlockState(standPos1).getCollisionShape(this.level, standPos1).isEmpty();
+        boolean shouldStand = this.level().getBlockState(standPos0).getCollisionShape(this.level(), standPos0).isEmpty()
+                && this.level().getBlockState(standPos1).getCollisionShape(this.level(), standPos1).isEmpty();
 
         if ((frontStand && shouldStand && !this.isInWall()) || this.isClimbing()) {
             this.setPose(Pose.STANDING);
@@ -711,7 +715,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
     public void aiStep() {
         this.jumping = false;
         MiscCapHelper.updateMobTarget(this);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (!this.isDeadOrDying()) {
                 this.setAggressive(this.getTarget() != null);
                 if (!this.isMeleeAttacking() && !this.isScreaming()) {
@@ -723,18 +727,18 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
                 if (this.getTarget() != null){
                     this.breakBlocksAround();
                 }
-                if (MobUtil.healthIsHalved(this) && this.level.getDifficulty() == Difficulty.HARD) {
+                if (MobUtil.healthIsHalved(this) && this.level().getDifficulty() == Difficulty.HARD) {
                     if (!this.attackFast) {
                         this.attackFast = true;
-                        this.level.broadcastEntityEvent(this, (byte) 10);
+                        this.level().broadcastEntityEvent(this, (byte) 10);
                     }
                 } else {
                     if (this.attackFast) {
                         this.attackFast = false;
-                        this.level.broadcastEntityEvent(this, (byte) 11);
+                        this.level().broadcastEntityEvent(this, (byte) 11);
                     }
                 }
-                if (this.level instanceof ServerLevel serverLevel) {
+                if (this.level() instanceof ServerLevel serverLevel) {
                     Vec3 vec3 = this.getDeltaMovement();
                     if (this.isInWater()) {
                         if (this.getTarget() != null) {
@@ -772,8 +776,8 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
                         ++this.hidingTime;
                         if (this.hidingTime >= MathHelper.secondsToTicks(5)) {
                             this.setHide(false);
-                            this.level.broadcastEntityEvent(this, (byte) 5);
-                            this.hidingCooldown = MathHelper.secondsToTicks(this.level.random.nextInt(5) + 5);
+                            this.level().broadcastEntityEvent(this, (byte) 5);
+                            this.hidingCooldown = MathHelper.secondsToTicks(this.level().getRandom().nextInt(5) + 5);
                             if (this.getTarget() != null) {
                                 this.teleportNearTo(this.getTarget());
                                 this.teleportHit(serverLevel);
@@ -796,7 +800,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
                             if (this.teleport()){
                                 this.setScreaming(false);
                                 this.setSummoning(false);
-                                this.level.broadcastEntityEvent(this, (byte) 9);
+                                this.level().broadcastEntityEvent(this, (byte) 9);
                                 break;
                             }
                         }
@@ -832,8 +836,8 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
     }
 
     public void hallucinateVanish(){
-        if (this.level instanceof ServerLevel serverLevel){
-            for(int i = 0; i < this.level.random.nextInt(10) + 10; ++i) {
+        if (this.level() instanceof ServerLevel serverLevel){
+            for(int i = 0; i < this.level().getRandom().nextInt(10) + 10; ++i) {
                 ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, ParticleTypes.SMOKE, this);
             }
         }
@@ -844,10 +848,10 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
         int y = 0;
         BlockPos blockPos = pPos;
 
-        while (this.level.getBlockState(blockPos).isSolidRender(this.level, blockPos)) {
+        while (this.level().getBlockState(blockPos).isSolidRender()) {
             blockPos = blockPos.above();
             ++y;
-            if (y > this.level.getMaxBuildHeight()) {
+            if (y > (this.level().getMaxY() + 1)) {
                 break;
             }
         }
@@ -862,7 +866,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
     public boolean isClimbable(BlockPos pPos, int pHeight) {
         for (int i = 1; i <= pHeight; i++) {
             BlockPos above = pPos.above(i);
-            if (this.level.getBlockState(above).isSolidRender(this.level, above)) {
+            if (this.level().getBlockState(above).isSolidRender()) {
                 return false;
             }
         }
@@ -875,7 +879,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
         for (int i = -1; i <= 1; ++i){
             for (int k = -1; k <= 1; ++k){
                 BlockPos blockPos = pPos.offset(i, 0, k);
-                if (this.level.getBlockState(blockPos).isSolidRender(this.level, blockPos)) {
+                if (this.level().getBlockState(blockPos).isSolidRender()) {
                     return blockPos;
                 }
             }
@@ -933,11 +937,11 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
             this.setDeltaMovement(0.0D, 0.25D, 0.0D);
             BlockPos blockPos = this.getClimbPos(this.blockPosition());
             if (blockPos != null){
-                this.getLookControl().setLookAt(blockPos.getCenter());
+                this.getLookControl().setLookAt(Vec3.atCenterOf(blockPos));
                 int height = this.getClimbHeight(blockPos);
                 BlockPos blockPos1 = this.getClimbablePos(blockPos, height);
                 if (blockPos1 != null){
-                    Vec3 vec3 = blockPos1.above().getCenter();
+                    Vec3 vec3 = Vec3.atCenterOf(blockPos1.above());
                     this.setPos(vec3.x(), this.getY(), vec3.z());
                 }
             }
@@ -945,7 +949,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
     }
 
     protected boolean teleport() {
-        if (!this.level.isClientSide() && !this.isHallucination() && this.isAlive()) {
+        if (!this.level().isClientSide() && !this.isHallucination() && this.isAlive()) {
             this.prevX = this.getX();
             this.prevY = this.getY();
             this.prevZ = this.getZ();
@@ -959,7 +963,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
     }
 
     public boolean teleportNearTo(Entity p_32501_) {
-        if (!this.level.isClientSide() && !this.isHallucination() && this.isAlive()) {
+        if (!this.level().isClientSide() && !this.isHallucination() && this.isAlive()) {
             this.prevX = this.getX();
             this.prevY = this.getY();
             this.prevZ = this.getZ();
@@ -978,52 +982,52 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
     private boolean teleport(double pX, double pY, double pZ) {
         BlockPos.MutableBlockPos blockpos$mutableblockpos = new BlockPos.MutableBlockPos(pX, pY, pZ);
 
-        while(blockpos$mutableblockpos.getY() > this.level.getMinBuildHeight() && !this.level.getBlockState(blockpos$mutableblockpos).blocksMotion()) {
+        while(blockpos$mutableblockpos.getY() > this.level().getMinY() && !BlockFinder.blocksMotion(this.level().getBlockState(blockpos$mutableblockpos))) {
             blockpos$mutableblockpos.move(Direction.DOWN);
         }
 
-        BlockState blockstate = this.level.getBlockState(blockpos$mutableblockpos);
-        boolean flag = blockstate.blocksMotion();
+        BlockState blockstate = this.level().getBlockState(blockpos$mutableblockpos);
+        boolean flag = BlockFinder.blocksMotion(blockstate);
         boolean flag1 = blockstate.getFluidState().is(FluidTags.WATER) && !this.isSwimming();
         if (flag && !flag1) {
-            net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(this, pX, pY, pZ);
+            net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(this, pX, pY, pZ);
             if (event.isCanceled()) return false;
             Vec3 vec3 = this.position();
-            boolean flag2 = this.randomTeleport(event.getTargetX(), event.getTargetY(), event.getTargetZ(), false);
+            boolean flag2 = this.randomTeleport(event.getTargetX(), event.getTargetY(), event.getTargetZ(), false, state -> false);
             if (this.isSwimming() || (this.getTarget() != null && this.getTarget().isInWater())){
                 flag2 = MobUtil.randomWaterTeleport(this, event.getTargetX(), event.getTargetY(), event.getTargetZ(), false);
             }
             if (flag2) {
-                if (this.getTarget() != null && !this.isScreaming() && this.getTarget().distanceTo(this) >= 4.0D && this.spawnCool <= 0 && this.level.random.nextFloat() <= 0.25F){
+                if (this.getTarget() != null && !this.isScreaming() && this.getTarget().distanceTo(this) >= 4.0D && this.spawnCool <= 0 && this.level().getRandom().nextFloat() <= 0.25F){
                     this.setSummoning(true);
-                    this.level.broadcastEntityEvent(this, (byte) 8);
+                    this.level().broadcastEntityEvent(this, (byte) 8);
                     this.playSound(ModSounds.WIGHT_SUMMON.get(), 3.0F, 1.0F);
-                    int amount = 3 + this.level.random.nextInt(1 + this.level.getDifficulty().getId());
+                    int amount = 3 + this.level().getRandom().nextInt(1 + this.level().getDifficulty().getId());
                     for (int j = 0; j < amount; ++j){
-                        CarrionMaggot carrionMaggot = new CarrionMaggot(ModEntityType.CARRION_MAGGOT.get(), this.level);
-                        BlockPos blockPos = BlockFinder.SummonRadius(this.blockPosition(), carrionMaggot, this.level);
+                        CarrionMaggot carrionMaggot = new CarrionMaggot(ModEntityType.CARRION_MAGGOT.get(), this.level());
+                        BlockPos blockPos = BlockFinder.SummonRadius(this.blockPosition(), carrionMaggot, this.level());
                         carrionMaggot.setTrueOwner(this);
-                        carrionMaggot.setLimitedLife(MobUtil.getSummonLifespan(this.level));
-                        carrionMaggot.moveTo(blockPos, this.getYRot(), this.getXRot());
-                        carrionMaggot.finalizeSpawn((ServerLevelAccessor) this.level, this.level.getCurrentDifficultyAt(blockPos), MobSpawnType.MOB_SUMMONED, null, null);
-                        DelayedSummon delayedSummon = new DelayedSummon(this.level, blockPos, carrionMaggot, true, true, this);
+                        carrionMaggot.setLimitedLife(MobUtil.getSummonLifespan(this.level()));
+                        carrionMaggot.snapTo(blockPos, this.getYRot(), this.getXRot());
+                        carrionMaggot.finalizeSpawn((ServerLevelAccessor) this.level(), ((ServerLevelAccessor) this.level()).getCurrentDifficultyAt(blockPos), EntitySpawnReason.MOB_SUMMONED, null);
+                        DelayedSummon delayedSummon = new DelayedSummon(this.level(), blockPos, carrionMaggot, true, true, this);
                         delayedSummon.setLifeSpan(MathHelper.secondsToTicks(this.random.nextInt(1 + j)));
-                        this.level.addFreshEntity(delayedSummon);
+                        this.level().addFreshEntity(delayedSummon);
                     }
                     this.spawnCool = MathHelper.secondsToTicks(10);
-                } else if ((this.level.random.nextFloat() <= 0.25F && this.hidingCooldown <= 0) || this.isScreaming()){
+                } else if ((this.level().getRandom().nextFloat() <= 0.25F && this.hidingCooldown <= 0) || this.isScreaming()){
                     this.setHide(true);
-                    this.level.broadcastEntityEvent(this, (byte) 4);
+                    this.level().broadcastEntityEvent(this, (byte) 4);
                     this.applyDarkness();
-                } else if (this.level.random.nextFloat() <= 0.25F){
+                } else if (this.level().getRandom().nextFloat() <= 0.25F){
                     this.applyDarkness();
-                    if (this.level.random.nextFloat() <= 0.15F && this.getTarget() != null){
-                        int amount = 4 + this.level.random.nextInt(1 + this.level.getDifficulty().getId());
+                    if (this.level().getRandom().nextFloat() <= 0.15F && this.getTarget() != null){
+                        int amount = 4 + this.level().getRandom().nextInt(1 + this.level().getDifficulty().getId());
                         for (int j = 0; j < amount; ++j){
-                            Wight falseWight = new Wight(ModEntityType.WIGHT.get(), this.level);
-                            Vec3 vec31 = BlockFinder.SummonRadius(this.blockPosition(), falseWight, this.level).getCenter();
+                            Wight falseWight = new Wight(ModEntityType.WIGHT.get(), this.level());
+                            Vec3 vec31 = Vec3.atCenterOf(BlockFinder.SummonRadius(this.blockPosition(), falseWight, this.level()));
                             falseWight.setTrueOwner(this);
-                            falseWight.setLimitedLife(MathHelper.secondsToTicks(5 + this.level.random.nextInt(10)));
+                            falseWight.setLimitedLife(MathHelper.secondsToTicks(5 + this.level().getRandom().nextInt(10)));
                             falseWight.setPos(vec31);
                             double d2 = this.getTarget().getX() - falseWight.getX();
                             double d1 = this.getTarget().getZ() - falseWight.getZ();
@@ -1032,14 +1036,14 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
                             float f2 = f + (float) j * (float) Math.PI * 0.25F + 4.0F;
                             vec31 = new Vec3(this.getTarget().getX() + (double) Mth.cos(f2) * 4.0D, this.getTarget().getY(), this.getTarget().getZ() + (double) Mth.sin(f2) * 4.0D);
                             falseWight.setPos(vec31);
-                            falseWight.finalizeSpawn((ServerLevelAccessor) this.level, this.level.getCurrentDifficultyAt(BlockPos.containing(vec31)), MobSpawnType.MOB_SUMMONED, null, null);
+                            falseWight.finalizeSpawn((ServerLevelAccessor) this.level(), ((ServerLevelAccessor) this.level()).getCurrentDifficultyAt(BlockPos.containing(vec31)), EntitySpawnReason.MOB_SUMMONED, null);
                             falseWight.spawnHallucination();
                             falseWight.setHealth(this.getHealth());
-                            this.level.addFreshEntity(falseWight);
+                            this.level().addFreshEntity(falseWight);
                         }
                     }
                 }
-                if (this.level instanceof ServerLevel serverLevel){
+                if (this.level() instanceof ServerLevel serverLevel){
                     for (int i = 0; i < 16; ++i) {
                         serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE,
                                 this.prevX + (double)this.getBbWidth() * (2.0D * this.random.nextDouble() - 1.0D) * 0.5D,
@@ -1052,9 +1056,9 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
                         this.teleportHit(serverLevel);
                     }
                 }
-                this.level.gameEvent(GameEvent.TELEPORT, vec3, GameEvent.Context.of(this));
+                this.level().gameEvent(GameEvent.TELEPORT, vec3, GameEvent.Context.of(this));
                 if (!this.isSilent()) {
-                    this.level.playSound((Player)null, this.prevX, this.prevY, this.prevZ, ModSounds.WIGHT_TELEPORT.get(), this.getSoundSource(), 1.0F, 0.5F);
+                    this.level().playSound((Player)null, this.prevX, this.prevY, this.prevZ, ModSounds.WIGHT_TELEPORT.get(), this.getSoundSource(), 1.0F, 0.5F);
                 }
             }
 
@@ -1084,7 +1088,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
     }
 
     @Override
-    public boolean doHurtTarget(Entity entityIn) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
         boolean flag;
         if (this.isHallucination()){
             flag = this.doHurtTarget(0.5F, entityIn);
@@ -1096,7 +1100,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
                 this.hallucinateVanish();
             }
         } else {
-            flag = super.doHurtTarget(entityIn);
+            flag = super.doHurtTarget(attackLevel, entityIn);
             if (flag){
                 if (entityIn instanceof LivingEntity living){
                     if (entityIn instanceof Player player){
@@ -1109,9 +1113,9 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
                     } else {
                         living.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 0, false, false));
                     }
-                    living.addEffect(new MobEffectInstance(GoetyEffects.CURSED.get(), 60, 0, false, false));
+                    living.addEffect(new MobEffectInstance(GoetyEffects.CURSED, 60, 0, false, false));
                     if (this.isEasterEgg()){
-                        living.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 100, 0, false, false));
+                        living.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 100, 0, false, false));
                     }
                 }
             }
@@ -1180,7 +1184,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
     @Nullable
     public static Wight findWight(Entity entity, Predicate<Wight> predicate){
         try {
-            List<Wight> wightList = entity.level.getEntitiesOfClass(Wight.class,
+            List<Wight> wightList = entity.level().getEntitiesOfClass(Wight.class,
                     entity.getBoundingBox().inflate(64.0D),
                     predicate.and(wight -> !wight.isHallucination()));
             Wight wight = null;
@@ -1294,18 +1298,19 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
                 Wight.this.getNavigation().stop();
             }
 
-            this.checkAndPerformAttack(livingentity, Wight.this.distanceToSqr(livingentity.getX(), livingentity.getY(), livingentity.getZ()));
+            this.checkAndPerformAttack(livingentity);
         }
 
         @Override
-        protected void checkAndPerformAttack(LivingEntity enemy, double distToEnemySqr) {
+        protected void checkAndPerformAttack(LivingEntity enemy) {
+            double distToEnemySqr = Wight.this.distanceToSqr(enemy);
             if (!Wight.this.isHiding()) {
                 boolean smash = Wight.this.random.nextBoolean();
                 float chance = MobUtil.healthIsHalved(Wight.this) ? 0.25F : 0.0F;
                 if (!Wight.this.isMeleeAttacking() && Wight.this.targetClose(enemy, distToEnemySqr)){
                     Wight.this.setMeleeAttacking(true);
                     float pitch = 0.0F;
-                    if (Wight.this.level.getRandom().nextFloat() <= chance && !Wight.this.isHallucination()){
+                    if (Wight.this.level().getRandom().nextFloat() <= chance && !Wight.this.isHallucination()){
                         Wight.this.setAnimationState(SUPER_SMASH);
                         pitch = 0.5F;
                     } else if (smash) {
@@ -1322,16 +1327,16 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
                         if (Wight.this.getCurrentAnimation() == Wight.this.getAnimationState(SUPER_SMASH)) {
                             if (Wight.this.attackTick == 24) {
                                 Wight.this.playSound(ModSounds.WIGHT_SWING.get(), Wight.this.getSoundVolume(), Wight.this.getVoicePitch() - 0.5F);
-                                Difficulty difficulty = Wight.this.level.getDifficulty();
+                                Difficulty difficulty = Wight.this.level().getDifficulty();
                                 int h = difficulty == Difficulty.HARD ? 8 : difficulty == Difficulty.NORMAL ? 6 : 4;
                                 for (int i = 0; i <= h; ++i) {
                                     surroundTremor(Wight.this, i, 3, 0.0F, false, 0.1F);
                                 }
-                                Wight.this.level.playSound(null, Wight.this.blockPosition(), ModSounds.WALL_ERUPT.get(), SoundSource.PLAYERS, 1.0F, 0.8F + Wight.this.level.random.nextFloat() * 0.4F);
-                                Wight.this.level.playSound(null, Wight.this.blockPosition(), ModSounds.DIRT_DEBRIS.get(), SoundSource.PLAYERS, 1.0F, 0.8F + Wight.this.level.random.nextFloat() * 0.4F);
-                                Wight.this.level.playSound(null, Wight.this.blockPosition(), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.0F, 0.8F + Wight.this.level.random.nextFloat() * 0.4F);
+                                Wight.this.level().playSound(null, Wight.this.blockPosition(), ModSounds.WALL_ERUPT.get(), SoundSource.PLAYERS, 1.0F, 0.8F + Wight.this.level().getRandom().nextFloat() * 0.4F);
+                                Wight.this.level().playSound(null, Wight.this.blockPosition(), ModSounds.DIRT_DEBRIS.get(), SoundSource.PLAYERS, 1.0F, 0.8F + Wight.this.level().getRandom().nextFloat() * 0.4F);
+                                Wight.this.level().playSound(null, Wight.this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0F, 0.8F + Wight.this.level().getRandom().nextFloat() * 0.4F);
                                 if (Wight.this.targetClose(enemy, distToEnemySqr)) {
-                                    Wight.this.doHurtTarget(enemy);
+                                    MobUtil.tryMeleeAttack(Wight.this, enemy);
                                     if (enemy instanceof Player player){
                                         Wight.this.maybeDisableShield(player, new ItemStack(Items.IRON_AXE), player.isUsingItem() ? player.getUseItem() : ItemStack.EMPTY);
                                     }
@@ -1342,7 +1347,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
                             if (Wight.this.attackTick == i) {
                                 Wight.this.playSound(ModSounds.WIGHT_SWING.get(), Wight.this.getSoundVolume(), Wight.this.getVoicePitch() - 0.5F);
                                 if (Wight.this.targetClose(enemy, distToEnemySqr)) {
-                                    Wight.this.doHurtTarget(enemy);
+                                    MobUtil.tryMeleeAttack(Wight.this, enemy);
                                     if (enemy instanceof Player player){
                                         Wight.this.maybeDisableShield(player, new ItemStack(Items.STONE_AXE), player.isUsingItem() ? player.getUseItem() : ItemStack.EMPTY);
                                     }
@@ -1379,7 +1384,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
                 float relativeAngle = targetAngle - attackAngle;
                 float hitDistance = (float) Math.sqrt((target.getZ() - source.getZ()) * (target.getZ() - source.getZ()) + (target.getX() - source.getX()) * (target.getX() - source.getX())) - target.getBbWidth() / 2f;
                 if (hitDistance <= range && (relativeAngle <= arc / 2 && relativeAngle >= -arc / 2) || (relativeAngle >= 360 - arc / 2 || relativeAngle <= -360 + arc / 2)) {
-                    Wight.this.doHurtTarget(target);
+                    MobUtil.tryMeleeAttack(Wight.this, target);
                 }
             }
         }
@@ -1403,21 +1408,21 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
                 BlockPos blockPos = new BlockPos(hitX, hitY, hitZ);
 
                 BlockState blockState;
-                for(blockState = livingEntity.level.getBlockState(blockPos); blockState.getRenderShape() != RenderShape.MODEL; blockState = livingEntity.level.getBlockState(blockPos)) {
+                for(blockState = livingEntity.level().getBlockState(blockPos); blockState.getRenderShape() != RenderShape.MODEL; blockState = livingEntity.level().getBlockState(blockPos)) {
                     blockPos = blockPos.below();
                 }
-                BlockState blockAbove = livingEntity.level.getBlockState(blockPos.above());
+                BlockState blockAbove = livingEntity.level().getBlockState(blockPos.above());
 
-                if (blockState != Blocks.AIR.defaultBlockState() && !blockState.hasBlockEntity() && !blockAbove.blocksMotion()) {
-                    ModFallingBlock fallingBlock = new ModFallingBlock(livingEntity.level, Vec3.atCenterOf(blockPos.above()), blockState, (float) (0.2D + livingEntity.getRandom().nextGaussian() * 0.15D));
-                    livingEntity.level.addFreshEntity(fallingBlock);
+                if (blockState != Blocks.AIR.defaultBlockState() && !blockState.hasBlockEntity() && !BlockFinder.blocksMotion(blockAbove)) {
+                    ModFallingBlock fallingBlock = new ModFallingBlock(livingEntity.level(), Vec3.atCenterOf(blockPos.above()), blockState, (float) (0.2D + livingEntity.getRandom().nextGaussian() * 0.15D));
+                    livingEntity.level().addFreshEntity(fallingBlock);
                 }
 
                 AABB selection = new AABB(px - 0.5D, minY, pz - 0.5D, px + 0.5D, maxY, pz + 0.5D);
-                List<LivingEntity> entities = livingEntity.level.getEntitiesOfClass(LivingEntity.class, selection);
+                List<LivingEntity> entities = livingEntity.level().getEntitiesOfClass(LivingEntity.class, selection);
                 for (LivingEntity target : entities) {
                     if (!MobUtil.areAllies(target, livingEntity) && target != livingEntity) {
-                        boolean flag = livingEntity.doHurtTarget(target);
+                        boolean flag = MobUtil.tryMeleeAttack(livingEntity, target);
                         if (flag) {
                             if (grab) {
                                 double magnitude = -4.0D;
@@ -1458,7 +1463,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
                 return false;
             }
 
-            for (Player player : this.mob.level.players()) {
+            for (Player player : this.mob.level().players()) {
                 if (this.lookAt == null) {
                     if (EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(player)
                             && !MobUtil.areAllies(player, this.mob)
@@ -1491,8 +1496,8 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
 
         public void tick() {
             if (this.lookAt != null && this.lookAt.isAlive()) {
-                if (this.mob.level.players().size() > 1) {
-                    for (Player player : this.mob.level.players().stream().filter(player -> player != this.lookAt).toList()) {
+                if (this.mob.level().players().size() > 1) {
+                    for (Player player : this.mob.level().players().stream().filter(player -> player != this.lookAt).toList()) {
                         if (EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(player)
                                 && !MobUtil.areAllies(player, this.mob)
                                 && player.distanceTo(this.mob) <= this.lookDistance
@@ -1521,16 +1526,16 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
         private final TargetingConditions startAggroTargetConditions;
         private final TargetingConditions continueAggroTargetConditions = TargetingConditions.forCombat().ignoreInvisibilityTesting().ignoreLineOfSight();
 
-        public WightLookForPlayerGoal(Wight wight, @Nullable Predicate<LivingEntity> predicate) {
+        public WightLookForPlayerGoal(Wight wight, @Nullable TargetingConditions.Selector predicate) {
             super(wight, Player.class, 10, false, false, predicate);
             this.wight = wight;
-            this.startAggroTargetConditions = TargetingConditions.forCombat().range(this.getFollowDistance()).selector((livingEntity) -> {
+            this.startAggroTargetConditions = TargetingConditions.forCombat().range(this.getFollowDistance()).selector((livingEntity, level) -> {
                 return (MobUtil.isDirectlyLooking(livingEntity, this.wight) || wight.closerThan(livingEntity, 4.0D) || wight.getTarget() == livingEntity) && !MobUtil.areAllies(wight, livingEntity);
             });
         }
 
         public boolean canUse() {
-            this.pendingTarget = this.wight.level.getNearestPlayer(this.startAggroTargetConditions, this.wight);
+            this.pendingTarget = getServerLevel(this.wight).getNearestPlayer(this.startAggroTargetConditions, this.wight);
             return this.pendingTarget != null && !this.wight.isHallucination();
         }
 
@@ -1539,7 +1544,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
             this.wight.setScreaming(true);
             if (this.pendingTarget != null) {
                 this.pendingTarget.playSound(ModSounds.WIGHT_SCREAM.get(), 3.0F, 0.5F);
-                if (!this.wight.level.isClientSide){
+                if (!this.wight.level().isClientSide()){
                     if (this.pendingTarget instanceof ServerPlayer serverPlayer){
                         ModNetwork.sendToClient(serverPlayer, new SPlayPlayerSoundPacket(ModSounds.WIGHT_SCREAM.get(), 3.0F, 0.5F));
                     }
@@ -1561,7 +1566,7 @@ public class Wight extends Summoned implements Enemy, NeutralMob, IHiding {
                 this.wight.lookAt(this.pendingTarget, 10.0F, 10.0F);
                 return true;
             } else {
-                return this.target != null && this.continueAggroTargetConditions.test(this.wight, this.target) || super.canContinueToUse();
+                return this.target != null && this.continueAggroTargetConditions.test(getServerLevel(this.wight), this.wight, this.target) || super.canContinueToUse();
             }
         }
 

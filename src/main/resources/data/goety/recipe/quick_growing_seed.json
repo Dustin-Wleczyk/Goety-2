@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BVM",
+    "K#K",
+    "MVB"
+  ],
+  "key": {
+    "#": "#c:seeds",
+    "V": "minecraft:vine",
+    "K": "minecraft:kelp",
+    "B": "minecraft:bamboo",
+    "M": "minecraft:bone_meal"
+  },
+  "result": {
+    "id": "goety:quick_growing_seed",
+    "count": 16
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "asa",
+    "ses",
+    "asa"
+  ],
+  "key": {
+    "e": "goety:frost_breath_focus",
+    "s": "minecraft:blue_ice",
+    "a": "minecraft:arrow"
+  },
+  "result": {
+    "id": "goety:ice_spike_focus",
+    "count": 1
+  }
+}

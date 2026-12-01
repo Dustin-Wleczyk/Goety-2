@@ -19,11 +19,14 @@ public class TransposeBrewEffect extends BrewEffect{
 
     @Override
     public void applyBlockEffect(Level pLevel, BlockPos pPos, LivingEntity pSource, int pAmplifier, int pAreaOfEffect) {
+        if (pLevel.isClientSide()) {
+            return;
+        }
         for (BlockPos blockPos : this.getSpherePos(pPos, pAreaOfEffect + 4)){
             for (Entity entity : pLevel.getEntitiesOfClass(Entity.class, new AABB(blockPos))){
                 if (entity instanceof ItemEntity || entity instanceof LivingEntity) {
                     if (entity instanceof LivingEntity livingEntity) {
-                        net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(livingEntity, pPos.getX(), pPos.getY() + 1, pPos.getZ());
+                        net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(livingEntity, pPos.getX(), pPos.getY() + 1, pPos.getZ());
                         if (event.isCanceled()) {
                             break;
                         }

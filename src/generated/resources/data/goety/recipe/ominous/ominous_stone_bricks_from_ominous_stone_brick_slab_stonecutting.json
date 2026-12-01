@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "goety:ominous_stone_bricks",
+  "result": {
+    "id": "goety:ominous_stone_brick_slab",
+    "count": 2
+  }
+}

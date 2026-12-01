@@ -2,20 +2,18 @@ package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.common.blocks.entities.PlushieBlockEntity;
 import com.Polarice3.Goety.utils.Easing;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.SkullModelBase;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
 
-public class PlushieModel extends SkullModelBase {
-    private final ModelPart root;
+public class PlushieModel extends Model<PlushieModel.Pose> {
     private final ModelPart plushie;
 
     public PlushieModel(ModelPart root) {
-        this.root = root;
+        super(root, RenderTypes::entityCutoutZOffset);
         this.plushie = root.getChild("plushie");
     }
 
@@ -68,9 +66,11 @@ public class PlushieModel extends SkullModelBase {
         return LayerDefinition.create(meshdefinition, 64, 64);
     }
 
-    public void setupAnim(float animationTick, float yRot, float xRot) {
-        this.root.yRot = yRot * ((float)Math.PI / 180F);
-        this.root.xRot = xRot * ((float)Math.PI / 180F);
+    @Override
+    public void setupAnim(Pose pose) {
+        super.setupAnim(pose);
+        float animationTick = pose.animationTick();
+        this.root.yRot = pose.yaw() * Mth.DEG_TO_RAD;
         if (animationTick > 0) {
             float downTicks = PlushieBlockEntity.MAX_ANIMATION_TICKS / 3.0F;
             if (animationTick < downTicks) {
@@ -88,7 +88,7 @@ public class PlushieModel extends SkullModelBase {
         }
     }
 
-    public void renderToBuffer(PoseStack pMatrixStack, VertexConsumer pBuffer, int pPackedLight, int pPackedOverlay, float pRed, float pGreen, float pBlue, float pAlpha) {
-        this.root.render(pMatrixStack, pBuffer, pPackedLight, pPackedOverlay, pRed, pGreen, pBlue, pAlpha);
+    public record Pose(float animationTick, float yaw) {
+        public static final Pose ITEM = new Pose(0.0F, 180.0F);
     }
 }

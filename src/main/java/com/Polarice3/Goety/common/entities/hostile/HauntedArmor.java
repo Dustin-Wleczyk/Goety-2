@@ -5,8 +5,8 @@ import com.Polarice3.Goety.common.entities.neutral.Owned;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
-import net.minecraft.world.entity.animal.IronGolem;
-import net.minecraft.world.entity.animal.Turtle;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.animal.turtle.Turtle;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.Level;
 

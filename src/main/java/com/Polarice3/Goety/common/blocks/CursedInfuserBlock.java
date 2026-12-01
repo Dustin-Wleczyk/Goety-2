@@ -1,7 +1,12 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.entity.InsideBlockEffectApplier;
+import net.minecraft.server.level.ServerLevel;
 import com.Polarice3.Goety.common.blocks.entities.CursedInfuserBlockEntity;
 import com.Polarice3.Goety.common.crafting.CursedInfuserRecipes;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.Containers;
@@ -13,7 +18,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -28,7 +33,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.MapColor;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -44,7 +49,7 @@ public class CursedInfuserBlock extends BaseEntityBlock implements SimpleWaterlo
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
 
     public CursedInfuserBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.STONE)
                 .strength(3.5F)
                 .sound(SoundType.STONE)
@@ -58,14 +63,14 @@ public class CursedInfuserBlock extends BaseEntityBlock implements SimpleWaterlo
         return (state) -> state.getValue(BlockStateProperties.LIT) ? 10 : 0;
     }
 
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
         BlockEntity tileentity = pLevel.getBlockEntity(pPos);
         if (tileentity instanceof CursedInfuserBlockEntity) {
             CursedInfuserBlockEntity burnerTileEntity = (CursedInfuserBlockEntity)tileentity;
-            ItemStack itemstack = pPlayer.getItemInHand(pHand);
+            ItemStack itemstack = heldStack;
             Optional<CursedInfuserRecipes> optional = burnerTileEntity.getRecipes(itemstack);
             if (optional.isPresent() && !optional.get().isGrim()) {
-                if (!pLevel.isClientSide && burnerTileEntity.placeItem(pPlayer.getAbilities().instabuild ? itemstack.copy() : itemstack, optional.get().getCookingTime())) {
+                if (!pLevel.isClientSide() && burnerTileEntity.placeItem(pPlayer.getAbilities().instabuild ? itemstack.copy() : itemstack, optional.get().getCookingTime())) {
                     return InteractionResult.SUCCESS;
                 }
 
@@ -84,19 +89,13 @@ public class CursedInfuserBlock extends BaseEntityBlock implements SimpleWaterlo
         return InteractionResult.PASS;
     }
 
-    public void onRemove(BlockState pState, Level pLevel, BlockPos pPos, BlockState pNewState, boolean pIsMoving) {
-        if (!pState.is(pNewState.getBlock())) {
-            BlockEntity tileentity = pLevel.getBlockEntity(pPos);
-            if (tileentity instanceof CursedInfuserBlockEntity) {
-                Containers.dropContents(pLevel, pPos, ((CursedInfuserBlockEntity)tileentity).getItems());
-            }
-
-            super.onRemove(pState, pLevel, pPos, pNewState, pIsMoving);
-        }
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        Containers.updateNeighboursAfterDestroy(state, level, pos);
     }
 
-    public void entityInside(BlockState pState, Level pLevel, BlockPos pPos, Entity pEntity) {
-        if (!pEntity.fireImmune() && pState.getValue(LIT) && pEntity instanceof LivingEntity && !EnchantmentHelper.hasFrostWalker((LivingEntity)pEntity)) {
+    public void entityInside(BlockState pState, Level pLevel, BlockPos pPos, Entity pEntity, InsideBlockEffectApplier effectApplier, boolean isPrecise) {
+        if (!pEntity.fireImmune() && pState.getValue(LIT) && pEntity instanceof LivingEntity && !ModEnchantments.hasFrostWalker((LivingEntity)pEntity)) {
             pEntity.hurt(pEntity.damageSources().inFire(), 1.0F);
         }
 /*        BlockEntity tileentity = pLevel.getBlockEntity(pPos);
@@ -112,7 +111,7 @@ public class CursedInfuserBlock extends BaseEntityBlock implements SimpleWaterlo
             }
         }*/
 
-        super.entityInside(pState, pLevel, pPos, pEntity);
+        super.entityInside(pState, pLevel, pPos, pEntity, effectApplier, isPrecise);
     }
 
     @Nullable
@@ -123,12 +122,13 @@ public class CursedInfuserBlock extends BaseEntityBlock implements SimpleWaterlo
         return this.defaultBlockState().setValue(WATERLOGGED, flag);
     }
 
-    public BlockState updateShape(BlockState pState, Direction pFacing, BlockState pFacingState, LevelAccessor pLevel, BlockPos pCurrentPos, BlockPos pFacingPos) {
+    public BlockState updateShape(BlockState pState, LevelReader pLevel, ScheduledTickAccess scheduledTicks, BlockPos pCurrentPos,
+            Direction pFacing, BlockPos pFacingPos, BlockState pFacingState, RandomSource shapeRandom) {
         if (pState.getValue(WATERLOGGED)) {
-            pLevel.scheduleTick(pCurrentPos, Fluids.WATER, Fluids.WATER.getTickDelay(pLevel));
+            scheduledTicks.scheduleTick(pCurrentPos, Fluids.WATER, Fluids.WATER.getTickDelay(pLevel));
         }
 
-        return super.updateShape(pState, pFacing, pFacingState, pLevel, pCurrentPos, pFacingPos);
+        return super.updateShape(pState, pLevel, scheduledTicks, pCurrentPos, pFacing, pFacingPos, pFacingState, shapeRandom);
     }
 
     public boolean placeLiquid(LevelAccessor pLevel, BlockPos pPos, BlockState pState, FluidState pFluidState) {
@@ -157,12 +157,12 @@ public class CursedInfuserBlock extends BaseEntityBlock implements SimpleWaterlo
         pBuilder.add(WATERLOGGED, LIT);
     }
 
-    public boolean isPathfindable(BlockState pState, BlockGetter pLevel, BlockPos pPos, PathComputationType pType) {
+    public boolean isPathfindable(BlockState pState, PathComputationType pType) {
         return false;
     }
 
-    public BlockPathTypes getBlockPathType(BlockState state, BlockGetter level, BlockPos pos, @Nullable Mob mob) {
-        return state.getValue(LIT) ? BlockPathTypes.DAMAGE_FIRE : super.getBlockPathType(state, level, pos, mob);
+    public PathType getBlockPathType(BlockState state, BlockGetter level, BlockPos pos, @Nullable Mob mob) {
+        return state.getValue(LIT) ? PathType.FIRE : super.getBlockPathType(state, level, pos, mob);
     }
 
     @org.jetbrains.annotations.Nullable

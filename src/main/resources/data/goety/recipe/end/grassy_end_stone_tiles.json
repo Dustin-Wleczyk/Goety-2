@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "goety:end_stone_tiles",
+    "goety:chorus_growth"
+  ],
+  "result": {
+    "id": "goety:grassy_end_stone_tiles"
+  }
+}

@@ -1,23 +1,23 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.neutral.GulfTentacle;
+import com.Polarice3.Goety.client.render.GulfTentacleRenderer;
 import net.minecraft.client.animation.AnimationChannel;
 import net.minecraft.client.animation.AnimationDefinition;
 import net.minecraft.client.animation.Keyframe;
 import net.minecraft.client.animation.KeyframeAnimations;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class GulfTentacleModel<T extends GulfTentacle> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class GulfTentacleModel extends EntityModel<GulfTentacleRenderer.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart tentacle;
 	private final ModelPart tentacle_mid;
 	private final ModelPart tentacle_tip;
 
 	public GulfTentacleModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.tentacle = root.getChild("tentacle");
 		this.tentacle_mid = this.tentacle.getChild("tentacle_mid");
 		this.tentacle_tip = this.tentacle_mid.getChild("tentacle_tip");
@@ -37,16 +37,11 @@ public class GulfTentacleModel<T extends GulfTentacle> extends HierarchicalModel
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		this.tentacle.xRot = headPitch * (float) (Math.PI / 180F);
-		this.tentacle.yRot = netHeadYaw * (float) (Math.PI / 180F);
-		this.animate(entity.spawnAnimationState, ATTACK, ageInTicks);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public void setupAnim(GulfTentacleRenderer.State state) {
+		super.setupAnim(state);
+		this.tentacle.xRot = state.xRot * (float) (Math.PI / 180F);
+		this.tentacle.yRot = state.yRot * (float) (Math.PI / 180F);
+		this.keyframes.get(ATTACK).apply(state.spawnAnimation, state.ageInTicks);
 	}
 
 	public static final AnimationDefinition ATTACK = AnimationDefinition.Builder.withLength(1.0F)

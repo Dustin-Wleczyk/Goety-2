@@ -3,9 +3,11 @@ package com.Polarice3.Goety.common.entities.vehicle;
 import com.Polarice3.Goety.common.entities.projectiles.SpellEntity;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.google.common.collect.Lists;
-import net.minecraft.BlockUtil;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.BlockUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.PositionAndRotation;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -20,7 +22,7 @@ import net.minecraft.world.entity.vehicle.DismountHelper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.fluids.FluidType;
+import net.neoforged.neoforge.fluids.FluidType;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -29,12 +31,6 @@ public class PioneerRock extends SpellEntity {
     private static final EntityDataAccessor<Integer> DATA_ID_HURT = SynchedEntityData.defineId(PioneerRock.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> DATA_ID_DAMAGE = SynchedEntityData.defineId(PioneerRock.class, EntityDataSerializers.FLOAT);
     private float deltaRotation;
-    private int lerpSteps;
-    private double lerpX;
-    private double lerpY;
-    private double lerpZ;
-    private double lerpYRot;
-    private double lerpXRot;
     private boolean inputLeft;
     private boolean inputRight;
     private boolean inputUp;
@@ -54,14 +50,16 @@ public class PioneerRock extends SpellEntity {
     }
 
     public static boolean canVehicleCollide(Entity p_38324_, Entity p_38325_) {
-        return (p_38325_.canBeCollidedWith() || p_38325_.isPushable()) && !p_38324_.isPassengerOfSameVehicle(p_38325_);
+        return (p_38325_.canBeCollidedWith(p_38324_) || p_38325_.isPushable()) && !p_38324_.isPassengerOfSameVehicle(p_38325_);
     }
 
-    public boolean canBeCollidedWith() {
+    @Override
+    public boolean canBeCollidedWith(@Nullable Entity other) {
         return true;
     }
 
-    protected Vec3 getRelativePortalPosition(Direction.Axis p_38335_, BlockUtil.FoundRectangle p_38336_) {
+    @Override
+    public Vec3 getRelativePortalPosition(Direction.Axis p_38335_, BlockUtil.FoundRectangle p_38336_) {
         return LivingEntity.resetForwardDirectionOfRelativePortalPosition(super.getRelativePortalPosition(p_38335_, p_38336_));
     }
 
@@ -73,16 +71,16 @@ public class PioneerRock extends SpellEntity {
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_ID_HURT, 0);
-        this.entityData.define(DATA_ID_DAMAGE, 0.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_ID_HURT, 0);
+        builder.define(DATA_ID_DAMAGE, 0.0F);
     }
 
-    public boolean hurt(DamageSource p_38319_, float p_38320_) {
-        if (this.isInvulnerableTo(p_38319_)) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_38319_, float p_38320_) {
+        if (this.isInvulnerableToBase(p_38319_)) {
             return false;
-        } else if (!this.level().isClientSide && !this.isRemoved()) {
+        } else if (!this.level().isClientSide() && !this.isRemoved()) {
             this.setHurtTime(10);
             this.setDamage(this.getDamage() + p_38320_ * 10.0F);
             this.markHurt();
@@ -98,13 +96,9 @@ public class PioneerRock extends SpellEntity {
         }
     }
 
-    public void lerpTo(double p_38299_, double p_38300_, double p_38301_, float p_38302_, float p_38303_, int p_38304_, boolean p_38305_) {
-        this.lerpX = p_38299_;
-        this.lerpY = p_38300_;
-        this.lerpZ = p_38301_;
-        this.lerpYRot = (double)p_38302_;
-        this.lerpXRot = (double)p_38303_;
-        this.lerpSteps = 10;
+    @Override
+    protected InterpolationHandler createInterpolationHandler() {
+        return LinearInterpolationHandler.create(this, 10);
     }
 
     public Direction getMotionDirection() {
@@ -121,9 +115,10 @@ public class PioneerRock extends SpellEntity {
         }
 
         super.tick();
-        this.tickLerp();
-        if (this.isControlledByLocalInstance()) {
-            if (this.level().isClientSide) {
+        if (this.isLocalInstanceAuthoritative()) {
+            this.getInterpolation().cancel();
+            this.syncPacketPositionCodec(this.getX(), this.getY(), this.getZ());
+            if (this.level().isClientSide()) {
                 this.controlBoat();
             }
 
@@ -132,26 +127,7 @@ public class PioneerRock extends SpellEntity {
             this.setDeltaMovement(Vec3.ZERO);
         }
 
-        this.checkInsideBlocks();
-    }
-
-    private void tickLerp() {
-        if (this.isControlledByLocalInstance()) {
-            this.lerpSteps = 0;
-            this.syncPacketPositionCodec(this.getX(), this.getY(), this.getZ());
-        }
-
-        if (this.lerpSteps > 0) {
-            double d0 = this.getX() + (this.lerpX - this.getX()) / (double)this.lerpSteps;
-            double d1 = this.getY() + (this.lerpY - this.getY()) / (double)this.lerpSteps;
-            double d2 = this.getZ() + (this.lerpZ - this.getZ()) / (double)this.lerpSteps;
-            double d3 = Mth.wrapDegrees(this.lerpYRot - (double)this.getYRot());
-            this.setYRot(this.getYRot() + (float)d3 / (float)this.lerpSteps);
-            this.setXRot(this.getXRot() + (float)(this.lerpXRot - (double)this.getXRot()) / (float)this.lerpSteps);
-            --this.lerpSteps;
-            this.setPos(d0, d1, d2);
-            this.setRot(this.getYRot(), this.getXRot());
-        }
+        this.applyEffectsFromBlocks();
     }
 
     private void controlBoat() {
@@ -193,7 +169,7 @@ public class PioneerRock extends SpellEntity {
     protected void positionRider(Entity p_289552_, Entity.MoveFunction p_289571_) {
         if (this.hasPassenger(p_289552_)) {
             float f = this.getSinglePassengerXOffset();
-            float f1 = (float)((this.isRemoved() ? (double)0.01F : this.getPassengersRidingOffset()) + p_289552_.getMyRidingOffset());
+            float f1 = (float)((this.isRemoved() ? (double)0.01F : this.getBbHeight() * 0.75D) - p_289552_.getVehicleAttachmentPoint(this).y);
             if (this.getPassengers().size() > 1) {
                 int i = this.getPassengers().indexOf(p_289552_);
                 if (i == 0) {
@@ -275,9 +251,9 @@ public class PioneerRock extends SpellEntity {
         return true;
     }
 
-    public InteractionResult interact(Player p_38330_, InteractionHand p_38331_) {
+    public InteractionResult interact(Player p_38330_, InteractionHand p_38331_, Vec3 location) {
         if (!p_38330_.isSecondaryUseActive()) {
-            if (!this.level().isClientSide) {
+            if (!this.level().isClientSide()) {
                 if (this.getOwner() != null) {
                     if (this.getOwner() == p_38330_ || MobUtil.areAllies(this.getOwner(), p_38330_)) {
                         if (p_38330_.startRiding(this)) {
@@ -341,9 +317,12 @@ public class PioneerRock extends SpellEntity {
     @Override
     protected void addPassenger(Entity passenger) {
         super.addPassenger(passenger);
-        if (this.isControlledByLocalInstance() && this.lerpSteps > 0) {
-            this.lerpSteps = 0;
-            this.absMoveTo(this.lerpX, this.lerpY, this.lerpZ, (float)this.lerpYRot, (float)this.lerpXRot);
+        if (this.isLocalInstanceAuthoritative() && this.interpolationHandler.hasActiveInterpolation()) {
+            PositionAndRotation target = this.interpolationHandler.target();
+            if (target != null) {
+                this.snapTo(target.position(), target.yRot(), target.xRot());
+            }
+            this.interpolationHandler.cancel();
         }
     }
 }

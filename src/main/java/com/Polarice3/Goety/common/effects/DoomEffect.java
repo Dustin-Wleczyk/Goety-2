@@ -1,20 +1,21 @@
 package com.Polarice3.Goety.common.effects;
 
+import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 
 public class DoomEffect extends GoetyBaseEffect{
     public DoomEffect() {
         super(MobEffectCategory.HARMFUL, 0);
     }
 
-    public void applyEffectTick(LivingEntity affected, int amplifier) {
-        if (affected.level instanceof ServerLevel serverLevel) {
-            if (affected.canChangeDimensions()
-                    && !affected.getType().is(Tags.EntityTypes.BOSSES)
+    public boolean applyEffectTick(ServerLevel effectLevel, LivingEntity affected, int amplifier) {
+        if (affected.level() instanceof ServerLevel serverLevel) {
+            if (MobUtil.canBeAffectedByDoom(affected)
+                    && !affected.getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES)
                     && !affected.isDeadOrDying()) {
                 int i1 = affected.isInvisible() ? 15 : 4;
                 int j = 1;
@@ -23,5 +24,6 @@ public class DoomEffect extends GoetyBaseEffect{
                 }
             }
         }
+        return true;
     }
 }

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GCG",
+    " S ",
+    " G "
+  ],
+  "key": {
+    "C": "#minecraft:coals",
+    "S": "goety:steep_wood",
+    "G": "#c:ingots/gold"
+  },
+  "result": {
+    "id": "goety:gold_dungeon_torch",
+    "count": 1
+  }
+}

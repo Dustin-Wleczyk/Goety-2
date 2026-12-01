@@ -1,5 +1,18 @@
 package com.Polarice3.Goety.utils;
 
+import com.Polarice3.Goety.common.enchantments.ModEnchantments;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import net.minecraft.world.item.component.FireworkExplosion;
+import net.minecraft.world.item.component.Fireworks;
+import java.util.Collections;
+import com.Polarice3.Goety.mixin.AbstractArrowAccessor;
+import net.minecraft.world.item.component.BlocksAttacks;
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
+import com.Polarice3.Goety.mixin.EntityAllianceAccess;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.EntityTypeTags;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.api.entities.ally.IAquaServant;
 import com.Polarice3.Goety.api.entities.ally.IServant;
@@ -18,33 +31,30 @@ import com.Polarice3.Goety.common.network.server.SInstaLookAtPacket;
 import com.Polarice3.Goety.config.MainConfig;
 import com.Polarice3.Goety.config.MobsConfig;
 import com.Polarice3.Goety.init.ModTags;
-import com.Polarice3.Goety.mixin.LivingEntityAccessor;
-import com.google.common.collect.Lists;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.util.random.WeightedRandomList;
+import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.CombatRules;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -56,29 +66,27 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.*;
 import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.*;
-import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.MobSpawnSettings;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.SlabType;
-import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.NodeEvaluator;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -86,11 +94,17 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.*;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.entity.PartEntity;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.monster.zombie.ZombieVillager;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.entity.PartEntity;
+
+import net.neoforged.neoforge.event.EventHooks;
 
 import javax.annotation.Nullable;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -119,6 +133,45 @@ public class MobUtil {
         return validEntity(player) && !LichdomHelper.isLich(player);
     }
 
+    private record AllianceCheck(Entity subject, Entity target) {
+    }
+
+    private static final ThreadLocal<Set<AllianceCheck>> ALLIANCE_CHECKS = ThreadLocal.withInitial(HashSet::new);
+
+    public static boolean hasGoetyAlliance(Entity subject, @Nullable Entity target) {
+        if (subject instanceof LivingEntity living && MainConfig.GoodwillFullAlly.get()) {
+            Entity principal = target instanceof Player ? target : getOwner(target);
+            if (principal instanceof Player player && SEHelper.isAlly(player, living)) {
+                return true;
+            }
+        }
+        return subject instanceof Player player && target instanceof IOwned owned
+                && MobsConfig.OwnerAttackCancel.get() && owned.getMasterOwner() == player;
+    }
+
+    public static boolean considersAlly(@Nullable Entity subject, @Nullable Entity target) {
+        if (subject == null || target == null) {
+            return false;
+        }
+        if (subject == target || hasGoetyAlliance(subject, target)) {
+            return true;
+        }
+        // Owner and faction relationships can refer back to the same two entities.
+        Set<AllianceCheck> checks = ALLIANCE_CHECKS.get();
+        AllianceCheck check = new AllianceCheck(subject, target);
+        if (!checks.add(check)) {
+            return false;
+        }
+        try {
+            return ((EntityAllianceAccess) subject).goety$considersEntityAsAlly(target);
+        } finally {
+            checks.remove(check);
+            if (checks.isEmpty()) {
+                ALLIANCE_CHECKS.remove();
+            }
+        }
+    }
+
     public static boolean areAllies(@Nullable Entity entity, @Nullable Entity entity1){
         if (entity != null && entity1 != null) {
             if (entity instanceof Player player && entity1 instanceof Player player1) {
@@ -128,14 +181,14 @@ public class MobUtil {
                 if (SEHelper.isAlly(player, player1) && SEHelper.isAlly(player1, player)) {
                     return true;
                 }
-                return entity.isAlliedTo(entity1) && entity1.isAlliedTo(entity);
+                return considersAlly(entity, entity1) && considersAlly(entity1, entity);
             } else {
                 if (entity instanceof Mob mob && entity1 instanceof Mob mob1) {
                     if ((entity instanceof OwnableEntity ownable && entity1 == ownable.getOwner()) || (entity1 instanceof OwnableEntity ownable1 && entity == ownable1.getOwner())) {
                         return mob.getTarget() != mob1 && mob1.getTarget() != mob;
                     }
                 }
-                return (entity.isAlliedTo(entity1) && entity1.isAlliedTo(entity)) || entity == entity1
+                return (considersAlly(entity, entity1) && considersAlly(entity1, entity)) || entity == entity1
                         || (entity instanceof Player player && entity1 instanceof LivingEntity living && SEHelper.isAlly(player, living))
                         || (entity1 instanceof Player player1 && entity instanceof LivingEntity living1 && SEHelper.isAlly(player1, living1))
                         || (entity1 instanceof OwnableEntity ownable1 && ownable1.getOwner() == entity)
@@ -154,17 +207,17 @@ public class MobUtil {
         } else if (target.getTeam() != null && self.isAlliedTo(target.getTeam())) {
             return true;
         } else if (target instanceof Vex vex && vex.getOwner() != null) {
-            return self.isAlliedTo(vex.getOwner());
+            return considersAlly(self, vex.getOwner());
         } else if (target instanceof Irk irk && irk.getTrueOwner() != null) {
-            return self.isAlliedTo(irk.getTrueOwner());
+            return considersAlly(self, irk.getTrueOwner());
         } else if (target instanceof Tormentor tormentor && tormentor.getOwner() != null) {
-            return self.isAlliedTo(tormentor.getOwner());
-        } else if (target instanceof LivingEntity livingEntity && livingEntity.getMobType() == MobType.ILLAGER) {
+            return considersAlly(self, tormentor.getOwner());
+        } else if (target instanceof LivingEntity livingEntity && MobUtil.isIllagerType(livingEntity)) {
             if (livingEntity instanceof IOwned owned){
                 if (owned.getTrueOwner() != null){
-                    return self.isAlliedTo(owned.getTrueOwner());
+                    return considersAlly(self, owned.getTrueOwner());
                 } else if (!owned.isHostile()){
-                    return livingEntity.isAlliedTo(self);
+                    return considersAlly(livingEntity, self);
                 }
             }
             return self.getTeam() == null && target.getTeam() == null;
@@ -177,7 +230,7 @@ public class MobUtil {
         if (entity1 == null || entity2 == null){
             return false;
         }
-        return entity1.level.dimension() == entity2.level.dimension();
+        return entity1.level().dimension() == entity2.level().dimension();
     }
 
     public static BlockHitResult rayTrace(Entity entity, double distance, boolean fluids) {
@@ -205,12 +258,12 @@ public class MobUtil {
         BlockPos blockpos = BlockPos.containing(axisalignedbb.minX + 0.001D, axisalignedbb.minY + 0.001D, axisalignedbb.minZ + 0.001D);
         BlockPos blockpos1 = BlockPos.containing(axisalignedbb.maxX - 0.001D, axisalignedbb.maxY - 0.001D, axisalignedbb.maxZ - 0.001D);
         BlockPos.MutableBlockPos blockpos$mutable = new BlockPos.MutableBlockPos();
-        if (livingEntity.level.hasChunksAt(blockpos, blockpos1)) {
+        if (livingEntity.level().hasChunksAt(blockpos, blockpos1)) {
             for(int i = blockpos.getX(); i <= blockpos1.getX(); ++i) {
                 for(int j = blockpos.getY(); j <= blockpos1.getY(); ++j) {
                     for(int k = blockpos.getZ(); k <= blockpos1.getZ(); ++k) {
                         blockpos$mutable.set(i, j, k);
-                        BlockState blockstate = livingEntity.level.getBlockState(blockpos$mutable);
+                        BlockState blockstate = livingEntity.level().getBlockState(blockpos$mutable);
                         if (blockPredicate.test(blockstate)){
                             blockStates.add(blockstate);
                         }
@@ -241,25 +294,44 @@ public class MobUtil {
         }
     }
 
+    @Nullable
+    public static ItemEntity dropItem(Entity entity, ItemLike item) {
+        return entity.level() instanceof ServerLevel level ? entity.spawnAtLocation(level, item) : null;
+    }
+
+    @Nullable
+    public static ItemEntity dropItem(Entity entity, ItemStack stack) {
+        return dropItem(entity, stack, 0.0F);
+    }
+
+    @Nullable
+    public static ItemEntity dropItem(Entity entity, ItemStack stack, float heightOffset) {
+        return entity.level() instanceof ServerLevel level ? entity.spawnAtLocation(level, stack, heightOffset) : null;
+    }
+
     public static void dropFromLootTable(LivingEntity living, float luck) {
-        ResourceLocation resourcelocation = living.getLootTable();
-        LootTable loottable = living.level.getServer().getLootData().getLootTable(resourcelocation);
-        LootParams.Builder lootcontext$builder = MobUtil.createLootContext(living.damageSources().generic(), living, luck);
-        LootParams ctx = lootcontext$builder.create(LootContextParamSets.ENTITY);
-        loottable.getRandomItems(ctx).forEach(living::spawnAtLocation);
-    }
-
-    public static LootParams.Builder createLootContext(DamageSource pDamageSource, LivingEntity livingEntity, float luck) {
-        return (new LootParams.Builder((ServerLevel) livingEntity.level)).withParameter(LootContextParams.THIS_ENTITY, livingEntity).withParameter(LootContextParams.ORIGIN, livingEntity.position()).withParameter(LootContextParams.DAMAGE_SOURCE, pDamageSource).withOptionalParameter(LootContextParams.KILLER_ENTITY, pDamageSource.getEntity()).withOptionalParameter(LootContextParams.DIRECT_KILLER_ENTITY, pDamageSource.getDirectEntity()).withLuck(luck);
-    }
-
-    public static LootParams.Builder createLootContext(DamageSource pDamageSource, LivingEntity livingEntity) {
-        LootParams.Builder lootparams$builder = (new LootParams.Builder((ServerLevel)livingEntity.level())).withParameter(LootContextParams.THIS_ENTITY, livingEntity).withParameter(LootContextParams.ORIGIN, livingEntity.position()).withParameter(LootContextParams.DAMAGE_SOURCE, pDamageSource).withOptionalParameter(LootContextParams.KILLER_ENTITY, pDamageSource.getEntity()).withOptionalParameter(LootContextParams.DIRECT_KILLER_ENTITY, pDamageSource.getDirectEntity());
-        if (livingEntity.getLastHurtByMob() != null && livingEntity.getLastHurtByMob() instanceof Player player) {
-            lootparams$builder = lootparams$builder.withParameter(LootContextParams.LAST_DAMAGE_PLAYER, player).withLuck(player.getLuck());
+        if (living.level() instanceof ServerLevel level) {
+            LootTable table = ModLootTables.get(living, level.getServer());
+            LootParams params = createLootContext(living.damageSources().generic(), living, luck)
+                    .create(LootContextParamSets.ENTITY);
+            table.getRandomItems(params, stack -> living.spawnAtLocation(level, stack));
         }
+    }
 
-        return lootparams$builder;
+    public static LootParams.Builder createLootContext(DamageSource source, LivingEntity entity, float luck) {
+        return new LootParams.Builder((ServerLevel) entity.level())
+                .withParameter(LootContextParams.THIS_ENTITY, entity)
+                .withParameter(LootContextParams.ORIGIN, entity.position())
+                .withParameter(LootContextParams.DAMAGE_SOURCE, source)
+                .withOptionalParameter(LootContextParams.ATTACKING_ENTITY, source.getEntity())
+                .withOptionalParameter(LootContextParams.DIRECT_ATTACKING_ENTITY, source.getDirectEntity())
+                .withLuck(luck);
+    }
+
+    public static LootParams.Builder createLootContext(DamageSource source, LivingEntity entity) {
+        Player player = entity.getLastHurtByMob() instanceof Player attacker ? attacker : null;
+        return createLootContext(source, entity, player == null ? 0.0F : player.getLuck())
+                .withOptionalParameter(LootContextParams.LAST_DAMAGE_PLAYER, player);
     }
 
     public static void knockBack(Entity knocked, Entity knocker, double xPower, double yPower, double zPower) {
@@ -270,25 +342,25 @@ public class MobUtil {
         double resist1 = Math.max(0.0D, 1.0D - resist);
         if (knocked instanceof Player player) {
             if (MobUtil.validEntity(player)) {
-                player.hurtMarked = true;
-                if (!player.level.isClientSide){
+                player.syncVelocity = true;
+                if (!player.level().isClientSide()){
                     player.setOnGround(false);
                 }
             }
         }
         knocked.setDeltaMovement(knocked.getDeltaMovement().add(vec31).scale(resist1));
-        knocked.hasImpulse = true;
+        knocked.needsSync = true;
     }
 
     public static void forcefulKnockBack(LivingEntity knocked, double strength, double ratioX, double ratioZ, double reduction) {
-        net.minecraftforge.event.entity.living.LivingKnockBackEvent event = net.minecraftforge.common.ForgeHooks.onLivingKnockBack(knocked, (float) strength, ratioX, ratioZ);
+        var event = net.neoforged.neoforge.common.CommonHooks.onLivingKnockBack(knocked, (float) strength, ratioX, ratioZ);
         if(event.isCanceled()) return;
         strength = event.getStrength();
         ratioX = event.getRatioX();
         ratioZ = event.getRatioZ();
         strength *= 1.0D - (knocked.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) * reduction);
         if (!(strength <= 0.0D)) {
-            knocked.hasImpulse = true;
+            knocked.needsSync = true;
             Vec3 vec3 = knocked.getDeltaMovement();
             Vec3 vec31 = (new Vec3(ratioX, 0.0D, ratioZ)).normalize().scale(strength);
             knocked.setDeltaMovement(vec3.x / 2.0D - vec31.x, knocked.onGround() ? Math.min(0.4D, vec3.y / 2.0D + strength) : vec3.y, vec3.z / 2.0D - vec31.z);
@@ -318,8 +390,8 @@ public class MobUtil {
     public static void push(Entity pEntity, double pX, double pY, double pZ, double reduction) {
         if (pEntity instanceof Player player) {
             if (MobUtil.validEntity(player)) {
-                player.hurtMarked = true;
-                if (!player.level.isClientSide){
+                player.syncVelocity = true;
+                if (!player.level().isClientSide()){
                     player.setOnGround(false);
                 }
             }
@@ -330,33 +402,33 @@ public class MobUtil {
         }
         double resist1 = Math.max(0.0D, 1.0D - resist);
         pEntity.setDeltaMovement(pEntity.getDeltaMovement().add(pX, pY, pZ).scale(resist1));
-        pEntity.hasImpulse = true;
+        pEntity.needsSync = true;
     }
 
     public static void forcePush(Entity pEntity, double pX, double pY, double pZ) {
         if (pEntity instanceof Player player) {
             if (MobUtil.validEntity(player)) {
-                player.hurtMarked = true;
-                if (!player.level.isClientSide){
+                player.syncVelocity = true;
+                if (!player.level().isClientSide()){
                     player.setOnGround(false);
                 }
             }
         }
         pEntity.setDeltaMovement(pEntity.getDeltaMovement().add(pX, pY, pZ));
-        pEntity.hasImpulse = true;
+        pEntity.needsSync = true;
     }
 
     public static void twister(Entity pEntity, double pX, double pY, double pZ){
         if (pEntity instanceof Player player) {
             if (MobUtil.validEntity(player)) {
-                player.hurtMarked = true;
-                if (!player.level.isClientSide){
+                player.syncVelocity = true;
+                if (!player.level().isClientSide()){
                     player.setOnGround(false);
                 }
             }
         }
         pEntity.setDeltaMovement(pX, pY, pZ);
-        pEntity.hasImpulse = true;
+        pEntity.needsSync = true;
     }
 
     public static void drag(Entity pEntity, double pX, double pY, double pZ){
@@ -364,7 +436,7 @@ public class MobUtil {
     }
 
     public static void drag(Entity pEntity, double pX, double pY, double pZ, double reduction){
-        pEntity.hurtMarked = true;
+        pEntity.syncVelocity = true;
         double resist = 0.0D;
         if (pEntity instanceof LivingEntity living && living.getAttribute(Attributes.KNOCKBACK_RESISTANCE) != null) {
             resist = living.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) * reduction;
@@ -372,18 +444,18 @@ public class MobUtil {
         double resist1 = Math.max(0.0D, 1.0D - resist);
         Vec3 vec3 = new Vec3(pX, pY, pZ).scale(resist1);
         pEntity.setDeltaMovement(vec3);
-        pEntity.lerpMotion(vec3.x, vec3.y, vec3.z);
+        pEntity.lerpMotion(vec3);
     }
 
     public static int getSummonLifespan(Level world){
-        return 20 * (30 + world.random.nextInt(90));
+        return 20 * (30 + world.getRandom().nextInt(90));
     }
 
     public static List<EntityType<?>> getEntityTypesConfig(List<? extends String> config){
         List<EntityType<?>> list = new ArrayList<>();
         if (!config.isEmpty()){
             for (String id : config){
-                EntityType<?> entityType = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation(id));
+                EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(id));
                 if (entityType != null){
                     list.add(entityType);
                 }
@@ -545,9 +617,9 @@ public class MobUtil {
                 this.trueSpeed = Mth.lerp(0.1F, this.trueSpeed, target * alignment);
                 this.mob.setSpeed(this.trueSpeed);
                 BlockPos blockpos = this.mob.blockPosition();
-                BlockState blockstate = this.mob.level.getBlockState(blockpos);
-                VoxelShape voxelshape = blockstate.getCollisionShape(this.mob.level, blockpos);
-                if (d2 > (double) this.mob.getStepHeight() && d0 * d0 + d1 * d1 < (double) Math.max(1.0F, this.mob.getBbWidth())
+                BlockState blockstate = this.mob.level().getBlockState(blockpos);
+                VoxelShape voxelshape = blockstate.getCollisionShape(this.mob.level(), blockpos);
+                if (d2 > (double) this.mob.maxUpStep() && d0 * d0 + d1 * d1 < (double) Math.max(1.0F, this.mob.getBbWidth())
                         || !voxelshape.isEmpty() && this.mob.getY() < voxelshape.max(Direction.Axis.Y) + (double) blockpos.getY()
                         && !blockstate.is(BlockTags.DOORS) && !blockstate.is(BlockTags.FENCES)) {
                     this.mob.getJumpControl().jump();
@@ -572,8 +644,8 @@ public class MobUtil {
             PathNavigation pathnavigation = this.mob.getNavigation();
             if (pathnavigation != null) {
                 NodeEvaluator nodeevaluator = pathnavigation.getNodeEvaluator();
-                return nodeevaluator == null || nodeevaluator.getBlockPathType(this.mob.level, Mth.floor(this.mob.getX() + (double) p_24997_),
-                        this.mob.getBlockY(), Mth.floor(this.mob.getZ() + (double) p_24998_)) == BlockPathTypes.WALKABLE;
+                return nodeevaluator == null || nodeevaluator.getPathType(this.mob, BlockPos.containing(this.mob.getX() + p_24997_,
+                        this.mob.getBlockY(), this.mob.getZ() + p_24998_)) == PathType.WALKABLE;
             }
             return true;
         }
@@ -648,7 +720,7 @@ public class MobUtil {
 
     public static boolean isInRain(Entity pEntity){
         BlockPos blockpos = pEntity.blockPosition();
-        return pEntity.level.isRainingAt(blockpos) || pEntity.level.isRainingAt(BlockPos.containing((double)blockpos.getX(), pEntity.getBoundingBox().maxY, (double)blockpos.getZ()));
+        return pEntity.level().isRainingAt(blockpos) || pEntity.level().isRainingAt(BlockPos.containing((double)blockpos.getX(), pEntity.getBoundingBox().maxY, (double)blockpos.getZ()));
     }
 
     public static boolean healthIsHalved(LivingEntity livingEntity){
@@ -785,14 +857,14 @@ public class MobUtil {
         if (rayTrace.getType() == HitResult.Type.BLOCK) {
             BlockHitResult hitResult = (BlockHitResult) rayTrace;
             if (hitResult.getDirection() == Direction.UP) {
-                BlockState hitBlock = entity.level.getBlockState(hitResult.getBlockPos());
+                BlockState hitBlock = entity.level().getBlockState(hitResult.getBlockPos());
                 if (hitBlock.getBlock() instanceof SlabBlock && hitBlock.getValue(BlockStateProperties.SLAB_TYPE) == SlabType.BOTTOM) {
                     entity.setPos(entity.getX(), hitResult.getBlockPos().getY() + 1.0625F - 0.5f, entity.getZ());
                 } else {
                     entity.setPos(entity.getX(), hitResult.getBlockPos().getY() + 1.0625F, entity.getZ());
                 }
-                if (entity.level instanceof ServerLevel serverLevel) {
-                    serverLevel.getChunkSource().broadcastAndSend(entity, new ClientboundTeleportEntityPacket(entity));
+                if (entity.level() instanceof ServerLevel serverLevel) {
+                    sendPosition(serverLevel, entity);
                 }
             }
         }
@@ -804,23 +876,28 @@ public class MobUtil {
             BlockHitResult hitResult = (BlockHitResult) rayTrace;
             if (hitResult.getDirection() == Direction.DOWN) {
                 entity.setPos(entity.getX(), hitResult.getBlockPos().getY() - 1.0625F, entity.getZ());
-                if (entity.level instanceof ServerLevel) {
-                    ((ServerLevel) entity.level).getChunkSource().broadcastAndSend(entity, new ClientboundTeleportEntityPacket(entity));
+                if (entity.level() instanceof ServerLevel serverLevel) {
+                    sendPosition(serverLevel, entity);
                 }
             }
         }
     }
 
+    private static void sendPosition(ServerLevel level, Entity entity) {
+        level.getChunkSource().sendToTrackingPlayersAndSelf(entity,
+                ClientboundTeleportEntityPacket.teleport(entity.getId(), PositionMoveRotation.of(entity), Set.of(), entity.onGround()));
+    }
+
     private static HitResult rayTrace(Entity entity) {
         Vec3 startPos = new Vec3(entity.getX(), entity.getY(), entity.getZ());
-        Vec3 endPos = new Vec3(entity.getX(), entity.level.getMinBuildHeight(), entity.getZ());
-        return entity.level.clip(new ClipContext(startPos, endPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
+        Vec3 endPos = new Vec3(entity.getX(), entity.level().getMinY(), entity.getZ());
+        return entity.level().clip(new ClipContext(startPos, endPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
     }
 
     private static HitResult rayTraceToAir(Entity entity, int distance) {
         Vec3 startPos = new Vec3(entity.getX(), entity.getY(), entity.getZ());
         Vec3 endPos = new Vec3(entity.getX(), entity.getY() + distance, entity.getZ());
-        return entity.level.clip(new ClipContext(startPos, endPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
+        return entity.level().clip(new ClipContext(startPos, endPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
     }
 
     public static void throwSnapFungus(LivingEntity livingEntity, Level level){
@@ -843,9 +920,9 @@ public class MobUtil {
 
     public static float ceilingVelocity(Entity entity, float initialV){
         float f2 = 0.35F;
-        if (BlockFinder.emptySquareSpace(entity.level, entity.blockPosition(), 13, true)){
+        if (BlockFinder.emptySquareSpace(entity.level(), entity.blockPosition(), 13, true)){
             f2 = initialV;
-        } else if (BlockFinder.emptySquareSpace(entity.level, entity.blockPosition(), 6, true)){
+        } else if (BlockFinder.emptySquareSpace(entity.level(), entity.blockPosition(), 6, true)){
             f2 = 0.55F;
         }
         return f2;
@@ -857,16 +934,16 @@ public class MobUtil {
 
     public static void shootUp(Projectile projectile, Entity entity, float velocity){
         projectile.shootFromRotation(entity, -90.0F, 0.0F, 0.0F, velocity, 12.0F);
-        entity.level.addFreshEntity(projectile);
+        entity.level().addFreshEntity(projectile);
     }
 
     public static void shootUp(Projectile projectile, float velocity){
         shootFromRotation(projectile, -90.0F, 0.0F, 0.0F, velocity, 12.0F);
-        projectile.level.addFreshEntity(projectile);
+        projectile.level().addFreshEntity(projectile);
     }
 
     public static void shoot(Entity entity, double p_37266_, double p_37267_, double p_37268_, float p_37269_, float p_37270_) {
-        Vec3 vec3 = (new Vec3(p_37266_, p_37267_, p_37268_)).normalize().add(entity.level.getRandom().triangle(0.0D, 0.0172275D * (double)p_37270_), entity.level.getRandom().triangle(0.0D, 0.0172275D * (double)p_37270_), entity.level.getRandom().triangle(0.0D, 0.0172275D * (double)p_37270_)).scale((double)p_37269_);
+        Vec3 vec3 = (new Vec3(p_37266_, p_37267_, p_37268_)).normalize().add(entity.level().getRandom().triangle(0.0D, 0.0172275D * (double)p_37270_), entity.level().getRandom().triangle(0.0D, 0.0172275D * (double)p_37270_), entity.level().getRandom().triangle(0.0D, 0.0172275D * (double)p_37270_)).scale((double)p_37269_);
         entity.setDeltaMovement(vec3);
     }
 
@@ -875,48 +952,6 @@ public class MobUtil {
         float f1 = -Mth.sin((p_37253_ + p_37255_) * ((float)Math.PI / 180F));
         float f2 = Mth.cos(p_37254_ * ((float)Math.PI / 180F)) * Mth.cos(p_37253_ * ((float)Math.PI / 180F));
         projectile.shoot((double)f, (double)f1, (double)f2, p_37256_, p_37257_);
-    }
-
-    public static int getPotentialBonusSpawns(Raid.RaiderType p_219829_, RandomSource p_219830_, int p_219831_, DifficultyInstance p_219832_, boolean p_219833_) {
-        Difficulty difficulty = p_219832_.getDifficulty();
-        boolean flag = difficulty == Difficulty.EASY;
-        boolean flag1 = difficulty == Difficulty.NORMAL;
-        int i;
-        switch (p_219829_) {
-            case WITCH -> {
-                if (flag || p_219831_ <= 2 || p_219831_ == 4) {
-                    return 0;
-                }
-                i = 1;
-            }
-            case PILLAGER, VINDICATOR -> {
-                if (flag) {
-                    i = p_219830_.nextInt(2);
-                } else if (flag1) {
-                    i = 1;
-                } else {
-                    i = 2;
-                }
-            }
-            case RAVAGER -> i = !flag && p_219833_ ? 1 : 0;
-            default -> {
-                return 0;
-            }
-        }
-
-        return i > 0 ? p_219830_.nextInt(i + 1) : 0;
-    }
-
-    public static boolean isFinalWave(Raid raid) {
-        return raid.getGroupsSpawned() == raid.getNumGroups(raid.getLevel().getDifficulty());
-    }
-
-    public static boolean hasBonusWave(Raid raid) {
-        return raid.getBadOmenLevel() > 1;
-    }
-
-    public static boolean shouldSpawnBonusGroup(Raid raid) {
-        return isFinalWave(raid) && raid.getTotalRaidersAlive() == 0 && hasBonusWave(raid);
     }
 
     public static void explosionDamage(Level level, Entity source, DamageSource damageSource, BlockPos blockPos, float radius, float damage){
@@ -940,20 +975,13 @@ public class MobUtil {
     /**
      * Copy of Vanilla's getEquipmentDropChance. Had to accesstransformer handDropChances and armorDropChances
      */
-    public static float getEquipmentDropChance(Mob mob, EquipmentSlot p_21520_) {
-        float f;
-        switch (p_21520_.getType()) {
-            case HAND:
-                f = mob.handDropChances[p_21520_.getIndex()];
-                break;
-            case ARMOR:
-                f = mob.armorDropChances[p_21520_.getIndex()];
-                break;
-            default:
-                f = 0.0F;
-        }
+    @Nullable
+    public static <T extends Mob> T convertMob(Mob original, EntityType<T> targetType, boolean keepEquipment) {
+        return original.convertTo(targetType, ConversionParams.single(original, keepEquipment, keepEquipment), converted -> {});
+    }
 
-        return f;
+    public static float getEquipmentDropChance(Mob mob, EquipmentSlot slot) {
+        return mob.getDropChances().byEquipment(slot);
     }
 
     /**
@@ -969,7 +997,7 @@ public class MobUtil {
         if (originalEntity.isRemoved()) {
             return null;
         } else {
-            Entity newEntity = convertedType.create(originalEntity.level);
+            Entity newEntity = convertedType.create(originalEntity.level(), EntitySpawnReason.CONVERSION);
             if (newEntity != null) {
                 newEntity.copyPosition(originalEntity);
                 if (originalEntity instanceof Mob originalMob && newEntity instanceof Mob newMob) {
@@ -984,7 +1012,7 @@ public class MobUtil {
                         newMob.setPersistenceRequired();
                     }
 
-                    newMob.setInvulnerable(originalMob.isInvulnerable());
+                    newMob.setPermanentlyInvulnerable(originalMob.isPermanentlyInvulnerable());
                     if (loot) {
                         newMob.setCanPickUpLoot(originalMob.canPickUpLoot());
 
@@ -1001,12 +1029,12 @@ public class MobUtil {
                         summonTame(newMob, player);
                     }
 
-                    if (originalMob.level instanceof ServerLevel serverLevel) {
+                    if (originalMob.level() instanceof ServerLevel serverLevel) {
                         if (originalMob instanceof Villager villager && newMob instanceof ZombieVillager zombievillager) {
-                            zombievillager.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(zombievillager.blockPosition()), MobSpawnType.CONVERSION, new Zombie.ZombieGroupData(false, true), (CompoundTag) null);
+                            zombievillager.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(zombievillager.blockPosition()), EntitySpawnReason.CONVERSION, new Zombie.ZombieGroupData(false, true));
                             zombievillager.setVillagerData(villager.getVillagerData());
-                            zombievillager.setGossips(villager.getGossips().store(NbtOps.INSTANCE));
-                            zombievillager.setTradeOffers(villager.getOffers().createTag());
+                            zombievillager.setGossips(villager.getGossips().copy());
+                            zombievillager.setTradeOffers(villager.getOffers().copy());
                             zombievillager.setVillagerXp(villager.getVillagerXp());
                             if (!originalMob.isSilent()) {
                                 serverLevel.levelEvent((Player)null, 1026, originalMob.blockPosition(), 0);
@@ -1020,12 +1048,12 @@ public class MobUtil {
                         releaseAllPois(villager);
                     }
 
-                    originalMob.level.addFreshEntity(newEntity);
+                    originalMob.level().addFreshEntity(newEntity);
                     if (originalMob.isPassenger()) {
                         Entity entity = originalMob.getVehicle();
                         if (entity != null) {
                             originalMob.stopRiding();
-                            newEntity.startRiding(entity, true);
+                            newEntity.startRiding(entity, true, true);
                         }
                     }
                 }
@@ -1041,7 +1069,7 @@ public class MobUtil {
             tamableAnimal.tame(player);
         } else if (entity instanceof AbstractHorse horse){
             horse.setTamed(true);
-            horse.setOwnerUUID(player.getUUID());
+            horse.setOwner(player);
         } else if (entity instanceof IOwned summonedEntity && entity instanceof Mob mob) {
             mob.setPersistenceRequired();
             summonedEntity.setTrueOwner(player);
@@ -1055,9 +1083,9 @@ public class MobUtil {
     }
 
     public static void explodeCreeper(Creeper creeper) {
-        if (!creeper.level.isClientSide) {
+        if (!creeper.level().isClientSide()) {
             float f = creeper.isPowered() ? 2.0F : 1.0F;
-            creeper.level.explode(creeper, creeper.getX(), creeper.getY(), creeper.getZ(), 3.0F * f, Level.ExplosionInteraction.MOB);
+            creeper.level().explode(creeper, creeper.getX(), creeper.getY(), creeper.getZ(), 3.0F * f, Level.ExplosionInteraction.MOB);
             creeper.discard();
             spawnLingeringCloud(creeper);
         }
@@ -1066,7 +1094,7 @@ public class MobUtil {
     public static void spawnLingeringCloud(Creeper creeper) {
         Collection<MobEffectInstance> collection = creeper.getActiveEffects();
         if (!collection.isEmpty()) {
-            AreaEffectCloud areaeffectcloud = new AreaEffectCloud(creeper.level, creeper.getX(), creeper.getY(), creeper.getZ());
+            AreaEffectCloud areaeffectcloud = new AreaEffectCloud(creeper.level(), creeper.getX(), creeper.getY(), creeper.getZ());
             areaeffectcloud.setRadius(2.5F);
             areaeffectcloud.setRadiusOnUse(-0.5F);
             areaeffectcloud.setWaitTime(10);
@@ -1077,17 +1105,17 @@ public class MobUtil {
                 areaeffectcloud.addEffect(new MobEffectInstance(mobeffectinstance));
             }
 
-            creeper.level.addFreshEntity(areaeffectcloud);
+            creeper.level().addFreshEntity(areaeffectcloud);
         }
 
     }
 
     public static boolean hasNegativeEffects(LivingEntity livingEntity){
-        return !livingEntity.getActiveEffects().isEmpty() && livingEntity.getActiveEffects().stream().anyMatch((mobEffectInstance2 -> mobEffectInstance2.getEffect().getCategory() == MobEffectCategory.HARMFUL));
+        return !livingEntity.getActiveEffects().isEmpty() && livingEntity.getActiveEffects().stream().anyMatch((mobEffectInstance2 -> mobEffectInstance2.getEffect().value().getCategory() == MobEffectCategory.HARMFUL));
     }
 
     public static boolean hasLongNegativeEffects(LivingEntity livingEntity){
-        return !livingEntity.getActiveEffects().isEmpty() && livingEntity.getActiveEffects().stream().anyMatch((mobEffectInstance2 -> mobEffectInstance2.getEffect().getCategory() == MobEffectCategory.HARMFUL && mobEffectInstance2.getDuration() > MathHelper.secondsToTicks(5)));
+        return !livingEntity.getActiveEffects().isEmpty() && livingEntity.getActiveEffects().stream().anyMatch((mobEffectInstance2 -> mobEffectInstance2.getEffect().value().getCategory() == MobEffectCategory.HARMFUL && mobEffectInstance2.getDuration() > MathHelper.secondsToTicks(5)));
     }
 
     public static boolean isMoving(LivingEntity livingEntity){
@@ -1095,7 +1123,7 @@ public class MobUtil {
     }
 
     public static boolean hasVisualLineOfSight(LivingEntity looker, Entity target) {
-        if (target.level != looker.level) {
+        if (target.level() != looker.level()) {
             return false;
         } else {
             Vec3 vec3 = new Vec3(looker.getX(), looker.getEyeY(), looker.getZ());
@@ -1103,13 +1131,13 @@ public class MobUtil {
             if (vec31.distanceTo(vec3) > 128.0D) {
                 return false;
             } else {
-                return looker.level.clip(new ClipContext(vec3, vec31, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, looker)).getType() == HitResult.Type.MISS;
+                return looker.level().clip(new ClipContext(vec3, vec31, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, looker)).getType() == HitResult.Type.MISS;
             }
         }
     }
 
     public static boolean hasLineOfSight(Entity looker, Entity target) {
-        if (target.level != looker.level) {
+        if (target.level() != looker.level()) {
             return false;
         } else {
             Vec3 vec3 = new Vec3(looker.getX(), looker.getEyeY(), looker.getZ());
@@ -1117,13 +1145,13 @@ public class MobUtil {
             if (vec31.distanceTo(vec3) > 128.0D) {
                 return false;
             } else {
-                return looker.level.clip(new ClipContext(vec3, vec31, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, looker)).getType() == HitResult.Type.MISS;
+                return looker.level().clip(new ClipContext(vec3, vec31, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, looker)).getType() == HitResult.Type.MISS;
             }
         }
     }
 
     public static boolean isPushed(LivingEntity livingEntity){
-        List<Entity> list = livingEntity.level.getEntities(livingEntity, livingEntity.getBoundingBox(), EntitySelector.pushableBy(livingEntity));
+        List<Entity> list = livingEntity.level().getEntities(livingEntity, livingEntity.getBoundingBox(), EntitySelector.pushableBy(livingEntity));
         return !list.isEmpty() && livingEntity.isPushable();
     }
 
@@ -1134,12 +1162,12 @@ public class MobUtil {
 
     public static boolean isInSunlight(LivingEntity livingEntity){
         BlockPos blockpos = BlockPos.containing(livingEntity.getX(), livingEntity.getEyeY(), livingEntity.getZ());
-        if (livingEntity.level().isDay() && !livingEntity.level.isClientSide) {
-            if (BlockFinder.isInSunlessBiome(livingEntity.level, blockpos)) {
+        if (WorldRules.isDay(livingEntity.level()) && !livingEntity.level().isClientSide()) {
+            if (BlockFinder.isInSunlessBiome(livingEntity.level(), blockpos)) {
                 return false;
             }
             float f = livingEntity.getLightLevelDependentMagicValue();
-            boolean flag = livingEntity.isInWaterRainOrBubble() || livingEntity.isInPowderSnow || livingEntity.wasInPowderSnow;
+            boolean flag = livingEntity.isInWaterOrRain() || livingEntity.isInPowderSnow || livingEntity.wasInPowderSnow;
             return f > 0.5F && livingEntity.getRandom().nextFloat() * 30.0F < (f - 0.4F) * 2.0F && !flag && livingEntity.level().canSeeSky(blockpos);
         }
 
@@ -1148,12 +1176,12 @@ public class MobUtil {
 
     public static boolean isInSunlightNoChance(LivingEntity livingEntity){
         BlockPos blockpos = BlockPos.containing(livingEntity.getX(), livingEntity.getEyeY(), livingEntity.getZ());
-        if (livingEntity.level.isDay() && !livingEntity.level.isClientSide) {
-            if (BlockFinder.isInSunlessBiome(livingEntity.level, blockpos)) {
+        if (WorldRules.isDay(livingEntity.level()) && !livingEntity.level().isClientSide()) {
+            if (BlockFinder.isInSunlessBiome(livingEntity.level(), blockpos)) {
                 return false;
             }
             float f = livingEntity.getLightLevelDependentMagicValue();
-            boolean flag = livingEntity.isInWaterRainOrBubble() || livingEntity.isInPowderSnow || livingEntity.wasInPowderSnow;
+            boolean flag = livingEntity.isInWaterOrRain() || livingEntity.isInPowderSnow || livingEntity.wasInPowderSnow;
             return f > 0.5F && !flag && livingEntity.level().canSeeSky(blockpos);
         }
 
@@ -1161,7 +1189,7 @@ public class MobUtil {
     }
 
     public static boolean isInSunlightNoRain(LivingEntity livingEntity){
-        return isInSunlight(livingEntity) && !livingEntity.level.isRaining();
+        return isInSunlight(livingEntity) && !livingEntity.level().isRaining();
     }
 
     public static boolean ownerStack(IOwned owned0, IOwned owned1) {
@@ -1191,7 +1219,7 @@ public class MobUtil {
         mob.yBodyRot = rotate;
         mob.yHeadRot = rotate;
         if (clientSent) {
-            if (!mob.level.isClientSide) {
+            if (!mob.level().isClientSide()) {
                 ModNetwork.sendToALL(new SInstaLookAtPacket(mob, vec3));
             }
         }
@@ -1233,66 +1261,45 @@ public class MobUtil {
         return start + f;
     }
 
-    public static ItemStack createFirework(int explosions, DyeColor[] dyeColor) {
+    public static ItemStack createFirework(int explosions, DyeColor[] dyeColors) {
         ItemStack firework = new ItemStack(Items.FIREWORK_ROCKET);
-        ItemStack star = new ItemStack(Items.FIREWORK_STAR);
-        CompoundTag starTag = star.getOrCreateTagElement("Explosion");
-        starTag.putInt("Type", FireworkRocketItem.Shape.BURST.getId());
-        CompoundTag fireworkTag = firework.getOrCreateTagElement("Fireworks");
-        ListTag explosionTags = new ListTag();
-        CompoundTag starExplosionTag = star.getTagElement("Explosion");
-        if (starExplosionTag != null) {
-            List<Integer> colorList = Lists.newArrayList();
-            for (DyeColor color : dyeColor) {
-                int pinkFireworkColor = color.getFireworkColor();
-                colorList.add(pinkFireworkColor);
-            }
-            starExplosionTag.putIntArray("Colors", colorList);
-            starExplosionTag.putIntArray("FadeColors", colorList);
-            for (int i = 0; i < explosions; i++) {
-                explosionTags.add(starExplosionTag);
-            }
+        IntArrayList colors = new IntArrayList(dyeColors.length);
+        for (DyeColor color : dyeColors) {
+            colors.add(color.getFireworkColor());
         }
-        if (!explosionTags.isEmpty()) {
-            fireworkTag.put("Explosions", explosionTags);
-        }
+        FireworkExplosion burst = new FireworkExplosion(FireworkExplosion.Shape.BURST, colors, colors, false, false);
+        firework.set(DataComponents.FIREWORKS, new Fireworks(0, Collections.nCopies(Math.clamp(explosions, 0, 256), burst)));
         return firework;
     }
 
-    public static void hurtUsedShield(LivingEntity living, float p_36383_) {
-        if (living.getUseItem().canPerformAction(net.minecraftforge.common.ToolActions.SHIELD_BLOCK)) {
-            if (!living.level.isClientSide && living instanceof ServerPlayer player) {
-                player.awardStat(Stats.ITEM_USED.get(player.getUseItem().getItem()));
+    public static void hurtUsedShield(LivingEntity living, float damage) {
+        ItemStack shield = living.getUseItem();
+        if (shield.has(DataComponents.BLOCKS_ATTACKS) && living.level() instanceof ServerLevel level) {
+            if (living instanceof ServerPlayer player) {
+                player.awardStat(Stats.ITEM_USED.get(shield.getItem()));
             }
-
-            if (p_36383_ >= 3.0F) {
-                int i = 1 + Mth.floor(p_36383_);
-                InteractionHand interactionhand = living.getUsedItemHand();
-                living.getUseItem().hurtAndBreak(i, living, (p_219739_) -> {
-                    p_219739_.broadcastBreakEvent(interactionhand);
+            if (damage >= 3.0F) {
+                InteractionHand hand = living.getUsedItemHand();
+                ItemStack original = shield.copy();
+                shield.hurtAndBreak(1 + Mth.floor(damage), level, living, item -> {
+                    living.onEquippedItemBroken(item, hand.asEquipmentSlot());
                     if (living instanceof Player player) {
-                        net.minecraftforge.event.ForgeEventFactory.onPlayerDestroyItem(player, living.getUseItem(), interactionhand);
+                        EventHooks.onPlayerDestroyItem(player, original, hand);
                     }
+                    living.stopUsingItem();
+                    living.playSound(SoundEvents.SHIELD_BREAK.value(), 0.8F,
+                            0.8F + living.getRandom().nextFloat() * 0.4F);
                 });
-                if (living.getUseItem().isEmpty()) {
-                    if (interactionhand == InteractionHand.MAIN_HAND) {
-                        living.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-                    } else {
-                        living.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
-                    }
-                    living.playSound(SoundEvents.SHIELD_BREAK, 0.8F, 0.8F + living.level.random.nextFloat() * 0.4F);
-                }
             }
-
         }
     }
 
     public static void disableShield(LivingEntity livingEntity, int ticks) {
         if (livingEntity instanceof Player player) {
-            if (player.isBlocking() && !player.level.isClientSide) {
-                player.getCooldowns().addCooldown(player.getUseItem().getItem(), ticks);
+            if (player.isBlocking() && !player.level().isClientSide()) {
+                player.getCooldowns().addCooldown(player.getUseItem(), ticks);
                 player.stopUsingItem();
-                player.level.broadcastEntityEvent(player, (byte) 30);
+                player.level().broadcastEntityEvent(player, (byte) 30);
             }
         } else {
             MobUtil.disableShield(livingEntity);
@@ -1325,14 +1332,32 @@ public class MobUtil {
         return false;
     }
 
+    public static boolean wouldBlockDamage(LivingEntity target, DamageSource source, float amount) {
+        ItemStack active = target.getItemBlockingWith();
+        var shield = active == null ? null : active.get(DataComponents.BLOCKS_ATTACKS);
+        if (shield == null || amount <= 0.0F
+                || shield.bypassedBy().filter(types -> types.contains(source.typeHolder())).isPresent()
+                || source.getDirectEntity() instanceof AbstractArrow arrow && arrow.getPierceLevel() > 0) {
+            return false;
+        }
+        Vec3 sourcePosition = source.getSourcePosition();
+        double angle = Math.PI;
+        if (sourcePosition != null) {
+            Vec3 towardSource = sourcePosition.subtract(target.position()).multiply(1, 0, 1).normalize();
+            Vec3 facing = Vec3.directionFromRotation(0, target.getYHeadRot());
+            angle = Math.acos(Mth.clamp(towardSource.dot(facing), -1.0D, 1.0D));
+        }
+        return shield.resolveBlockedDamage(source, amount, angle) > 0.0F;
+    }
+
     public static void sweepAttack(LivingEntity attacker, Entity target, DamageSource damageSource, float damage){
         sweepAttack(attacker, target, damageSource, 1.0D, damage);
     }
 
     public static void sweepAttack(LivingEntity attacker, Entity target, DamageSource damageSource, double radius, float damage){
-        for(LivingEntity livingentity : attacker.level.getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(radius, 0.25D, radius))) {
+        for(LivingEntity livingentity : attacker.level().getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(radius, 0.25D, radius))) {
             if (livingentity != attacker && livingentity != target && !attacker.isAlliedTo(livingentity) && (!(livingentity instanceof ArmorStand) || !((ArmorStand)livingentity).isMarker()) && attacker.canAttack(livingentity)) {
-                livingentity.knockback((double)0.4F, (double)Mth.sin(attacker.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(attacker.getYRot() * ((float)Math.PI / 180F))));
+                livingentity.knockback((double)0.4F, (double)Mth.sin(attacker.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(attacker.getYRot() * ((float)Math.PI / 180F))), livingentity.damageSources().generic(), 0.0F);
                 livingentity.hurt(damageSource, damage);
             }
         }
@@ -1350,14 +1375,27 @@ public class MobUtil {
     }
 
     public static <T extends Entity> List<T> getEntitiesNearby(Entity source, Class<T> entityClass, double dX, double dY, double dZ, double radius) {
-        return source.level.getEntitiesOfClass(entityClass, source.getBoundingBox().inflate(dX, dY, dZ), target -> target != source && source.distanceTo(target) <= radius + target.getBbWidth() / 2.0F && target.getY() <= (source.getY() + dY));
+        return source.level().getEntitiesOfClass(entityClass, source.getBoundingBox().inflate(dX, dY, dZ), target -> target != source && source.distanceTo(target) <= radius + target.getBbWidth() / 2.0F && target.getY() <= (source.getY() + dY));
     }
     /**
      * To Here
     */
 
-    public static WeightedRandomList<MobSpawnSettings.SpawnerData> mobsAt(ServerLevel p_220444_, StructureManager p_220445_, ChunkGenerator p_220446_, MobCategory p_220447_, BlockPos p_220448_, @Nullable Holder<Biome> p_220449_) {
-        return net.minecraftforge.event.ForgeEventFactory.getPotentialSpawns(p_220444_, p_220447_, p_220448_, NaturalSpawner.isInNetherFortressBounds(p_220448_, p_220444_, p_220447_, p_220445_) ? p_220445_.registryAccess().registryOrThrow(Registries.STRUCTURE).getOrThrow(BuiltinStructures.FORTRESS).spawnOverrides().get(MobCategory.MONSTER).spawns() : p_220446_.getMobsAt(p_220449_ != null ? p_220449_ : p_220444_.getBiome(p_220448_), p_220445_, p_220447_, p_220448_));
+    public static WeightedList<MobSpawnSettings.SpawnerData> mobsAt(ServerLevel level, MobCategory category, BlockPos pos) {
+        StructureManager structures = level.structureManager();
+        if (NaturalSpawner.isInNetherFortressBounds(pos, level, category, structures)) {
+            var override = structures.registryAccess().lookupOrThrow(Registries.STRUCTURE)
+                    .getValueOrThrow(BuiltinStructures.FORTRESS).spawnOverrides().get(MobCategory.MONSTER);
+            if (override != null) {
+                return EventHooks.getPotentialSpawns(level, category, pos, override.spawns());
+            }
+        }
+        var generator = level.getChunkSource().getGenerator();
+        return EventHooks.getPotentialSpawns(level, category, pos, generator.getMobsAt(level, structures, category, pos));
+    }
+
+    public static boolean canEntityGrief(Level level, @Nullable Entity entity) {
+        return level instanceof ServerLevel serverLevel && EventHooks.canEntityGrief(serverLevel, entity);
     }
 
     public static Vec3 calculateViewVector(float p_20172_, float p_20173_) {
@@ -1490,11 +1528,11 @@ public class MobUtil {
         }
     }
 
-    public static double getAttributeValue(LivingEntity livingEntity, Attribute attribute){
+    public static double getAttributeValue(LivingEntity livingEntity, Holder<Attribute> attribute){
         return getAttributeValue(livingEntity, attribute, 0.0D);
     }
 
-    public static double getAttributeValue(LivingEntity livingEntity, Attribute attribute, double nullCheck){
+    public static double getAttributeValue(LivingEntity livingEntity, Holder<Attribute> attribute, double nullCheck){
         if (livingEntity.getAttribute(attribute) != null){
             return livingEntity.getAttributeValue(attribute);
         } else {
@@ -1520,7 +1558,7 @@ public class MobUtil {
 
     public static boolean teleport(LivingEntity livingEntity, int initialDistance, int level) {
         int distance = initialDistance + (level * 2);
-        if (!livingEntity.level.isClientSide() && livingEntity.isAlive()) {
+        if (!livingEntity.level().isClientSide() && livingEntity.isAlive()) {
             double d0 = livingEntity.getX() + (livingEntity.getRandom().nextDouble() - 0.5D) * distance;
             double d1 = livingEntity.getY() + (double)(livingEntity.getRandom().nextInt(distance) - (distance / 2));
             double d2 = livingEntity.getZ() + (livingEntity.getRandom().nextDouble() - 0.5D) * distance;
@@ -1541,24 +1579,28 @@ public class MobUtil {
     }
 
     public static boolean teleport(LivingEntity livingEntity, double x, double y, double z) {
+        if (livingEntity.level().isClientSide()) {
+            return false;
+        }
         BlockPos.MutableBlockPos blockpos$mutableblockpos = new BlockPos.MutableBlockPos(x, y, z);
 
-        while(blockpos$mutableblockpos.getY() > livingEntity.level.getMinBuildHeight() && !livingEntity.level.getBlockState(blockpos$mutableblockpos).blocksMotion()) {
+        while(blockpos$mutableblockpos.getY() > livingEntity.level().getMinY() && !BlockFinder.blocksMotion(livingEntity.level().getBlockState(blockpos$mutableblockpos))) {
             blockpos$mutableblockpos.move(Direction.DOWN);
         }
 
-        BlockState blockstate = livingEntity.level.getBlockState(blockpos$mutableblockpos);
-        boolean flag = blockstate.blocksMotion();
+        BlockState blockstate = livingEntity.level().getBlockState(blockpos$mutableblockpos);
+        boolean flag = BlockFinder.blocksMotion(blockstate);
         boolean flag1 = blockstate.getFluidState().is(FluidTags.WATER);
         if (flag && !flag1) {
-            net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(livingEntity, x, y, z);
+            net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(livingEntity, x, y, z);
             if (event.isCanceled()) return false;
             Vec3 vec3 = livingEntity.position();
-            boolean flag2 = livingEntity.randomTeleport(event.getTargetX(), event.getTargetY(), event.getTargetZ(), true);
+            boolean flag2 = livingEntity.randomTeleport(event.getTargetX(), event.getTargetY(), event.getTargetZ(), true,
+                    state -> state.getFluidState().is(FluidTags.WATER));
             if (flag2) {
-                livingEntity.level.gameEvent(GameEvent.TELEPORT, vec3, GameEvent.Context.of(livingEntity));
+                livingEntity.level().gameEvent(GameEvent.TELEPORT, vec3, GameEvent.Context.of(livingEntity));
                 if (!livingEntity.isSilent()) {
-                    livingEntity.level.playSound((Player)null, livingEntity.xo, livingEntity.yo, livingEntity.zo, SoundEvents.ENDERMAN_TELEPORT, livingEntity.getSoundSource(), 1.0F, 1.0F);
+                    livingEntity.level().playSound((Player)null, livingEntity.xo, livingEntity.yo, livingEntity.zo, SoundEvents.ENDERMAN_TELEPORT, livingEntity.getSoundSource(), 1.0F, 1.0F);
                     livingEntity.playSound(SoundEvents.ENDERMAN_TELEPORT, 1.0F, 1.0F);
                 }
             }
@@ -1576,14 +1618,14 @@ public class MobUtil {
         double d3 = p_20986_;
         boolean flag = false;
         BlockPos blockpos = BlockPos.containing(p_20985_, p_20986_, p_20987_);
-        Level level = livingEntity.level;
+        Level level = livingEntity.level();
         if (level.isLoaded(blockpos)) {
             boolean flag1 = false;
 
-            while(!flag1 && blockpos.getY() > level.getMinBuildHeight()) {
+            while(!flag1 && blockpos.getY() > level.getMinY()) {
                 BlockPos blockpos1 = blockpos.below();
                 BlockState blockstate = level.getBlockState(blockpos1);
-                if (blockstate.blocksMotion()) {
+                if (BlockFinder.blocksMotion(blockstate)) {
                     flag1 = true;
                 } else if (blockstate.getFluidState().is(FluidTags.WATER)){
                     --d3;
@@ -1641,7 +1683,7 @@ public class MobUtil {
                     || (owner != null && neutralMob.getTarget() == owner) || (neutralMob.getTarget() == attacker);
         } else {
             return (((target instanceof Enemy && !(target instanceof IOwned)) || (target instanceof IOwned ownedTarget && ownedTarget.isHostile()))
-                    && !((target.getMobType() == MobType.UNDEAD || target.getType().is(ModTags.EntityTypes.LICH_NEUTRAL)) && LichdomHelper.isLich(owner) && MainConfig.LichUndeadFriends.get())
+                    && !((MobUtil.isUndead(target) || target.getType().builtInRegistryHolder().is(ModTags.EntityTypes.LICH_NEUTRAL)) && LichdomHelper.isLich(owner) && MainConfig.LichUndeadFriends.get())
                     && !(owner != null && ((CuriosFinder.hasNecroSet(owner) && CuriosFinder.validNecroUndead(target)) || (CuriosFinder.neutralNamelessSet(owner) && CuriosFinder.validNamelessUndead(target))) && !MobsConfig.NecroRobeUndead.get())
                     && !(MobUtil.isWitchType(target) && owner != null && CuriosFinder.isWitchFriendly(owner) && !MobsConfig.VariousRobeWitch.get())
                     && !(CuriosFinder.validGeoMob(target) && owner != null && CuriosFinder.neutralGeoSet(owner))
@@ -1651,8 +1693,8 @@ public class MobUtil {
                     && !(CuriosFinder.validWildMob(target) && owner != null && CuriosFinder.neutralWildSet(owner))
                     && !(CuriosFinder.validVoidMob(target) && owner != null && CuriosFinder.neutralVoidSet(owner))
                     && !(CuriosFinder.validNetherMob(target) && owner != null && CuriosFinder.neutralNetherSet(owner))
-                    && !(target.getMobType() == MobType.ARTHROPOD && owner != null && CuriosFinder.hasWarlockRobe(owner))
-                    && !(target instanceof Creeper && target.level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) && MobsConfig.ServantsAttackCreepers.get())
+                    && !(MobUtil.isArthropod(target) && owner != null && CuriosFinder.hasWarlockRobe(owner))
+                    && !(target instanceof Creeper && WorldRules.get(target.level(), GameRules.MOB_GRIEFING) && MobsConfig.ServantsAttackCreepers.get())
                     && !(target instanceof AbstractPiglin piglin && ((owner != null && piglin.getTarget() != owner) || piglin.getTarget() != attacker))
                     && !(target instanceof IOwned ownedTarget && (owner != null && ownedTarget.getTrueOwner() == owner))
                     || (owner instanceof Player player && (SEHelper.isGrudged(player, target)))
@@ -1662,7 +1704,7 @@ public class MobUtil {
     }
 
     public static boolean isWitchType(Entity target){
-        return target instanceof Witch || (target instanceof Cultist && !target.getType().is(Tags.EntityTypes.BOSSES)) || target.getType().is(ModTags.EntityTypes.WITCH_SET_NEUTRAL);
+        return target instanceof Witch || (target instanceof Cultist && !target.getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES)) || target.getType().builtInRegistryHolder().is(ModTags.EntityTypes.WITCH_SET_NEUTRAL);
     }
 
     public static void createWitherRose(LivingEntity target, @Nullable LivingEntity killer) {
@@ -1670,20 +1712,20 @@ public class MobUtil {
     }
 
     public static void createBlockUponDeath(LivingEntity target, @Nullable LivingEntity killer, Block block) {
-        if (!target.level.isClientSide) {
+        if (!target.level().isClientSide()) {
             boolean flag = false;
-            if (net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(target.level, killer)) {
+            if (canEntityGrief(target.level(), killer)) {
                 BlockPos blockpos = target.blockPosition();
                 BlockState blockstate = block.defaultBlockState();
-                if (target.level.isEmptyBlock(blockpos) && blockstate.canSurvive(target.level, blockpos)) {
-                    target.level.setBlock(blockpos, blockstate, 3);
+                if (target.level().isEmptyBlock(blockpos) && blockstate.canSurvive(target.level(), blockpos)) {
+                    target.level().setBlock(blockpos, blockstate, 3);
                     flag = true;
                 }
             }
 
             if (!flag) {
-                ItemEntity itementity = new ItemEntity(target.level, target.getX(), target.getY(), target.getZ(), new ItemStack(block));
-                target.level.addFreshEntity(itementity);
+                ItemEntity itementity = new ItemEntity(target.level(), target.getX(), target.getY(), target.getZ(), new ItemStack(block));
+                target.level().addFreshEntity(itementity);
             }
 
         }
@@ -1705,73 +1747,144 @@ public class MobUtil {
         return new AABB(x - (sizeX / 2.0D), y - (sizeY / 2.0D), z - (sizeZ / 2.0D), x + (sizeX / 2.0D), y + (sizeY / 2.0D), z + (sizeZ / 2.0D));
     }
 
+    public static double arrowBaseDamage(AbstractArrow arrow) {
+        return ((AbstractArrowAccessor) arrow).goety$getBaseDamage();
+    }
+
+    public static boolean wouldBlock(LivingEntity target, DamageSource source) {
+        ItemStack item = target.getItemBlockingWith();
+        BlocksAttacks blocking = item == null ? null : item.get(DataComponents.BLOCKS_ATTACKS);
+        if (blocking == null || blocking.bypassedBy().filter(types -> types.contains(source.typeHolder())).isPresent()) {
+            return false;
+        }
+        if (source.getDirectEntity() instanceof AbstractArrow arrow && arrow.getPierceLevel() > 0) {
+            return false;
+        }
+        Vec3 origin = source.getSourcePosition();
+        if (origin == null) {
+            return false;
+        }
+        Vec3 delta = origin.subtract(target.position());
+        Vec3 incoming = new Vec3(delta.x, 0.0, delta.z).normalize();
+        Vec3 facing = target.calculateViewVector(0.0F, target.getYHeadRot());
+        return blocking.resolveBlockedDamage(source, 1.0F, Math.acos(Mth.clamp(incoming.dot(facing), -1.0, 1.0))) > 0.0F;
+    }
+
+    public static boolean canBeAffectedByDoom(LivingEntity entity) {
+        Level level = entity.level();
+        return entity.canUsePortal(false) && !entity.isVehicle() && entity.canTeleport(level, level);
+    }
+
+    public static DifficultyInstance localDifficulty(Level level, BlockPos pos) {
+        if (level instanceof ServerLevel serverLevel) {
+            return serverLevel.getCurrentDifficultyAt(pos);
+        }
+        return new DifficultyInstance(level.getDifficulty(), level.getOverworldClockTime(), 0L, 0.0F);
+    }
+
     public static float hurtCalculation(LivingEntity livingEntity, DamageSource damageSource, float amount) {
-        LivingEntityAccessor accessor = (LivingEntityAccessor) livingEntity;
-        amount = accessor.goety$invokeGetDamageAfterArmorAbsorb(damageSource, amount);
-        amount = accessor.goety$invokeGetDamageAfterMagicAbsorb(damageSource, amount);
+        if (!damageSource.is(DamageTypeTags.BYPASSES_ARMOR)) {
+            amount = CombatRules.getDamageAfterAbsorb(livingEntity, amount, damageSource,
+                    livingEntity.getArmorValue(), (float) livingEntity.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
+        }
+        if (!damageSource.is(DamageTypeTags.BYPASSES_EFFECTS)) {
+            MobEffectInstance resistance = livingEntity.getEffect(MobEffects.RESISTANCE);
+            if (resistance != null && !damageSource.is(DamageTypeTags.BYPASSES_RESISTANCE)) {
+                int remaining = 25 - (resistance.getAmplifier() + 1) * 5;
+                amount = Math.max(amount * remaining / 25.0F, 0.0F);
+            }
+            if (amount > 0.0F && !damageSource.is(DamageTypeTags.BYPASSES_ENCHANTMENTS)
+                    && livingEntity.level() instanceof ServerLevel level) {
+                float protection = EnchantmentHelper.getDamageProtection(level, livingEntity, damageSource);
+                amount = CombatRules.getDamageAfterMagicAbsorb(amount, protection);
+            }
+        }
+        if (livingEntity instanceof MagicDamageModifier modifier) {
+            amount = modifier.adjustMagicDamage(damageSource, amount, false);
+        }
         return Math.max(amount - livingEntity.getAbsorptionAmount(), 0.0F);
     }
 
-    public static float getDamageAfterArmorAbsorb(LivingEntity livingEntity, DamageSource damageSource, float amount) {
-        LivingEntityAccessor accessor = (LivingEntityAccessor) livingEntity;
-        return accessor.goety$invokeGetDamageAfterArmorAbsorb(damageSource, amount);
+    public static boolean isUndead(Entity entity) {
+        return entity.is(EntityTypeTags.UNDEAD) || LichdomHelper.isLich(entity);
     }
 
-    public static float getDamageAfterMagicAbsorb(LivingEntity livingEntity, DamageSource damageSource, float amount) {
-        LivingEntityAccessor accessor = (LivingEntityAccessor) livingEntity;
-        return accessor.goety$invokeGetDamageAfterMagicAbsorb(damageSource, amount);
+    public static boolean isArthropod(Entity entity) {
+        return entity.is(EntityTypeTags.ARTHROPOD);
+    }
+
+    public static boolean isIllagerType(Entity entity) {
+        return entity.is(EntityTypeTags.ILLAGER);
+    }
+
+    public static boolean isAquatic(Entity entity) {
+        return entity.is(EntityTypeTags.AQUATIC);
+    }
+
+    public static boolean isNatural(Entity entity) {
+        return entity.is(ModTags.EntityTypes.NATURAL_MOBS);
+    }
+
+    public static boolean isFrost(Entity entity) {
+        return entity.is(ModTags.EntityTypes.FROST_MOBS);
+    }
+
+    public static boolean isNether(Entity entity) {
+        return entity.is(ModTags.EntityTypes.NETHER_MOBS);
+    }
+
+    public static float enchantedDamage(ItemStack weapon, Entity target, DamageSource source, float baseDamage) {
+        if (target.level() instanceof ServerLevel serverLevel) {
+            return EnchantmentHelper.modifyDamage(serverLevel, weapon, target, source, baseDamage);
+        }
+        return baseDamage;
+    }
+
+    public static void applyPostAttackEnchantments(Level level, Entity target, DamageSource source) {
+        if (level instanceof ServerLevel serverLevel) {
+            EnchantmentHelper.doPostAttackEffects(serverLevel, target, source);
+        }
+    }
+
+    public static boolean tryMeleeAttack(LivingEntity attacker, Entity target) {
+        return attacker.level() instanceof ServerLevel level && attacker.doHurtTarget(level, target);
     }
 
     public static boolean doHurtTarget(Mob mob, Entity target, DamageSource damageSource) {
-        float f = (float)mob.getAttributeValue(Attributes.ATTACK_DAMAGE);
-        if (target instanceof LivingEntity livingEntity) {
-            f += EnchantmentHelper.getDamageBonus(mob.getMainHandItem(), livingEntity.getMobType());
+        float damage = (float) mob.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        if (target instanceof LivingEntity livingTarget) {
+            damage = enchantedDamage(mob.getMainHandItem(), livingTarget, damageSource, damage);
         }
-
-        int i = EnchantmentHelper.getFireAspect(mob);
-        if (i > 0) {
-            target.setSecondsOnFire(i * 4);
-        }
-        return doHurtTarget(mob, target, damageSource, f);
+        return doHurtTarget(mob, target, damageSource, damage);
     }
 
     public static boolean doHurtTarget(Mob mob, Entity target, DamageSource damageSource, float damage) {
-        boolean flag = target.hurt(damageSource, damage);
-        if (flag) {
-            postHurtTarget(mob, target);
+        if (!(mob.level() instanceof ServerLevel level) || !target.hurtServer(level, damageSource, damage)) {
+            return false;
         }
 
-        return flag;
-    }
-
-    public static void postHurtTarget(Mob mob, Entity target) {
-        float f1 = (float)mob.getAttributeValue(Attributes.ATTACK_KNOCKBACK);
-        if (target instanceof LivingEntity) {
-            f1 += (float)EnchantmentHelper.getKnockbackBonus(mob);
-        }
-        postHurtTarget(mob, target, f1);
-    }
-
-    public static void postHurtTarget(Mob mob, Entity target, float knockback) {
-        if (knockback > 0.0F && target instanceof LivingEntity livingEntity) {
-            livingEntity.knockback((double)(knockback * 0.5F), (double)Mth.sin(mob.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(mob.getYRot() * ((float)Math.PI / 180F))));
-            mob.setDeltaMovement(mob.getDeltaMovement().multiply(0.6D, 1.0D, 0.6D));
+        float knockback = EnchantmentHelper.modifyKnockback(level, mob.getMainHandItem(), target, damageSource,
+                (float) mob.getAttributeValue(Attributes.ATTACK_KNOCKBACK));
+        if (knockback > 0.0F && target instanceof LivingEntity livingTarget) {
+            float yaw = mob.getYRot() * Mth.DEG_TO_RAD;
+            livingTarget.knockback(knockback * 0.5F, Mth.sin(yaw), -Mth.cos(yaw), damageSource, damage);
+            mob.setDeltaMovement(mob.getDeltaMovement().multiply(0.6, 1.0, 0.6));
         }
 
         if (target instanceof Player player) {
             maybeDisableShield(mob, player, mob.getMainHandItem(), player.isUsingItem() ? player.getUseItem() : ItemStack.EMPTY);
         }
-
-        mob.doEnchantDamageEffects(mob, target);
+        EnchantmentHelper.doPostAttackEffects(level, target, damageSource);
         mob.setLastHurtMob(target);
+        return true;
     }
 
     private static void maybeDisableShield(LivingEntity attacker, Player player, ItemStack mainItem, ItemStack shield) {
-        if (!mainItem.isEmpty() && !shield.isEmpty() && mainItem.getItem() instanceof AxeItem && shield.is(Items.SHIELD)) {
-            float f = 0.25F + (float)EnchantmentHelper.getBlockEfficiency(attacker) * 0.05F;
+        if (!mainItem.isEmpty() && !shield.isEmpty() && mainItem.is(ItemTags.AXES) && shield.is(Items.SHIELD)) {
+            float f = 0.25F + ModEnchantments.level(mainItem, Enchantments.EFFICIENCY) * 0.05F;
             if (attacker.getRandom().nextFloat() < f) {
-                player.getCooldowns().addCooldown(Items.SHIELD, 100);
-                attacker.level.broadcastEntityEvent(player, (byte)30);
+                player.getCooldowns().addCooldown(Items.SHIELD.getDefaultInstance(), 100);
+                attacker.level().broadcastEntityEvent(player, (byte)30);
             }
         }
 
@@ -1829,23 +1942,23 @@ public class MobUtil {
     public static void disableShield(Entity target) {
         if (target instanceof AbstractHauntedArmor hauntedArmor && hauntedArmor.isBlocking()){
             hauntedArmor.disableShield(true);
-        } else if (target.getType().is(ModTags.EntityTypes.BIC_SHIELDED_MOBS) && target instanceof LivingEntity target1) {
-            MobEffect mobEffect = ForgeRegistries.MOB_EFFECTS.getValue(new ResourceLocation("born_in_chaos_v1", "block_break"));
+        } else if (target.getType().builtInRegistryHolder().is(ModTags.EntityTypes.BIC_SHIELDED_MOBS) && target instanceof LivingEntity target1) {
+            Holder<MobEffect> mobEffect = BuiltInRegistries.MOB_EFFECT.get(Identifier.fromNamespaceAndPath("born_in_chaos_v1", "block_break")).orElse(null);
             if (mobEffect != null) {
                 if (!target1.hasEffect(mobEffect)) {
                     target1.addEffect(new MobEffectInstance(mobEffect, 120, 0, false, false));
-                    if (!target.level.isClientSide()) {
-                        target.level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.NEUTRAL, 0.2F, 1.0F);
+                    if (!target.level().isClientSide()) {
+                        target.level().playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.NEUTRAL, 0.2F, 1.0F);
                     } else {
-                        target.level.playLocalSound(target.getX(), target.getY(), target.getZ(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.NEUTRAL, 0.2F, 1.0F, false);
+                        target.level().playLocalSound(target.getX(), target.getY(), target.getZ(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.NEUTRAL, 0.2F, 1.0F, false);
                     }
 
-                    if (target.level instanceof ServerLevel serverLevel) {
+                    if (target.level() instanceof ServerLevel serverLevel) {
                         serverLevel.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY(), target.getZ(), 9, 0.6, 1.0, 0.6, 0.6);
                     }
 
-                    if (target1.hasEffect(MobEffects.DAMAGE_RESISTANCE)) {
-                        target1.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+                    if (target1.hasEffect(MobEffects.RESISTANCE)) {
+                        target1.removeEffect(MobEffects.RESISTANCE);
                     }
                 }
             }
@@ -1860,20 +1973,18 @@ public class MobUtil {
 
     public static void deflectProjectile(Projectile projectile, Entity shooter, LivingEntity victim) {
         if (shooter != null) {
-            projectile.hasImpulse = true;
+            projectile.needsSync = true;
             Vec3 deltaMovement = projectile.getDeltaMovement();
             projectile.setPos(projectile.getX() + deltaMovement.x, projectile.getY() + deltaMovement.y, projectile.getZ() + deltaMovement.z);
             projectile.setOwner(victim);
             if (projectile instanceof AbstractHurtingProjectile projectile1) {
-                projectile1.hurtMarked = true;
+                projectile1.syncVelocity = true;
                 double d1 = shooter.getX() - victim.getX();
                 double d2 = shooter.getY(0.5D) - victim.getY(0.5D);
                 double d3 = shooter.getZ() - victim.getZ();
                 Vec3 vec3 = new Vec3(d1, d2, d3);
                 projectile1.setDeltaMovement(vec3);
-                projectile1.xPower = vec3.x * 0.1D;
-                projectile1.yPower = vec3.y * 0.1D;
-                projectile1.zPower = vec3.z * 0.1D;
+                projectile1.accelerationPower = vec3.length() * 0.1D;
             } else {
                 float speed = Mth.sqrt((float) (deltaMovement.x * deltaMovement.x + deltaMovement.y * deltaMovement.y + deltaMovement.z * deltaMovement.z));
                 speed = speed < 1.0E-4F ? 0.0F : speed;
@@ -1881,7 +1992,7 @@ public class MobUtil {
                 double d1 = shooter.getY(0.3333333333333333D) - (victim.getEyeY() - (double) 0.1F);
                 double d2 = shooter.getZ() - victim.getZ();
                 double d3 = Mth.sqrt((float) (d0 * d0 + d2 * d2));
-                projectile.shoot(d0, d1 + d3 * (double) 0.2F, d2, speed, (float) (14 - victim.level.getDifficulty().getId() * 4));
+                projectile.shoot(d0, d1 + d3 * (double) 0.2F, d2, speed, (float) (14 - victim.level().getDifficulty().getId() * 4));
             }
         }
     }
@@ -1924,7 +2035,7 @@ public class MobUtil {
     }
 
     public static  <T extends Entity> List<T> getEntitiesNearby(LivingEntity livingEntity, Class<T> entityClass, double dX, double dY, double dZ, double r) {
-        return livingEntity.level.getEntitiesOfClass(entityClass, livingEntity.getBoundingBox().inflate(dX, dY, dZ), e -> e != livingEntity && livingEntity.distanceTo(e) <= r + e.getBbWidth() / 2.0F && e.getY() <= livingEntity.getY() + dY);
+        return livingEntity.level().getEntitiesOfClass(entityClass, livingEntity.getBoundingBox().inflate(dX, dY, dZ), e -> e != livingEntity && livingEntity.distanceTo(e) <= r + e.getBbWidth() / 2.0F && e.getY() <= livingEntity.getY() + dY);
     }
 
     public static void areaAttack(LivingEntity attacker, float range, float height, float arc, float damage, float hpDamage, int shieldBreak, DamageSource damageSource, boolean knockback) {
@@ -1933,14 +2044,14 @@ public class MobUtil {
 
     public static void areaAttack(LivingEntity attacker, float range, float height, float arc, float damage, float hpDamage, int shieldBreak, DamageSource damageSource, boolean knockback, @Nullable Consumer<Entity> attackEffect) {
         List<LivingEntity> entitiesHit = getEntityLivingBaseNearby(attacker, range, height, range, range);
-        if (!attacker.level.isClientSide) {
+        if (!attacker.level().isClientSide()) {
             for (LivingEntity entityHit : entitiesHit) {
                 float entityRelativeAngle = getRelativeAngle(attacker, entityHit);
                 float entityHitDistance = (float) Math.sqrt((entityHit.getZ() - attacker.getZ()) * (entityHit.getZ() - attacker.getZ()) + (entityHit.getX() - attacker.getX()) * (entityHit.getX() - attacker.getX()));
                 if (entityHitDistance <= range && (entityRelativeAngle <= arc / 2 && entityRelativeAngle >= -arc / 2) || (entityRelativeAngle >= 360 - arc / 2 || entityRelativeAngle <= -360 + arc / 2)) {
                     if (!areAllies(attacker, entityHit)) {
-                        boolean flag = entityHit.hurt(damageSource, damage + (entityHit.getMaxHealth() * hpDamage));
-                        if (entityHit.isDamageSourceBlocked(damageSource) && shieldBreak > 0) {
+                        boolean flag = entityHit.hurtOrSimulate(damageSource, damage + (entityHit.getMaxHealth() * hpDamage));
+                        if (MobUtil.wouldBlock(entityHit, damageSource) && shieldBreak > 0) {
                             disableShield(entityHit, shieldBreak);
                         }
                         if (flag) {
@@ -1994,7 +2105,7 @@ public class MobUtil {
     public static boolean stormSpawn(LevelAccessor accessor, BlockPos blockPos) {
         if (accessor.getDifficulty() != Difficulty.PEACEFUL) {
             if (accessor instanceof WorldGenLevel genLevel) {
-                if (genLevel.canSeeSky(blockPos) && blockPos.getY() >= accessor.getSeaLevel() && !genLevel.getBiome(blockPos).get().coldEnoughToSnow(blockPos)) {
+                if (genLevel.canSeeSky(blockPos) && blockPos.getY() >= accessor.getSeaLevel() && !genLevel.getBiome(blockPos).value().coldEnoughToSnow(blockPos, accessor.getSeaLevel())) {
                     return genLevel.getLevel().isThundering();
                 }
             }
@@ -2039,7 +2150,7 @@ public class MobUtil {
     }
 
     public static void meleeConeAttack(LivingEntity attacker, float range, float coneAngle, float coneOffset, float maxZDifference, float damage, float hpDamage, int shieldBreak, DamageSource damageSource, float knockbackStrength, float launchAngle, boolean friendlyFire, @Nullable Consumer<LivingEntity> onHit) {
-        if (attacker.level.isClientSide) {
+        if (attacker.level().isClientSide()) {
             return;
         }
         float yaw = attacker.getYRot();
@@ -2050,7 +2161,7 @@ public class MobUtil {
         float halfAngle = coneAngle * 0.5F;
 
         AABB search = attacker.getBoundingBox().inflate(range + 4.0D, maxZDifference, range + 4.0D);
-        for (LivingEntity target : attacker.level.getEntitiesOfClass(LivingEntity.class, search, target -> target != attacker && target.isAlive() && target.isAttackable() && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(target))) {
+        for (LivingEntity target : attacker.level().getEntitiesOfClass(LivingEntity.class, search, target -> target != attacker && target.isAlive() && target.isAttackable() && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(target))) {
             if (!friendlyFire && areAllies(attacker, target)) {
                 continue;
             }
@@ -2076,8 +2187,8 @@ public class MobUtil {
                 }
             }
 
-            boolean blocked = target.isDamageSourceBlocked(damageSource);
-            if (target.hurt(damageSource, damage + (target.getMaxHealth() * hpDamage))) {
+            boolean blocked = MobUtil.wouldBlock(target, damageSource);
+            if (target.hurtOrSimulate(damageSource, damage + (target.getMaxHealth() * hpDamage))) {
                 if (knockbackStrength > 0.0F) {
                     mcd2Knockback(attacker, target, knockbackStrength, launchAngle);
                 }
@@ -2108,9 +2219,9 @@ public class MobUtil {
         double angle = Math.toRadians(launchAngle);
         double horizontal = speed * Math.cos(angle) / len;
         double vertical = speed * Math.sin(angle);
-        target.hurtMarked = true;
+        target.syncVelocity = true;
         target.setDeltaMovement(dx * horizontal, Math.max(target.getDeltaMovement().y, vertical), dz * horizontal);
-        target.hasImpulse = true;
+        target.needsSync = true;
     }
 
     public static void mcd2Dash(LivingEntity entity, float impulseStrength) {
@@ -2118,45 +2229,13 @@ public class MobUtil {
         double drag = 0.91D;
         if (entity.onGround()) {
             BlockPos below = BlockPos.containing(entity.getX(), entity.getBoundingBox().minY - 0.5000001D, entity.getZ());
-            drag *= entity.level.getBlockState(below).getFriction(entity.level, below, entity);
+            drag *= entity.level().getBlockState(below).getFriction(entity.level(), below, entity);
         }
         double speed = blocks * (1.0D - drag);
         float yaw = entity.getYRot() * Mth.DEG_TO_RAD;
         Vec3 motion = entity.getDeltaMovement();
         entity.setDeltaMovement(-Mth.sin(yaw) * speed, motion.y, Mth.cos(yaw) * speed);
-        entity.hurtMarked = true;
-        entity.hasImpulse = true;
-    }
-
-    public static void bossHurt(LivingEntity boss, DamageSource damageSource, float amount, float limit) {
-        if (!boss.isInvulnerableTo(damageSource)) {
-            LivingEntityAccessor accessor = (LivingEntityAccessor) boss;
-            amount = net.minecraftforge.common.ForgeHooks.onLivingHurt(boss, damageSource, amount);
-            if (amount <= 0) {
-                return;
-            }
-            amount = accessor.goety$invokeGetDamageAfterArmorAbsorb(damageSource, amount);
-            amount = accessor.goety$invokeGetDamageAfterMagicAbsorb(damageSource, amount);
-            float f1 = Math.max(amount - boss.getAbsorptionAmount(), 0.0F);
-            boss.setAbsorptionAmount(boss.getAbsorptionAmount() - (amount - f1));
-            float f = amount - f1;
-            if (f > 0.0F && f < 3.4028235E37F) {
-                Entity entity = damageSource.getEntity();
-                if (entity instanceof ServerPlayer serverplayer) {
-                    serverplayer.awardStat(Stats.DAMAGE_DEALT_ABSORBED, Math.round(f * 10.0F));
-                }
-            }
-
-            f1 = net.minecraftforge.common.ForgeHooks.onLivingDamage(boss, damageSource, f1);
-            if (!damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)){
-                f1 = Math.min(f1, limit);
-            }
-            if (f1 != 0.0F) {
-                boss.getCombatTracker().recordDamage(damageSource, f1);
-                boss.setHealth(boss.getHealth() - f1);
-                boss.setAbsorptionAmount(boss.getAbsorptionAmount() - f1);
-                boss.gameEvent(GameEvent.ENTITY_DAMAGE);
-            }
-        }
+        entity.syncVelocity = true;
+        entity.needsSync = true;
     }
 }

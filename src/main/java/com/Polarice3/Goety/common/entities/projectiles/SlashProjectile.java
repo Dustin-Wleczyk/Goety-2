@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.api.entities.ISpellEntity;
 import com.Polarice3.Goety.utils.MathHelper;
@@ -56,33 +59,36 @@ public abstract class SlashProjectile extends Projectile implements ISpellEntity
     }
 
     @Override
-    protected void defineSynchedData() {
-        this.getEntityData().define(DATA_RADIUS, 0.5F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_RADIUS, 0.5F);
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("Lifespan", this.getMaxLifeSpan());
         pCompound.putFloat("Radius", this.getRadius());
         pCompound.putFloat("MaxRadius", this.getMaxRadius());
         pCompound.putFloat("Damage", this.getDamage());
+        saveOutput.store(pCompound);
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("Lifespan")) {
-            this.setMaxLifeSpan(pCompound.getInt("Lifespan"));
+            this.setMaxLifeSpan(pCompound.getIntOr("Lifespan", 0));
         }
         if (pCompound.contains("Radius")) {
-            this.setRadius(pCompound.getFloat("Radius"));
+            this.setRadius(pCompound.getFloatOr("Radius", 0.0F));
         }
         if (pCompound.contains("MaxRadius")) {
-            this.setMaxRadius(pCompound.getFloat("MaxRadius"));
+            this.setMaxRadius(pCompound.getFloatOr("MaxRadius", 0.0F));
         }
         if (pCompound.contains("Damage")) {
-            this.setDamage(pCompound.getFloat("Damage"));
+            this.setDamage(pCompound.getFloatOr("Damage", 0.0F));
         }
     }
 
@@ -152,12 +158,12 @@ public abstract class SlashProjectile extends Projectile implements ISpellEntity
         this.oldBB = this.getBoundingBox();
         this.setRadius(this.getRadius() + 0.12F);
 
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             HitResult hitresult = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
             if (hitresult.getType() == HitResult.Type.BLOCK) {
                 this.onHitBlock((BlockHitResult) hitresult);
             }
-            for (Entity entity : this.level.getEntities(this, this.getBoundingBox())) {
+            for (Entity entity : this.level().getEntities(this, this.getBoundingBox())) {
                 if (this.canHitEntity(entity) && !this.victims.contains(entity)) {
                     this.damageEntity(entity);
                     this.victims.add(entity);
@@ -178,7 +184,7 @@ public abstract class SlashProjectile extends Projectile implements ISpellEntity
     }
 
     public void spawnParticles() {
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             float width = (float) this.getBoundingBox().getXsize();
             float step = 0.25F;
             float radians = Mth.DEG_TO_RAD * getYRot();
@@ -202,8 +208,8 @@ public abstract class SlashProjectile extends Projectile implements ISpellEntity
     @Override
     protected void onHitBlock(BlockHitResult hitResult) {
         super.onHitBlock(hitResult);
-        if (!this.level.getBlockState(hitResult.getBlockPos()).getCollisionShape(this.level, hitResult.getBlockPos()).isEmpty()) {
-            if (!this.level.isClientSide) {
+        if (!this.level().getBlockState(hitResult.getBlockPos()).getCollisionShape(this.level(), hitResult.getBlockPos()).isEmpty()) {
+            if (!this.level().isClientSide()) {
                 this.discard();
             }
         }

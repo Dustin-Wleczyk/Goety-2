@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "goety:cursed_ingot",
+    "#c:ingots/iron",
+    "#c:gems/lapis",
+    "#minecraft:coals"
+  ],
+  "result": {
+    "id": "goety:pale_steel_ingot",
+    "count": 2
+  }
+}

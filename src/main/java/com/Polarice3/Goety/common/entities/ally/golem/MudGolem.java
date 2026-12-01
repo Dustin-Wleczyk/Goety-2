@@ -1,5 +1,10 @@
 package com.Polarice3.Goety.common.entities.ally.golem;
 
+import net.minecraft.server.level.ServerLevel;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
 import com.google.common.collect.Lists;
 import net.minecraft.core.BlockPos;
@@ -22,7 +27,7 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CropBlock;
-import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 
@@ -46,19 +51,19 @@ public class MudGolem extends AbstractGolemServant implements InventoryCarrier {
         this.goalSelector.addGoal(1, new GolemBonemealGoal(this));
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_34397_) {
-        super.addAdditionalSaveData(p_34397_);
-        this.writeInventoryToTag(p_34397_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        this.writeInventoryToTag(saveOutput);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_34387_) {
-        super.readAdditionalSaveData(p_34387_);
-        this.readInventoryFromTag(p_34387_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        this.readInventoryFromTag(saveInput);
     }
 
     public SimpleContainer getInventory() {
@@ -67,11 +72,11 @@ public class MudGolem extends AbstractGolemServant implements InventoryCarrier {
 
     public SlotAccess getSlot(int p_149995_) {
         int i = p_149995_ - 300;
-        return i >= 0 && i < this.inventory.getContainerSize() ? SlotAccess.forContainer(this.inventory, i) : super.getSlot(p_149995_);
+        return i >= 0 && i < this.inventory.getContainerSize() ? SlotAccess.of(() -> this.inventory.getItem(i), stack -> this.inventory.setItem(i, stack)) : super.getSlot(p_149995_);
     }
 
-    protected void pickUpItem(ItemEntity p_35467_) {
-        InventoryCarrier.pickUpItem(this, this, p_35467_);
+    protected void pickUpItem(ServerLevel pickupLevel, ItemEntity p_35467_) {
+        InventoryCarrier.pickUpItem(pickupLevel, this, this, p_35467_);
     }
 
     @Override
@@ -79,7 +84,7 @@ public class MudGolem extends AbstractGolemServant implements InventoryCarrier {
         return true;
     }
 
-    public boolean wantsToPickUp(ItemStack p_35543_) {
+    public boolean wantsToPickUp(ServerLevel pickupLevel, ItemStack p_35543_) {
         return p_35543_.is(ItemTags.VILLAGER_PLANTABLE_SEEDS) && this.getInventory().canAddItem(p_35543_);
     }
 
@@ -118,14 +123,14 @@ public class MudGolem extends AbstractGolemServant implements InventoryCarrier {
                     for(int j = -1; j <= 1; ++j) {
                         for(int k = -1; k <= 1; ++k) {
                             blockpos$mutableblockpos.set(this.servant.getX() + (double)i, this.servant.getY() + (double)j, this.servant.getZ() + (double)k);
-                            if (this.validPos(blockpos$mutableblockpos, this.servant.level)) {
-                                this.validFarmlandAroundGolem.add(new BlockPos(blockpos$mutableblockpos));
+                            if (this.validPos(blockpos$mutableblockpos, this.servant.level())) {
+                                this.validFarmlandAroundGolem.add(blockpos$mutableblockpos.immutable());
                             }
                         }
                     }
                 }
 
-                this.aboveFarmlandPos = this.getValidFarmland(this.servant.level);
+                this.aboveFarmlandPos = this.getValidFarmland(this.servant.level());
                 return this.aboveFarmlandPos != null;
             }
         }
@@ -139,8 +144,8 @@ public class MudGolem extends AbstractGolemServant implements InventoryCarrier {
         public void start() {
             super.start();
             if (this.aboveFarmlandPos != null){
-                this.servant.getLookControl().setLookAt(this.aboveFarmlandPos.getCenter());
-                this.servant.getNavigation().moveTo(this.aboveFarmlandPos.getCenter().x(), this.aboveFarmlandPos.getCenter().y(), this.aboveFarmlandPos.getCenter().z(), 1.0F);
+                this.servant.getLookControl().setLookAt(Vec3.atCenterOf(this.aboveFarmlandPos));
+                this.servant.getNavigation().moveTo(Vec3.atCenterOf(this.aboveFarmlandPos).x(), Vec3.atCenterOf(this.aboveFarmlandPos).y(), Vec3.atCenterOf(this.aboveFarmlandPos).z(), 1.0F);
             }
         }
 
@@ -149,7 +154,7 @@ public class MudGolem extends AbstractGolemServant implements InventoryCarrier {
             super.stop();
             this.servant.getNavigation().stop();
             this.timeWorkedSoFar = 0;
-            this.nextOkStartTime = this.servant.level.getGameTime() + 40L;
+            this.nextOkStartTime = this.servant.level().getGameTime() + 40L;
         }
 
         @Override
@@ -162,15 +167,15 @@ public class MudGolem extends AbstractGolemServant implements InventoryCarrier {
             super.tick();
             if (this.aboveFarmlandPos != null){
                 if (this.aboveFarmlandPos.closerToCenterThan(this.servant.position(), 2.0D)) {
-                    if (this.servant.level.getGameTime() > this.nextOkStartTime) {
-                        BlockState blockstate = this.servant.level.getBlockState(this.aboveFarmlandPos);
+                    if (this.servant.level().getGameTime() > this.nextOkStartTime) {
+                        BlockState blockstate = this.servant.level().getBlockState(this.aboveFarmlandPos);
                         Block block = blockstate.getBlock();
-                        Block block1 = this.servant.level.getBlockState(this.aboveFarmlandPos.below()).getBlock();
+                        Block block1 = this.servant.level().getBlockState(this.aboveFarmlandPos.below()).getBlock();
                         if (block instanceof CropBlock && ((CropBlock)block).isMaxAge(blockstate)) {
-                            this.servant.level.destroyBlock(this.aboveFarmlandPos, true, this.servant);
+                            this.servant.level().destroyBlock(this.aboveFarmlandPos, true, this.servant);
                         }
 
-                        if (blockstate.isAir() && block1 instanceof FarmBlock && this.servant.hasFarmSeeds()) {
+                        if (blockstate.isAir() && block1 instanceof FarmlandBlock && this.servant.hasFarmSeeds()) {
                             SimpleContainer simplecontainer = this.servant.getInventory();
 
                             for(int i = 0; i < simplecontainer.getContainerSize(); ++i) {
@@ -180,19 +185,14 @@ public class MudGolem extends AbstractGolemServant implements InventoryCarrier {
                                     Item $$11 = itemstack.getItem();
                                     if ($$11 instanceof BlockItem blockitem) {
                                         BlockState blockstate1 = blockitem.getBlock().defaultBlockState();
-                                        this.servant.level.setBlockAndUpdate(this.aboveFarmlandPos, blockstate1);
-                                        this.servant.level.gameEvent(GameEvent.BLOCK_PLACE, this.aboveFarmlandPos, GameEvent.Context.of(this.servant, blockstate1));
+                                        this.servant.level().setBlockAndUpdate(this.aboveFarmlandPos, blockstate1);
+                                        this.servant.level().gameEvent(GameEvent.BLOCK_PLACE, this.aboveFarmlandPos, GameEvent.Context.of(this.servant, blockstate1));
                                         flag = true;
-                                    } else if (itemstack.getItem() instanceof net.minecraftforge.common.IPlantable) {
-                                        if (((net.minecraftforge.common.IPlantable)itemstack.getItem()).getPlantType(this.servant.level, aboveFarmlandPos) == net.minecraftforge.common.PlantType.CROP) {
-                                            this.servant.level.setBlock(aboveFarmlandPos, ((net.minecraftforge.common.IPlantable)itemstack.getItem()).getPlant(this.servant.level, aboveFarmlandPos), 3);
-                                            flag = true;
-                                        }
                                     }
                                 }
 
                                 if (flag) {
-                                    this.servant.level.playSound((Player)null, (double)this.aboveFarmlandPos.getX(), (double)this.aboveFarmlandPos.getY(), (double)this.aboveFarmlandPos.getZ(), SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1.0F, 1.0F);
+                                    this.servant.level().playSound((Player)null, (double)this.aboveFarmlandPos.getX(), (double)this.aboveFarmlandPos.getY(), (double)this.aboveFarmlandPos.getZ(), SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1.0F, 1.0F);
                                     itemstack.shrink(1);
                                     if (itemstack.isEmpty()) {
                                         simplecontainer.setItem(i, ItemStack.EMPTY);
@@ -204,17 +204,17 @@ public class MudGolem extends AbstractGolemServant implements InventoryCarrier {
 
                         if (block instanceof CropBlock && !((CropBlock)block).isMaxAge(blockstate)) {
                             this.validFarmlandAroundGolem.remove(this.aboveFarmlandPos);
-                            this.aboveFarmlandPos = this.getValidFarmland(this.servant.level);
+                            this.aboveFarmlandPos = this.getValidFarmland(this.servant.level());
                             if (this.aboveFarmlandPos != null) {
-                                this.nextOkStartTime = this.servant.level.getGameTime() + 20L;
-                                this.servant.getLookControl().setLookAt(this.aboveFarmlandPos.getCenter());
-                                this.servant.getNavigation().moveTo(this.aboveFarmlandPos.getCenter().x(), this.aboveFarmlandPos.getCenter().y(), this.aboveFarmlandPos.getCenter().z(), 1.0F);
+                                this.nextOkStartTime = this.servant.level().getGameTime() + 20L;
+                                this.servant.getLookControl().setLookAt(Vec3.atCenterOf(this.aboveFarmlandPos));
+                                this.servant.getNavigation().moveTo(Vec3.atCenterOf(this.aboveFarmlandPos).x(), Vec3.atCenterOf(this.aboveFarmlandPos).y(), Vec3.atCenterOf(this.aboveFarmlandPos).z(), 1.0F);
                             }
                         }
                     }
                 } else {
-                    this.servant.getLookControl().setLookAt(this.aboveFarmlandPos.getCenter());
-                    this.servant.getNavigation().moveTo(this.aboveFarmlandPos.getCenter().x(), this.aboveFarmlandPos.getCenter().y(), this.aboveFarmlandPos.getCenter().z(), 1.0F);
+                    this.servant.getLookControl().setLookAt(Vec3.atCenterOf(this.aboveFarmlandPos));
+                    this.servant.getNavigation().moveTo(Vec3.atCenterOf(this.aboveFarmlandPos).x(), Vec3.atCenterOf(this.aboveFarmlandPos).y(), Vec3.atCenterOf(this.aboveFarmlandPos).z(), 1.0F);
                 }
             }
             ++this.timeWorkedSoFar;
@@ -229,7 +229,7 @@ public class MudGolem extends AbstractGolemServant implements InventoryCarrier {
             BlockState blockstate = p_23182_.getBlockState(p_23181_);
             Block block = blockstate.getBlock();
             Block block1 = p_23182_.getBlockState(p_23181_.below()).getBlock();
-            return block instanceof CropBlock && ((CropBlock)block).isMaxAge(blockstate) || blockstate.isAir() && block1 instanceof FarmBlock;
+            return block instanceof CropBlock && ((CropBlock)block).isMaxAge(blockstate) || blockstate.isAir() && block1 instanceof FarmlandBlock;
         }
     }
 
@@ -251,11 +251,11 @@ public class MudGolem extends AbstractGolemServant implements InventoryCarrier {
                 return false;
             } else if (!(this.servant.getMainHandItem().isEmpty() || this.servant.getMainHandItem().is(Items.BONE_MEAL) || this.servant.getOffhandItem().isEmpty() || this.servant.getOffhandItem().is(Items.BONE_MEAL))){
                 return false;
-            } else if ((this.lastBonemealingSession == 0L || this.lastBonemealingSession + 160L <= this.servant.level.getGameTime())) {
+            } else if ((this.lastBonemealingSession == 0L || this.lastBonemealingSession + 160L <= this.servant.level().getGameTime())) {
                 if (this.servant.getInventory().countItem(Items.BONE_MEAL) <= 0) {
                     return false;
                 } else {
-                    this.cropPos = this.pickNextTarget(this.servant.level, this.servant);
+                    this.cropPos = this.pickNextTarget(this.servant.level(), this.servant);
                     return this.cropPos.isPresent();
                 }
             } else {
@@ -275,7 +275,7 @@ public class MudGolem extends AbstractGolemServant implements InventoryCarrier {
             } else if (this.servant.getOffhandItem().isEmpty()){
                 this.servant.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.BONE_MEAL));
             }
-            this.nextWorkCycleTime = this.servant.level.getGameTime();
+            this.nextWorkCycleTime = this.servant.level().getGameTime();
             this.timeWorkedSoFar = 0;
         }
 
@@ -287,7 +287,7 @@ public class MudGolem extends AbstractGolemServant implements InventoryCarrier {
             } else if (this.servant.getOffhandItem().is(Items.BONE_MEAL)){
                 this.servant.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
             }
-            this.lastBonemealingSession = this.servant.level.getGameTime();
+            this.lastBonemealingSession = this.servant.level().getGameTime();
         }
 
         @Override
@@ -301,7 +301,7 @@ public class MudGolem extends AbstractGolemServant implements InventoryCarrier {
             if (this.cropPos.isPresent()) {
                 BlockPos blockpos = this.cropPos.get();
                 if (blockpos.closerToCenterThan(this.servant.position(), 2.0D)){
-                    if (this.servant.level.getGameTime() >= this.nextWorkCycleTime) {
+                    if (this.servant.level().getGameTime() >= this.nextWorkCycleTime) {
                         ItemStack itemstack = ItemStack.EMPTY;
                         SimpleContainer simplecontainer = this.servant.getInventory();
                         int i = simplecontainer.getContainerSize();
@@ -314,32 +314,32 @@ public class MudGolem extends AbstractGolemServant implements InventoryCarrier {
                             }
                         }
 
-                        if (!itemstack.isEmpty() && BoneMealItem.growCrop(itemstack, this.servant.level, blockpos)) {
-                            this.servant.level.levelEvent(1505, blockpos, 0);
+                        if (!itemstack.isEmpty() && BoneMealItem.growCrop(itemstack, this.servant.level(), blockpos)) {
+                            this.servant.level().levelEvent(1505, blockpos, 0);
                             itemstack.shrink(1);
                             if (this.servant.getMainHandItem().is(Items.BONE_MEAL)) {
                                 this.servant.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
                             } else if (this.servant.getOffhandItem().is(Items.BONE_MEAL)){
                                 this.servant.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
                             }
-                            this.cropPos = this.pickNextTarget(this.servant.level, this.servant);
+                            this.cropPos = this.pickNextTarget(this.servant.level(), this.servant);
                             this.setCurrentCropAsTarget(this.servant);
-                            this.nextWorkCycleTime = this.servant.level.getGameTime() + 40L;
+                            this.nextWorkCycleTime = this.servant.level().getGameTime() + 40L;
                         }
 
                         ++this.timeWorkedSoFar;
                     }
                 } else {
-                    this.servant.getLookControl().setLookAt(blockpos.getCenter());
-                    this.servant.getNavigation().moveTo(blockpos.getCenter().x(), blockpos.getCenter().y(), blockpos.getCenter().z(), 1.0F);
+                    this.servant.getLookControl().setLookAt(Vec3.atCenterOf(blockpos));
+                    this.servant.getNavigation().moveTo(Vec3.atCenterOf(blockpos).x(), Vec3.atCenterOf(blockpos).y(), Vec3.atCenterOf(blockpos).z(), 1.0F);
                 }
             }
         }
 
         private void setCurrentCropAsTarget(MudGolem p_24481_) {
             this.cropPos.ifPresent((p_24484_) -> {
-                p_24481_.getLookControl().setLookAt(p_24484_.getCenter());
-                p_24481_.getNavigation().moveTo(p_24484_.getCenter().x(), p_24484_.getCenter().y(), p_24484_.getCenter().z(), 1.0F);
+                p_24481_.getLookControl().setLookAt(Vec3.atCenterOf(p_24484_));
+                p_24481_.getNavigation().moveTo(Vec3.atCenterOf(p_24484_).x(), Vec3.atCenterOf(p_24484_).y(), Vec3.atCenterOf(p_24484_).z(), 1.0F);
             });
         }
 
@@ -354,7 +354,7 @@ public class MudGolem extends AbstractGolemServant implements InventoryCarrier {
                         blockpos$mutableblockpos.setWithOffset(p_24494_.blockPosition(), j, k, l);
                         if (this.validPos(blockpos$mutableblockpos, p_24493_)) {
                             ++i;
-                            if (p_24493_.random.nextInt(i) == 0) {
+                            if (p_24493_.getRandom().nextInt(i) == 0) {
                                 optional = Optional.of(blockpos$mutableblockpos.immutable());
                             }
                         }

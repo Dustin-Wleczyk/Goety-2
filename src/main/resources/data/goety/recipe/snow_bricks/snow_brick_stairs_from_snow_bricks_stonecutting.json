@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "goety:snow_bricks",
+  "result": {
+    "id": "goety:snow_brick_stairs"
+  }
+}

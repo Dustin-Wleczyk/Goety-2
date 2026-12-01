@@ -1,19 +1,19 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
 
 public class ColoredSpellSquareParticleOption implements ParticleOptions {
-    public static final Codec<ColoredSpellSquareParticleOption> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final MapCodec<ColoredSpellSquareParticleOption> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.FLOAT.fieldOf("size").forGetter(d -> d.size),
             Codec.FLOAT.fieldOf("r").forGetter(d -> d.r),
             Codec.FLOAT.fieldOf("g").forGetter(d -> d.g),
@@ -45,8 +45,7 @@ public class ColoredSpellSquareParticleOption implements ParticleOptions {
         return ModParticleTypes.COLORED_SPELL_SQUARE.get();
     }
 
-    @Override
-    public void writeToNetwork(FriendlyByteBuf buf) {
+    public void writeToNetwork(RegistryFriendlyByteBuf buf) {
         buf.writeFloat(size);
         buf.writeFloat(r);
         buf.writeFloat(g);
@@ -56,38 +55,16 @@ public class ColoredSpellSquareParticleOption implements ParticleOptions {
     }
 
     @NotNull
-    @Override
     public String writeToString() {
         return String.format(Locale.ROOT, "%s %.2f %.2f %.2f %.2f %d %b",
                 BuiltInRegistries.PARTICLE_TYPE.getKey(this.getType()), this.size, this.r, this.g, this.b, this.life, this.flame);
     }
 
-    public static final Deserializer<ColoredSpellSquareParticleOption> DESERIALIZER = new Deserializer<>() {
-        @NotNull
-        @Override
-        public ColoredSpellSquareParticleOption fromCommand(@NotNull ParticleType<ColoredSpellSquareParticleOption> type, @NotNull StringReader reader) throws CommandSyntaxException {
-            reader.expect(' ');
-            float size = reader.readFloat();
-            reader.expect(' ');
-            float r = reader.readFloat();
-            reader.expect(' ');
-            float g = reader.readFloat();
-            reader.expect(' ');
-            float b = reader.readFloat();
-            reader.expect(' ');
-            int extraLife = reader.readInt();
-            boolean flame = false;
-            if (reader.canRead() && reader.peek() == ' ') {
-                reader.skip();
-                flame = reader.readBoolean();
-            }
 
-            return new ColoredSpellSquareParticleOption(size, r, g, b, extraLife, flame);
-        }
+    static final StreamCodec<RegistryFriendlyByteBuf, ColoredSpellSquareParticleOption> STREAM_CODEC =
+            StreamCodec.ofMember(ColoredSpellSquareParticleOption::writeToNetwork, ColoredSpellSquareParticleOption::readFromNetwork);
 
-        @Override
-        public ColoredSpellSquareParticleOption fromNetwork(@NotNull ParticleType<ColoredSpellSquareParticleOption> type, FriendlyByteBuf buf) {
-            return new ColoredSpellSquareParticleOption(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readInt(), buf.readBoolean());
-        }
-    };
+    private static ColoredSpellSquareParticleOption readFromNetwork(RegistryFriendlyByteBuf buf) {
+        return new ColoredSpellSquareParticleOption(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readInt(), buf.readBoolean());
+    }
 }

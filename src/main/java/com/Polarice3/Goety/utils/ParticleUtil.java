@@ -5,7 +5,7 @@ import com.Polarice3.Goety.client.particles.WindShockwaveParticleOption;
 import com.google.common.collect.Lists;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.ParticleStatus;
+import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
@@ -25,12 +25,12 @@ public class ParticleUtil {
 
     @Nullable
     public static Particle addParticleInternal(ParticleOptions p_109805_, boolean p_109806_, boolean p_109807_, double p_109808_, double p_109809_, double p_109810_, double p_109811_, double p_109812_, double p_109813_) {
-        Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
         if (camera.isInitialized()) {
             ParticleStatus particlestatus = calculateParticleLevel(p_109807_);
             if (p_109806_) {
                 return Minecraft.getInstance().particleEngine.createParticle(p_109805_, p_109808_, p_109809_, p_109810_, p_109811_, p_109812_, p_109813_);
-            } else if (camera.getPosition().distanceToSqr(p_109808_, p_109809_, p_109810_) > 1024.0D) {
+            } else if (camera.position().distanceToSqr(p_109808_, p_109809_, p_109810_) > 1024.0D) {
                 return null;
             } else {
                 return particlestatus == ParticleStatus.MINIMAL ? null : Minecraft.getInstance().particleEngine.createParticle(p_109805_, p_109808_, p_109809_, p_109810_, p_109811_, p_109812_, p_109813_);
@@ -43,11 +43,11 @@ public class ParticleUtil {
     public static ParticleStatus calculateParticleLevel(boolean p_109768_) {
         ParticleStatus particlestatus = Minecraft.getInstance().options.particles().get();
         if (Minecraft.getInstance().level != null) {
-            if (p_109768_ && particlestatus == ParticleStatus.MINIMAL && Minecraft.getInstance().level.random.nextInt(10) == 0) {
+            if (p_109768_ && particlestatus == ParticleStatus.MINIMAL && Minecraft.getInstance().level.getRandom().nextInt(10) == 0) {
                 particlestatus = ParticleStatus.DECREASED;
             }
 
-            if (particlestatus == ParticleStatus.DECREASED && Minecraft.getInstance().level.random.nextInt(3) == 0) {
+            if (particlestatus == ParticleStatus.DECREASED && Minecraft.getInstance().level.getRandom().nextInt(3) == 0) {
                 particlestatus = ParticleStatus.MINIMAL;
             }
         }
@@ -132,10 +132,5 @@ public class ParticleUtil {
         for (int i = 0; i < 8; ++i) {
             level.addParticle(new WindShockwaveParticleOption(color, width, height, increase, i * 0.125F, life, id), vec3.x(), vec3.y(), vec3.z(), 0.0D, 0.0D, 0.0D);
         }
-    }
-
-    public static void setHdrColor(Particle particle, float r, float g, float b) {
-        float[] c = ColorUtil.toLdr(r, g, b);
-        particle.setColor(c[0], c[1], c[2]);
     }
 }

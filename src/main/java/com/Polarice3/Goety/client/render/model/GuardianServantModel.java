@@ -1,14 +1,12 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.ally.GuardianServant;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
-public class GuardianServantModel extends HierarchicalModel<GuardianServant> {
+public class GuardianServantModel extends EntityModel<GuardianServantModel.State> {
     private static final float[] SPIKE_X_ROT = new float[]{1.75F, 0.25F, 0.0F, 0.0F, 0.5F, 0.5F, 0.5F, 0.5F, 1.25F, 0.75F, 0.0F, 0.0F};
     private static final float[] SPIKE_Y_ROT = new float[]{0.0F, 0.0F, 0.0F, 0.0F, 0.25F, 1.75F, 1.25F, 0.75F, 0.0F, 0.0F, 0.0F, 0.0F};
     private static final float[] SPIKE_Z_ROT = new float[]{0.0F, 0.0F, 0.25F, 1.75F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.75F, 1.25F};
@@ -19,14 +17,13 @@ public class GuardianServantModel extends HierarchicalModel<GuardianServant> {
     private static final String TAIL_0 = "tail0";
     private static final String TAIL_1 = "tail1";
     private static final String TAIL_2 = "tail2";
-    private final ModelPart root;
     private final ModelPart head;
     private final ModelPart eye;
     private final ModelPart[] spikeParts;
     private final ModelPart[] tailParts;
 
     public GuardianServantModel(ModelPart p_170600_) {
-        this.root = p_170600_;
+        super(p_170600_);
         this.spikeParts = new ModelPart[12];
         this.head = p_170600_.getChild("head");
 
@@ -45,24 +42,15 @@ public class GuardianServantModel extends HierarchicalModel<GuardianServant> {
         return "spike" + p_170603_;
     }
 
-    public ModelPart root() {
-        return this.root;
-    }
-
-    public void setupAnim(GuardianServant p_102719_, float p_102720_, float p_102721_, float p_102722_, float p_102723_, float p_102724_) {
-        float f = p_102722_ - (float)p_102719_.tickCount;
-        this.head.yRot = p_102723_ * ((float)Math.PI / 180F);
-        this.head.xRot = p_102724_ * ((float)Math.PI / 180F);
-        float f1 = (1.0F - p_102719_.getSpikesAnimation(f)) * 0.55F;
-        this.setupSpikes(p_102722_, f1);
-        Entity entity = Minecraft.getInstance().getCameraEntity();
-        if (p_102719_.hasActiveAttackTarget()) {
-            entity = p_102719_.getActiveAttackTarget();
-        }
-
-        if (entity != null) {
-            Vec3 vec3 = entity.getEyePosition(0.0F);
-            Vec3 vec31 = p_102719_.getEyePosition(0.0F);
+    @Override
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        this.head.yRot = state.yRot * ((float)Math.PI / 180F);
+        this.head.xRot = state.xRot * ((float)Math.PI / 180F);
+        this.setupSpikes(state.ageInTicks, (1.0F - state.spikes) * 0.55F);
+        if (state.lookAt != null) {
+            Vec3 vec3 = state.lookAt;
+            Vec3 vec31 = state.eye;
             double d0 = vec3.y - vec31.y;
             if (d0 > 0.0D) {
                 this.eye.y = 0.0F;
@@ -70,7 +58,7 @@ public class GuardianServantModel extends HierarchicalModel<GuardianServant> {
                 this.eye.y = 1.0F;
             }
 
-            Vec3 vec32 = p_102719_.getViewVector(0.0F);
+            Vec3 vec32 = state.view;
             vec32 = new Vec3(vec32.x, 0.0D, vec32.z);
             Vec3 vec33 = (new Vec3(vec31.x - vec3.x, 0.0D, vec31.z - vec3.z)).normalize().yRot(((float)Math.PI / 2F));
             double d1 = vec32.dot(vec33);
@@ -78,7 +66,7 @@ public class GuardianServantModel extends HierarchicalModel<GuardianServant> {
         }
 
         this.eye.visible = true;
-        float f2 = p_102719_.getTailAnimation(f);
+        float f2 = state.tail;
         this.tailParts[0].yRot = Mth.sin(f2) * (float)Math.PI * 0.05F;
         this.tailParts[1].yRot = Mth.sin(f2) * (float)Math.PI * 0.1F;
         this.tailParts[2].yRot = Mth.sin(f2) * (float)Math.PI * 0.15F;
@@ -107,5 +95,19 @@ public class GuardianServantModel extends HierarchicalModel<GuardianServant> {
 
     private static float getSpikeZ(int p_170618_, float p_170619_, float p_170620_) {
         return SPIKE_Z[p_170618_] * getSpikeOffset(p_170618_, p_170619_, p_170620_);
+    }
+
+    public static class State extends LivingEntityRenderState {
+        public Vec3 eye;
+        public Vec3 view;
+        public Vec3 lookAt;
+        public Vec3 beam;
+        public float eyeHeight;
+        public float spikes;
+        public float tail;
+        public float attackTime;
+        public float attackScale;
+        public boolean originalTexture;
+        public boolean beamAlternateFrame;
     }
 }

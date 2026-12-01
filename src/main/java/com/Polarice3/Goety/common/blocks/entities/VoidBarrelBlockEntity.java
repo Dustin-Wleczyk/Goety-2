@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.CircleExplodeParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.client.particles.SphereExplodeParticleOption;
@@ -8,7 +11,6 @@ import com.Polarice3.Goety.utils.*;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -31,7 +33,7 @@ public class VoidBarrelBlockEntity extends BlockEntity {
     public void tick() {
         if (this.level instanceof ServerLevel serverLevel) {
             if (this.getBlockState().getValue(VoidBarrelBlock.HALF) == DoubleBlockHalf.LOWER) {
-                Vec3 vec3 = this.worldPosition.getCenter();
+                Vec3 vec3 = Vec3.atCenterOf(this.worldPosition);
                 if (this.getBlockState().getValue(VoidBarrelBlock.TRIGGERED) && !this.getBlockState().getValue(VoidBarrelBlock.LIT)) {
                     ++this.tick;
                     if (this.tick >= MathHelper.secondsToTicks(3)) {
@@ -53,7 +55,7 @@ public class VoidBarrelBlockEntity extends BlockEntity {
                         };
                         new SpellExplosion(serverLevel, null, serverLevel.damageSources().explosion(null), vec3.x, vec3.y, vec3.z, 5.0F, 4.0F);
                         //this.level.playSound(null, this.worldPosition, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 4.0F, 1.0F);
-                        this.level.playSound(null, this.worldPosition, SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 4.0F, (1.0F + (serverLevel.getRandom().nextFloat() - serverLevel.getRandom().nextFloat()) * 0.2F) * 0.7F);
+                        this.level.playSound(null, this.worldPosition, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 4.0F, (1.0F + (serverLevel.getRandom().nextFloat() - serverLevel.getRandom().nextFloat()) * 0.2F) * 0.7F);
                         this.level.setBlockAndUpdate(this.worldPosition, this.getBlockState().setValue(VoidBarrelBlock.LIT, true));
                     }
                 } else if (this.getBlockState().getValue(VoidBarrelBlock.LIT)) {
@@ -66,12 +68,12 @@ public class VoidBarrelBlockEntity extends BlockEntity {
         }
     }
 
-    public void load(CompoundTag p_155113_) {
-        super.load(p_155113_);
-        this.tick = p_155113_.getInt("Tick");
+    protected void loadAdditional(ValueInput p_155113_) {
+        super.loadAdditional(p_155113_);
+        this.tick = p_155113_.getIntOr("Tick", 0);
     }
 
-    protected void saveAdditional(CompoundTag p_187463_) {
+    protected void saveAdditional(ValueOutput p_187463_) {
         super.saveAdditional(p_187463_);
         p_187463_.putInt("Tick", this.tick);
     }
@@ -80,15 +82,7 @@ public class VoidBarrelBlockEntity extends BlockEntity {
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
-    @Override
-    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt) {
-        if (pkt.getTag() != null) {
-            this.load(pkt.getTag());
-        }
-        super.onDataPacket(net, pkt);
-    }
-
-    public CompoundTag getUpdateTag() {
-        return this.saveWithoutMetadata();
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return this.saveWithoutMetadata(registries);
     }
 }

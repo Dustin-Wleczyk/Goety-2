@@ -1,21 +1,21 @@
 package com.Polarice3.Goety.client.particles;
 
 import com.Polarice3.Goety.utils.ColorUtil;
-import net.minecraft.Util;
-import net.minecraft.client.Timer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.util.FastColor;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 
-public class MagicSmokeParticle extends TextureSheetParticle {
-    public Timer timer;
+public class MagicSmokeParticle extends SingleQuadParticle {
     public int colorFrom;
     public int colorTo;
 
-    public MagicSmokeParticle(ClientLevel clientLevel, double x, double y, double z, double xd, double yd, double zd, int colorFrom, int colorTo, int duration, float size, float gravity) {
-        super(clientLevel, x, y, z, xd, yd, zd);
+    public MagicSmokeParticle(ClientLevel clientLevel, double x, double y, double z, double xd, double yd, double zd, int colorFrom, int colorTo, int duration, float size, float gravity, SpriteSet sprites) {
+        super(clientLevel, x, y, z, xd, yd, zd, sprites.first());
         this.friction = 0.96F;
         this.gravity = gravity;
         this.speedUpWhenYMotionIsBlocked = true;
@@ -32,12 +32,11 @@ public class MagicSmokeParticle extends TextureSheetParticle {
         this.colorTo = colorTo;
         this.quadSize = size;
         this.lifetime = duration;
-        this.timer = new Timer(duration + 1, 0);
         this.hasPhysics = true;
     }
 
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+    protected Layer getLayer() {
+        return Layer.OPAQUE;
     }
 
     public float getQuadSize(float p_105642_) {
@@ -67,20 +66,23 @@ public class MagicSmokeParticle extends TextureSheetParticle {
                 this.xd *= (double)0.7F;
                 this.zd *= (double)0.7F;
             }
-
-            this.timer.advanceTime(Util.getMillis());
-            float lerp = (this.age + this.timer.partialTick) / this.lifetime;
-            int newColor = FastColor.ARGB32.lerp(lerp, this.colorFrom, this.colorTo);
-            ColorUtil colorUtil = new ColorUtil(newColor);
-            this.rCol = colorUtil.red();
-            this.gCol = colorUtil.green();
-            this.bCol = colorUtil.blue();
         }
     }
 
     @Override
-    public int getLightColor(float f) {
-        return LightTexture.FULL_BRIGHT;
+    public void extract(QuadParticleRenderState state, Camera camera, float partialTick) {
+        float lerp = Mth.clamp((this.age + partialTick) / this.lifetime, 0.0F, 1.0F);
+        int newColor = ARGB.srgbLerp(lerp, this.colorFrom, this.colorTo);
+        ColorUtil colorUtil = new ColorUtil(newColor);
+        this.rCol = colorUtil.red();
+        this.gCol = colorUtil.green();
+        this.bCol = colorUtil.blue();
+        super.extract(state, camera, partialTick);
+    }
+
+    @Override
+    public int getLightCoords(float f) {
+        return LightCoordsUtil.FULL_BRIGHT;
     }
 
     public static class Provider implements ParticleProvider<MagicSmokeParticleOption> {
@@ -90,9 +92,9 @@ public class MagicSmokeParticle extends TextureSheetParticle {
             this.sprite = spriteSet;
         }
 
-        public Particle createParticle(MagicSmokeParticleOption option, ClientLevel clientLevel, double d, double e, double f, double g, double h, double i) {
-            MagicSmokeParticle trailParticle = new MagicSmokeParticle(clientLevel, d, e, f, g, h, i, option.getColorFrom(), option.getColorTo(), option.getDuration(), option.getSize(), option.getGravity());
-            trailParticle.pickSprite(this.sprite);
+        public Particle createParticle(MagicSmokeParticleOption option, ClientLevel clientLevel, double d, double e, double f, double g, double h, double i, RandomSource providerRandom) {
+            MagicSmokeParticle trailParticle = new MagicSmokeParticle(clientLevel, d, e, f, g, h, i, option.getColorFrom(), option.getColorTo(), option.getDuration(), option.getSize(), option.getGravity(), this.sprite);
+            trailParticle.setSprite(this.sprite.get(trailParticle.random));
             return trailParticle;
         }
     }

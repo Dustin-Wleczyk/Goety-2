@@ -2,16 +2,16 @@ package com.Polarice3.Goety.client.render.model;
 
 
 import com.Polarice3.Goety.client.render.animation.VanguardAnimations;
-import com.Polarice3.Goety.common.entities.ally.undead.skeleton.VanguardServant;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.AnimationState;
 
-public class VanguardModel<T extends VanguardServant> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class VanguardModel extends EntityModel<VanguardModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart head;
 	private final ModelPart body;
 	private final ModelPart rightArm;
@@ -20,7 +20,7 @@ public class VanguardModel<T extends VanguardServant> extends HierarchicalModel<
 	private final ModelPart leftLeg;
 
 	public VanguardModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.body = root.getChild("body");
 		this.head = this.body.getChild("head");
 		this.rightArm = this.body.getChild("right_arm");
@@ -131,18 +131,19 @@ public class VanguardModel<T extends VanguardServant> extends HierarchicalModel<
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
-			if (entity.isMeleeAttacking()) {
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		float limbSwing = state.walkAnimationPos;
+		float limbSwingAmount = state.walkAnimationSpeed;
+		float ageInTicks = state.ageInTicks;
+		if (!state.deadOrDying){
+			this.animateHeadLookTarget(state.yRot, state.xRot);
+			if (state.meleeAttacking) {
 				this.animateWalk(limbSwing, limbSwingAmount);
 			}
 		}
-		Vec3 velocity = entity.getDeltaMovement();
-		float groundSpeed = Mth.sqrt((float) ((velocity.x * velocity.x) + (velocity.z * velocity.z)));
-		this.animate(entity.idleAnimationState, VanguardAnimations.IDLE, ageInTicks);
-		if (this.riding){
+		this.keyframes.get(VanguardAnimations.IDLE).apply(state.idle, ageInTicks);
+		if (state.riding){
 			this.rightLeg.xRot = -1.4137167F;
 			this.rightLeg.yRot = ((float)Math.PI / 10F);
 			this.rightLeg.zRot = 0.07853982F;
@@ -150,11 +151,11 @@ public class VanguardModel<T extends VanguardServant> extends HierarchicalModel<
 			this.leftLeg.yRot = (-(float)Math.PI / 10F);
 			this.leftLeg.zRot = -0.07853982F;
 		} else {
-			this.animate(entity.walkAnimationState, VanguardAnimations.WALK, ageInTicks, groundSpeed * 10);
+			this.keyframes.get(VanguardAnimations.WALK).apply(state.walk, ageInTicks, state.groundSpeed * 10);
 		}
-		this.animate(entity.attackAnimationState, VanguardAnimations.ATTACK, ageInTicks);
-		this.animate(entity.stayingAnimationState, VanguardAnimations.STAYING, ageInTicks);
-		this.shield.visible = entity.hasShield();
+		this.keyframes.get(VanguardAnimations.ATTACK).apply(state.attack, ageInTicks);
+		this.keyframes.get(VanguardAnimations.STAYING).apply(state.staying, ageInTicks);
+		this.shield.visible = state.shield;
 	}
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
@@ -167,8 +168,15 @@ public class VanguardModel<T extends VanguardServant> extends HierarchicalModel<
 		this.leftLeg.xRot = Mth.cos(limbSwing * 0.6662F + (float)Math.PI) * 1.4F * limbSwingAmount * 0.5F;
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public static class State extends LivingEntityRenderState {
+		public final AnimationState idle = new AnimationState();
+		public final AnimationState walk = new AnimationState();
+		public final AnimationState attack = new AnimationState();
+		public final AnimationState staying = new AnimationState();
+		public boolean deadOrDying;
+		public boolean meleeAttacking;
+		public boolean riding;
+		public boolean shield;
+		public float groundSpeed;
 	}
 }

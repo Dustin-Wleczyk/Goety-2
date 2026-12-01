@@ -3,38 +3,54 @@ package com.Polarice3.Goety.client.render;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.layer.DrownedServantOuterLayer;
 import com.Polarice3.Goety.client.render.model.DrownedServantModel;
+import com.Polarice3.Goety.client.render.model.ZombieServantModel.State;
 import com.Polarice3.Goety.common.entities.ally.undead.zombie.DrownedServant;
 import com.Polarice3.Goety.config.MobsConfig;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.minecraft.client.model.HumanoidModel.ArmPose;
 import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.renderer.entity.ArmorModelSet;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.Items;
 
-public class DrownedServantRenderer extends AbstractZombieServantRenderer<DrownedServant, DrownedServantModel<DrownedServant>> {
-   protected static final ResourceLocation TEXTURE = Goety.location("textures/entity/servants/zombie/drowned_servant.png");
-   private static final ResourceLocation DROWNED_LOCATION = new ResourceLocation("textures/entity/zombie/drowned.png");
+public class DrownedServantRenderer extends AbstractZombieServantRenderer<DrownedServant, DrownedServantModel> {
+   private static final Identifier TEXTURE = Goety.location("textures/entity/servants/zombie/drowned_servant.png");
+   private static final Identifier ORIGINAL_TEXTURE = Identifier.withDefaultNamespace("textures/entity/zombie/drowned.png");
 
-   public DrownedServantRenderer(EntityRendererProvider.Context p_173964_) {
-      super(p_173964_, new DrownedServantModel<>(p_173964_.bakeLayer(ModelLayers.DROWNED)), new DrownedServantModel<>(p_173964_.bakeLayer(ModelLayers.DROWNED_INNER_ARMOR)), new DrownedServantModel<>(p_173964_.bakeLayer(ModelLayers.DROWNED_OUTER_ARMOR)));
-      this.addLayer(new DrownedServantOuterLayer<>(this, p_173964_.getModelSet()));
+   public DrownedServantRenderer(EntityRendererProvider.Context context) {
+      super(context, new DrownedServantModel(context.bakeLayer(ModelLayers.DROWNED)),
+            ArmorModelSet.bake(ModelLayers.DROWNED_ARMOR, context.getModelSet(), DrownedServantModel::new));
+      this.addLayer(new DrownedServantOuterLayer(this, context.getModelSet()));
    }
 
-   public ResourceLocation getTextureLocation(DrownedServant p_114115_) {
-      if (p_114115_.isHostile() || !MobsConfig.DrownedServantTexture.get()){
-         return DROWNED_LOCATION;
-      } else {
-         return TEXTURE;
-      }
+   @Override
+   protected Identifier selectTexture(DrownedServant entity) {
+      return entity.isHostile() || !MobsConfig.DrownedServantTexture.get() ? ORIGINAL_TEXTURE : TEXTURE;
    }
 
-   protected void setupRotations(DrownedServant p_114109_, PoseStack p_114110_, float p_114111_, float p_114112_, float p_114113_) {
-      super.setupRotations(p_114109_, p_114110_, p_114111_, p_114112_, p_114113_);
-      float f = p_114109_.getSwimAmount(p_114113_);
-      if (f > 0.0F) {
-         p_114110_.mulPose(Axis.XP.rotationDegrees(Mth.lerp(f, p_114109_.getXRot(), -10.0F - p_114109_.getXRot())));
-      }
+   @Override
+   public void extractRenderState(DrownedServant entity, State state, float partialTicks) {
+      super.extractRenderState(entity, state, partialTicks);
+      state.customTexture = TEXTURE.equals(state.texture);
+   }
 
+   @Override
+   protected ArmPose getArmPose(DrownedServant entity, HumanoidArm arm) {
+      if (entity.getMainArm() == arm && entity.isAggressive() && entity.getItemHeldByArm(arm).is(Items.TRIDENT)) {
+         return ArmPose.THROW_TRIDENT;
+      }
+      return super.getArmPose(entity, arm);
+   }
+
+   @Override
+   protected void setupRotations(State state, PoseStack poses, float bodyRotation, float scale) {
+      super.setupRotations(state, poses, bodyRotation, scale);
+      if (state.swimAmount > 0.0F) {
+         poses.rotateDegrees(Axis.XP, Mth.lerp(state.swimAmount, state.xRot, -10.0F - state.xRot));
+      }
    }
 }

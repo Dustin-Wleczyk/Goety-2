@@ -1,25 +1,26 @@
 package com.Polarice3.Goety.client.render.model;
 
 
-import com.Polarice3.Goety.common.entities.util.TridentStorm;
 import net.minecraft.client.animation.AnimationChannel;
 import net.minecraft.client.animation.AnimationDefinition;
 import net.minecraft.client.animation.Keyframe;
 import net.minecraft.client.animation.KeyframeAnimations;
-import net.minecraft.client.model.HierarchicalModel;
+import com.Polarice3.Goety.client.render.TridentStormRenderer;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class TridentStormModel<T extends TridentStorm> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class TridentStormModel extends Model<TridentStormRenderer.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart circle;
 	private final ModelPart trident;
 
 	public TridentStormModel(ModelPart root) {
-		this.root = root;
-		this.circle = this.root.getChild("circle");
-		this.trident = this.root.getChild("trident");
+		super(root, RenderTypes::entityTranslucentEmissive);
+		this.circle = root.getChild("circle");
+		this.trident = root.getChild("trident");
 	}
 
 	public static LayerDefinition createBodyLayer() {
@@ -37,19 +38,14 @@ public class TridentStormModel<T extends TridentStorm> extends HierarchicalModel
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		this.animate(entity.mainAnimationState, SHOOT, ageInTicks);
-		this.circle.visible = !entity.isActivated();
+	public void setupAnim(TridentStormRenderer.State state) {
+		super.setupAnim(state);
+		this.keyframes.get(SHOOT).apply(state.animation, state.ageInTicks);
+		this.circle.visible = !state.activated;
 		if (this.circle.visible) {
 			this.circle.offsetScale(KeyframeAnimations.scaleVec(1.25F, 1.0F, 1.25F));
 		}
-		this.trident.visible = entity.isActivated();
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
+		this.trident.visible = state.activated;
 	}
 
 	public static final AnimationDefinition SHOOT = AnimationDefinition.Builder.withLength(0.25F)

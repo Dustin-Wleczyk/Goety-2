@@ -1,31 +1,32 @@
 package com.Polarice3.Goety.client.render;
 
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.model.MiniGhastModel;
 import com.Polarice3.Goety.common.entities.ally.MiniGhast;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
-public class MiniGhastRenderer extends MobRenderer<MiniGhast, MiniGhastModel<MiniGhast>> {
-    private static final ResourceLocation GHAST_LOCATION = Goety.location("textures/entity/servants/mini_ghast.png");
-    private static final ResourceLocation GHAST_SHOOTING_LOCATION = Goety.location("textures/entity/servants/mini_ghast_shooting.png");
+public class MiniGhastRenderer extends MobRenderer<MiniGhast, MiniGhastRenderer.State, MiniGhastModel> {
+    private static final Identifier GHAST_LOCATION = Goety.location("textures/entity/servants/mini_ghast.png");
+    private static final Identifier GHAST_SHOOTING_LOCATION = Goety.location("textures/entity/servants/mini_ghast_shooting.png");
 
     public MiniGhastRenderer(EntityRendererProvider.Context p_i50961_1_) {
-        super(p_i50961_1_, new MiniGhastModel<>(p_i50961_1_.bakeLayer(ModModelLayer.MINI_GHAST)), 0.5F);
+        super(p_i50961_1_, new MiniGhastModel(p_i50961_1_.bakeLayer(ModModelLayer.MINI_GHAST)), 0.5F);
     }
 
     @Override
-    public ResourceLocation getTextureLocation(MiniGhast pEntity) {
-        if (pEntity.isCharging()){
+    public Identifier getTextureLocation(State state) {
+        if (state.charging){
             return GHAST_SHOOTING_LOCATION;
         }
         return GHAST_LOCATION;
     }
 
-    protected void scale(MiniGhast pLivingEntity, PoseStack pMatrixStack, float pPartialTickTime) {
-        float f = pLivingEntity.getSwelling(pPartialTickTime);
+    protected void scale(State state, PoseStack pMatrixStack) {
+        float f = state.swelling;
         if (f < 0.0F) {
             f = 0.0F;
         }
@@ -33,5 +34,22 @@ public class MiniGhastRenderer extends MobRenderer<MiniGhast, MiniGhastModel<Min
         float var5 = (3.0F + f) / 2.0F;
         float var6 = (3.0F + 1.0F / f) / 2.0F;
         pMatrixStack.scale(var6, var5, var6);
+    }
+
+    @Override
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void extractRenderState(MiniGhast entity, State state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.charging = entity.isCharging();
+        state.swelling = entity.getSwelling(partialTick);
+    }
+
+    public static class State extends LivingEntityRenderState {
+        public boolean charging;
+        public float swelling;
     }
 }

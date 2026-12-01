@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:dark_wand",
+  "craftType": "geoturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:gems/amethyst",
+    "#c:gems/amethyst",
+    "#c:gems/amethyst",
+    "#c:storage_blocks/amethyst",
+    "goety:cursed_ingot",
+    "#minecraft:logs",
+    "#c:storage_blocks/lapis",
+    "goety:occult_fabric"
+  ],
+  "result": {
+    "id": "goety:geo_staff"
+  }
+}

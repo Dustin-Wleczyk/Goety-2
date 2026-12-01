@@ -1,9 +1,16 @@
 package com.Polarice3.Goety.common.entities.ally;
 
+import com.Polarice3.Goety.utils.MobUtil;
+import java.util.Optional;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.api.entities.GoetyMobLoot;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
 import com.Polarice3.Goety.config.MobsConfig;
-import com.Polarice3.Goety.init.ModMobType;
 import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
@@ -15,7 +22,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -45,7 +52,7 @@ import javax.annotation.Nullable;
 import java.util.EnumSet;
 import java.util.List;
 
-public class SlimeServant extends Summoned{
+public class SlimeServant extends Summoned implements GoetyMobLoot {
     private static final EntityDataAccessor<Integer> ID_SIZE = SynchedEntityData.defineId(SlimeServant.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_INTERESTED_ID = SynchedEntityData.defineId(SlimeServant.class, EntityDataSerializers.BOOLEAN);
     private float interestTime;
@@ -85,25 +92,25 @@ public class SlimeServant extends Summoned{
                 .add(Attributes.ATTACK_DAMAGE);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ID_SIZE, 1);
-        this.entityData.define(DATA_INTERESTED_ID, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ID_SIZE, 1);
+        builder.define(DATA_INTERESTED_ID, false);
     }
 
     @Override
-    protected ResourceLocation getDefaultLootTable() {
-        return EntityType.SLIME.getDefaultLootTable();
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
+        return EntityTypes.SLIME.getDefaultLootTable();
     }
 
-    protected void dropFromLootTable(DamageSource p_21021_, boolean p_21022_) {
+    protected void dropFromLootTable(ServerLevel lootLevel, DamageSource p_21021_, boolean p_21022_) {
         if (!this.limitedLifespan && this.limitedLifeTicks <= 0){
-            super.dropFromLootTable(p_21021_, p_21022_);
+            super.dropFromLootTable(lootLevel, p_21021_, p_21022_);
         }
     }
 
     @Override
-    protected boolean shouldDropLoot() {
+    protected boolean shouldDropLoot(ServerLevel level) {
         return !this.limitedLifespan && this.limitedLifeTicks <= 0;
     }
 
@@ -134,16 +141,19 @@ public class SlimeServant extends Summoned{
         return this.entityData.get(DATA_INTERESTED_ID);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_33619_) {
-        super.addAdditionalSaveData(p_33619_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_33619_ = new CompoundTag();
         p_33619_.putInt("Size", this.getSize() - 1);
         p_33619_.putBoolean("wasOnGround", this.wasOnGround);
+        saveOutput.store(p_33619_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_33607_) {
-        this.setSize(p_33607_.getInt("Size") + 1, false);
-        super.readAdditionalSaveData(p_33607_);
-        this.wasOnGround = p_33607_.getBoolean("wasOnGround");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        CompoundTag p_33607_ = EntitySaveData.read(saveInput);
+        this.setSize(p_33607_.getIntOr("Size", 0) + 1, false);
+        super.readAdditionalSaveData(saveInput);
+        this.wasOnGround = p_33607_.getBooleanOr("wasOnGround", false);
     }
 
     public boolean isTiny() {
@@ -162,14 +172,6 @@ public class SlimeServant extends Summoned{
         return ParticleTypes.ITEM_SLIME;
     }
 
-    protected boolean shouldDespawnInPeaceful() {
-        return this.getSize() > 0 && super.shouldDespawnInPeaceful();
-    }
-
-    @Override
-    public MobType getMobType() {
-        return ModMobType.NATURAL;
-    }
 
     public void tick() {
         this.squish += (this.targetSquish - this.squish) * 0.5F;
@@ -193,7 +195,7 @@ public class SlimeServant extends Summoned{
                     aabb = this.getTarget().getBoundingBox().inflate(1.0D, 0.5D, 1.0D);
                 }
 
-                List<LivingEntity> list = this.level.getEntitiesOfClass(LivingEntity.class, aabb);
+                List<LivingEntity> list = this.level().getEntitiesOfClass(LivingEntity.class, aabb);
 
                 for (LivingEntity target : list) {
                     if (target == this.getTarget() && this.isDealsDamage()) {
@@ -212,7 +214,7 @@ public class SlimeServant extends Summoned{
                 float f1 = this.random.nextFloat() * 0.5F + 0.5F;
                 float f2 = Mth.sin(f) * (float)i * 0.5F * f1;
                 float f3 = Mth.cos(f) * (float)i * 0.5F * f1;
-                this.level.addParticle(this.getParticleType(), this.getX() + (double)f2, this.getY(), this.getZ() + (double)f3, 0.0D, 0.0D, 0.0D);
+                this.level().addParticle(this.getParticleType(), this.getX() + (double)f2, this.getY(), this.getZ() + (double)f3, 0.0D, 0.0D, 0.0D);
             }
 
             this.playSound(this.getSquishSound(), this.getSoundVolume(), ((this.random.nextFloat() - this.random.nextFloat()) * 0.2F + 1.0F) / 0.8F);
@@ -232,9 +234,9 @@ public class SlimeServant extends Summoned{
 
     @Override
     public void dismiss() {
-        if (!this.level.isClientSide){
-            for(int i = 0; i < this.level.random.nextInt(35) + 10; ++i) {
-                ServerParticleUtil.smokeParticles(ParticleTypes.POOF, this.getX(), this.getEyeY(), this.getZ(), this.level);
+        if (!this.level().isClientSide()){
+            for(int i = 0; i < this.level().getRandom().nextInt(35) + 10; ++i) {
+                ServerParticleUtil.smokeParticles(ParticleTypes.POOF, this.getX(), this.getEyeY(), this.getZ(), this.level());
             }
         }
         this.discard();
@@ -289,7 +291,7 @@ public class SlimeServant extends Summoned{
 
     public void remove(RemovalReason p_149847_) {
         int i = this.getSize();
-        if (!this.level.isClientSide && i > 1 && this.isDeadOrDying()) {
+        if (!this.level().isClientSide() && i > 1 && this.isDeadOrDying()) {
             Component component = this.getCustomName();
             boolean flag = this.isNoAi();
             float f = (float)i / 4.0F;
@@ -299,7 +301,7 @@ public class SlimeServant extends Summoned{
             for(int l = 0; l < k; ++l) {
                 float f1 = ((float)(l % 2) - 0.5F) * f;
                 float f2 = ((float)(l / 2) - 0.5F) * f;
-                SlimeServant slime = this.getType().create(this.level);
+                SlimeServant slime = this.getType().create(this.level(), EntitySpawnReason.MOB_SUMMONED);
                 if (slime != null) {
                     if (this.isPersistenceRequired()) {
                         slime.setPersistenceRequired();
@@ -307,7 +309,7 @@ public class SlimeServant extends Summoned{
 
                     slime.setCustomName(component);
                     slime.setNoAi(flag);
-                    slime.setInvulnerable(this.isInvulnerable());
+                    slime.setPermanentlyInvulnerable(this.isPermanentlyInvulnerable());
                     slime.setSize(j, true);
                     if (this.getTrueOwner() != null) {
                         slime.setTrueOwner(this.getTrueOwner());
@@ -316,8 +318,8 @@ public class SlimeServant extends Summoned{
                         slime.setLimitedLife(this.limitedLifeTicks);
                     }
                     slime.setHostile(this.isHostile());
-                    slime.moveTo(this.getX() + (double) f1, this.getY() + 0.5D, this.getZ() + (double) f2, this.random.nextFloat() * 360.0F, 0.0F);
-                    this.level.addFreshEntity(slime);
+                    slime.snapTo(this.getX() + (double) f1, this.getY() + 0.5D, this.getZ() + (double) f2, this.random.nextFloat() * 360.0F, 0.0F);
+                    this.level().addFreshEntity(slime);
                 }
             }
         }
@@ -345,9 +347,9 @@ public class SlimeServant extends Summoned{
     protected void dealDamage(LivingEntity p_33638_) {
         if (this.isAlive()) {
             int i = this.getSize();
-            if (this.distanceToSqr(p_33638_) < 0.6D * (double)i * 0.6D * (double)i && this.hasLineOfSight(p_33638_) && p_33638_.hurt(this.getServantAttack(), this.getAttackDamage())) {
+            if (this.distanceToSqr(p_33638_) < 0.6D * (double)i * 0.6D * (double)i && this.hasLineOfSight(p_33638_) && p_33638_.hurtOrSimulate(this.getServantAttack(), this.getAttackDamage())) {
                 this.playSound(this.getAttackSound(), 1.0F, this.getVoicePitch());
-                this.doEnchantDamageEffects(this, p_33638_);
+                MobUtil.applyPostAttackEnchantments(this.level(), p_33638_, this.getServantAttack());
                 this.postAttackEffect(p_33638_);
             }
         }
@@ -356,12 +358,8 @@ public class SlimeServant extends Summoned{
 
     protected void postAttackEffect(LivingEntity livingEntity) {
         if (this.isUpgraded()) {
-            livingEntity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 3));
+            livingEntity.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 3));
         }
-    }
-
-    protected float getStandingEyeHeight(Pose p_33614_, EntityDimensions p_33615_) {
-        return 0.625F * p_33615_.height;
     }
 
     protected boolean isDealsDamage() {
@@ -396,15 +394,15 @@ public class SlimeServant extends Summoned{
         return this.getSize() > 0;
     }
 
-    protected void jumpFromGround() {
+    public void jumpFromGround() {
         Vec3 vec3 = this.getDeltaMovement();
         this.setDeltaMovement(vec3.x, (double)this.getJumpPower(), vec3.z);
-        this.hasImpulse = true;
+        this.needsSync = true;
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_33601_, DifficultyInstance p_33602_, MobSpawnType p_33603_, @Nullable SpawnGroupData p_33604_, @Nullable CompoundTag p_33605_) {
-        if (p_33603_ != MobSpawnType.MOB_SUMMONED) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_33601_, DifficultyInstance p_33602_, EntitySpawnReason p_33603_, @Nullable SpawnGroupData p_33604_) {
+        if (p_33603_ != EntitySpawnReason.MOB_SUMMONED) {
             RandomSource randomsource = p_33601_.getRandom();
             int i = randomsource.nextInt(3);
             if (i < 2 && randomsource.nextFloat() < 0.5F * p_33602_.getSpecialMultiplier()) {
@@ -414,7 +412,7 @@ public class SlimeServant extends Summoned{
             int j = 1 << i;
             this.setSize(j, true);
         }
-        return super.finalizeSpawn(p_33601_, p_33602_, p_33603_, p_33604_, p_33605_);
+        return super.finalizeSpawn(p_33601_, p_33602_, p_33603_, p_33604_);
     }
 
     protected float getSoundPitch() {
@@ -430,8 +428,9 @@ public class SlimeServant extends Summoned{
         return SoundEvents.SLIME_ATTACK;
     }
 
-    public EntityDimensions getDimensions(Pose p_33597_) {
-        return super.getDimensions(p_33597_).scale(0.255F * (float)this.getSize());
+    protected EntityDimensions getDefaultDimensions(Pose p_33597_) {
+        EntityDimensions dimensions = super.getDefaultDimensions(p_33597_).scale(0.255F * (float)this.getSize());
+        return dimensions.withEyeHeight(0.625F * dimensions.height());
     }
 
     protected boolean spawnCustomParticles() {
@@ -497,13 +496,13 @@ public class SlimeServant extends Summoned{
                 if (p_34395_ == InteractionHand.MAIN_HAND && itemstack.isEmpty() && !p_34394_.isCrouching()) {
                     this.setIsInterested(true);
                     this.interestTime = 40;
-                    this.level.broadcastEntityEvent(this, (byte) 102);
+                    this.level().broadcastEntityEvent(this, (byte) 102);
                     this.playSound(this.getSquishSound(), 1.0F, 2.0F);
                     this.heal(1.0F);
                     if (this instanceof MagmaCubeServant){
                         if (!p_34394_.fireImmune()){
-                            p_34394_.setSecondsOnFire(5);
-                            if (p_34394_.hurt(this.damageSources().hotFloor(), 2.0F)) {
+                            p_34394_.igniteForSeconds(5);
+                            if (p_34394_.hurtOrSimulate(this.damageSources().hotFloor(), 2.0F)) {
                                 p_34394_.playSound(SoundEvents.GENERIC_BURN, 0.4F, 2.0F + this.random.nextFloat() * 0.4F);
                             }
                         }
@@ -530,7 +529,7 @@ public class SlimeServant extends Summoned{
             double d0 = this.random.nextGaussian() * 0.02D;
             double d1 = this.random.nextGaussian() * 0.02D;
             double d2 = this.random.nextGaussian() * 0.02D;
-            this.level.addParticle(pParticleData, this.getRandomX(1.0D), this.getRandomY() + 1.0D, this.getRandomZ(1.0D), d0, d1, d2);
+            this.level().addParticle(pParticleData, this.getRandomX(1.0D), this.getRandomY() + 1.0D, this.getRandomZ(1.0D), d0, d1, d2);
         }
 
     }

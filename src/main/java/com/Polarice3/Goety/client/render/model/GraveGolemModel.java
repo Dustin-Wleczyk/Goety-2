@@ -1,14 +1,15 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.GraveGolemAnimations;
-import com.Polarice3.Goety.common.entities.ally.undead.GraveGolem;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.world.entity.AnimationState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class GraveGolemModel<T extends GraveGolem> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class GraveGolemModel extends EntityModel<GraveGolemModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart golem;
 	private final ModelPart upper;
 	private final ModelPart body;
@@ -35,7 +36,7 @@ public class GraveGolemModel<T extends GraveGolem> extends HierarchicalModel<T> 
 	private final ModelPart left_leg;
 
 	public GraveGolemModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.golem = root.getChild("golem");
 		this.upper = this.golem.getChild("upper");
 		this.body = this.upper.getChild("body");
@@ -141,33 +142,42 @@ public class GraveGolemModel<T extends GraveGolem> extends HierarchicalModel<T> 
 		return LayerDefinition.create(meshdefinition, 256, 256);
 	}
 
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
+    @Override
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+		if (!state.dying){
+			this.animateHeadLookTarget(state.yRot, state.xRot);
 		}
-		this.animate(entity.activateAnimationState, GraveGolemAnimations.AWAKE, ageInTicks);
-		this.animate(entity.idleAnimationState, GraveGolemAnimations.IDLE, ageInTicks);
-		if (entity.canAnimateMove()) {
-			this.animateWalk(GraveGolemAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
+		this.keyframes.get(GraveGolemAnimations.AWAKE).apply(state.activate, state.ageInTicks);
+		this.keyframes.get(GraveGolemAnimations.IDLE).apply(state.idle, state.ageInTicks);
+		if (state.moving) {
+			this.keyframes.get(GraveGolemAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.5F, 20.0F);
 		}
-		this.animate(entity.attackAnimationState, GraveGolemAnimations.SMASH, ageInTicks);
-		this.animate(entity.summonAnimationState, GraveGolemAnimations.SUMMON, ageInTicks);
-		this.animate(entity.sitAnimationState, GraveGolemAnimations.SIT, ageInTicks);
-		this.animate(entity.toSitAnimationState, GraveGolemAnimations.TO_SIT, ageInTicks);
-		this.animate(entity.toStandAnimationState, GraveGolemAnimations.TO_STAND, ageInTicks);
-		this.animate(entity.shootAnimationState, GraveGolemAnimations.SHOOT, ageInTicks);
-		this.animate(entity.deathAnimationState, GraveGolemAnimations.DEATH, ageInTicks);
-	}
+		this.keyframes.get(GraveGolemAnimations.SMASH).apply(state.attack, state.ageInTicks);
+		this.keyframes.get(GraveGolemAnimations.SUMMON).apply(state.summon, state.ageInTicks);
+		this.keyframes.get(GraveGolemAnimations.SIT).apply(state.sit, state.ageInTicks);
+		this.keyframes.get(GraveGolemAnimations.TO_SIT).apply(state.toSit, state.ageInTicks);
+		this.keyframes.get(GraveGolemAnimations.TO_STAND).apply(state.toStand, state.ageInTicks);
+		this.keyframes.get(GraveGolemAnimations.SHOOT).apply(state.shoot, state.ageInTicks);
+		this.keyframes.get(GraveGolemAnimations.DEATH).apply(state.death, state.ageInTicks);
+    }
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
 		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
+    public static final class State extends LivingEntityRenderState {
+        public final AnimationState activate = new AnimationState();
+        public final AnimationState idle = new AnimationState();
+        public final AnimationState attack = new AnimationState();
+        public final AnimationState summon = new AnimationState();
+        public final AnimationState sit = new AnimationState();
+        public final AnimationState toSit = new AnimationState();
+        public final AnimationState toStand = new AnimationState();
+        public final AnimationState shoot = new AnimationState();
+        public final AnimationState death = new AnimationState();
+        public boolean dying, moving, hasInventory;
+        public float glow;
+    }
 }

@@ -1,6 +1,7 @@
 package com.Polarice3.Goety.client.gui.overlay;
 
 import com.Polarice3.Goety.Goety;
+import com.Polarice3.Goety.api.items.magic.ISoulContainer;
 import com.Polarice3.Goety.api.items.magic.ITotem;
 import com.Polarice3.Goety.api.magic.IChargingSpell;
 import com.Polarice3.Goety.common.items.magic.FullSpentTotem;
@@ -9,30 +10,31 @@ import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.SEHelper;
 import com.Polarice3.Goety.utils.TotemFinder;
 import com.Polarice3.Goety.utils.WandUtil;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
-import net.minecraftforge.client.gui.overlay.ForgeGui;
-import net.minecraftforge.client.gui.overlay.IGuiOverlay;
+import net.neoforged.neoforge.client.gui.GuiLayer;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.renderer.RenderPipelines;
 
 public class SoulEnergyGui {
-    public static final IGuiOverlay OVERLAY = SoulEnergyGui::drawHUD;
+    public static final GuiLayer OVERLAY = SoulEnergyGui::drawHUD;
     private static final Minecraft minecraft = Minecraft.getInstance();
 
     public static boolean shouldDisplayBar(){
-        return SEHelper.getSoulsContainer(minecraft.player) && MainConfig.SoulGuiShow.get() && (minecraft.gameMode != null && minecraft.gameMode.getPlayerMode() != GameType.SPECTATOR);
+        return minecraft.player != null && SEHelper.getSoulsContainer(minecraft.player) && MainConfig.SoulGuiShow.get() && (minecraft.gameMode != null && minecraft.gameMode.getPlayerMode() != GameType.SPECTATOR);
     }
 
     public static Font getFont() {
         return minecraft.font;
     }
 
-    public static void drawHUD(ForgeGui gui, GuiGraphics guiGraphics, float partialTicks, int screenWidth, int screenHeight) {
+    public static void drawHUD(GuiGraphicsExtractor guiGraphics, DeltaTracker delta) {
+        int screenWidth = guiGraphics.guiWidth();
+        int screenHeight = guiGraphics.guiHeight();
         if(!shouldDisplayBar()) {
             return;
         }
@@ -44,9 +46,9 @@ public class SoulEnergyGui {
             SoulEnergy = SEHelper.getSESouls(minecraft.player);
             SoulEnergyTotal = MainConfig.MaxArcaSouls.get();
         } else if (!stack.isEmpty()) {
-            if (stack.getTag() != null) {
+            if (ISoulContainer.hasSoulData(stack)) {
                 SoulEnergy = ITotem.currentSouls(stack);
-                if (stack.getTag().contains(ITotem.MAX_SOUL_AMOUNT)) {
+                if (ISoulContainer.hasStoredCapacity(stack)) {
                     SoulEnergyTotal = ITotem.maximumSouls(stack);
                 }
             }
@@ -58,20 +60,20 @@ public class SoulEnergyGui {
 
         int height = screenHeight + (MainConfig.SoulGuiVertical.get());
 
+        float partialTicks = delta.getGameTimeDeltaPartialTick(false);
         int offset = (int) ((minecraft.player.tickCount + partialTicks) % 234);
 
         if (SEHelper.getSEActive(minecraft.player)){
-            guiGraphics.blit(Goety.location("textures/gui/soul_energy.png"), i, height - 9, 0, 9, 128, 9, 128, 90);
-            guiGraphics.blit(Goety.location("textures/gui/soul_energy.png"), i + 9, height - 9, 9, 18, maxenergy, 9, 128, 90);
+            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, Goety.location("textures/gui/soul_energy.png"), i, height - 9, 0, 9, 128, 9, 128, 90);
+            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, Goety.location("textures/gui/soul_energy.png"), i + 9, height - 9, 9, 18, maxenergy, 9, 128, 90);
         } else {
             int height1 = stack.getItem() instanceof FullSpentTotem ? 36 : 0;
-            guiGraphics.blit(Goety.location("textures/gui/soul_energy.png"), i, height - 9, 0, height1, 128, 9, 128, 90);
+            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, Goety.location("textures/gui/soul_energy.png"), i, height - 9, 0, height1, 128, 9, 128, 90);
         }
-        RenderSystem.setShaderTexture(0, new ResourceLocation(Goety.MOD_ID, "textures/gui/soul_energy_bar.png"));
-        guiGraphics.blit(Goety.location("textures/gui/soul_energy_bar.png"), i + 9, height - 7, offset, 0, energylength, 5, 234, 5);
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, Goety.location("textures/gui/soul_energy_bar.png"), i + 9, height - 7, offset, 0, energylength, 5, 234, 5);
 
         if (MobUtil.isSpellCasting(minecraft.player)){
-            int useDuration = minecraft.player.getUseItem().getUseDuration();
+            int useDuration = minecraft.player.getUseItem().getUseDuration(minecraft.player);
             float remain = minecraft.player.getUseItemRemainingTicks();
             float useTime0 = (useDuration - remain) / useDuration;
             int bar = 27;
@@ -83,29 +85,27 @@ public class SoulEnergyGui {
                     bar = 45;
                 } else if (spell.castUp(minecraft.player, minecraft.player.getUseItem()) > 0) {
                     useDuration = spell.castUp(minecraft.player, minecraft.player.getUseItem());
-                    remain = minecraft.player.getUseItem().getUseDuration() - minecraft.player.getUseItemRemainingTicks();
+                    remain = minecraft.player.getUseItem().getUseDuration(minecraft.player) - minecraft.player.getUseItemRemainingTicks();
                     useTime0 = remain / useDuration;
                 }
             }
             useTime0 = Math.min(1.0F, useTime0);
             int useTime = (int) (117 * useTime0);
-            guiGraphics.blit(Goety.location("textures/gui/soul_energy.png"), i + 9, height - 9, 9, bar, useTime, 9, 128, 90);
+            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, Goety.location("textures/gui/soul_energy.png"), i + 9, height - 9, 9, bar, useTime, 9, 128, 90);
         }
 
         if (MainConfig.ShowNum.get()) {
-            minecraft.getProfiler().push("soulenergy");
             String s = SoulEnergy + "/" + SoulEnergyTotal;
             int i1 = i + 37;
             int j1 = height - 8;
-            guiGraphics.drawString(getFont(), s, i1, j1, 16777215);
-            minecraft.getProfiler().pop();
+            guiGraphics.text(getFont(), s, i1, j1, 0xFFFFFFFF);
         }
         if (MainConfig.ShowChange.get()) {
             drawSoulChange(guiGraphics, i, height, partialTicks);
         }
     }
 
-    private static void drawSoulChange(GuiGraphics guiGraphics, int i, int height, float partialTicks) {
+    private static void drawSoulChange(GuiGraphicsExtractor guiGraphics, int i, int height, float partialTicks) {
         if (!SoulChangePopup.isActive()) {
             return;
         }
@@ -124,12 +124,9 @@ public class SoulEnergyGui {
         int x = i + 64 - getFont().width(s) / 2;
         int y = height - 20;
 
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(0.0F, -progress * 8.0F, 0.0F);
-        RenderSystem.enableBlend();
-        guiGraphics.drawString(getFont(), s, x, y, alphaBits | color, true);
-        guiGraphics.flush();
-        RenderSystem.disableBlend();
-        guiGraphics.pose().popPose();
+        guiGraphics.pose().pushMatrix();
+        guiGraphics.pose().translate(0.0F, -progress * 8.0F);
+        guiGraphics.text(getFont(), s, x, y, alphaBits | color, true);
+        guiGraphics.pose().popMatrix();
     }
 }

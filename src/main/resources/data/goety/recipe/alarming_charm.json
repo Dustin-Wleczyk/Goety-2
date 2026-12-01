@@ -1,0 +1,16 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "minecraft:iron_chain",
+  "craftType": "geoturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:bell",
+    "#c:gems/emerald",
+    "minecraft:goat_horn"
+  ],
+  "result": {
+    "id": "goety:alarming_charm"
+  }
+}

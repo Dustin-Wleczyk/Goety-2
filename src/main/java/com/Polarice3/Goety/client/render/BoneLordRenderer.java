@@ -1,60 +1,58 @@
 package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.common.entities.hostile.BoneLord;
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.model.SkeletonModel;
-import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.model.monster.skeleton.SkeletonModel;
+import net.minecraft.client.renderer.entity.ArmorModelSet;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.client.renderer.entity.state.SkeletonRenderState;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.Items;
 
-public class BoneLordRenderer extends HumanoidMobRenderer<BoneLord, SkeletonModel<BoneLord>> {
-    private static final ResourceLocation SKELETON_LOCATION = new ResourceLocation("textures/entity/skeleton/skeleton.png");
+public class BoneLordRenderer extends HumanoidMobRenderer<BoneLord, SkeletonRenderState, SkeletonModel<SkeletonRenderState>> {
+    private static final Identifier TEXTURE = Identifier.withDefaultNamespace("textures/entity/skeleton/skeleton.png");
 
-    public BoneLordRenderer(EntityRendererProvider.Context p_174380_) {
-        this(p_174380_, ModelLayers.SKELETON, ModelLayers.SKELETON_INNER_ARMOR, ModelLayers.SKELETON_OUTER_ARMOR);
-    }
-
-    public BoneLordRenderer(EntityRendererProvider.Context p_174382_, ModelLayerLocation p_174383_, ModelLayerLocation p_174384_, ModelLayerLocation p_174385_) {
-        super(p_174382_, new SkeletonModel<>(p_174382_.bakeLayer(p_174383_)), 0.5F);
-        this.addLayer(new HumanoidArmorLayer<>(this, new SkeletonModel<>(p_174382_.bakeLayer(p_174384_)), new SkeletonModel<>(p_174382_.bakeLayer(p_174385_)), p_174382_.getModelManager()){
-            protected void setPartVisibility(SkeletonModel p_117126_, EquipmentSlot p_117127_) {
-                p_117126_.setAllVisible(false);
-                switch (p_117127_) {
-                    case HEAD:
-                        p_117126_.head.visible = false;
-                        p_117126_.hat.visible = false;
-                        break;
-                    case CHEST:
-                        p_117126_.body.visible = true;
-                        p_117126_.rightArm.visible = true;
-                        p_117126_.leftArm.visible = true;
-                        break;
-                    case LEGS:
-                        p_117126_.body.visible = true;
-                        p_117126_.rightLeg.visible = true;
-                        p_117126_.leftLeg.visible = true;
-                        break;
-                    case FEET:
-                        p_117126_.rightLeg.visible = true;
-                        p_117126_.leftLeg.visible = true;
-                }
-
+    public BoneLordRenderer(EntityRendererProvider.Context context) {
+        super(context, new SkeletonModel<>(context.bakeLayer(ModelLayers.SKELETON)) {
+            @Override
+            public void setupAnim(SkeletonRenderState state) {
+                super.setupAnim(state);
+                this.head.visible = false;
             }
-        });
+        }, 0.5F);
+        ArmorModelSet<SkeletonModel<SkeletonRenderState>> armor =
+                ArmorModelSet.bake(ModelLayers.SKELETON_ARMOR, context.getModelSet(), SkeletonModel::new);
+        armor.head().head.visible = false;
+        armor.head().hat.visible = false;
+        this.addLayer(new HumanoidArmorLayer<>(this, armor, context.getEquipmentRenderer()));
     }
 
-    public void render(BoneLord pEntity, float pEntityYaw, float pPartialTicks, PoseStack pMatrixStack, MultiBufferSource pBuffer, int pPackedLight) {
-        SkeletonModel<BoneLord> skeletonModel = this.getModel();
-        skeletonModel.head.visible = false;
-        super.render(pEntity, pEntityYaw, pPartialTicks, pMatrixStack, pBuffer, pPackedLight);
+    @Override
+    public SkeletonRenderState createRenderState() {
+        return new SkeletonRenderState();
     }
 
-    public ResourceLocation getTextureLocation(BoneLord entity) {
-        return SKELETON_LOCATION;
+    @Override
+    public void extractRenderState(BoneLord entity, SkeletonRenderState state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        state.isAggressive = entity.isAggressive();
+        state.isHoldingBow = entity.getMainHandItem().is(Items.BOW);
+    }
+
+    @Override
+    protected HumanoidModel.ArmPose getArmPose(BoneLord entity, HumanoidArm arm) {
+        if (entity.getMainArm() == arm && entity.isAggressive() && entity.getMainHandItem().is(Items.BOW)) {
+            return HumanoidModel.ArmPose.BOW_AND_ARROW;
+        }
+        return super.getArmPose(entity, arm);
+    }
+
+    @Override
+    public Identifier getTextureLocation(SkeletonRenderState state) {
+        return TEXTURE;
     }
 }

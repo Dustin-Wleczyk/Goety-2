@@ -1,5 +1,14 @@
 package com.Polarice3.Goety.common.entities.boss;
 
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
+import java.util.Optional;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.api.entities.GoetyMobLoot;
+import com.Polarice3.Goety.utils.WorldRules;
+import net.neoforged.neoforge.event.EventHooks;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.client.particles.*;
 import com.Polarice3.Goety.common.blocks.ModBlocks;
@@ -32,13 +41,16 @@ import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import com.Polarice3.Goety.mixin.LivingEntityAccessor;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -70,13 +82,13 @@ import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.monster.Witch;
-import net.minecraft.world.entity.monster.ZombifiedPiglin;
-import net.minecraft.world.entity.npc.AbstractVillager;
-import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.entity.npc.WanderingTrader;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.ItemStack;
@@ -86,20 +98,21 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.piston.MovingPistonBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.level.gamerules.GameRules;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 import javax.annotation.Nullable;
 import java.util.EnumSet;
@@ -107,7 +120,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 
-public class Apostle extends SpellCastingCultist implements RangedAttackMob, ShootIndicatorOwner {
+public class Apostle extends SpellCastingCultist implements RangedAttackMob, ShootIndicatorOwner, GoetyMobLoot , MagicDamageModifier {
     public static int RISEN = 0;
     public static int ABHORRENT = 1;
     public static int DEFILER = 2;
@@ -136,18 +149,18 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
     public boolean fireArrows;
     public boolean regen;
     public boolean killedPlayer;
-    public MobEffect arrowEffect;
+    public Holder<MobEffect> arrowEffect;
     public float clientShootIndicatorProgress, oClientShootIndicatorProgress;
     public Vec3 clientShootIndicatorEnd = Vec3.ZERO, oClientShootIndicatorEnd = Vec3.ZERO;
     public CompletableFuture<Vec3> pendingTeleportSearch = null;
-    public static final UUID SPEED_MODIFIER_CASTING_UUID = UUID.fromString("5CD17E52-A79A-43D3-A529-90FDE04B181E");
-    public static final AttributeModifier SPEED_MODIFIER_CASTING = new AttributeModifier(SPEED_MODIFIER_CASTING_UUID, "Casting speed penalty", -1.0D, AttributeModifier.Operation.ADDITION);
-    public static final UUID SPEED_MODIFIER_MONOLITH_UUID = UUID.fromString("ba4294fc-8f77-44aa-89cc-96a28c263fa1");
-    public static final AttributeModifier SPEED_MODIFIER_MONOLITH = new AttributeModifier(SPEED_MODIFIER_MONOLITH_UUID, "Monoliths speed penalty", -0.25D, AttributeModifier.Operation.ADDITION);
-    public static final UUID WEAK_ARMOR = ModUUIDUtil.createUUID("entity.goety.apostle.armor");
-    public static final AttributeModifier WEAK_ARMOR_MODIFIER = new AttributeModifier(WEAK_ARMOR, "Weaker Armor out of Nether", -0.5D, AttributeModifier.Operation.MULTIPLY_TOTAL);
+    public static final Identifier SPEED_MODIFIER_CASTING_ID = Identifier.withDefaultNamespace("drinking");
+    public static final AttributeModifier SPEED_MODIFIER_CASTING = new AttributeModifier(SPEED_MODIFIER_CASTING_ID, -1.0D, AttributeModifier.Operation.ADD_VALUE);
+    public static final Identifier SPEED_MODIFIER_MONOLITH_ID = Identifier.withDefaultNamespace("ba4294fc-8f77-44aa-89cc-96a28c263fa1");
+    public static final AttributeModifier SPEED_MODIFIER_MONOLITH = new AttributeModifier(SPEED_MODIFIER_MONOLITH_ID, -0.25D, AttributeModifier.Operation.ADD_VALUE);
+    public static final Identifier WEAK_ARMOR_ID = Identifier.withDefaultNamespace(ModUUIDUtil.uuidString("entity.goety.apostle.armor"));
+    public static final AttributeModifier WEAK_ARMOR_MODIFIER = new AttributeModifier(WEAK_ARMOR_ID, -0.5D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
     protected static final EntityDataAccessor<Byte> BOSS_FLAGS = SynchedEntityData.defineId(Apostle.class, EntityDataSerializers.BYTE);
-    protected static final EntityDataAccessor<Vector3f> SHOOT_INDICATOR_END = SynchedEntityData.defineId(Apostle.class, EntityDataSerializers.VECTOR3);
+    protected static final EntityDataAccessor<Vector3fc> SHOOT_INDICATOR_END = SynchedEntityData.defineId(Apostle.class, EntityDataSerializers.VECTOR3);
     protected static final EntityDataAccessor<Float> SHOOT_INDICATOR_PROGRESS = SynchedEntityData.defineId(Apostle.class, EntityDataSerializers.FLOAT);
     public final ModServerBossInfo bossInfo;
     public Predicate<Owned> ZOMBIE_MINIONS = (owned) -> {
@@ -182,10 +195,10 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
     public Apostle(EntityType<? extends SpellCastingCultist> type, Level worldIn) {
         super(type, worldIn);
         this.bossInfo = new ModServerBossInfo(this, BossEvent.BossBarColor.RED, true, true);
-        this.setPathfindingMalus(BlockPathTypes.WATER, -1.0F);
-        this.setPathfindingMalus(BlockPathTypes.LAVA, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.DANGER_FIRE, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.DAMAGE_FIRE, 0.0F);
+        this.setPathfindingMalus(PathType.WATER, -1.0F);
+        this.setPathfindingMalus(PathType.LAVA, 0.0F);
+        this.setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, 0.0F);
+        this.setPathfindingMalus(PathType.FIRE, 0.0F);
         this.xpReward = 1000;
         this.coolDown = 100;
         this.spellCycle = 0;
@@ -222,7 +235,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                 .add(Attributes.ARMOR_TOUGHNESS, AttributesConfig.ApostleToughness.get())
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.75D)
                 .add(Attributes.FOLLOW_RANGE, 40.0D)
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 1.0F)
+                .add(Attributes.STEP_HEIGHT, 1.6D)
                 .add(Attributes.ATTACK_DAMAGE, 3.0D);
     }
 
@@ -236,11 +249,11 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         return new ApostlePathNavigation(this, p_33913_);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(BOSS_FLAGS, (byte)0);
-        this.entityData.define(SHOOT_INDICATOR_END, new Vector3f());
-        this.entityData.define(SHOOT_INDICATOR_PROGRESS, -1F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(BOSS_FLAGS, (byte)0);
+        builder.define(SHOOT_INDICATOR_END, new Vector3f());
+        builder.define(SHOOT_INDICATOR_PROGRESS, -1F);
     }
 
     public boolean getBossFlag(int mask) {
@@ -266,7 +279,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
     public void floatApostle() {
         if (this.isInLava()) {
             CollisionContext collisioncontext = CollisionContext.of(this);
-            if (collisioncontext.isAbove(LiquidBlock.STABLE_SHAPE, this.blockPosition(), true) && !this.level.getFluidState(this.blockPosition().above()).is(FluidTags.LAVA)) {
+            if (collisioncontext.isAbove(this.getLiquidCollisionShape(), this.blockPosition(), true) && !this.level().getFluidState(this.blockPosition().above()).is(FluidTags.LAVA)) {
                 this.setOnGround(true);
             } else {
                 this.setDeltaMovement(this.getDeltaMovement().scale(0.5D).add(0.0D, 0.05D, 0.0D));
@@ -307,24 +320,22 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         return ModSounds.APOSTLE_DEATH.get();
     }
 
-    public MobType getMobType() {
-        return MobType.UNDEAD;
-    }
 
     public boolean canBeAffected(MobEffectInstance pPotioneffect) {
-        return pPotioneffect.getEffect() != GoetyEffects.BURN_HEX.get() && pPotioneffect.getEffect() != MobEffects.WITHER && super.canBeAffected(pPotioneffect);
+        return pPotioneffect.getEffect() != GoetyEffects.BURN_HEX && pPotioneffect.getEffect() != MobEffects.WITHER && super.canBeAffected(pPotioneffect);
     }
 
-    public int getExperienceReward() {
-        if (this.level.dimension() == Level.NETHER){
+    protected int getBaseExperienceReward(ServerLevel lootLevel) {
+        if (this.level().dimension() == Level.NETHER){
             return this.xpReward * 12;
         } else {
             return this.xpReward;
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("coolDown", this.coolDown);
         pCompound.putInt("tornadoCoolDown", this.tornadoCoolDown);
         pCompound.putInt("infernoCoolDown", this.infernoCoolDown);
@@ -345,31 +356,33 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         if (this.toTeleportPos != null) {
             pCompound.put("toTeleportPos", Vec3Util.writeVec3(this.toTeleportPos));
         }
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        this.coolDown = pCompound.getInt("coolDown");
-        this.tornadoCoolDown = pCompound.getInt("tornadoCoolDown");
-        this.infernoCoolDown = pCompound.getInt("infernoCoolDown");
-        this.monolithCoolDown = pCompound.getInt("monolithCoolDown");
-        this.damnedCoolDown = pCompound.getInt("damnedCoolDown");
-        this.spellCycle = pCompound.getInt("spellCycle");
-        this.hitTimes = pCompound.getInt("hitTimes");
-        this.antiRegen = pCompound.getInt("antiRegen");
-        this.antiRegenTotal = pCompound.getInt("antiRegenTotal");
-        this.titleNumber = pCompound.getInt("titleNumber");
-        this.moddedInvul = pCompound.getInt("moddedInvul");
-        this.obsidianInvul = pCompound.getInt("obsidianInvul");
-        this.toTeleportTime = pCompound.getInt("toTeleportTime");
-        this.fireArrows = pCompound.getBoolean("fireArrows");
-        this.regen = pCompound.getBoolean("regen");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        this.coolDown = pCompound.getIntOr("coolDown", 0);
+        this.tornadoCoolDown = pCompound.getIntOr("tornadoCoolDown", 0);
+        this.infernoCoolDown = pCompound.getIntOr("infernoCoolDown", 0);
+        this.monolithCoolDown = pCompound.getIntOr("monolithCoolDown", 0);
+        this.damnedCoolDown = pCompound.getIntOr("damnedCoolDown", 0);
+        this.spellCycle = pCompound.getIntOr("spellCycle", 0);
+        this.hitTimes = pCompound.getIntOr("hitTimes", 0);
+        this.antiRegen = pCompound.getIntOr("antiRegen", 0);
+        this.antiRegenTotal = pCompound.getIntOr("antiRegenTotal", 0);
+        this.titleNumber = pCompound.getIntOr("titleNumber", 0);
+        this.moddedInvul = pCompound.getIntOr("moddedInvul", 0);
+        this.obsidianInvul = pCompound.getIntOr("obsidianInvul", 0);
+        this.toTeleportTime = pCompound.getIntOr("toTeleportTime", 0);
+        this.fireArrows = pCompound.getBooleanOr("fireArrows", false);
+        this.regen = pCompound.getBooleanOr("regen", false);
         this.setTitleNumber(this.titleNumber);
         this.TitleEffect(this.titleNumber);
-        this.setSecondPhase(pCompound.getBoolean("secondPhase"));
-        this.setSettingUpSecond(pCompound.getBoolean("settingSecondPhase"));
+        this.setSecondPhase(pCompound.getBooleanOr("secondPhase", false));
+        this.setSettingUpSecond(pCompound.getBooleanOr("settingSecondPhase", false));
         if (pCompound.contains("toTeleportPos")) {
-            this.toTeleportPos = Vec3Util.readVec3(pCompound.getCompound("toTeleportPos"));
+            this.toTeleportPos = Vec3Util.readVec3(pCompound.getCompoundOrEmpty("toTeleportPos"));
         }
         if (this.hasCustomName()) {
             this.bossInfo.setName(this.getDisplayName());
@@ -391,15 +404,21 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         this.bossInfo.removePlayer(pPlayer);
     }
 
-    protected boolean isAffectedByFluids() {
+    @Override
+    public VoxelShape getLiquidCollisionShape() {
+        return Block.column(16.0, 0.0, 8.0);
+    }
+
+    public boolean isAffectedByFluids() {
         return false;
     }
 
-    public boolean isAlliedTo(Entity entityIn) {
-        if (entityIn.getType().is(ModTags.EntityTypes.APOSTLE_OTHER_ALLIES)) {
+    @Override
+    protected boolean considersEntityAsAlly(Entity entityIn) {
+        if (entityIn.getType().builtInRegistryHolder().is(ModTags.EntityTypes.APOSTLE_OTHER_ALLIES)) {
             return this.getTeam() == null && entityIn.getTeam() == null;
         } else {
-            return super.isAlliedTo(entityIn);
+            return super.considersEntityAsAlly(entityIn);
         }
     }
 
@@ -426,25 +445,25 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         }
         if (MobsConfig.FancierApostleDeath.get() || (this.isInNether() && MobsConfig.ApostleNetherFancyDeath.get())) {
             this.setNoGravity(true);
-            if (this.getKillCredit() instanceof Player){
-                this.lastHurtByPlayerTime = 100;
+            if (this.getKillCredit() instanceof Player player){
+                this.setLastHurtByPlayer(player, 100);
             } else {
-                this.lastHurtByMobTimestamp = 100;
+                ((LivingEntityAccessor) this).goety$setLastHurtByMobTimestamp(100);
             }
             if (this.deathTime < 180) {
-                if (this.deathTime > 20) {
+                if (this.deathTime > 20 && this.level() instanceof ServerLevel) {
                     this.move(MoverType.SELF, new Vec3(0.0D, 0.1D, 0.0D));
                 }
-                ExplosionUtil.lootExplode(this.level, this, this.getRandomX(1.0D), this.getRandomY(), this.getRandomZ(1.0D), 0.0F, false, Explosion.BlockInteraction.KEEP, LootingExplosion.Mode.LOOT);
-            } else if (this.deathTime != 200) {
+                ExplosionUtil.lootExplode(this.level(), this, this.getRandomX(1.0D), this.getRandomY(), this.getRandomZ(1.0D), 0.0F, false, Explosion.BlockInteraction.KEEP, LootingExplosion.Mode.LOOT);
+            } else if (this.deathTime != 200 && this.level() instanceof ServerLevel) {
                 this.move(MoverType.SELF, new Vec3(0.0D, 0.0D, 0.0D));
             }
-            if (this.deathTime >= 200) {
+            if (this.deathTime >= 200 && this.level() instanceof ServerLevel) {
                 this.move(MoverType.SELF, new Vec3(0.0D, -4.0D, 0.0D));
-                if (this.onGround() || this.getY() <= this.level.getMinBuildHeight()) {
-                    if (this.level instanceof ServerLevel serverLevel) {
-                        if (serverLevel.getLevelData().isThundering()) {
-                            serverLevel.setWeatherParameters(6000, 0, false, false);
+                if (this.onGround() || this.getY() <= this.level().getMinY()) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
+                        if (serverLevel.getWeatherData().isThundering()) {
+                            serverLevel.getServer().setWeatherParameters(6000, 0, false, false);
                         }
                         for (int k = 0; k < 200; ++k) {
                             float f2 = random.nextFloat() * 4.0F;
@@ -457,19 +476,21 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                         }
                         serverLevel.sendParticles(ParticleTypes.EXPLOSION_EMITTER, this.getX(), this.getY(), this.getZ(), 0, 1.0F, 0.0F, 0.0F, 0.5F);
                     }
-                    this.playSound(SoundEvents.GENERIC_EXPLODE, 4.0F, (1.0F + (this.level.random.nextFloat() - this.level.random.nextFloat()) * 0.2F) * 0.7F);
+                    this.playSound(SoundEvents.GENERIC_EXPLODE.value(), 4.0F, (1.0F + (this.level().getRandom().nextFloat() - this.level().getRandom().nextFloat()) * 0.2F) * 0.7F);
                     this.playSound(this.getTrueDeathSound(), 5.0F, (this.random.nextFloat() - this.random.nextFloat()) * 0.2F + 1.0F);
                     this.die(this.deathBlow);
                     this.remove(RemovalReason.KILLED);
                 }
             }
         } else {
-            this.move(MoverType.SELF, new Vec3(0.0D, 0.0D, 0.0D));
+            if (this.level() instanceof ServerLevel) {
+                this.move(MoverType.SELF, Vec3.ZERO);
+            }
             if (this.deathTime == 1){
-                if (!this.level.isClientSide) {
-                    ServerLevel ServerLevel = (ServerLevel) this.level;
-                    if (ServerLevel.getLevelData().isThundering()) {
-                        ServerLevel.setWeatherParameters(6000, 0, false, false);
+                if (!this.level().isClientSide()) {
+                    ServerLevel ServerLevel = (ServerLevel) this.level();
+                    if (ServerLevel.getWeatherData().isThundering()) {
+                        ServerLevel.getServer().setWeatherParameters(6000, 0, false, false);
                     }
                     for (int k = 0; k < 200; ++k) {
                         float f2 = random.nextFloat() * 4.0F;
@@ -504,22 +525,22 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
             this.pendingTeleportSearch.cancel(true);
             this.pendingTeleportSearch = null;
         }
-        if (!this.level.isClientSide) {
-            ServerLevel ServerLevel = (ServerLevel) this.level;
-            if (ServerLevel.getLevelData().isThundering()) {
-                ServerLevel.setWeatherParameters(6000, 0, false, false);
+        if (!this.level().isClientSide()) {
+            ServerLevel ServerLevel = (ServerLevel) this.level();
+            if (ServerLevel.getWeatherData().isThundering()) {
+                ServerLevel.getServer().setWeatherParameters(6000, 0, false, false);
             }
-            for (AbstractTrap trapEntity : this.level.getEntitiesOfClass(AbstractTrap.class, this.getBoundingBox().inflate(64))) {
+            for (AbstractTrap trapEntity : this.level().getEntitiesOfClass(AbstractTrap.class, this.getBoundingBox().inflate(64))) {
                 if (trapEntity.getOwner() == this) {
                     trapEntity.discard();
                 }
             }
-            for (SpellEntity trapEntity : this.level.getEntitiesOfClass(SpellEntity.class, this.getBoundingBox().inflate(64))) {
+            for (SpellEntity trapEntity : this.level().getEntitiesOfClass(SpellEntity.class, this.getBoundingBox().inflate(64))) {
                 if (trapEntity.getOwner() == this) {
                     trapEntity.discard();
                 }
             }
-            for (FireTornado fireTornadoEntity : this.level.getEntitiesOfClass(FireTornado.class, this.getBoundingBox().inflate(64))) {
+            for (FireTornado fireTornadoEntity : this.level().getEntitiesOfClass(FireTornado.class, this.getBoundingBox().inflate(64))) {
                 fireTornadoEntity.discard();
             }
         }
@@ -527,27 +548,27 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
     }
 
     @Override
-    protected ResourceLocation getDefaultLootTable() {
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
         if (this.isInNether()){
-            return ModLootTables.APOSTLE_HARD;
+            return Optional.of(ModLootTables.key(ModLootTables.APOSTLE_HARD));
         } else {
-            return super.getDefaultLootTable();
+            return this.getType().getDefaultLootTable();
         }
     }
 
-    protected void dropCustomDeathLoot(DamageSource pSource, int pLooting, boolean pRecentlyHit) {
-        super.dropCustomDeathLoot(pSource, pLooting, pRecentlyHit);
+    protected void dropCustomDeathLoot(ServerLevel lootLevel, DamageSource pSource, boolean pRecentlyHit) {
+        super.dropCustomDeathLoot(lootLevel, pSource, pRecentlyHit);
         ItemStack itemStack = new ItemStack(ModItems.UNHOLY_BLOOD.get());
         if (this.isInNether()){
             UnholyBloodItem.addPure(itemStack);
         }
-        ItemEntity itementity = this.spawnAtLocation(itemStack);
+        ItemEntity itementity = this.spawnAtLocation(lootLevel, itemStack);
         if (itementity != null) {
             itementity.setExtendedLifetime();
         }
         if (this.isInNether()){
             if (MainConfig.EnableNightBeacon.get()){
-                ItemEntity itementity2 = this.spawnAtLocation(ModBlocks.NIGHT_BEACON.get().asItem());
+                ItemEntity itementity2 = this.spawnAtLocation(lootLevel, ModBlocks.NIGHT_BEACON.get().asItem());
                 if (itementity2 != null) {
                     itementity2.setExtendedLifetime();
                 }
@@ -556,13 +577,12 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
 
     }
 
-    protected float getDamageAfterMagicAbsorb(DamageSource source, float damage) {
-        damage = super.getDamageAfterMagicAbsorb(source, damage);
+    public float adjustMagicDamage(DamageSource source, float damage, boolean applyEffects) {
         if (source.getEntity() == this) {
             damage = 0.0F;
         }
 
-        if (this.level.getDifficulty() == Difficulty.HARD){
+        if (this.level().getDifficulty() == Difficulty.HARD){
             if (MobsConfig.ApostleHardMagicResistance.get()) {
                 if (source.is(DamageTypeTags.WITCH_RESISTANT_TO)) {
                     damage = (float) ((double) damage * 0.15D);
@@ -579,9 +599,9 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, MobSpawnType reason, @Nullable SpawnGroupData spawnDataIn, @Nullable CompoundTag dataTag) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, EntitySpawnReason reason, @Nullable SpawnGroupData spawnDataIn) {
         this.populateDefaultEquipmentSlots(worldIn.getRandom(), difficultyIn);
-        this.populateDefaultEquipmentEnchantments(worldIn.getRandom(), difficultyIn);
+        this.populateDefaultEquipmentEnchantments(worldIn, worldIn.getRandom(), difficultyIn);
         if (!this.hasCustomName()){
             int random = this.random.nextInt(18);
             int random2 = this.random.nextInt(12);
@@ -594,7 +614,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
             }
             this.setCustomName(Component.translatable(component.getString() + component1.getString()));
         }
-        return super.finalizeSpawn(worldIn, difficultyIn, reason, spawnDataIn, dataTag);
+        return super.finalizeSpawn(worldIn, difficultyIn, reason, spawnDataIn);
     }
 
     public void setTitleNumber(Integer integer){
@@ -608,38 +628,38 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
     public void TitleEffect(Integer integer){
         switch (integer) {
             case 0 -> this.setRegen(true);
-            case 1 -> this.setArrowEffect(MobEffects.HARM);
+            case 1 -> this.setArrowEffect(MobEffects.INSTANT_DAMAGE);
             case 2 -> this.setArrowEffect(MobEffects.POISON);
             case 3 -> this.setArrowEffect(MobEffects.WITHER);
             case 4 -> this.setArrowEffect(MobEffects.DARKNESS);
             case 5 -> this.setArrowEffect(MobEffects.WEAKNESS);
             case 6 -> {
                 this.setFireArrow(true);
-                this.setArrowEffect(GoetyEffects.BURN_HEX.get());
+                this.setArrowEffect(GoetyEffects.BURN_HEX);
             }
             case 7 -> this.setArrowEffect(MobEffects.HUNGER);
-            case 8 -> this.setArrowEffect(MobEffects.MOVEMENT_SLOWDOWN);
+            case 8 -> this.setArrowEffect(MobEffects.SLOWNESS);
             case 9 ->
-                    this.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 5, 1, false, false), this);
+                    this.addEffect(new MobEffectInstance(MobEffects.SPEED, 5, 1, false, false), this);
             case 10 -> {
                 if (MobsConfig.ApostleResistance.get()) {
-                    this.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 5, 0, false, false), this);
+                    this.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 5, 0, false, false), this);
                 } else {
-                    this.addEffect(new MobEffectInstance(GoetyEffects.IRON_HIDE.get(), 5, 0, false, false), this);
+                    this.addEffect(new MobEffectInstance(GoetyEffects.IRON_HIDE, 5, 0, false, false), this);
                 }
             }
-            case 11 -> this.setArrowEffect(GoetyEffects.SAPPED.get());
+            case 11 -> this.setArrowEffect(GoetyEffects.SAPPED);
         }
     }
 
     public void addTitleEffect() {
         if (this.getTitleNumber() == 9) {
-            this.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 5, 1, false, false), this);
+            this.addEffect(new MobEffectInstance(MobEffects.SPEED, 5, 1, false, false), this);
         } else if (this.getTitleNumber() == 10) {
             if (MobsConfig.ApostleResistance.get()) {
-                this.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 5, 0, false, false), this);
+                this.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 5, 0, false, false), this);
             } else {
-                this.addEffect(new MobEffectInstance(GoetyEffects.IRON_HIDE.get(), 5, 0, false, false), this);
+                this.addEffect(new MobEffectInstance(GoetyEffects.IRON_HIDE, 5, 0, false, false), this);
             }
         }
     }
@@ -648,7 +668,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         if (p_182398_ == this) {
             return super.addEffect(p_182397_, p_182398_);
         } else {
-            return p_182397_.getEffect().isBeneficial();
+            return p_182397_.getEffect().value().isBeneficial();
         }
     }
 
@@ -668,11 +688,11 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         return this.fireArrows;
     }
 
-    public void setArrowEffect(MobEffect effect){
+    public void setArrowEffect(Holder<MobEffect> effect){
         this.arrowEffect = effect;
     }
 
-    public MobEffect getArrowEffect(){
+    public Holder<MobEffect> getArrowEffect(){
         return this.arrowEffect;
     }
 
@@ -814,9 +834,9 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         return this.obsidianInvul > 0 || this.monolithCoolDown > MathHelper.secondsToTicks(45);
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         LivingEntity livingEntity = this.getTarget();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (livingEntity != null && pSource.getEntity() instanceof LivingEntity) {
                 this.increaseHitTime();
             }
@@ -824,14 +844,14 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
 
         int smiteLevel = 0;
         if (pSource.getDirectEntity() instanceof LivingEntity living){
-            int smite = EnchantmentHelper.getEnchantmentLevel(Enchantments.SMITE, living);
+            int smite = EnchantmentHelper.getEnchantmentLevel(damageLevel.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SMITE), living);
             if (smite > 0){
                 int smite2 = Mth.clamp(smite, 1, 5);
                 int duration = MathHelper.secondsToTicks(smite2);
                 this.antiRegenTotal = duration;
                 this.antiRegen = duration;
                 smiteLevel = smite;
-                if (this.level instanceof ServerLevel){
+                if (this.level() instanceof ServerLevel){
                     ModNetwork.sendToALL(new SApostleSmitePacket(this.getId(), duration));
                     if (this.getCoolDown() < this.coolDownLimit()){
                         this.coolDown += 10;
@@ -871,14 +891,14 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                 if (this.getHitTimes() >= this.hitTimeTeleport()) {
                     this.teleport();
                 } else if (pSource.getEntity() == null) {
-                    if (this.level.getRandom().nextBoolean()) {
+                    if (this.level().getRandom().nextBoolean()) {
                         this.teleport();
                     }
                 }
             }
         }
 
-        if (!this.level.getNearbyPlayers(TargetingConditions.forCombat().selector(MobUtil.NO_CREATIVE_OR_SPECTATOR), this, this.getBoundingBox().inflate(32)).isEmpty()){
+        if (!damageLevel.getNearbyPlayers(TargetingConditions.forCombat().selector((target, level) -> MobUtil.NO_CREATIVE_OR_SPECTATOR.test(target)), this, this.getBoundingBox().inflate(32)).isEmpty()){
             if (!(pSource.getEntity() instanceof Player)){
                 trueAmount = trueAmount / 2;
             }
@@ -895,12 +915,12 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
             this.deathBlow = pSource;
         }
 
-        return super.hurt(pSource, trueAmount);
+        return super.hurtServer(damageLevel, pSource, trueAmount);
     }
 
-    protected void actuallyHurt(DamageSource source, float amount) {
+    protected void actuallyHurt(ServerLevel damageLevel, DamageSource source, float amount) {
         if (this.moddedInvul <= 0){
-            MobUtil.bossHurt(this, source, amount, AttributesConfig.ApostleDamageCap.get().floatValue());
+            super.actuallyHurt(damageLevel, source, amount);
             if (source.getEntity() != null) {
                 this.moddedInvul = MobsConfig.BossInvulnerabilityTime.get();
             }
@@ -914,7 +934,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
     }
 
     @Override
-    public void kill() {
+    public void kill(ServerLevel level) {
         this.remove(RemovalReason.KILLED);
     }
 
@@ -934,14 +954,14 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
     }
 
     protected void teleport() {
-        if (!this.level.isClientSide() && !this.isNoAi() && this.isAlive() && this.toTeleportPos == null && !this.isSettingUpSecond() && !this.isCasting()) {
+        if (!this.level().isClientSide() && !this.isNoAi() && this.isAlive() && this.toTeleportPos == null && !this.isSettingUpSecond() && !this.isCasting()) {
             if (MobsConfig.ApostleDelayedTeleport.get()) {
                 if (this.pendingTeleportSearch != null) {
                     if (this.pendingTeleportSearch.isDone()) {
                         final double startY = this.getTarget() != null ? this.getTarget().getY() : this.getY();
                         Vec3 result = this.pendingTeleportSearch.getNow(null);
                         this.pendingTeleportSearch = null;
-                        Vec3 vec3 = findTeleportGroundY(this.level, result.x, result.y + 3, result.z, startY);
+                        Vec3 vec3 = findTeleportGroundY(this.level(), result.x, result.y + 3, result.z, startY);
                         if (vec3 != null) {
                             this.toTeleportPos = vec3;
                             this.playSound(ModSounds.APOSTLE_PRE_TELEPORT.get(), 2.0F, 1.0F);
@@ -968,12 +988,12 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                 }
             } else {
                 for (int i = 0; i < 128; ++i) {
-                    double d3 = this.getX() + (this.level.getRandom().nextDouble() - 0.5D) * 32.0D;
+                    double d3 = this.getX() + (this.level().getRandom().nextDouble() - 0.5D) * 32.0D;
                     double d4 = this.getTarget() != null ? this.getTarget().getY() : this.getY();
-                    double d5 = this.getZ() + (this.level.getRandom().nextDouble() - 0.5D) * 32.0D;
+                    double d5 = this.getZ() + (this.level().getRandom().nextDouble() - 0.5D) * 32.0D;
                     BlockPos blockPos = BlockPos.containing(d3, d4, d5);
                     boolean flag = this.getTarget() == null || i >= 64 || BlockFinder.canSeeBlock(this.getTarget(), blockPos);
-                    if (flag && this.randomTeleport(d3, d4, d5, false)) {
+                    if (flag && this.randomTeleport(d3, d4, d5, false, state -> false)) {
                         this.teleportHits();
                         this.resetHitTime();
                         break;
@@ -991,7 +1011,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         }
 
         int limit = 64;
-        while (limit-- > 0 && mutableBlockPos.getY() > level.getMinBuildHeight()) {
+        while (limit-- > 0 && mutableBlockPos.getY() > level.getMinY()) {
             BlockState state = level.getBlockState(mutableBlockPos);
             BlockState above = level.getBlockState(mutableBlockPos.above());
             BlockState below = level.getBlockState(mutableBlockPos.below());
@@ -1009,14 +1029,14 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
     }
 
     public void teleportTowards(Entity entity) {
-        if (!this.level.isClientSide() && !this.isNoAi() && this.isAlive() && this.toTeleportPos == null && !this.isSettingUpSecond()) {
+        if (!this.level().isClientSide() && !this.isNoAi() && this.isAlive() && this.toTeleportPos == null && !this.isSettingUpSecond()) {
             if (MobsConfig.ApostleDelayedTeleport.get()) {
                 if (this.pendingTeleportSearch != null) {
                     if (this.pendingTeleportSearch.isDone()) {
                         Vec3 result = this.pendingTeleportSearch.getNow(null);
                         this.pendingTeleportSearch = null;
                         if (result != null) {
-                            Vec3 vec3 = findTeleportGroundY(this.level, result.x, result.y + 3, result.z, entity.getY());
+                            Vec3 vec3 = findTeleportGroundY(this.level(), result.x, result.y + 3, result.z, entity.getY());
                             if (vec3 != null) {
                                 this.toTeleportPos = vec3;
                                 this.playSound(ModSounds.APOSTLE_PRE_TELEPORT.get(), 2.0F, 1.0F);
@@ -1049,11 +1069,11 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                 for (int i = 0; i < 128; ++i) {
                     Vec3 vector3d = new Vec3(this.getX() - entity.getX(), this.getY(0.5D) - entity.getEyeY(), this.getZ() - entity.getZ()).normalize();
                     double d0 = 16.0D;
-                    double d1 = this.getX() + (this.level.getRandom().nextDouble() - 0.5D) * 8.0D - vector3d.x * d0;
-                    double d2 = this.getY() + (this.level.getRandom().nextInt(16) - 8) - vector3d.y * d0;
-                    double d3 = this.getZ() + (this.level.getRandom().nextDouble() - 0.5D) * 8.0D - vector3d.z * d0;
+                    double d1 = this.getX() + (this.level().getRandom().nextDouble() - 0.5D) * 8.0D - vector3d.x * d0;
+                    double d2 = this.getY() + (this.level().getRandom().nextInt(16) - 8) - vector3d.y * d0;
+                    double d3 = this.getZ() + (this.level().getRandom().nextDouble() - 0.5D) * 8.0D - vector3d.z * d0;
                     if (BlockFinder.canSeeBlock(entity, BlockPos.containing(d1, d2, d3))
-                            && this.randomTeleport(d1, d2, d3, false)) {
+                            && this.randomTeleport(d1, d2, d3, false, state -> false)) {
                         this.teleportHits();
                         break;
                     }
@@ -1063,7 +1083,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
     }
 
     protected void escapeTeleport() {
-        if (!this.level.isClientSide() && !this.isNoAi() && this.isAlive() && !this.isSettingUpSecond() && !this.isCasting()) {
+        if (!this.level().isClientSide() && !this.isNoAi() && this.isAlive() && !this.isSettingUpSecond() && !this.isCasting()) {
             this.prevX = this.getX();
             this.prevY = this.getY();
             this.prevZ = this.getZ();
@@ -1072,15 +1092,15 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                 double d3 = this.getX() + (this.getRandom().nextDouble() - 0.5D) * blockRange;
                 double d4 = this.getY() + (this.getRandom().nextDouble() - 0.5D) * (blockRange / 2.0D);
                 double d5 = this.getZ() + (this.getRandom().nextDouble() - 0.5D) * blockRange;
-                if (this.randomTeleport(d3, d4, d5, false)) {
+                if (this.randomTeleport(d3, d4, d5, false, state -> false)) {
                     this.stopUsingItem();
                     this.stuckTime = 0;
-                    this.level.broadcastEntityEvent(this, (byte) 100);
-                    this.level.gameEvent(GameEvent.TELEPORT, this.position(), GameEvent.Context.of(this));
+                    this.level().broadcastEntityEvent(this, (byte) 100);
+                    this.level().gameEvent(GameEvent.TELEPORT, this.position(), GameEvent.Context.of(this));
                     if (!this.isSilent()) {
-                        this.level.playSound((Player) null, this.prevX, this.prevY, this.prevZ, ModSounds.APOSTLE_TELEPORT.get(), this.getSoundSource(), 1.0F, 1.0F);
+                        this.level().playSound((Player) null, this.prevX, this.prevY, this.prevZ, ModSounds.APOSTLE_TELEPORT.get(), this.getSoundSource(), 1.0F, 1.0F);
                         this.playSound(ModSounds.APOSTLE_TELEPORT.get(), 1.0F, 1.0F);
-                        this.level.playSound((Player) null, this.prevX, this.prevY, this.prevZ, ModSounds.ROAR_SPELL.get(), this.getSoundSource(), 3.0F, 0.25F);
+                        this.level().playSound((Player) null, this.prevX, this.prevY, this.prevZ, ModSounds.ROAR_SPELL.get(), this.getSoundSource(), 3.0F, 0.25F);
                     }
                     this.resetHitTime();
                     break;
@@ -1092,25 +1112,25 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
     public void teleportHits(){
         this.stopUsingItem();
         this.stuckTime = 0;
-        this.level.broadcastEntityEvent(this, (byte) 100);
-        this.level.gameEvent(GameEvent.TELEPORT, this.position(), GameEvent.Context.of(this));
+        this.level().broadcastEntityEvent(this, (byte) 100);
+        this.level().gameEvent(GameEvent.TELEPORT, this.position(), GameEvent.Context.of(this));
         if (this.isSecondPhase()) {
             if (this.getTarget() != null) {
-                if (this.level.getDifficulty() == Difficulty.HARD || this.isInNether()){
-                    FireBlastTrap fireBlastTrap = new FireBlastTrap(this.level, this.prevX, this.prevY + 0.25D, this.prevZ);
+                if (this.level().getDifficulty() == Difficulty.HARD || this.isInNether()){
+                    FireBlastTrap fireBlastTrap = new FireBlastTrap(this.level(), this.prevX, this.prevY + 0.25D, this.prevZ);
                     fireBlastTrap.setOwner(this);
                     fireBlastTrap.setAreaOfEffect(3.0F);
-                    this.level.addFreshEntity(fireBlastTrap);
+                    this.level().addFreshEntity(fireBlastTrap);
                 } else {
-                    FireBlastTrap fireBlastTrap = new FireBlastTrap(this.level, this.prevX, this.prevY + 0.25D, this.prevZ);
+                    FireBlastTrap fireBlastTrap = new FireBlastTrap(this.level(), this.prevX, this.prevY + 0.25D, this.prevZ);
                     fireBlastTrap.setOwner(this);
                     fireBlastTrap.setAreaOfEffect(1.5F);
-                    this.level.addFreshEntity(fireBlastTrap);
+                    this.level().addFreshEntity(fireBlastTrap);
                 }
             }
         }
         if (!this.isSilent()) {
-            this.level.playSound((Player) null, this.prevX, this.prevY, this.prevZ, ModSounds.APOSTLE_TELEPORT.get(), this.getSoundSource(), 2.0F, 1.0F);
+            this.level().playSound((Player) null, this.prevX, this.prevY, this.prevZ, ModSounds.APOSTLE_TELEPORT.get(), this.getSoundSource(), 2.0F, 1.0F);
             this.playSound(ModSounds.APOSTLE_TELEPORT.get(), 2.0F, 1.0F);
         }
     }
@@ -1127,7 +1147,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                 double d1 = Mth.lerp(d0, this.prevX, this.getX()) + (this.random.nextDouble() - 0.5D) * (double)this.getBbWidth() * 2.0D;
                 double d2 = Mth.lerp(d0, this.prevY, this.getY()) + this.random.nextDouble() * (double)this.getBbHeight();
                 double d3 = Mth.lerp(d0, this.prevZ, this.getZ()) + (this.random.nextDouble() - 0.5D) * (double)this.getBbWidth() * 2.0D;
-                this.level.addParticle(ParticleTypes.SMOKE, d1, d2, d3, (double)f, (double)f1, (double)f2);
+                this.level().addParticle(ParticleTypes.SMOKE, d1, d2, d3, (double)f, (double)f1, (double)f2);
             }
         } else if (pId == 101){
             this.setMonolithPower(true);
@@ -1168,7 +1188,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
     }
 
     public boolean isInNether(){
-        return this.level.dimension() == Level.NETHER;
+        return this.level().dimension() == Level.NETHER;
     }
 
     @Nullable
@@ -1188,7 +1208,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
 
     public void aiStep() {
         super.aiStep();
-        if (this.level.getDifficulty() == Difficulty.PEACEFUL){
+        if (this.level().getDifficulty() == Difficulty.PEACEFUL){
             this.remove(RemovalReason.DISCARDED);
         }
         if (this.moddedInvul > 0){
@@ -1197,13 +1217,13 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         if (this.obsidianInvul > 0){
             --this.obsidianInvul;
         }
-        if (this.level.isClientSide){
+        if (this.level().isClientSide()){
             if (this.isSettingUpSecond()){
                 for(int i = 0; i < 40; ++i) {
                     double d0 = this.random.nextGaussian() * 0.2D;
                     double d1 = this.random.nextGaussian() * 0.2D;
                     double d2 = this.random.nextGaussian() * 0.2D;
-                    this.level.addAlwaysVisibleParticle(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 0.5, this.getZ(), d0, d1, d2);
+                    this.level().addAlwaysVisibleParticle(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 0.5, this.getZ(), d0, d1, d2);
                 }
             }
             this.oClientShootIndicatorProgress = this.clientShootIndicatorProgress;
@@ -1211,17 +1231,17 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
             this.clientShootIndicatorProgress = this.getShootIndicatorProgress();
             this.clientShootIndicatorEnd = new Vec3(this.getShootIndicatorEnd());
         }
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             this.addTitleEffect();
             AttributeInstance attributeinstance = this.getAttribute(Attributes.MOVEMENT_SPEED);
             if (attributeinstance != null) {
-                if (attributeinstance.hasModifier(SPEED_MODIFIER_CASTING)){
+                if (attributeinstance.hasModifier(SPEED_MODIFIER_CASTING.id())){
                     attributeinstance.removeModifier(SPEED_MODIFIER_CASTING);
                 }
                 if (this.isCasting() && !this.isInNether()) {
                     attributeinstance.addTransientModifier(SPEED_MODIFIER_CASTING);
                 }
-                if (attributeinstance.hasModifier(SPEED_MODIFIER_MONOLITH)){
+                if (attributeinstance.hasModifier(SPEED_MODIFIER_MONOLITH.id())){
                     attributeinstance.removeModifier(SPEED_MODIFIER_MONOLITH);
                 }
                 if (this.monolithWeakened()){
@@ -1231,10 +1251,10 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
             AttributeInstance armor = this.getAttribute(Attributes.ARMOR);
             AttributeInstance toughness = this.getAttribute(Attributes.ARMOR_TOUGHNESS);
             if (armor != null && toughness != null) {
-                if (armor.hasModifier(WEAK_ARMOR_MODIFIER)){
+                if (armor.hasModifier(WEAK_ARMOR_MODIFIER.id())){
                     armor.removeModifier(WEAK_ARMOR_MODIFIER);
                 }
-                if (toughness.hasModifier(WEAK_ARMOR_MODIFIER)){
+                if (toughness.hasModifier(WEAK_ARMOR_MODIFIER.id())){
                     toughness.removeModifier(WEAK_ARMOR_MODIFIER);
                 }
                 if (!this.isInNether() && MobsConfig.ApostleHalvedArmor.get()) {
@@ -1243,12 +1263,12 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                 }
             }
             if (this.obsidianInvul > 0){
-                this.level.broadcastEntityEvent(this, (byte) 101);
+                this.level().broadcastEntityEvent(this, (byte) 101);
             } else {
-                this.level.broadcastEntityEvent(this, (byte) 102);
+                this.level().broadcastEntityEvent(this, (byte) 102);
             }
-            if (this.level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) && MobsConfig.ApocalypseMode.get() && !this.isInNether()) {
-                this.netherSpreaderUtil.updateCursors(this.level, this.blockPosition().below(), this.random, true);
+            if (WorldRules.get(this.level(), GameRules.MOB_GRIEFING) && MobsConfig.ApocalypseMode.get() && !this.isInNether()) {
+                this.netherSpreaderUtil.updateCursors(this.level(), this.blockPosition().below(), this.random, true);
                 if (this.tickCount >= 100 && this.tickCount % 100 == 0 && !this.isSettingUpSecond()) {
                     this.netherSpreaderUtil.clear();
                     for (int i = 0; i < 5; i++) {
@@ -1272,7 +1292,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
             this.setShootIndicatorEnd(targetPos.toVector3f());
             if (MobsConfig.ApostleShootIndicator.get() && this.isUsingItem() && this.getTicksUsingItem() >= 10 && this.getTicksUsingItem() <= 20) {
                 this.setShootIndicatorProgress((this.getTicksUsingItem() - 10F) / 10F);
-                if (this.getTicksUsingItem() == 10 && this.level instanceof ServerLevel serverLevel) {
+                if (this.getTicksUsingItem() == 10 && this.level() instanceof ServerLevel serverLevel) {
                     ColorUtil colorUtil = ColorUtil.DARK_RED;
                     serverLevel.sendParticles(new ShootIndicatorParticleOption(this.getId()), this.getX(), this.getY(), this.getZ(), 0, colorUtil.red, colorUtil.green, colorUtil.blue, 1.0F);
                 }
@@ -1290,26 +1310,26 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
             if (this.tickCount % 5 == 0) {
                 this.heal(0.015625F * this.getMaxHealth());
             }
-            for (Entity entity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(3.0D), ALIVE)) {
+            for (Entity entity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(3.0D), ALIVE)) {
                 if (!MobUtil.areAllies(this, entity)) {
                     this.barrier(entity, this);
                 }
             }
 
-            if (!this.level.isClientSide){
+            if (!this.level().isClientSide()){
                 this.resetHitTime();
                 this.resetCoolDown();
                 this.setSpellCycle(0);
-                if (this.level instanceof ServerLevel serverLevel){
+                if (this.level() instanceof ServerLevel serverLevel){
                     ServerParticleUtil.windParticle(serverLevel, ColorUtil.BLACK, 2.0F, 1.5F, this.getId(), this.position());
                     ServerParticleUtil.windParticle(serverLevel, ColorUtil.BLACK, 4.0F, 0.5F, this.getId(), this.position());
                 }
             }
             if (this.getHealth() >= this.getMaxHealth()){
-                if (!this.level.isClientSide){
-                    ServerLevel serverLevel = (ServerLevel) this.level;
+                if (!this.level().isClientSide()){
+                    ServerLevel serverLevel = (ServerLevel) this.level();
                     if (!serverLevel.isThundering()) {
-                        serverLevel.setWeatherParameters(0, 6000, true, true);
+                        serverLevel.getServer().setWeatherParameters(0, 6000, true, true);
                     }
                     for(int k = 0; k < 60; ++k) {
                         float f2 = random.nextFloat() * 4.0F;
@@ -1322,7 +1342,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                 }
                 this.setSettingUpSecond(false);
                 this.setSecondPhase(true);
-                this.level.broadcastEntityEvent(this, (byte) 103);
+                this.level().broadcastEntityEvent(this, (byte) 103);
             }
         } else {
             if (this.tickCount % 10 == 0){
@@ -1339,7 +1359,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                         this.teleportHits();
                         this.toTeleportPos = null;
                     } else {
-                        if (this.level instanceof ServerLevel serverLevel){
+                        if (this.level() instanceof ServerLevel serverLevel){
                             ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, ParticleTypes.SMOKE, this);
                             serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE, this.toTeleportPos.x, this.toTeleportPos.y + 0.25F, this.toTeleportPos.z, 1, 0, 0, 0, 0);
                             ServerParticleUtil.windParticle(serverLevel, ColorUtil.BLACK, 2.0F, 0.25F, -1, this.toTeleportPos);
@@ -1358,16 +1378,16 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
             if (this.getTarget() != null && !this.isCasting()) {
                 if (this.tickCount % 40 == 0){
                     if (this.getTarget().isVisuallyCrawling() && !this.getSensing().hasLineOfSight(this.getTarget())){
-                        FireBlastTrap fireBlastTrap = new FireBlastTrap(this.level, this.getTarget().getX(), this.getTarget().getY() + 0.25D, this.getTarget().getZ());
+                        FireBlastTrap fireBlastTrap = new FireBlastTrap(this.level(), this.getTarget().getX(), this.getTarget().getY() + 0.25D, this.getTarget().getZ());
                         fireBlastTrap.setOwner(this);
                         fireBlastTrap.setAreaOfEffect(2.0F);
-                        this.level.addFreshEntity(fireBlastTrap);
+                        this.level().addFreshEntity(fireBlastTrap);
                     }
                 }
                 if (this.isInWall() || (this.prevVecPos != null && this.prevVecPos.distanceTo(this.position()) <= 0.1D)) {
                     ++this.stuckTime;
                 } else {
-                    if (this.level.getBlockStates(this.getBoundingBox().inflate(1.0F)).anyMatch(blockState1 -> blockState1.getBlock() instanceof MovingPistonBlock)){
+                    if (this.level().getBlockStates(this.getBoundingBox().inflate(1.0F)).anyMatch(blockState1 -> blockState1.getBlock() instanceof MovingPistonBlock)){
                         this.stuckTime += 20;
                         this.teleport();
                     } else {
@@ -1378,7 +1398,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                 }
                 if (this.toTeleportPos == null) {
                     if (this.stuckTime > 50) {
-                        if (this.level instanceof ServerLevel serverLevel) {
+                        if (this.level() instanceof ServerLevel serverLevel) {
                             ServerParticleUtil.addParticlesAroundSelf(serverLevel, ParticleTypes.LARGE_SMOKE, this);
                         }
                     }
@@ -1449,26 +1469,26 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         }
         if (this.isSecondPhase()) {
             if (this.tickCount % 100 == 0 && !this.isDeadOrDying()) {
-                if (!this.level.isClientSide){
-                    ServerLevel ServerLevel = (ServerLevel) this.level;
-                    ServerLevel.setWeatherParameters(0, 6000, true, true);
+                if (!this.level().isClientSide()){
+                    ServerLevel ServerLevel = (ServerLevel) this.level();
+                    ServerLevel.getServer().setWeatherParameters(0, 6000, true, true);
                 }
             }
             if (this.tickCount % 20 == 0) {
                 BlockPos.MutableBlockPos blockPos = new BlockPos.MutableBlockPos(this.getRandomX(0.2), this.getY(), this.getRandomZ(0.2));
 
-                while (blockPos.getY() < this.getY() + 64.0D && !this.level.getBlockState(blockPos).isSolidRender(this.level, blockPos)) {
+                while (blockPos.getY() < this.getY() + 64.0D && !this.level().getBlockState(blockPos).isSolidRender()) {
                     blockPos.move(Direction.UP);
                 }
                 if (blockPos.getY() > this.getY() + 32.0D) {
                     NetherMeteor fireball = this.getNetherMeteor();
-                    fireball.setDangerous(ForgeEventFactory.getMobGriefingEvent(this.level, this) && MobsConfig.ApocalypseMode.get());
+                    fireball.setDangerous(MobUtil.canEntityGrief(this.level(), this) && MobsConfig.ApocalypseMode.get());
                     fireball.setPos(blockPos.getX(), blockPos.getY(), blockPos.getZ());
-                    this.level.addFreshEntity(fireball);
+                    this.level().addFreshEntity(fireball);
                 }
             }
         }
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.getCoolDown() < this.coolDownLimit()) {
                 ++this.coolDown;
             } else {
@@ -1479,14 +1499,14 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                 }
             }
             if (this.getSpellCycle() == 1) {
-                if (this.level.getRandom().nextBoolean()) {
+                if (this.level().getRandom().nextBoolean()) {
                     this.setSpellCycle(2);
                 } else {
                     this.setSpellCycle(3);
                 }
             }
         }
-        for (LivingEntity living : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(32))){
+        for (LivingEntity living : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(32))){
             if (MobsConfig.ApostleBoilsWater.get()) {
                 if (!(living instanceof Cultist) && !(living instanceof Witch) && !(living instanceof IOwned && ((IOwned) living).getTrueOwner() == this)) {
                     if (living.isInWater()) {
@@ -1495,7 +1515,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                 }
             }
             if (MobsConfig.ApostleConvertsVillagers.get()){
-                if (this.level instanceof ServerLevel serverLevel) {
+                if (this.level() instanceof ServerLevel serverLevel) {
                     if (living instanceof AbstractVillager villager) {
                         float chance = 0.25F;
                         if (MobUtil.isDirectlyLooking(this, villager)){
@@ -1504,28 +1524,28 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                         if (this.tickCount % 100 == 0 && this.random.nextFloat() <= chance) {
                             boolean flag = true;
                             if (villager instanceof Villager villager1){
-                                if (villager1.getVillagerData().getLevel() >= 5){
+                                if (villager1.getVillagerData().level() >= 5){
                                     flag = false;
                                 }
                             }
                             if (flag){
                                 float chance2 = this.random.nextFloat();
-                                Mob mob = EntityType.WITCH.create(serverLevel);
+                                Mob mob = EntityTypes.WITCH.create(serverLevel, EntitySpawnReason.MOB_SUMMONED);
                                 if (this.random.nextBoolean()){
-                                    mob = ModEntityType.WARLOCK.get().create(serverLevel);
+                                    mob = ModEntityType.WARLOCK.get().create(serverLevel, EntitySpawnReason.MOB_SUMMONED);
                                 }
                                 if (chance2 <= 0.25F) {
-                                    mob = ModEntityType.HERETIC.get().create(serverLevel);
+                                    mob = ModEntityType.HERETIC.get().create(serverLevel, EntitySpawnReason.MOB_SUMMONED);
                                 }
                                 if (villager instanceof WanderingTrader){
-                                    mob = ModEntityType.MAVERICK.get().create(serverLevel);
+                                    mob = ModEntityType.MAVERICK.get().create(serverLevel, EntitySpawnReason.MOB_SUMMONED);
                                     if (this.random.nextBoolean()){
-                                        mob = ModEntityType.REPROBATE.get().create(serverLevel);
+                                        mob = ModEntityType.REPROBATE.get().create(serverLevel, EntitySpawnReason.MOB_SUMMONED);
                                     }
                                 }
                                 if (mob != null) {
-                                    mob.moveTo(villager.getX(), villager.getY(), villager.getZ(), villager.getYRot(), villager.getXRot());
-                                    ForgeEventFactory.onFinalizeSpawn(mob, serverLevel, serverLevel.getCurrentDifficultyAt(mob.blockPosition()), MobSpawnType.CONVERSION, null, null);
+                                    mob.snapTo(villager.getX(), villager.getY(), villager.getZ(), villager.getYRot(), villager.getXRot());
+                                    EventHooks.finalizeMobSpawn(mob, serverLevel, serverLevel.getCurrentDifficultyAt(mob.blockPosition()), EntitySpawnReason.CONVERSION, null);
                                     mob.setNoAi(villager.isNoAi());
                                     if (villager.hasCustomName()) {
                                         mob.setCustomName(villager.getCustomName());
@@ -1533,7 +1553,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                                     }
 
                                     mob.setPersistenceRequired();
-                                    net.minecraftforge.event.ForgeEventFactory.onLivingConvert(villager, mob);
+                                    net.neoforged.neoforge.event.EventHooks.onLivingConvert(villager, mob);
                                     serverLevel.addFreshEntityWithPassengers(mob);
                                     if (villager instanceof Villager villager1) {
                                         MobUtil.releaseAllPois(villager1);
@@ -1563,13 +1583,13 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                 flag = true;
             }
             if (flag) {
-                for (Player player : this.level.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(256), EntitySelector.NO_CREATIVE_OR_SPECTATOR)) {
+                for (Player player : this.level().getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(256), EntitySelector.NO_CREATIVE_OR_SPECTATOR)) {
                     if (!MobUtil.areAllies(this, player)) {
                         this.setTarget(player);
                     }
                 }
             }
-            for (Mob mob : this.level.getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(this.getAttributeValue(Attributes.FOLLOW_RANGE)), EntitySelector.LIVING_ENTITY_STILL_ALIVE)){
+            for (Mob mob : this.level().getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(this.getAttributeValue(Attributes.FOLLOW_RANGE)), EntitySelector.LIVING_ENTITY_STILL_ALIVE)){
                 if (mob.getTarget() == this && this.getTarget() == null){
                     this.setTarget(mob);
                 }
@@ -1580,9 +1600,9 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                 this.lastKilledPlayer = 200;
             }
             if (this.tickCount % 100 == 0 && !this.isSettingUpSecond()){
-                if (!this.level.isClientSide){
+                if (!this.level().isClientSide()){
                     if (this.isInNether()) {
-                        for (ZombifiedPiglin zombifiedPiglin : this.level.getEntitiesOfClass(ZombifiedPiglin.class, this.getBoundingBox().inflate(16))){
+                        for (ZombifiedPiglin zombifiedPiglin : this.level().getEntitiesOfClass(ZombifiedPiglin.class, this.getBoundingBox().inflate(16))){
                             if (zombifiedPiglin.getTarget() != this.getTarget()){
                                 zombifiedPiglin.setTarget(this.getTarget());
                             }
@@ -1601,14 +1621,14 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                     if (this.tickCount % count == 0) {
                         BlockPos.MutableBlockPos blockpos$mutable = new BlockPos.MutableBlockPos(target.getX(), target.getY(), target.getZ());
 
-                        while (blockpos$mutable.getY() > this.level.getMinBuildHeight() && !this.level.getBlockState(blockpos$mutable).blocksMotion()) {
+                        while (blockpos$mutable.getY() > this.level().getMinY() && !BlockFinder.blocksMotion(this.level().getBlockState(blockpos$mutable))) {
                             blockpos$mutable.move(Direction.DOWN);
                         }
 
-                        LightningTrap lightningTrap = new LightningTrap(this.level, blockpos$mutable.getX(), blockpos$mutable.getY() + 1, blockpos$mutable.getZ());
+                        LightningTrap lightningTrap = new LightningTrap(this.level(), blockpos$mutable.getX(), blockpos$mutable.getY() + 1, blockpos$mutable.getZ());
                         lightningTrap.setOwner(this);
                         lightningTrap.setDuration(50);
-                        this.level.addFreshEntity(lightningTrap);
+                        this.level().addFreshEntity(lightningTrap);
                     }
                 }
             }
@@ -1621,7 +1641,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         }
         if (this.isInNether()){
             if (target != null){
-                target.addEffect(new MobEffectInstance(GoetyEffects.BURN_HEX.get(), 100));
+                target.addEffect(new MobEffectInstance(GoetyEffects.BURN_HEX, 100));
             }
         }
     }
@@ -1630,13 +1650,13 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
     public NetherMeteor getNetherMeteor() {
         int range = this.getHealth() < this.getMaxHealth() / 2 ? 450 : 900;
         int trueRange = this.getHealth() < this.getHealth() / 4 ? range/2 : range;
-        RandomSource random = this.level.random;
+        RandomSource random = this.level().getRandom();
         double d = (random.nextBoolean() ? 1 : -1);
         double e = (random.nextBoolean() ? 1 : -1);
         double d2 = (random.nextInt(trueRange) * d);
         double d3 = -900.0D;
         double d4 = (random.nextInt(trueRange) * e);
-        return new NetherMeteor(this.level, this, d2, d3, d4);
+        return new NetherMeteor(this.level(), this, d2, d3, d4);
     }
 
     protected boolean isImmobile() {
@@ -1658,7 +1678,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         ItemStack itemstack = this.getProjectile(this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, item -> item instanceof BowItem)));
         AbstractArrow abstractarrowentity = this.getArrow(itemstack, pDistanceFactor * AttributesConfig.ApostleBowDamage.get());
         if (this.getMainHandItem().getItem() instanceof BowItem) {
-            abstractarrowentity = ((BowItem) this.getMainHandItem().getItem()).customArrow(abstractarrowentity);
+            abstractarrowentity = ((BowItem) this.getMainHandItem().getItem()).customArrow(abstractarrowentity, itemstack, this.getMainHandItem());
         }
         double d0 = pTarget.getX() - this.getX();
         double d1 = pTarget.getY(0.5D) - this.getY(0.5D);
@@ -1667,33 +1687,32 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         float accuracy = 1.0F;
         abstractarrowentity.shoot(d0, d1, d2, speed, accuracy);
         this.playSound(ModSounds.APOSTLE_SHOOT.get(), 1.0F, 1.0F / (this.getRandom().nextFloat() * 0.4F + 0.8F));
-        this.level.addFreshEntity(abstractarrowentity);
+        this.level().addFreshEntity(abstractarrowentity);
     }
 
     public AbstractArrow getArrow(ItemStack pArrowStack, float pDistanceFactor) {
-        DeathArrow deathArrow = new DeathArrow(this.level, this);
-        deathArrow.setEffectsFromItem(pArrowStack);
-        deathArrow.setEnchantmentEffectsFromEntity(this, pDistanceFactor);
+        DeathArrow deathArrow = new DeathArrow(this.level(), this, pArrowStack, this.getMainHandItem());
+        deathArrow.setBaseDamageFromMob(pDistanceFactor);
         if (this.getArrowEffect() != null){
-            MobEffect mobEffect = this.getArrowEffect();
+            Holder<MobEffect> mobEffect = this.getArrowEffect();
             int amp;
-            if (this.isSecondPhase() && this.getArrowEffect() != MobEffects.HARM){
+            if (this.isSecondPhase() && this.getArrowEffect() != MobEffects.INSTANT_DAMAGE){
                 amp = 1;
             } else {
                 amp = 0;
             }
-            if (this.getTarget() != null && this.getArrowEffect() == MobEffects.HARM && this.getTarget().isInvertedHealAndHarm()){
-                mobEffect = MobEffects.HEAL;
+            if (this.getTarget() != null && this.getArrowEffect() == MobEffects.INSTANT_DAMAGE && this.getTarget().isInvertedHealAndHarm()){
+                mobEffect = MobEffects.INSTANT_HEALTH;
             }
             if (this.isSecondPhase()){
                 if (this.getArrowEffect() == MobEffects.POISON){
-                    mobEffect = GoetyEffects.ACID_VENOM.get();
+                    mobEffect = GoetyEffects.ACID_VENOM;
                 }
                 if (this.getArrowEffect() == MobEffects.DARKNESS){
                     mobEffect = MobEffects.BLINDNESS;
                 }
             }
-            deathArrow.addEffect(new MobEffectInstance(mobEffect, mobEffect.isInstantenous() ? 1 : 200, amp));
+            deathArrow.addEffect(new MobEffectInstance(mobEffect, mobEffect.value().isInstantaneous() ? 1 : 200, amp));
         }
         if (this.getFireArrow()){
             deathArrow.setRemainingFireTicks(100);
@@ -1703,7 +1722,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                 deathArrow.setCritArrow(true);
             } else {
                 float critChance = 0.05F;
-                if (this.level.getDifficulty() == Difficulty.HARD) {
+                if (this.level().getDifficulty() == Difficulty.HARD) {
                     critChance += 0.25F;
                 }
                 if (this.isSecondPhase()) {
@@ -1712,7 +1731,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                 if (this.isSecondPhase() && this.getHealth() <= this.getMaxHealth() / 4) {
                     critChance += 0.25F;
                 }
-                if (this.level.random.nextFloat() <= critChance) {
+                if (this.level().getRandom().nextFloat() <= critChance) {
                     deathArrow.setCritArrow(true);
                 }
             }
@@ -1735,16 +1754,16 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
     }
 
     @Override
-    public boolean killedEntity(ServerLevel p_216988_, LivingEntity p_216989_) {
+    public boolean killedEntity(ServerLevel p_216988_, LivingEntity p_216989_, DamageSource source) {
         if (p_216989_ instanceof Player){
             this.killedPlayer = true;
             this.lastKilledPlayer = 200;
         }
-        return super.killedEntity(p_216988_, p_216989_);
+        return super.killedEntity(p_216988_, p_216989_, source);
     }
 
     public boolean teleportChance(){
-        return this.level.getRandom().nextFloat() <= 0.25F;
+        return this.level().getRandom().nextFloat() <= 0.25F;
     }
 
     public int spellStart(){
@@ -1792,7 +1811,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
     }
 
     public Vector3f getShootIndicatorEnd() {
-        return this.entityData.get(SHOOT_INDICATOR_END);
+        return new Vector3f(this.entityData.get(SHOOT_INDICATOR_END));
     }
 
     public void setShootIndicatorProgress(float progress) {
@@ -1884,18 +1903,18 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                 double d2 = livingentity.getY(0.5D) - Apostle.this.getY(0.5D);
                 double d3 = livingentity.getZ() - Apostle.this.getZ();
                 AbstractHurtingProjectile fireballEntity;
-                if (Apostle.this.level.getDifficulty() != Difficulty.EASY){
-                    fireballEntity = new HellBlast(Apostle.this, d1, d2, d3, Apostle.this.level);
+                if (Apostle.this.level().getDifficulty() != Difficulty.EASY){
+                    fireballEntity = new HellBlast(Apostle.this, d1, d2, d3, Apostle.this.level());
                 } else {
-                    fireballEntity = new Lavaball(Apostle.this.level, Apostle.this, d1, d2, d3);
+                    fireballEntity = new Lavaball(Apostle.this.level(), Apostle.this, d1, d2, d3);
                 }
                 if (fireballEntity instanceof ExplosiveProjectile fireball) {
-                    fireball.setDangerous(ForgeEventFactory.getMobGriefingEvent(Apostle.this.level, Apostle.this));
+                    fireball.setDangerous(MobUtil.canEntityGrief(Apostle.this.level(), Apostle.this));
                 }
                 fireballEntity.setPos(fireballEntity.getX(), Apostle.this.getY(0.5), fireballEntity.getZ());
-                Apostle.this.level.addFreshEntity(fireballEntity);
+                Apostle.this.level().addFreshEntity(fireballEntity);
                 if (!Apostle.this.isSilent()) {
-                    Apostle.this.level.levelEvent(null, 1016, Apostle.this.blockPosition(), 0);
+                    Apostle.this.level().levelEvent(null, 1016, Apostle.this.blockPosition(), 0);
                 }
                 if (Apostle.this.teleportChance()) {
                     Apostle.this.teleport();
@@ -1922,8 +1941,8 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
 
         @Override
         public boolean canUse() {
-            int j = Apostle.this.level.getEntitiesOfClass(Owned.class, Apostle.this.getBoundingBox().inflate(64.0D), MALGHASTS).size();
-            int h = Apostle.this.level.getEntitiesOfClass(Damned.class, Apostle.this.getBoundingBox().inflate(64.0D)).size();
+            int j = Apostle.this.level().getEntitiesOfClass(Owned.class, Apostle.this.getBoundingBox().inflate(64.0D), MALGHASTS).size();
+            int h = Apostle.this.level().getEntitiesOfClass(Damned.class, Apostle.this.getBoundingBox().inflate(64.0D)).size();
             LivingEntity livingentity = Apostle.this.getTarget();
             if (!super.canUse()) {
                 return false;
@@ -1947,25 +1966,25 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
 
         public void tick() {
             --this.spellWarmup;
-            if (Apostle.this.level instanceof ServerLevel serverLevel) {
+            if (Apostle.this.level() instanceof ServerLevel serverLevel) {
                 LivingEntity livingentity = Apostle.this.getTarget();
                 int time = Apostle.this.isInNether() ? 7 : 10;
                 if (this.spellWarmup % time == 0) {
-                    Damned damned = new Damned(ModEntityType.DAMNED.get(), Apostle.this.level);
+                    Damned damned = new Damned(ModEntityType.DAMNED.get(), Apostle.this.level());
                     BlockPos blockPos0 = Apostle.this.blockPosition().offset(
-                            serverLevel.random.nextIntBetweenInclusive(-3, 3)
+                            serverLevel.getRandom().nextIntBetweenInclusive(-3, 3)
                             , 0
-                            , serverLevel.random.nextIntBetweenInclusive(-3, 3));
+                            , serverLevel.getRandom().nextIntBetweenInclusive(-3, 3));
                     BlockPos blockPos = BlockFinder.SummonPosition(Apostle.this, blockPos0);
-                    damned.moveTo(blockPos.below(2), Apostle.this.getYHeadRot(), Apostle.this.getXRot());
+                    damned.snapTo(blockPos.below(2), Apostle.this.getYHeadRot(), Apostle.this.getXRot());
                     damned.setTrueOwner(Apostle.this);
-                    damned.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockPos.below(2)), MobSpawnType.MOB_SUMMONED, null, null);
+                    damned.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockPos.below(2)), EntitySpawnReason.MOB_SUMMONED, null);
                     if (livingentity != null) {
                         damned.setTarget(livingentity);
                     }
                     damned.setLimitedLife(100);
                     ServerParticleUtil.addParticlesAroundSelf(serverLevel, ModParticleTypes.BIG_FIRE.get(), damned);
-                    Apostle.this.level.addFreshEntity(damned);
+                    Apostle.this.level().addFreshEntity(damned);
                 }
             }
             if (this.spellWarmup <= 0) {
@@ -1999,7 +2018,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
 
         @Override
         public boolean canUse() {
-            int j = Apostle.this.level.getEntitiesOfClass(Owned.class, Apostle.this.getBoundingBox().inflate(64.0D), MONOLITHS).size();
+            int j = Apostle.this.level().getEntitiesOfClass(Owned.class, Apostle.this.getBoundingBox().inflate(64.0D), MONOLITHS).size();
             if (!super.canUse()) {
                 return false;
             }  else {
@@ -2017,8 +2036,8 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         }
 
         public void castSpell() {
-            if (!Apostle.this.level.isClientSide) {
-                ServerLevel serverLevel = (ServerLevel) Apostle.this.level;
+            if (!Apostle.this.level().isClientSide()) {
+                ServerLevel serverLevel = (ServerLevel) Apostle.this.level();
                 LivingEntity livingentity = Apostle.this.getTarget();
                 RandomSource randomSource = serverLevel.getRandom();
                 if (livingentity != null) {
@@ -2029,9 +2048,9 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                         BlockPos.MutableBlockPos blockpos$mutable = Apostle.this.blockPosition().mutable().move(k, 0, l);
                         ObsidianMonolith summonedentity = new ObsidianMonolith(ModEntityType.OBSIDIAN_MONOLITH.get(), serverLevel);
                         BlockPos blockPos = BlockFinder.SummonRadiusSight(blockpos$mutable, Apostle.this, summonedentity, serverLevel, 5);
-                        summonedentity.moveTo(blockPos, 0.0F, 0.0F);
+                        summonedentity.snapTo(blockPos, 0.0F, 0.0F);
                         summonedentity.setTrueOwner(Apostle.this);
-                        summonedentity.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockpos$mutable), MobSpawnType.MOB_SUMMONED, null, null);
+                        summonedentity.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockpos$mutable), EntitySpawnReason.MOB_SUMMONED, null);
                         serverLevel.addFreshEntity(summonedentity);
                         Apostle.this.postSpellCast();
                     }
@@ -2055,7 +2074,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
 
         @Override
         public boolean canUse() {
-            int i2 = Apostle.this.level.getEntitiesOfClass(SpellEntity.class, Apostle.this.getBoundingBox().inflate(64.0D), OWNED_TRAPS).size();
+            int i2 = Apostle.this.level().getEntitiesOfClass(SpellEntity.class, Apostle.this.getBoundingBox().inflate(64.0D), OWNED_TRAPS).size();
             if (!MobsConfig.ApostleHellCloud.get()) {
                 if (Apostle.this.getSpellCycle() == 2) {
                     Apostle.this.setSpellCycle(0);
@@ -2077,17 +2096,17 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         }
 
         public void castSpell() {
-            if (!Apostle.this.level.isClientSide) {
+            if (!Apostle.this.level().isClientSide()) {
                 LivingEntity livingentity = Apostle.this.getTarget();
                 if (livingentity != null) {
-                    HellCloud hellCloud = new HellCloud(Apostle.this.level, Apostle.this, livingentity);
+                    HellCloud hellCloud = new HellCloud(Apostle.this.level(), Apostle.this, livingentity);
                     if (Apostle.this.isSecondPhase()){
                         hellCloud.setRadius(3.0F);
                     } else {
                         hellCloud.setRadius(2.0F);
                     }
                     hellCloud.setLifeSpan(1200);
-                    Apostle.this.level.addFreshEntity(hellCloud);
+                    Apostle.this.level().addFreshEntity(hellCloud);
                     Apostle.this.postSpellCast();
                 }
             }
@@ -2109,7 +2128,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
 
         @Override
         public boolean canUse() {
-            int i = Apostle.this.level.getEntitiesOfClass(Owned.class, Apostle.this.getBoundingBox().inflate(64.0D), RANGED_MINIONS).size();
+            int i = Apostle.this.level().getEntitiesOfClass(Owned.class, Apostle.this.getBoundingBox().inflate(64.0D), RANGED_MINIONS).size();
             if (!super.canUse()) {
                 return false;
             } else {
@@ -2127,8 +2146,8 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         }
 
         public void castSpell() {
-            if (!Apostle.this.level.isClientSide) {
-                ServerLevel serverLevel = (ServerLevel) Apostle.this.level;
+            if (!Apostle.this.level().isClientSide()) {
+                ServerLevel serverLevel = (ServerLevel) Apostle.this.level();
                 LivingEntity livingentity = Apostle.this.getTarget();
                 RandomSource r = Apostle.this.random;
                 if (livingentity != null) {
@@ -2140,7 +2159,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                             blockpos$mutable.setX(blockpos$mutable.getX() + r.nextInt(5) - r.nextInt(5));
                             blockpos$mutable.setY((int) BlockFinder.moveDownToGround(Apostle.this));
                             blockpos$mutable.setZ(blockpos$mutable.getZ() + r.nextInt(5) - r.nextInt(5));
-                            Malghast summonedentity = new Malghast(ModEntityType.MALGHAST.get(), Apostle.this.level);
+                            Malghast summonedentity = new Malghast(ModEntityType.MALGHAST.get(), Apostle.this.level());
                             if (serverLevel.noCollision(summonedentity, summonedentity.getBoundingBox().move(blockpos$mutable.above(2)).inflate(0.25F))){
                                 summonedentity.setPos(blockpos$mutable.getX(), blockpos$mutable.getY() + 2, blockpos$mutable.getZ());
                             } else {
@@ -2148,18 +2167,18 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                                 summonedentity.setPos(blockpos$mutable.getX(), blockpos$mutable.getY() + 2, blockpos$mutable.getZ());
                             }
                             summonedentity.setTrueOwner(Apostle.this);
-                            summonedentity.setLimitedLife(60 * (90 + Apostle.this.level.random.nextInt(180)));
-                            SummonCircle summonCircle = new SummonCircle(Apostle.this.level, blockpos$mutable, summonedentity, true, false, Apostle.this);
-                            Apostle.this.level.addFreshEntity(summonCircle);
+                            summonedentity.setLimitedLife(60 * (90 + Apostle.this.level().getRandom().nextInt(180)));
+                            SummonCircle summonCircle = new SummonCircle(Apostle.this.level(), blockpos$mutable, summonedentity, true, false, Apostle.this);
+                            Apostle.this.level().addFreshEntity(summonCircle);
                         } else {
                             BlockPos blockpos = Apostle.this.blockPosition();
-                            Inferno summonedentity = new Inferno(ModEntityType.INFERNO.get(), Apostle.this.level);
-                            summonedentity.moveTo(blockpos, 0.0F, 0.0F);
+                            Inferno summonedentity = new Inferno(ModEntityType.INFERNO.get(), Apostle.this.level());
+                            summonedentity.snapTo(blockpos, 0.0F, 0.0F);
                             summonedentity.setTrueOwner(Apostle.this);
-                            summonedentity.setLimitedLife(60 * (90 + Apostle.this.level.random.nextInt(180)));
+                            summonedentity.setLimitedLife(60 * (90 + Apostle.this.level().getRandom().nextInt(180)));
                             summonedentity.setUpgraded(true);
-                            SummonCircle summonCircle = new SummonCircle(Apostle.this.level, blockpos, summonedentity, true, true, Apostle.this);
-                            Apostle.this.level.addFreshEntity(summonCircle);
+                            SummonCircle summonCircle = new SummonCircle(Apostle.this.level(), blockpos, summonedentity, true, true, Apostle.this);
+                            Apostle.this.level().addFreshEntity(summonCircle);
                             Apostle.this.setInfernoCoolDown(MathHelper.secondsToTicks(45));
                         }
                     } else {
@@ -2167,14 +2186,14 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                         for (int p = 0; p < p0 + r.nextInt(1 + p0); ++p) {
                             int k = (12 + r.nextInt(12)) * (r.nextBoolean() ? -1 : 1);
                             int l = (12 + r.nextInt(12)) * (r.nextBoolean() ? -1 : 1);
-                            Inferno summonedentity = new Inferno(ModEntityType.INFERNO.get(), Apostle.this.level);
+                            Inferno summonedentity = new Inferno(ModEntityType.INFERNO.get(), Apostle.this.level());
                             BlockPos.MutableBlockPos blockpos$mutable = Apostle.this.blockPosition().mutable().move(k, 0, l);
-                            BlockPos blockPos = BlockFinder.SummonRadius(blockpos$mutable, summonedentity, Apostle.this.level, 5);
-                            summonedentity.moveTo(blockPos, 0.0F, 0.0F);
+                            BlockPos blockPos = BlockFinder.SummonRadius(blockpos$mutable, summonedentity, Apostle.this.level(), 5);
+                            summonedentity.snapTo(blockPos, 0.0F, 0.0F);
                             summonedentity.setTrueOwner(Apostle.this);
-                            summonedentity.setLimitedLife(60 * (90 + Apostle.this.level.random.nextInt(180)));
-                            SummonCircle summonCircle = new SummonCircle(Apostle.this.level, blockpos$mutable, summonedentity, true, true, Apostle.this);
-                            Apostle.this.level.addFreshEntity(summonCircle);
+                            summonedentity.setLimitedLife(60 * (90 + Apostle.this.level().getRandom().nextInt(180)));
+                            SummonCircle summonCircle = new SummonCircle(Apostle.this.level(), blockpos$mutable, summonedentity, true, true, Apostle.this);
+                            Apostle.this.level().addFreshEntity(summonCircle);
                         }
                         Apostle.this.setInfernoCoolDown(MathHelper.secondsToTicks(45));
                     }
@@ -2199,8 +2218,8 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
 
         @Override
         public boolean canUse() {
-            int i = Apostle.this.level.getEntitiesOfClass(Owned.class, Apostle.this.getBoundingBox().inflate(64.0D), RANGED_MINIONS).size();
-            int i2 = Apostle.this.level.getEntitiesOfClass(Entity.class, Apostle.this.getBoundingBox().inflate(64.0D), entity -> entity instanceof FireTornado || entity instanceof FireTornadoTrap).size();
+            int i = Apostle.this.level().getEntitiesOfClass(Owned.class, Apostle.this.getBoundingBox().inflate(64.0D), RANGED_MINIONS).size();
+            int i2 = Apostle.this.level().getEntitiesOfClass(Entity.class, Apostle.this.getBoundingBox().inflate(64.0D), entity -> entity instanceof FireTornado || entity instanceof FireTornadoTrap).size();
             int cool = Apostle.this.spellStart();
             if (!MobsConfig.ApostleTornado.get()) {
                 return false;
@@ -2224,20 +2243,20 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         }
 
         public void castSpell() {
-            if (!Apostle.this.level.isClientSide) {
+            if (!Apostle.this.level().isClientSide()) {
                 LivingEntity livingentity = Apostle.this.getTarget();
                 if (livingentity != null) {
                     BlockPos.MutableBlockPos blockpos$mutable = new BlockPos.MutableBlockPos(livingentity.getX(), livingentity.getY(), livingentity.getZ());
 
-                    while (blockpos$mutable.getY() > Apostle.this.level.getMinBuildHeight() && !Apostle.this.level.getBlockState(blockpos$mutable).blocksMotion()) {
+                    while (blockpos$mutable.getY() > Apostle.this.level().getMinY() && !BlockFinder.blocksMotion(Apostle.this.level().getBlockState(blockpos$mutable))) {
                         blockpos$mutable.move(Direction.DOWN);
                     }
 
-                    FireTornadoTrap fireTornadoTrapEntity = new FireTornadoTrap(ModEntityType.FIRE_TORNADO_TRAP.get(), Apostle.this.level);
+                    FireTornadoTrap fireTornadoTrapEntity = new FireTornadoTrap(ModEntityType.FIRE_TORNADO_TRAP.get(), Apostle.this.level());
                     fireTornadoTrapEntity.setPos(blockpos$mutable.getX(), blockpos$mutable.getY() + 1, blockpos$mutable.getZ());
                     fireTornadoTrapEntity.setOwner(Apostle.this);
                     fireTornadoTrapEntity.setDuration(60);
-                    Apostle.this.level.addFreshEntity(fireTornadoTrapEntity);
+                    Apostle.this.level().addFreshEntity(fireTornadoTrapEntity);
                     Apostle.this.postSpellCast();
                 }
             }
@@ -2292,7 +2311,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                     radius = 3.0F;
                 }
             }
-            if (apostle.level instanceof ServerLevel serverLevel) {
+            if (apostle.level() instanceof ServerLevel serverLevel) {
                 ColorUtil colorUtil = ColorUtil.DARK_RED;
                 serverLevel.sendParticles(new AoEParticleOption(radius, 40, apostle.getId()), apostle.getX(), apostle.getY() + 0.25F, apostle.getZ(), 0, colorUtil.red(), colorUtil.green(), colorUtil.blue(), 1.0F);
             }
@@ -2301,12 +2320,12 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
         public void tick() {
             super.tick();
             Apostle apostle = Apostle.this;
-            if (apostle.level instanceof ServerLevel serverLevel) {
+            if (apostle.level() instanceof ServerLevel serverLevel) {
                 ServerParticleUtil.gatheringParticles(new GatherTrailParticleOption(ColorUtil.DARK_RED, apostle.position().add(0, apostle.getBbHeight() / 2, 0)), apostle, serverLevel, 2);
             }
             if (apostle.isSecondPhase()) {
                 if (this.spellWarmup == 10) {
-                    FireBlastTrap fireBlastTrap = new FireBlastTrap(apostle.level, apostle.getX(), apostle.getY() + 0.25D, apostle.getZ());
+                    FireBlastTrap fireBlastTrap = new FireBlastTrap(apostle.level(), apostle.getX(), apostle.getY() + 0.25D, apostle.getZ());
                     fireBlastTrap.setOwner(apostle);
                     if (apostle.getHealth() < apostle.getMaxHealth() / 2) {
                         fireBlastTrap.setAreaOfEffect(6.0F);
@@ -2315,7 +2334,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                     } else {
                         fireBlastTrap.setAreaOfEffect(3.0F);
                     }
-                    apostle.level.addFreshEntity(fireBlastTrap);
+                    apostle.level().addFreshEntity(fireBlastTrap);
                 }
             }
         }
@@ -2492,7 +2511,7 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
                         if (i >= 20) {
                             this.mob.stopUsingItem();
                             this.mob.performRangedAttack(livingentity, BowItem.getPowerForTime(i));
-                            Difficulty difficulty = this.mob.level.getDifficulty();
+                            Difficulty difficulty = this.mob.level().getDifficulty();
                             int attackIntervalMin = difficulty != Difficulty.HARD ? 20 : 10;
                             if (this.mob.monolithWeakened()){
                                 attackIntervalMin = 40;
@@ -2527,16 +2546,12 @@ public class Apostle extends SpellCastingCultist implements RangedAttackMob, Sho
             return new PathFinder(this.nodeEvaluator, p_33972_);
         }
 
-        protected boolean hasValidPathType(BlockPathTypes p_33974_) {
-            return p_33974_ == BlockPathTypes.LAVA || p_33974_ == BlockPathTypes.DAMAGE_FIRE || p_33974_ == BlockPathTypes.DANGER_FIRE || super.hasValidPathType(p_33974_);
-        }
-
         public boolean isStableDestination(BlockPos p_33976_) {
             return this.level.getBlockState(p_33976_).is(Blocks.LAVA) || super.isStableDestination(p_33976_);
         }
     }
 
-    public boolean canChangeDimensions() {
+    public boolean canTeleport(Level from, Level to) {
         return false;
     }
 

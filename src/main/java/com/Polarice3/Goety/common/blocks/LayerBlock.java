@@ -1,10 +1,11 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -42,7 +43,7 @@ public class LayerBlock extends Block {
         this.registerDefaultState(this.stateDefinition.any().setValue(LAYERS, 1));
     }
 
-    public boolean isPathfindable(BlockState p_56592_, BlockGetter p_56593_, BlockPos p_56594_, PathComputationType p_56595_) {
+    public boolean isPathfindable(BlockState p_56592_, PathComputationType p_56595_) {
         return switch (p_56595_) {
             case LAND -> p_56592_.getValue(LAYERS) < 5;
             case WATER -> false;
@@ -82,8 +83,9 @@ public class LayerBlock extends Block {
         return Block.isFaceFull(blockstate.getCollisionShape(p_56603_, p_56604_.below()), Direction.UP) || blockstate.is(this) && blockstate.getValue(LAYERS) == 8;
     }
 
-    public BlockState updateShape(BlockState p_56606_, Direction p_56607_, BlockState p_56608_, LevelAccessor p_56609_, BlockPos p_56610_, BlockPos p_56611_) {
-        return !p_56606_.canSurvive(p_56609_, p_56610_) ? Blocks.AIR.defaultBlockState() : super.updateShape(p_56606_, p_56607_, p_56608_, p_56609_, p_56610_, p_56611_);
+    public BlockState updateShape(BlockState p_56606_, LevelReader p_56609_, ScheduledTickAccess scheduledTicks, BlockPos p_56610_,
+            Direction p_56607_, BlockPos p_56611_, BlockState p_56608_, RandomSource shapeRandom) {
+        return !p_56606_.canSurvive(p_56609_, p_56610_) ? Blocks.AIR.defaultBlockState() : super.updateShape(p_56606_, p_56609_, scheduledTicks, p_56610_, p_56607_, p_56611_, p_56608_, shapeRandom);
     }
 
     public boolean canBeReplaced(BlockState p_56589_, BlockPlaceContext p_56590_) {

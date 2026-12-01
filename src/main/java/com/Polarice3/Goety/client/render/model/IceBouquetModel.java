@@ -1,22 +1,16 @@
 package com.Polarice3.Goety.client.render.model;
 
-import net.minecraft.client.animation.AnimationChannel;
-import net.minecraft.client.animation.AnimationDefinition;
-import net.minecraft.client.animation.Keyframe;
-import net.minecraft.client.animation.KeyframeAnimations;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.AnimationState;
-import net.minecraft.world.entity.Entity;
 
-public class IceBouquetModel<T extends Entity> extends HierarchicalModel<T> {
-    private final ModelPart root;
+public class IceBouquetModel extends EntityModel<EntityRenderState> {
     private final ModelPart fire;
 
     public IceBouquetModel(ModelPart root) {
-        this.root = root;
+        super(root);
         this.fire = root.getChild("fire");
     }
 
@@ -41,21 +35,11 @@ public class IceBouquetModel<T extends Entity> extends HierarchicalModel<T> {
     }
 
     @Override
-    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
-        AnimationState state = new AnimationState();
-        state.startIfStopped(entity.tickCount);
-        this.animate(state, SCALE, ageInTicks);
+    public void setupAnim(EntityRenderState state) {
+        super.setupAnim(state);
+        ModelPart middle = this.fire.getChild("middle");
+        middle.xScale = 0.9F;
+        middle.yScale = 1.5F;
+        middle.zScale = 0.9F;
     }
-
-    @Override
-    public ModelPart root() {
-        return this.root;
-    }
-
-    public static final AnimationDefinition SCALE = AnimationDefinition.Builder.withLength(0.0F).looping()
-            .addAnimation("middle", new AnimationChannel(AnimationChannel.Targets.SCALE,
-                    new Keyframe(0.0F, KeyframeAnimations.scaleVec(0.9F, 1.5F, 0.9F), AnimationChannel.Interpolations.CATMULLROM)
-            ))
-            .build();
 }

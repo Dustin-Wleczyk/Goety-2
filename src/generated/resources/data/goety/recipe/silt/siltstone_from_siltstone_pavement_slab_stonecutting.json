@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "goety:siltstone",
+  "result": {
+    "id": "goety:siltstone_pavement_slab",
+    "count": 2
+  }
+}

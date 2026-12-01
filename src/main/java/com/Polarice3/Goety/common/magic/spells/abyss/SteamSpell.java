@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
 
@@ -73,10 +74,10 @@ public class SteamSpell extends ChargingSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.VELOCITY.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.VELOCITY);
         return list;
     }
 
@@ -86,11 +87,11 @@ public class SteamSpell extends ChargingSpell {
         float velocity = spellStat.getVelocity();
         if (WandUtil.enchantedFocus(caster)) {
             potency += WandUtil.getPotencyLevel(caster);
-            velocity += WandUtil.getLevels(ModEnchantments.VELOCITY.get(), caster);
+            velocity += WandUtil.getLevels(ModEnchantments.VELOCITY, caster);
         }
         Vec3 vector3d = caster.getViewVector(1.0F);
         double accuracy = 8.0D;
-        Vec3 vec3 = (new Vec3(vector3d.x, vector3d.y, vector3d.z)).normalize().add(worldIn.random.triangle(0.0D, 0.0172275D * (double) accuracy), 0.0D, worldIn.random.triangle(0.0D, 0.0172275D * (double) accuracy));
+        Vec3 vec3 = (new Vec3(vector3d.x, vector3d.y, vector3d.z)).normalize().add(worldIn.getRandom().triangle(0.0D, 0.0172275D * (double) accuracy), 0.0D, worldIn.getRandom().triangle(0.0D, 0.0172275D * (double) accuracy));
         SpellHurtingProjectile steamMissile = new SteamMissile(
                 caster.getX() + vector3d.x / 2,
                 caster.getEyeY() - 0.2,

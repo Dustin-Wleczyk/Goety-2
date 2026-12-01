@@ -1,17 +1,16 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.projectiles.IceChunk;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class IceChunkModel<T extends IceChunk> extends HierarchicalModel<T> {
-    private final ModelPart root;
+public class IceChunkModel extends EntityModel<IceChunkModel.State> {
     private final ModelPart chunk;
 
     public IceChunkModel(ModelPart root) {
-        this.root = root;
+        super(root);
         this.chunk = root.getChild("chunk");
     }
 
@@ -29,15 +28,15 @@ public class IceChunkModel<T extends IceChunk> extends HierarchicalModel<T> {
     }
 
     @Override
-    public ModelPart root() {
-        return this.root;
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        this.chunk.yRot = state.starting ? state.ageInTicks : 0.0F;
     }
 
-    @Override
-    public void setupAnim(T p_102618_, float p_102619_, float p_102620_, float p_102621_, float p_102622_, float p_102623_) {
-        this.chunk.yRot = 0.0F;
-        if (p_102618_.isStarting()){
-            this.chunk.yRot += p_102621_;
-        }
+
+    public static final class State extends EntityRenderState {
+        public float yaw;
+        public float scale;
+        public boolean starting;
     }
 }

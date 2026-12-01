@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#$#",
+    "$O$",
+    "#$#"
+  ],
+  "key": {
+    "#": "minecraft:firework_star",
+    "$": "minecraft:iron_chain",
+    "O": "goety:ominous_shard"
+  },
+  "result": {
+    "id": "goety:ill_bomb",
+    "count": 4
+  }
+}

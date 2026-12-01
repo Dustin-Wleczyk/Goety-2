@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.LevelReader;
 import com.Polarice3.Goety.init.ModCauldronInteraction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
@@ -13,7 +15,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
-import net.minecraft.world.phys.HitResult;
 
 public class EndMineralCauldronBlock extends AbstractCauldronBlock {
     public static final IntegerProperty LEVEL = BlockStateProperties.LEVEL_CAULDRON;
@@ -31,7 +32,7 @@ public class EndMineralCauldronBlock extends AbstractCauldronBlock {
         return p_153555_.getValue(LEVEL) == 3;
     }
 
-    public int getAnalogOutputSignal(BlockState p_153530_, Level p_153531_, BlockPos p_153532_) {
+    public int getAnalogOutputSignal(BlockState p_153530_, Level p_153531_, BlockPos p_153532_, Direction direction) {
         return p_153530_.getValue(LEVEL);
     }
 
@@ -40,7 +41,7 @@ public class EndMineralCauldronBlock extends AbstractCauldronBlock {
     }
 
     @Override
-    public ItemStack getCloneItemStack(BlockState state, HitResult target, BlockGetter level, BlockPos pos, Player player) {
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData, Player player) {
         return new ItemStack(Items.CAULDRON);
     }
 }

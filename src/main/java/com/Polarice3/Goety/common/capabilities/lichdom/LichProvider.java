@@ -1,32 +1,20 @@
 package com.Polarice3.Goety.common.capabilities.lichdom;
 
+import com.Polarice3.Goety.init.ModAttachments;
 import com.Polarice3.Goety.utils.LichdomHelper;
-import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraftforge.common.capabilities.*;
-import net.minecraftforge.common.util.LazyOptional;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.storage.ValueInput;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.DeferredHolder;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+public final class LichProvider {
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<ILichdom>> LICHDOM =
+            ModAttachments.LICHDOM;
 
-public class LichProvider implements ICapabilityProvider, ICapabilitySerializable<CompoundTag> {
-    public static Capability<ILichdom> CAPABILITY = CapabilityManager.get(new CapabilityToken<>() {});
-
-    ILichdom instance = new LichImp();
-
-    @Nonnull
-    @Override
-    public <T> LazyOptional<T> getCapability(@Nonnull Capability<T> cap, @Nullable Direction side) {
-        return cap == CAPABILITY ? LazyOptional.of(() -> (T) instance) : LazyOptional.empty();
+    public static void loadLegacy(Player player, ValueInput input) {
+        ModAttachments.loadLegacy(player, input, LICHDOM, LichdomHelper::load);
     }
 
-    @Override
-    public CompoundTag serializeNBT() {
-        return LichdomHelper.save(new CompoundTag(), instance);
-    }
-
-    @Override
-    public void deserializeNBT(CompoundTag nbt) {
-        LichdomHelper.load(nbt, instance);
+    private LichProvider() {
     }
 }

@@ -1,36 +1,13 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.client.render.animation.NecromancerAnimations;
-import com.Polarice3.Goety.common.entities.neutral.AbstractWitherNecromancer;
-import com.Polarice3.Goety.utils.MathHelper;
-import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.util.Mth;
 
-public class WitherNecromancerModel<T extends AbstractWitherNecromancer> extends HierarchicalModel<T> {
-	public final ModelPart root;
-	public final ModelPart skeleton;
-	public final ModelPart body;
-	public final ModelPart head;
-	public final ModelPart cape;
-	public final ModelPart rightArm;
-	public final ModelPart leftArm;
-	public final ModelPart rightLeg;
-	public final ModelPart leftLeg;
-
-	public WitherNecromancerModel(ModelPart root) {
-		this.root = root;
-		this.skeleton = root.getChild("skeleton");
-		this.body = this.skeleton.getChild("body");
-		this.head = this.body.getChild("head");
-		this.cape = this.body.getChild("cape");
-		this.rightArm = this.body.getChild("right_arm");
-		this.leftArm = this.body.getChild("left_arm");
-		this.rightLeg = this.skeleton.getChild("right_leg");
-		this.leftLeg = this.skeleton.getChild("left_leg");
-	}
+public class WitherNecromancerModel extends NecromancerModel {
+    public WitherNecromancerModel(ModelPart root) {
+        super(root);
+    }
 
 	public static LayerDefinition createBodyLayer() {
 		MeshDefinition meshdefinition = new MeshDefinition();
@@ -93,61 +70,5 @@ public class WitherNecromancerModel<T extends AbstractWitherNecromancer> extends
 		PartDefinition left_leg = skeleton.addOrReplaceChild("left_leg", CubeListBuilder.create().texOffs(0, 16).mirror().addBox(-1.0F, 0.0F, -1.0F, 2.0F, 12.0F, 2.0F, new CubeDeformation(0.0F)).mirror(false), PartPose.offsetAndRotation(2.0F, -12.0F, 0.0F, 0.0F, 0.0F, -0.1309F));
 
 		return LayerDefinition.create(meshdefinition, 64, 128);
-	}
-
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()){
-			if (entity.cantDo > 0){
-				this.head.zRot = 0.3F * Mth.sin(0.45F * ageInTicks);
-				this.head.xRot = 0.4F;
-			} else {
-				this.animateHeadLookTarget(netHeadYaw, headPitch);
-			}
-		}
-		this.animate(entity.idleAnimationState, NecromancerAnimations.ALERT, ageInTicks);
-		if (this.riding){
-			this.rightLeg.xRot = -1.4137167F;
-			this.rightLeg.yRot = ((float)Math.PI / 10F);
-			this.rightLeg.zRot = 0.07853982F;
-			this.leftLeg.xRot = -1.4137167F;
-			this.leftLeg.yRot = (-(float)Math.PI / 10F);
-			this.leftLeg.zRot = -0.07853982F;
-		} else {
-			if (!entity.isIdleOrNoAnimation()){
-				this.animateWalk(entity, limbSwing, limbSwingAmount);
-			} else {
-				this.animateWalk(NecromancerAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
-			}
-		}
-		this.animate(entity.attackAnimationState, NecromancerAnimations.ATTACK, ageInTicks, entity.getAttackSpeed());
-		this.animate(entity.summonAnimationState, NecromancerAnimations.SUMMON, ageInTicks);
-		this.animate(entity.spellAnimationState, NecromancerAnimations.SPELL, ageInTicks);
-	}
-
-	private void animateWalk(T entity, float limbSwing, float limbSwingAmount){
-		float f = 1.0F;
-		if (entity.getFallFlyingTicks() > 4) {
-			f = (float)entity.getDeltaMovement().lengthSqr();
-			f = f / 0.2F;
-			f = f * f * f;
-		}
-		if (f < 1.0F) {
-			f = 1.0F;
-		}
-		this.cape.xRot = MathHelper.modelDegrees(10.0F) + Mth.abs(Mth.cos(limbSwing * 0.6662F) * 0.7F * limbSwingAmount / f);
-		this.rightLeg.xRot = Mth.cos(limbSwing * 0.6662F) * 1.4F * limbSwingAmount * 0.5F;
-		this.leftLeg.xRot = Mth.cos(limbSwing * 0.6662F + (float)Math.PI) * 1.4F * limbSwingAmount * 0.5F;
-	}
-
-	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
-		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.head.xRot = headPitch * ((float)Math.PI / 180F);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
 	}
 }

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sss",
+    "sts",
+    "sss"
+  ],
+  "key": {
+    "s": "#c:stones",
+    "t": "#goety:totems"
+  },
+  "result": {
+    "id": "goety:shade_stone",
+    "count": 8
+  }
+}

@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.ally.undead.skeleton;
 
+import com.Polarice3.Goety.utils.MobUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -21,9 +25,9 @@ public class SkeletonServant extends AbstractSkeletonServant {
         super(type, worldIn);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.getEntityData().define(DATA_STRAY_CONVERSION_ID, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_STRAY_CONVERSION_ID, false);
     }
 
     public boolean isFreezeConverting() {
@@ -39,7 +43,7 @@ public class SkeletonServant extends AbstractSkeletonServant {
     }
 
     public void tick() {
-        if (!this.level.isClientSide && this.isAlive() && !this.isNoAi()) {
+        if (!this.level().isClientSide() && this.isAlive() && !this.isNoAi()) {
             if (this.isFreezeConverting()) {
                 --this.conversionTime;
                 if (this.conversionTime < 0) {
@@ -58,15 +62,18 @@ public class SkeletonServant extends AbstractSkeletonServant {
         super.tick();
     }
 
-    public void addAdditionalSaveData(CompoundTag p_149836_) {
-        super.addAdditionalSaveData(p_149836_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_149836_ = new CompoundTag();
         p_149836_.putInt("StrayConversionTime", this.isFreezeConverting() ? this.conversionTime : -1);
+        saveOutput.store(p_149836_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_149833_) {
-        super.readAdditionalSaveData(p_149833_);
-        if (p_149833_.contains("StrayConversionTime", 99) && p_149833_.getInt("StrayConversionTime") > -1) {
-            this.startFreezeConversion(p_149833_.getInt("StrayConversionTime"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_149833_ = EntitySaveData.read(saveInput);
+        if (EntitySaveData.contains(p_149833_, "StrayConversionTime", 99) && p_149833_.getIntOr("StrayConversionTime", 0) > -1) {
+            this.startFreezeConversion(p_149833_.getIntOr("StrayConversionTime", 0));
         }
 
     }
@@ -79,13 +86,13 @@ public class SkeletonServant extends AbstractSkeletonServant {
     protected void doFreezeConversion() {
         this.convertToSkeletonType(ModEntityType.STRAY_SERVANT.get());
         if (!this.isSilent()) {
-            this.level.levelEvent((Player)null, 1048, this.blockPosition(), 0);
+            this.level().levelEvent((Player)null, 1048, this.blockPosition(), 0);
         }
 
     }
 
     protected void convertToSkeletonType(EntityType<? extends AbstractSkeletonServant> p_234341_1_) {
-        AbstractSkeletonServant skeletonServant = this.convertTo(p_234341_1_, true);
+        AbstractSkeletonServant skeletonServant = MobUtil.convertMob(this, p_234341_1_, true);
         if (skeletonServant != null) {
             if (this.getTrueOwner() != null) {
                 skeletonServant.setTrueOwner(this.getTrueOwner());
@@ -93,7 +100,7 @@ public class SkeletonServant extends AbstractSkeletonServant {
             if (this.limitedLifeTicks > 0){
                 skeletonServant.setLimitedLife(this.limitedLifeTicks);
             }
-            net.minecraftforge.event.ForgeEventFactory.onLivingConvert(this, skeletonServant);
+            net.neoforged.neoforge.event.EventHooks.onLivingConvert(this, skeletonServant);
         }
     }
 

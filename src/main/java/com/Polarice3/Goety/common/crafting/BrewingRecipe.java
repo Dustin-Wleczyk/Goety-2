@@ -1,188 +1,142 @@
 package com.Polarice3.Goety.common.crafting;
 
-import com.google.gson.JsonObject;
-import net.minecraft.core.RegistryAccess;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
-import net.minecraft.util.GsonHelper;
-import net.minecraft.world.Container;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.PlacementInfo;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeBookCategories;
+import net.minecraft.world.item.crafting.RecipeBookCategory;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.registries.ForgeRegistries;
-import org.jetbrains.annotations.Nullable;
 
-public class BrewingRecipe implements Recipe<Container> {
-    public static Serializer SERIALIZER = new Serializer();
-    private final ResourceLocation id;
+import java.util.Optional;
+
+public final class BrewingRecipe implements Recipe<SingleRecipeInput> {
+    private static final MapCodec<BrewingRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+            Ingredient.CODEC.fieldOf("ingredient").forGetter(recipe -> recipe.input),
+            Sacrifice.CODEC.optionalFieldOf("entity").forGetter(recipe -> recipe.sacrifice),
+            MobEffect.CODEC.fieldOf("effect").forGetter(recipe -> recipe.output),
+            Codec.INT.fieldOf("soulCost").forGetter(BrewingRecipe::getSoulCost),
+            Codec.INT.fieldOf("capacityExtra").forGetter(BrewingRecipe::getCapacityExtra),
+            Codec.INT.fieldOf("duration").forGetter(BrewingRecipe::getDuration)
+    ).apply(instance, BrewingRecipe::new));
+    public static final RecipeSerializer<BrewingRecipe> SERIALIZER = new RecipeSerializer<>(
+            CODEC, ByteBufCodecs.fromCodecWithRegistries(CODEC.codec()));
+
     public final Ingredient input;
-    private final TagKey<EntityType<?>> entityTypeTag;
-    private final EntityType<?> entityType;
-    public final MobEffect output;
+    private final Optional<Sacrifice> sacrifice;
+    public final Holder<MobEffect> output;
     public final int soulCost;
     public final int capacityExtra;
     public final int duration;
 
-    public BrewingRecipe(ResourceLocation location,
-                         Ingredient ingredient,
-                         @Nullable TagKey<EntityType<?>> entityTypeTag,
-                         @Nullable EntityType<?> entityType, MobEffect mobEffect, int soulCost, int capacityExtra, int duration) {
-        this.id = location;
-        this.input = ingredient;
-        this.entityTypeTag = entityTypeTag;
-        this.entityType = entityType;
-        this.output = mobEffect;
+    private BrewingRecipe(Ingredient input, Optional<Sacrifice> sacrifice, Holder<MobEffect> output,
+                          int soulCost, int capacityExtra, int duration) {
+        this.input = input;
+        this.sacrifice = sacrifice;
+        this.output = output;
         this.soulCost = soulCost;
         this.capacityExtra = capacityExtra;
         this.duration = duration;
     }
 
-    @Override
-    public boolean matches(Container p_44002_, Level p_44003_) {
-        return false;
+    public static Optional<BrewingRecipe> forItem(Level level, ItemStack stack) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return Optional.empty();
+        }
+        return serverLevel.getServer().getRecipeManager().getRecipeFor(ModRecipeSerializer.BREWING_TYPE.get(),
+                new SingleRecipeInput(stack), serverLevel).map(RecipeHolder::value);
+    }
+
+    public static Optional<BrewingRecipe> forSacrifice(Level level, EntityType<?> entity) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return Optional.empty();
+        }
+        return serverLevel.getServer().getRecipeManager().getRecipes().stream().map(RecipeHolder::value)
+                .filter(BrewingRecipe.class::isInstance).map(BrewingRecipe.class::cast)
+                .filter(recipe -> recipe.sacrifice.map(sacrifice -> sacrifice.matches(entity)).orElse(false))
+                .findFirst();
     }
 
     @Override
-    public ItemStack assemble(Container p_44001_, RegistryAccess p_267052_) {
+    public boolean matches(SingleRecipeInput input, Level level) {
+        return this.input.test(input.item());
+    }
+
+    @Override
+    public ItemStack assemble(SingleRecipeInput input) {
         return ItemStack.EMPTY;
     }
 
     @Override
-    public boolean canCraftInDimensions(int p_43999_, int p_44000_) {
+    public String group() {
+        return "";
+    }
+
+    @Override
+    public boolean isSpecial() {
+        return true;
+    }
+
+    @Override
+    public boolean showNotification() {
         return false;
     }
 
-    public Ingredient getInput(){
-        return this.input;
+    @Override
+    public PlacementInfo placementInfo() {
+        return PlacementInfo.NOT_PLACEABLE;
     }
 
-    @Nullable
-    public TagKey<EntityType<?>> getEntityTypeTag() {
-        return entityTypeTag;
+    @Override
+    public RecipeBookCategory recipeBookCategory() {
+        return RecipeBookCategories.CRAFTING_MISC;
     }
 
-    @Nullable
-    public EntityType<?> getEntityType(){
-        return this.entityType;
-    }
-
-    public int getSoulCost(){
+    public int getSoulCost() {
         return this.soulCost;
     }
 
-    public int getCapacityExtra(){
+    public int getCapacityExtra() {
         return this.capacityExtra;
     }
 
-    public int getDuration(){
+    public int getDuration() {
         return this.duration;
     }
 
-    public MobEffect getOutput(){
-        return this.output;
-    }
-
     @Override
-    public ItemStack getResultItem(RegistryAccess p_267052_) {
-        return ItemStack.EMPTY;
-    }
-
-    @Override
-    public ResourceLocation getId() {
-        return id;
-    }
-
-    @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<BrewingRecipe> getSerializer() {
         return SERIALIZER;
     }
 
     @Override
-    public RecipeType<?> getType() {
+    public RecipeType<BrewingRecipe> getType() {
         return ModRecipeSerializer.BREWING_TYPE.get();
     }
 
-    public static class Serializer implements RecipeSerializer<BrewingRecipe> {
-        @Override
-        public BrewingRecipe fromJson(ResourceLocation id, JsonObject json) {
-            Ingredient ingredient = Ingredient.fromJson(GsonHelper.getAsJsonObject(json, "ingredient"));
-            EntityType<?> entityType = null;
-            TagKey<EntityType<?>> entityTag = null;
-            if (json.has("entity")) {
-                JsonObject data2 = json.getAsJsonObject("entity");
-                if (data2 != null) {
-                    if (data2.has("entity_type")) {
-                        ResourceLocation resourceLocation = new ResourceLocation(data2.getAsJsonPrimitive("entity_type").getAsString());
-                        entityType = ForgeRegistries.ENTITY_TYPES.getValue(resourceLocation);
-                    } else if (data2.has("tag")) {
-                        ResourceLocation resourceLocation = new ResourceLocation(data2.getAsJsonPrimitive("tag").getAsString());
-                        entityTag = TagKey.create(ForgeRegistries.ENTITY_TYPES.getRegistryKey(), resourceLocation);
-                    }
-                }
-            }
-            return new BrewingRecipe(id,
-                    ingredient,
-                    entityTag,
-                    entityType,
-                    ForgeRegistries.MOB_EFFECTS.getValue(new ResourceLocation(GsonHelper.getAsString(json, "effect"))),
-                    GsonHelper.getAsInt(json, "soulCost"),
-                    GsonHelper.getAsInt(json, "capacityExtra"),
-                    GsonHelper.getAsInt(json, "duration"));
-        }
+    private record Sacrifice(Optional<EntityType<?>> entity, Optional<TagKey<EntityType<?>>> tag) {
+        private static final Codec<Sacrifice> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                EntityType.CODEC.optionalFieldOf("entity_type").forGetter(Sacrifice::entity),
+                TagKey.codec(Registries.ENTITY_TYPE).optionalFieldOf("tag").forGetter(Sacrifice::tag)
+        ).apply(instance, Sacrifice::new));
 
-        @Override
-        public BrewingRecipe fromNetwork(ResourceLocation id, FriendlyByteBuf buf) {
-            Ingredient ingredient = Ingredient.fromNetwork(buf);
-            TagKey<EntityType<?>> entityTag = null;
-            EntityType<?> entityType = null;
-
-            if (buf.readBoolean()) {
-                var tagRL = buf.readResourceLocation();
-                entityTag = TagKey.create(Registries.ENTITY_TYPE, tagRL);
-            }
-
-            if (buf.readBoolean()){
-                entityType = buf.readRegistryId();
-            }
-
-            MobEffect mobEffect = ForgeRegistries.MOB_EFFECTS.getValue(new ResourceLocation(buf.readUtf()));
-
-            int soulCost = buf.readInt();
-            int capacityExtra = buf.readInt();
-            int duration = buf.readInt();
-
-            return new BrewingRecipe(id,
-                    ingredient,
-                    entityTag,
-                    entityType,
-                    mobEffect,
-                    soulCost,
-                    capacityExtra,
-                    duration);
-        }
-
-        @Override
-        public void toNetwork(FriendlyByteBuf buf, BrewingRecipe recipe) {
-            recipe.input.toNetwork(buf);
-            buf.writeBoolean(recipe.entityTypeTag != null);
-            if (recipe.entityTypeTag != null) {
-                buf.writeResourceLocation(recipe.entityTypeTag.location());
-            }
-            buf.writeBoolean(recipe.entityType != null);
-            if (recipe.entityType != null) {
-                buf.writeRegistryId(ForgeRegistries.ENTITY_TYPES, recipe.entityType);
-            }
-            buf.writeUtf(ForgeRegistries.MOB_EFFECTS.getKey(recipe.output).toString());
-            buf.writeInt(recipe.soulCost);
-            buf.writeInt(recipe.capacityExtra);
-            buf.writeInt(recipe.duration);
+        private boolean matches(EntityType<?> target) {
+            return this.entity.map(entity -> entity == target)
+                    .orElseGet(() -> this.tag.map(target.builtInRegistryHolder()::is).orElse(false));
         }
     }
 }

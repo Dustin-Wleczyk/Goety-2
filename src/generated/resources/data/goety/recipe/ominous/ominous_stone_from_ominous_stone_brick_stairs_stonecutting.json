@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "goety:ominous_stone",
+  "result": {
+    "id": "goety:ominous_stone_brick_stairs"
+  }
+}

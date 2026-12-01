@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import com.Polarice3.Goety.utils.ItemHelper;
+import net.minecraft.core.component.DataComponents;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ally.Summoned;
@@ -10,6 +12,8 @@ import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.utils.EffectsUtil;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -38,8 +42,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ServerLevelAccessor;
-import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraftforge.fluids.FluidType;
+import net.neoforged.neoforge.fluids.FluidType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -96,13 +99,10 @@ public class CarrionFly extends Summoned {
         };
         flyingpathnavigation.setCanOpenDoors(false);
         flyingpathnavigation.setCanFloat(true);
-        flyingpathnavigation.setCanPassDoors(true);
+        flyingpathnavigation.getNodeEvaluator().setCanPassDoors(true);
         return flyingpathnavigation;
     }
 
-    public @NotNull MobType getMobType() {
-        return MobType.ARTHROPOD;
-    }
 
     public boolean causeFallDamage(float p_225503_1_, float p_225503_2_, @NotNull DamageSource damageSource) {
         return false;
@@ -127,11 +127,11 @@ public class CarrionFly extends Summoned {
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        if (pReason == MobSpawnType.SPAWN_EGG){
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        if (pReason == EntitySpawnReason.SPAWN_ITEM_USE){
             this.setHostile(true);
         }
-        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
     }
 
     public boolean isNoGravity() {
@@ -150,12 +150,12 @@ public class CarrionFly extends Summoned {
     @Override
     public void tick() {
         super.tick();
-        if (this.level.getDifficulty() == Difficulty.HARD){
+        if (this.level().getDifficulty() == Difficulty.HARD){
             if (this.getTarget() != null && this.getTarget().isAlive()){
                 this.noPhysics = true;
             }
         }
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.getTrueOwner() != null) {
                 if (this.getTrueOwner() instanceof Mob mobOwner) {
                     if (mobOwner.isRemoved() || mobOwner.isDeadOrDying()) {
@@ -173,9 +173,9 @@ public class CarrionFly extends Summoned {
 
     @Override
     public void dismiss() {
-        if (!this.level.isClientSide){
-            for(int i = 0; i < this.level.random.nextInt(10) + 10; ++i) {
-                ServerParticleUtil.smokeParticles(ParticleTypes.SMOKE, this.getX(), this.getEyeY(), this.getZ(), this.level);
+        if (!this.level().isClientSide()){
+            for(int i = 0; i < this.level().getRandom().nextInt(10) + 10; ++i) {
+                ServerParticleUtil.smokeParticles(ParticleTypes.SMOKE, this.getX(), this.getEyeY(), this.getZ(), this.level());
             }
         }
         this.discard();
@@ -206,19 +206,19 @@ public class CarrionFly extends Summoned {
     @Override
     public void uncreditedKill(LivingEntity target) {
         if (!MobUtil.areAllies(this, target)) {
-            int total = this.level.getEntitiesOfClass(CarrionMaggot.class, this.getBoundingBox().inflate(16.0F), maggot -> MobUtil.areAllies(this, maggot)).size();
+            int total = this.level().getEntitiesOfClass(CarrionMaggot.class, this.getBoundingBox().inflate(16.0F), maggot -> MobUtil.areAllies(this, maggot)).size();
             if (total < SpellConfig.CarrionLimit.get()) {
                 int random = this.getRandom().nextIntBetweenInclusive(1, 3);
                 if (target.getMaxHealth() < 20.0F) {
                     random = 1;
                 }
                 for (int i = 0; i < random; ++i) {
-                    CarrionMaggot carrionMaggot = new CarrionMaggot(ModEntityType.CARRION_MAGGOT.get(), this.level);
+                    CarrionMaggot carrionMaggot = new CarrionMaggot(ModEntityType.CARRION_MAGGOT.get(), this.level());
                     carrionMaggot.setTrueOwner(this.getTrueOwner() != null ? this.getTrueOwner() : this);
-                    BlockPos blockPos = BlockFinder.SummonRadius(target.blockPosition(), carrionMaggot, this.level, 3);
-                    carrionMaggot.moveTo(blockPos.getCenter());
-                    if (this.level instanceof ServerLevel serverLevel) {
-                        carrionMaggot.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(carrionMaggot.blockPosition()), MobSpawnType.BREEDING, null, null);
+                    BlockPos blockPos = BlockFinder.SummonRadius(target.blockPosition(), carrionMaggot, this.level(), 3);
+                    carrionMaggot.snapTo(Vec3.atCenterOf(blockPos));
+                    if (this.level() instanceof ServerLevel serverLevel) {
+                        carrionMaggot.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(carrionMaggot.blockPosition()), EntitySpawnReason.BREEDING, null);
                     }
                     carrionMaggot.setNatural(this.isNatural());
                     carrionMaggot.setHostile(this.isHostile());
@@ -228,7 +228,7 @@ public class CarrionFly extends Summoned {
                     if (this.isLimitedLife()) {
                         carrionMaggot.setLimitedLife(this.getLifespan());
                     }
-                    this.level.addFreshEntity(carrionMaggot);
+                    this.level().addFreshEntity(carrionMaggot);
                 }
             }
         }
@@ -237,7 +237,7 @@ public class CarrionFly extends Summoned {
     @Override
     public boolean doHurtTarget(float amount, Entity target) {
         if (target instanceof LivingEntity livingTarget) {
-            if (livingTarget.getMobType() == MobType.UNDEAD) {
+            if (MobUtil.isUndead(livingTarget)) {
                 amount *= 2;
             }
         }
@@ -245,24 +245,18 @@ public class CarrionFly extends Summoned {
     }
 
     public boolean isFood(ItemStack p_30440_) {
-        Item item = p_30440_.getItem();
-        return item.isEdible() && p_30440_.getFoodProperties(this).isMeat();
+        return ItemHelper.isMeat(p_30440_);
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
         ItemStack itemstack = pPlayer.getItemInHand(pHand);
         if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
             if (this.isFood(itemstack) && this.getHealth() < this.getMaxHealth()) {
-                FoodProperties foodProperties = itemstack.getFoodProperties(this);
+                FoodProperties foodProperties = itemstack.get(DataComponents.FOOD);
                 if (foodProperties != null){
-                    this.heal((float)foodProperties.getNutrition());
-                    if (!pPlayer.getAbilities().instabuild) {
-                        itemstack.shrink(1);
-                    }
-
-                    this.gameEvent(GameEvent.EAT, this);
-                    this.eat(this.level, itemstack);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    this.heal((float)foodProperties.nutrition());
+                    ItemHelper.feedMob(this, pPlayer, itemstack);
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -270,7 +264,7 @@ public class CarrionFly extends Summoned {
                             serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                         }
                     }
-                    pPlayer.swing(pHand);
+                    pPlayer.swing(pHand, SwingAnimation.DEFAULT, false);
                     return InteractionResult.SUCCESS;
                 }
             }

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ccc",
+    "csc",
+    "ccc"
+  ],
+  "key": {
+    "s": "goety:ominous_stone",
+    "c": "minecraft:red_carpet"
+  },
+  "result": {
+    "id": "goety:royal_carpet",
+    "count": 8
+  }
+}

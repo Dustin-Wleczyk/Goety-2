@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:black_iron_leggings",
+  "craftType": "forge",
+  "soulCost": 5,
+  "duration": 30,
+  "ingredients": [
+    "goety:spirit_fabric",
+    "goety:dark_ingot",
+    "goety:dark_ingot",
+    "goety:cursed_ingot",
+    "goety:spirit_fabric",
+    "goety:cursed_ingot"
+  ],
+  "result": {
+    "id": "goety:dark_leggings"
+  }
+}

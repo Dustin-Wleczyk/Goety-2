@@ -2,24 +2,18 @@ package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.StormCasterAnimations;
 import com.Polarice3.Goety.client.render.layer.HierarchicalArmor;
-import com.Polarice3.Goety.common.entities.ally.illager.StormCasterServant;
-import com.Polarice3.Goety.common.entities.ally.undead.bound.BoundStormCaster;
-import com.Polarice3.Goety.common.entities.hostile.illagers.StormCaster;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.HeadedModel;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import com.Polarice3.Goety.client.render.IllagerCasterRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.tags.ItemTags;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
 
-public class StormCasterModel<T extends LivingEntity> extends HierarchicalModel<T> implements HeadedModel, HierarchicalArmor {
-	private final ModelPart root;
+public class StormCasterModel extends EntityModel<IllagerCasterRenderState> implements HeadedModel, HierarchicalArmor {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart illager;
 	private final ModelPart upperBody;
 	private final ModelPart body;
@@ -48,7 +42,7 @@ public class StormCasterModel<T extends LivingEntity> extends HierarchicalModel<
 	private final ModelPart leftLeg;
 
 	public StormCasterModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.illager = root.getChild("illager");
 		this.upperBody = this.illager.getChild("upper_body");
 		this.body = this.upperBody.getChild("body");
@@ -158,44 +152,20 @@ public class StormCasterModel<T extends LivingEntity> extends HierarchicalModel<
 		return LayerDefinition.create(meshdefinition, 64, 64);
 	}
 
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		this.head.yRot = netHeadYaw * ((float) Math.PI / 180F);
-		this.head.xRot = headPitch * ((float) Math.PI / 180F) - MathHelper.modelDegrees(5);
-		if (entity instanceof StormCaster caster) {
-			this.animate(caster.idleAnimationState, StormCasterAnimations.IDLE, ageInTicks);
-			this.animate(caster.shockAnimationState, StormCasterAnimations.SHOCK, ageInTicks);
-			this.animate(caster.dischargeAnimationState, StormCasterAnimations.DISCHARGE, ageInTicks);
-			this.animate(caster.cloudAnimationState, StormCasterAnimations.SUMMON_CLOUD, ageInTicks);
-			if (!caster.isAttacking()){
-				this.animateWalk(StormCasterAnimations.MOVE, limbSwing, limbSwingAmount, 2.5F, 20.0F);
-			}
-		} else if (entity instanceof StormCasterServant servant) {
-			this.animate(servant.idleAnimationState, StormCasterAnimations.IDLE, ageInTicks);
-			this.animate(servant.shockAnimationState, StormCasterAnimations.SHOCK, ageInTicks);
-			this.animate(servant.dischargeAnimationState, StormCasterAnimations.DISCHARGE, ageInTicks);
-			this.animate(servant.cloudAnimationState, StormCasterAnimations.SUMMON_CLOUD, ageInTicks);
-			if (!servant.isAttacking()){
-				this.animateWalk(StormCasterAnimations.MOVE, limbSwing, limbSwingAmount, 2.5F, 20.0F);
-			}
-		} else if (entity instanceof BoundStormCaster servant) {
-			this.animate(servant.idleAnimationState, StormCasterAnimations.IDLE, ageInTicks);
-			this.animate(servant.shockAnimationState, StormCasterAnimations.SHOCK, ageInTicks);
-			this.animate(servant.dischargeAnimationState, StormCasterAnimations.DISCHARGE, ageInTicks);
-			this.animate(servant.cloudAnimationState, StormCasterAnimations.SUMMON_CLOUD, ageInTicks);
-			if (!servant.isAttacking()){
-				this.animateWalk(StormCasterAnimations.MOVE, limbSwing, limbSwingAmount, 2.5F, 20.0F);
-			}
-		}
-		ItemStack headItem = entity.getItemBySlot(EquipmentSlot.HEAD);
-		this.hair.visible = headItem.isEmpty() || headItem.is(ItemTags.BANNERS);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
+    @Override
+    public void setupAnim(IllagerCasterRenderState state) {
+        super.setupAnim(state);
+        this.head.yRot = state.yRot * ((float) Math.PI / 180.0F);
+        this.head.xRot = state.xRot * ((float) Math.PI / 180.0F) - MathHelper.modelDegrees(5.0F);
+        this.keyframes.get(StormCasterAnimations.IDLE).apply(state.idle, state.ageInTicks);
+        this.keyframes.get(StormCasterAnimations.SHOCK).apply(state.shock, state.ageInTicks);
+        this.keyframes.get(StormCasterAnimations.DISCHARGE).apply(state.discharge, state.ageInTicks);
+        this.keyframes.get(StormCasterAnimations.SUMMON_CLOUD).apply(state.cloud, state.ageInTicks);
+        if (!state.casting) {
+            this.keyframes.get(StormCasterAnimations.MOVE).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.5F, 20.0F);
+        }
+        this.hair.visible = state.showHair;
+    }
 
 	public ModelPart getHead() {
 		return this.head;

@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.items.curios;
 
+import top.theillusivec4.curios.api.SlotContext;
+import top.theillusivec4.curios.api.CurioAttributeModifiers;
+import net.minecraft.resources.Identifier;
 import com.Polarice3.Goety.common.items.ModItems;
 import com.Polarice3.Goety.common.network.ModNetwork;
 import com.Polarice3.Goety.common.network.server.SLightningPacket;
@@ -11,26 +14,26 @@ import com.Polarice3.Goety.utils.ColorUtil;
 import com.Polarice3.Goety.utils.CuriosFinder;
 import com.Polarice3.Goety.utils.SEHelper;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
-import com.google.common.collect.HashMultimap;
-import com.google.common.collect.Multimap;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import top.theillusivec4.curios.api.SlotContext;
 
-import java.util.UUID;
 
 public class WindyRobeItem extends SingleStackItem{
 
+    public WindyRobeItem(Properties properties) {
+        super(properties);
+    }
+
     @Override
-    public void inventoryTick(ItemStack stack, Level worldIn, Entity entityIn, int itemSlot, boolean isSelected) {
+    public void curioTick(SlotContext context, ItemStack stack) {
+        var entityIn = context.entity();
+        Level worldIn = entityIn.level();
         if (entityIn instanceof Player player) {
             if (CuriosFinder.hasWindyRobes(player) && !player.isSpectator()){
                 if (SEHelper.getSoulsAmount(player, ItemConfig.WindRobeSouls.get())
@@ -47,15 +50,15 @@ public class WindyRobeItem extends SingleStackItem{
                             && !player.isInWater()
                             && !player.isInLava()
                             && player.fallDistance >= 2.0F) {
-                        if (player.tickCount % 20 == 0 && !player.isCreative() && player.fallDistance > 3.0F) {
+                        if (!worldIn.isClientSide() && player.tickCount % 20 == 0 && !player.isCreative() && player.fallDistance > 3.0F) {
                             SEHelper.decreaseSouls(player, ItemConfig.WindRobeSouls.get());
                         }
                         if (worldIn instanceof ServerLevel serverLevel){
                             ColorUtil color = ColorUtil.WHITE;
-                            ServerParticleUtil.windParticle(serverLevel, color, 1.0F + serverLevel.random.nextFloat() * 0.5F, 0.0F, player.getId(), player.position());
+                            ServerParticleUtil.windParticle(serverLevel, color, 1.0F + serverLevel.getRandom().nextFloat() * 0.5F, 0.0F, player.getId(), player.position());
                             ServerParticleUtil.circularParticles(serverLevel, ParticleTypes.CLOUD, player, 1.0F);
                             if (this == ModItems.STORM_ROBE.get()) {
-                                if (serverLevel.random.nextInt(20) == 0) {
+                                if (serverLevel.getRandom().nextInt(20) == 0) {
                                     Vec3 vec3 = Vec3.atCenterOf(player.blockPosition());
                                     Vec3 vec31 = vec3.add(player.getRandom().nextDouble(), 1.0D, player.getRandom().nextDouble());
                                     ModNetwork.sendToALL(new SLightningPacket(vec3, vec31, 2));
@@ -72,20 +75,19 @@ public class WindyRobeItem extends SingleStackItem{
             }
         }
 
-        super.inventoryTick(stack, worldIn, entityIn, itemSlot, isSelected);
+        super.curioTick(context, stack);
     }
 
     @Override
-    public Multimap<Attribute, AttributeModifier> getAttributeModifiers(SlotContext slotContext,
-                                                                        UUID uuid, ItemStack stack) {
-        Multimap<Attribute, AttributeModifier> map = HashMultimap.create();
+    public CurioAttributeModifiers getDefaultCurioAttributeModifiers(ItemStack stack) {
+        var modifiers = CurioAttributeModifiers.builder();
         if (IronLoaded.IRON_SPELLBOOKS.isLoaded()){
             if (MainConfig.RobesIronResist.get()) {
                 if (stack.is(ModItems.STORM_ROBE.get())){
-                    map.put(IronAttributes.LIGHTNING_MAGIC_RESIST, new AttributeModifier(UUID.fromString("ed6bb7e0-c849-4e25-849a-e288e2b76961"), "Robes Iron Spell Resist", 0.5F, AttributeModifier.Operation.ADDITION));
+                    IronAttributes.addModifier(modifiers, IronAttributes.LIGHTNING_MAGIC_RESIST, new AttributeModifier(Identifier.withDefaultNamespace("ed6bb7e0-c849-4e25-849a-e288e2b76961"), 0.5F, AttributeModifier.Operation.ADD_VALUE));
                 }
             }
         }
-        return map;
+        return modifiers.build();
     }
 }

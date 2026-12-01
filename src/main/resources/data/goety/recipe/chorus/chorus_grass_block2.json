@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "goety:end_stone_slate",
+    "goety:chorus_growth",
+    "minecraft:bone_meal",
+    "goety:end_soil_debris"
+  ],
+  "result": {
+    "id": "goety:chorus_grass_block",
+    "count": 2
+  }
+}

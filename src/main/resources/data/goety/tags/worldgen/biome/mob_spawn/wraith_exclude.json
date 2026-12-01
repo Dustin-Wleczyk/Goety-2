@@ -1,10 +1,10 @@
 {
   "replace": false,
   "values": [
-    "#forge:is_swamp",
+    "#c:is_swamp",
     "#minecraft:is_jungle",
     {
-      "id": "#forge:is_jungle",
+      "id": "#c:is_jungle",
       "required": false
     },
     {

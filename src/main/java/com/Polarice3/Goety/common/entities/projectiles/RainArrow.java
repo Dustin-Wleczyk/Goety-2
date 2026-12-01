@@ -5,33 +5,36 @@ import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.utils.ColorUtil;
 import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 
-public class RainArrow extends Arrow {
+public class RainArrow extends GoetyArrow {
     public RainArrow(EntityType<? extends Arrow> p_36858_, Level p_36859_) {
         super(p_36858_, p_36859_);
     }
 
     public RainArrow(Level p_36861_, double p_36862_, double p_36863_, double p_36864_) {
-        super(p_36861_, p_36862_, p_36863_, p_36864_);
+        this(ModEntityType.RAIN_ARROW.get(), p_36861_);
+        this.setPos(p_36862_, p_36863_, p_36864_);
     }
 
-    public RainArrow(Level p_36866_, LivingEntity p_36867_) {
-        super(p_36866_, p_36867_);
+    public RainArrow(Level level, LivingEntity owner) {
+        super(ModEntityType.RAIN_ARROW.get(), level, owner, ItemStack.EMPTY, null);
     }
+
 
     @Override
     protected Component getTypeName() {
-        return EntityType.ARROW.getDescription();
+        return EntityTypes.ARROW.getDescription();
     }
 
     @Override
@@ -40,13 +43,13 @@ public class RainArrow extends Arrow {
     }
 
     @Override
-    protected ItemStack getPickupItem() {
+    protected ItemStack getDefaultPickupItem() {
         return ItemStack.EMPTY;
     }
 
     public void tick() {
         super.tick();
-        if (this.inGround){
+        if (this.isInGround()){
             if (this.tickCount % 5 == 0){
                 this.discard();
             }
@@ -55,7 +58,7 @@ public class RainArrow extends Arrow {
 
     protected void onHitBlock(BlockHitResult p_36755_) {
         super.onHitBlock(p_36755_);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.discard();
         }
     }
@@ -63,7 +66,7 @@ public class RainArrow extends Arrow {
     @Override
     public void remove(RemovalReason p_146834_) {
         if (p_146834_ == RemovalReason.DISCARDED){
-            if (this.level instanceof ServerLevel serverLevel){
+            if (this.level() instanceof ServerLevel serverLevel){
                 ColorUtil colorUtil = new ColorUtil(0x16feff);
                 serverLevel.sendParticles(ModParticleTypes.CULT_SPELL.get(), this.getX(), this.getY(), this.getZ(), 0, colorUtil.red, colorUtil.green, colorUtil.blue, 1.0F);
             }

@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:wind_robe",
+  "craftType": "storm",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:ingots/gold",
+    "#c:gems/lapis",
+    "#c:ingots/gold",
+    "#c:gems/lapis",
+    "#c:storage_blocks/copper",
+    "#c:storage_blocks/redstone",
+    "#c:gems/diamond",
+    "#c:gems/diamond"
+  ],
+  "result": {
+    "id": "goety:storm_robe"
+  }
+}

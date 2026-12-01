@@ -1,0 +1,28 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "fallback": {
+      "type": "minecraft:special",
+      "base": "goety:item/redstone_monstrosity_head",
+      "model": {
+        "type": "goety:decorative_skull",
+        "kind": "redstone_monstrosity_head"
+      }
+    },
+    "cases": [
+      {
+        "when": "gui",
+        "model": {
+          "type": "minecraft:special",
+          "base": "goety:item/redstone_monstrosity_head",
+          "model": {
+            "type": "goety:decorative_skull",
+            "kind": "redstone_monstrosity_head",
+            "gui_pose": true
+          }
+        }
+      }
+    ]
+  }
+}

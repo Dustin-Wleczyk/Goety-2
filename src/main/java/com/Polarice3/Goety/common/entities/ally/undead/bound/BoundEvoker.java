@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.ally.undead.bound;
 
+import java.util.Optional;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.api.entities.GoetyMobLoot;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ai.AvoidTargetGoal;
 import com.Polarice3.Goety.common.entities.ally.illager.raider.AllyVex;
@@ -9,11 +15,12 @@ import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ModLootTables;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -24,7 +31,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
-import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
@@ -35,7 +42,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import javax.annotation.Nullable;
 import java.util.List;
 
-public class BoundEvoker extends AbstractBoundIllager{
+public class BoundEvoker extends AbstractBoundIllager implements GoetyMobLoot {
     @Nullable
     private Sheep wololoTarget;
 
@@ -73,20 +80,20 @@ public class BoundEvoker extends AbstractBoundIllager{
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.FOLLOW_RANGE), AttributesConfig.BoundEvokerFollowRange.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_32642_) {
-        super.readAdditionalSaveData(p_32642_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_32646_) {
-        super.addAdditionalSaveData(p_32646_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
     }
 
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
     }
 
     public SoundEvent getCelebrateSound() {
@@ -126,11 +133,11 @@ public class BoundEvoker extends AbstractBoundIllager{
     }
 
     @Override
-    protected ResourceLocation getDefaultLootTable() {
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
         if (this.isNatural()){
-            return ModLootTables.NATURAL_BOUND_EVOKER;
+            return Optional.of(ModLootTables.key(ModLootTables.NATURAL_BOUND_EVOKER));
         } else {
-            return super.getDefaultLootTable();
+            return this.getType().getDefaultLootTable();
         }
     }
 
@@ -146,9 +153,9 @@ public class BoundEvoker extends AbstractBoundIllager{
     @Override
     public void tick() {
         super.tick();
-        if (this.level.isClientSide){
+        if (this.level().isClientSide()){
             for(int i = 0; i < 2; ++i) {
-                this.level.addParticle(ParticleTypes.CLOUD, this.getRandomX(0.5D), this.getY() + 0.5D, this.getRandomZ(0.5D), (0.5D - this.random.nextDouble()) * 0.15D, 0.01F, (0.5D - this.random.nextDouble()) * 0.15D);
+                this.level().addParticle(ParticleTypes.CLOUD, this.getRandomX(0.5D), this.getY() + 0.5D, this.getRandomZ(0.5D), (0.5D - this.random.nextDouble()) * 0.15D, 0.01F, (0.5D - this.random.nextDouble()) * 0.15D);
             }
         }
     }
@@ -205,11 +212,11 @@ public class BoundEvoker extends AbstractBoundIllager{
 
             do {
                 BlockPos blockpos1 = blockpos.below();
-                BlockState blockstate = BoundEvoker.this.level.getBlockState(blockpos1);
-                if (blockstate.isFaceSturdy(BoundEvoker.this.level, blockpos1, Direction.UP)) {
-                    if (!BoundEvoker.this.level.isEmptyBlock(blockpos)) {
-                        BlockState blockstate1 = BoundEvoker.this.level.getBlockState(blockpos);
-                        VoxelShape voxelshape = blockstate1.getCollisionShape(BoundEvoker.this.level, blockpos);
+                BlockState blockstate = BoundEvoker.this.level().getBlockState(blockpos1);
+                if (blockstate.isFaceSturdy(BoundEvoker.this.level(), blockpos1, Direction.UP)) {
+                    if (!BoundEvoker.this.level().isEmptyBlock(blockpos)) {
+                        BlockState blockstate1 = BoundEvoker.this.level().getBlockState(blockpos);
+                        VoxelShape voxelshape = blockstate1.getCollisionShape(BoundEvoker.this.level(), blockpos);
                         if (!voxelshape.isEmpty()) {
                             d0 = voxelshape.max(Direction.Axis.Y);
                         }
@@ -223,7 +230,7 @@ public class BoundEvoker extends AbstractBoundIllager{
             } while(blockpos.getY() >= Mth.floor(p_32675_) - 1);
 
             if (flag) {
-                BoundEvoker.this.level.addFreshEntity(new Fangs(BoundEvoker.this.level, p_32673_, (double)blockpos.getY() + d0, p_32674_, p_32677_, p_32678_, BoundEvoker.this));
+                BoundEvoker.this.level().addFreshEntity(new Fangs(BoundEvoker.this.level(), p_32673_, (double)blockpos.getY() + d0, p_32674_, p_32677_, p_32678_, BoundEvoker.this));
             }
 
         }
@@ -255,7 +262,7 @@ public class BoundEvoker extends AbstractBoundIllager{
             if (!super.canUse()) {
                 return false;
             } else {
-                int i = BoundEvoker.this.level.getNearbyEntities(AllyVex.class, this.vexCountTargeting, BoundEvoker.this, BoundEvoker.this.getBoundingBox().inflate(16.0D)).size();
+                int i = getServerLevel(BoundEvoker.this).getNearbyEntities(AllyVex.class, this.vexCountTargeting, BoundEvoker.this, BoundEvoker.this.getBoundingBox().inflate(16.0D)).size();
                 return BoundEvoker.this.random.nextInt(8) + 1 > i;
             }
         }
@@ -269,14 +276,14 @@ public class BoundEvoker extends AbstractBoundIllager{
         }
 
         protected void performSpellCasting() {
-            ServerLevel serverlevel = (ServerLevel)BoundEvoker.this.level;
+            ServerLevel serverlevel = (ServerLevel)BoundEvoker.this.level();
 
             for(int i = 0; i < 3; ++i) {
                 BlockPos blockpos = BoundEvoker.this.blockPosition().offset(-2 + BoundEvoker.this.random.nextInt(5), 1, -2 + BoundEvoker.this.random.nextInt(5));
-                AllyVex vex = ModEntityType.VEX_SERVANT.get().create(BoundEvoker.this.level);
+                AllyVex vex = ModEntityType.VEX_SERVANT.get().create(BoundEvoker.this.level(), EntitySpawnReason.MOB_SUMMONED);
                 if (vex != null) {
-                    vex.moveTo(blockpos, 0.0F, 0.0F);
-                    vex.finalizeSpawn(serverlevel, BoundEvoker.this.level.getCurrentDifficultyAt(blockpos), MobSpawnType.MOB_SUMMONED, (SpawnGroupData) null, (CompoundTag) null);
+                    vex.snapTo(blockpos, 0.0F, 0.0F);
+                    vex.finalizeSpawn(serverlevel, serverlevel.getCurrentDifficultyAt(blockpos), EntitySpawnReason.MOB_SUMMONED, (SpawnGroupData) null);
                     vex.setTrueOwner(BoundEvoker.this);
                     vex.setBoundOrigin(blockpos);
                     vex.setLimitedLife(20 * (30 + BoundEvoker.this.random.nextInt(90)));
@@ -296,7 +303,7 @@ public class BoundEvoker extends AbstractBoundIllager{
     }
 
     public class EvokerWololoSpellGoal extends BoundUseSpellGoal {
-        private final TargetingConditions wololoTargeting = TargetingConditions.forNonCombat().range(16.0D).selector((p_32710_) -> {
+        private final TargetingConditions wololoTargeting = TargetingConditions.forNonCombat().range(16.0D).selector((p_32710_, level) -> {
             return ((Sheep)p_32710_).getColor() == DyeColor.RED;
         });
 
@@ -307,10 +314,10 @@ public class BoundEvoker extends AbstractBoundIllager{
                 return false;
             } else if (BoundEvoker.this.tickCount < this.nextAttackTickCount) {
                 return false;
-            } else if (!net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(BoundEvoker.this.level, BoundEvoker.this)) {
+            } else if (!MobUtil.canEntityGrief(BoundEvoker.this.level(), BoundEvoker.this)) {
                 return false;
             } else {
-                List<Sheep> list = BoundEvoker.this.level.getNearbyEntities(Sheep.class, this.wololoTargeting, BoundEvoker.this, BoundEvoker.this.getBoundingBox().inflate(16.0D, 4.0D, 16.0D));
+                List<Sheep> list = getServerLevel(BoundEvoker.this).getNearbyEntities(Sheep.class, this.wololoTargeting, BoundEvoker.this, BoundEvoker.this.getBoundingBox().inflate(16.0D, 4.0D, 16.0D));
                 if (list.isEmpty()) {
                     return false;
                 } else {

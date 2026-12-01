@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.items.ModItems;
 import com.Polarice3.Goety.config.AttributesConfig;
@@ -58,23 +61,26 @@ public class QuickGrowingVine extends AbstractVine{
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ARMOR), AttributesConfig.QuickGrowingVineArmor.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ANIM_STATE, 0);
-        this.entityData.define(IDLE_TYPE, true);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ANIM_STATE, 0);
+        builder.define(IDLE_TYPE, true);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag p_31485_) {
-        super.addAdditionalSaveData(p_31485_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_31485_ = new CompoundTag();
         p_31485_.putInt("Animation", this.getCurrentAnimation());
+        saveOutput.store(p_31485_);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag p_31474_) {
-        super.readAdditionalSaveData(p_31474_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_31474_ = EntitySaveData.read(saveInput);
         if (p_31474_.contains("Animation")){
-            this.setAnimationState(p_31474_.getInt("Animation"));
+            this.setAnimationState(p_31474_.getIntOr("Animation", 0));
         }
     }
 
@@ -127,7 +133,7 @@ public class QuickGrowingVine extends AbstractVine{
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         break;
@@ -154,9 +160,9 @@ public class QuickGrowingVine extends AbstractVine{
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
-        if (pReason != MobSpawnType.MOB_SUMMONED){
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
+        if (pReason != EntitySpawnReason.MOB_SUMMONED){
             this.setPerpetual(true);
         }
         this.setAnimationState(HOLD);

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sfs",
+    "fef",
+    "sfs"
+  ],
+  "key": {
+    "e": "goety:iron_hide_focus",
+    "f": "minecraft:powder_snow_bucket",
+    "s": "minecraft:blue_ice"
+  },
+  "result": {
+    "id": "goety:chilling_focus",
+    "count": 1
+  }
+}

@@ -14,42 +14,43 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
-import net.minecraftforge.event.entity.living.LivingEvent;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.event.level.BlockEvent;
-import net.minecraftforge.event.level.ExplosionEvent;
-import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = Goety.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Goety.MOD_ID)
 public class BlockEvents {
     @SubscribeEvent
     public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
-        if (!event.getLevel().isClientSide && event.getEntity() instanceof Mob mob && PlinthHooks.canRest(mob)) {
+        if (!event.getLevel().isClientSide() && event.getEntity() instanceof Mob mob && PlinthHooks.canRest(mob)) {
             mob.goalSelector.addGoal(1, new PlinthReturnGoal(mob));
         }
     }
 
     @SubscribeEvent
-    public static void onEntityTick(LivingEvent.LivingTickEvent event) {
+    public static void onEntityTick(EntityTickEvent.Pre event) {
         if (!(event.getEntity() instanceof Mob mob) || !PlinthHooks.canRest(mob)) {
             return;
         }
         if (PlinthHooks.isFrozen(mob)) {
-            if (mob.level.isClientSide) {
+            if (mob.level().isClientSide()) {
                 PlinthHooks.freezeClient(mob);
             }
             event.setCanceled(true);
-        } else if (mob.level.isClientSide) {
+        } else if (mob.level().isClientSide()) {
             PlinthHooks.thawClient(mob);
         }
     }
 
     @SubscribeEvent
-    public static void onIncomingDamage(LivingHurtEvent event) {
+    public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         if (!(event.getEntity() instanceof Mob mob) || !PlinthHooks.isResting(mob)) {
             return;
         }
@@ -80,17 +81,17 @@ public class BlockEvents {
     @SubscribeEvent
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         Level level = event.getLevel();
-        if (level.isClientSide || !SealerHooks.isSealed(level, event.getPos()) || level.getBlockState(event.getPos()).getBlock() instanceof ApparitionDoorBlock) {
+        if (level.isClientSide() || !SealerHooks.isSealed(level, event.getPos()) || level.getBlockState(event.getPos()).getBlock() instanceof ApparitionDoorBlock) {
             return;
         }
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
         level.playSound(null, event.getPos(), SoundEvents.CHEST_LOCKED, SoundSource.BLOCKS, 1.0F, 1.0F);
-        event.getEntity().displayClientMessage(Component.translatable("info.goety.sealer.sealed"), true);
+        event.getEntity().sendOverlayMessage(Component.translatable("info.goety.sealer.sealed"));
     }
 
-    @SubscribeEvent
-    public static void onBlockBreak(BlockEvent.BreakEvent event) {
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onBlockBreak(BreakBlockEvent event) {
         if (!event.getPlayer().isCreative() && SealerHooks.isSealed(event.getLevel(), event.getPos())) {
             event.setCanceled(true);
         }
@@ -103,7 +104,7 @@ public class BlockEvents {
 
     @SubscribeEvent
     public static void onLevelUnload(LevelEvent.Unload event) {
-        if (event.getLevel() instanceof Level level && !level.isClientSide) {
+        if (event.getLevel() instanceof Level level && !level.isClientSide()) {
             SealerHooks.clear(level);
         }
     }

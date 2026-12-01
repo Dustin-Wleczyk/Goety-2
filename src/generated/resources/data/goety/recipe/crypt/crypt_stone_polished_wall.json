@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "goety:crypt_stone_polished"
+  },
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "result": {
+    "id": "goety:crypt_stone_polished_wall",
+    "count": 6
+  },
+  "show_notification": true
+}

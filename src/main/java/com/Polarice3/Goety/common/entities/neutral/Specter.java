@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.common.entities.ai.SummonTargetGoal;
 import com.Polarice3.Goety.common.entities.ally.Summoned;
 import net.minecraft.core.BlockPos;
@@ -117,13 +118,13 @@ public class Specter extends Summoned {
             BlockPos ground = BlockPos.containing(this.getX(), this.getY() - 1.0D, this.getZ());
             float f = 0.91F;
             if (this.onGround()) {
-                f = this.level.getBlockState(ground).getFriction(this.level, ground, this) * 0.91F;
+                f = this.level().getBlockState(ground).getFriction(this.level(), ground, this) * 0.91F;
             }
 
             float f1 = 0.16277137F / (f * f * f);
             f = 0.91F;
             if (this.onGround()) {
-                f = this.level.getBlockState(ground).getFriction(this.level, ground, this) * 0.91F;
+                f = this.level().getBlockState(ground).getFriction(this.level(), ground, this) * 0.91F;
             }
 
             this.moveRelative(this.onGround() ? 0.1F * f1 : 0.02F, pTravelVector);
@@ -177,7 +178,7 @@ public class Specter extends Summoned {
         public boolean canUse() {
             MoveControl moveControl = this.specter.getMoveControl();
             if (this.specter.getTarget() != null
-                    || !this.specter.isWithinRestriction()) {
+                    || !this.specter.isWithinHome()) {
                 return false;
             }
             double d0 = moveControl.getWantedX() - this.specter.getX();
@@ -297,8 +298,8 @@ public class Specter extends Summoned {
         protected void checkAndPerformAttack(LivingEntity entity) {
             if (this.attackTick <= 0 && this.mob.isWithinMeleeAttackRange(entity) && this.mob.hasLineOfSight(entity)) {
                 this.attackTick = this.adjustedTickDelay(20);
-                this.mob.swing(InteractionHand.MAIN_HAND);
-                this.mob.doHurtTarget(entity);
+                this.mob.swing(InteractionHand.MAIN_HAND, this.mob.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation());
+                MobUtil.tryMeleeAttack(this.mob, entity);
             }
         }
     }

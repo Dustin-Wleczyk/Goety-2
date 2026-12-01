@@ -7,26 +7,41 @@ import com.Polarice3.Goety.common.entities.ally.undead.bound.BoundIceologer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.resources.Identifier;
 
-public class BoundIceologerRenderer<T extends BoundIceologer> extends MobRenderer<T, IceologerModel<T>> {
-    protected static final ResourceLocation TEXTURE = Goety.location("textures/entity/servants/bound_illager/bound_iceologer.png");
-    protected static final ResourceLocation CASTING = Goety.location("textures/entity/servants/bound_illager/bound_iceologer_casting.png");
+public class BoundIceologerRenderer extends MobRenderer<BoundIceologer, IllagerCasterRenderState, IceologerModel> {
+    private static final Identifier TEXTURE = Goety.location("textures/entity/servants/bound_illager/bound_iceologer.png");
+    private static final Identifier ALTERNATE = Goety.location("textures/entity/servants/bound_illager/bound_iceologer_casting.png");
+    private final ItemModelResolver itemResolver;
 
-    public BoundIceologerRenderer(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new IceologerModel<>(renderManagerIn.bakeLayer(ModModelLayer.ICEOLOGER)), 0.5F);
-        this.addLayer(new HierarchicalArmorLayer<>(this, renderManagerIn));
+    public BoundIceologerRenderer(EntityRendererProvider.Context context) {
+        super(context, new IceologerModel(context.bakeLayer(ModModelLayer.ICEOLOGER)), 0.5F);
+        this.itemResolver = context.getItemModelResolver();
+        this.addLayer(new HierarchicalArmorLayer<>(this, context));
     }
 
-    protected void scale(T entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
-        float f = 0.9375F;
-        matrixStackIn.scale(f, f, f);
+    @Override
+    public IllagerCasterRenderState createRenderState() {
+        return new IllagerCasterRenderState();
     }
 
-    public ResourceLocation getTextureLocation(T p_114482_) {
-        if (p_114482_.getCurrentAnimation() == p_114482_.getAnimationState("attack")){
-            return CASTING;
-        }
-        return TEXTURE;
+    @Override
+    public void extractRenderState(BoundIceologer entity, IllagerCasterRenderState state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.captureArmor(entity, this.itemResolver);
+        state.idle.copyFrom(entity.idleAnimationState);
+        state.attack.copyFrom(entity.attackAnimationState);
+        state.casting = entity.getCurrentAnimation() == entity.getAnimationState("attack");
+    }
+
+    @Override
+    protected void scale(IllagerCasterRenderState state, PoseStack pose) {
+        pose.scale(0.9375F, 0.9375F, 0.9375F);
+    }
+
+    @Override
+    public Identifier getTextureLocation(IllagerCasterRenderState state) {
+        return state.casting ? ALTERNATE : TEXTURE;
     }
 }

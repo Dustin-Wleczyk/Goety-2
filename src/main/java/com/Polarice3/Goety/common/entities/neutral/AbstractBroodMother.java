@@ -1,5 +1,12 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import com.Polarice3.Goety.utils.ItemHelper;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IAutoRideable;
 import com.Polarice3.Goety.api.items.magic.IWand;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
@@ -42,7 +49,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.monster.RangedAttackMob;
-import net.minecraft.world.entity.monster.Spider;
+import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
@@ -50,25 +57,24 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
 import java.util.*;
 import java.util.function.Predicate;
 
-public class AbstractBroodMother extends Summoned implements IAutoRideable, PlayerRideableJumping, RiderShieldingMount, RangedAttackMob {
+public class AbstractBroodMother extends Summoned implements IAutoRideable, PlayerRideableJumping, RangedAttackMob {
     private static final EntityDataAccessor<Byte> DATA_FLAGS_ID = SynchedEntityData.defineId(AbstractBroodMother.class, EntityDataSerializers.BYTE);
-    private static final UUID DETECTION_MODIFIER_UUID = UUID.fromString("858f6b2f-73e3-45a0-8bef-bb31e0d55be4");
-    public static final AttributeModifier DETECTION_MODIFIER = new AttributeModifier(DETECTION_MODIFIER_UUID, "Light Is Blinding", -1.0D, AttributeModifier.Operation.ADDITION);
+    private static final Identifier DETECTION_MODIFIER_ID = Identifier.withDefaultNamespace("858f6b2f-73e3-45a0-8bef-bb31e0d55be4");
+    public static final AttributeModifier DETECTION_MODIFIER = new AttributeModifier(DETECTION_MODIFIER_ID, -1.0D, AttributeModifier.Operation.ADD_VALUE);
     private static final EntityDataAccessor<Integer> ATTACK_TYPE = SynchedEntityData.defineId(AbstractBroodMother.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> ANIM_STATE = SynchedEntityData.defineId(AbstractBroodMother.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> AUTO_MODE = SynchedEntityData.defineId(AbstractBroodMother.class, EntityDataSerializers.BOOLEAN);
-    private static final UUID SPEED_STOP_UUID = UUID.fromString("e336b82c-bd58-4374-9875-0b50a602fef2");
-    private static final AttributeModifier SPEED_STOP = new AttributeModifier(SPEED_STOP_UUID, "Stop moving", -1.0D, AttributeModifier.Operation.ADDITION);
+    private static final Identifier SPEED_STOP_ID = Identifier.withDefaultNamespace("e336b82c-bd58-4374-9875-0b50a602fef2");
+    private static final AttributeModifier SPEED_STOP = new AttributeModifier(SPEED_STOP_ID, -1.0D, AttributeModifier.Operation.ADD_VALUE);
     public static String ATTACK = "attack";
     public static String SHOOT = "shoot";
     public static String LAY_EGGS = "lay_eggs";
@@ -142,16 +148,16 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
                     double radius = 2.0D;
                     double extraX = this.mob.getX() + 0.8D * Math.sin((double)(-this.mob.getYRot()) * Math.PI / 180.0D) + (double)angle * Math.sin((double)(-this.mob.yHeadRot) * Math.PI / 180.0D) * Math.cos((double)(-this.mob.getXRot()) * Math.PI / 180.0D);
                     double extraZ = this.mob.getZ() + 0.8D * Math.cos((double)(-this.mob.getYRot()) * Math.PI / 180.0D) + (double)angle * Math.cos((double)(-this.mob.yHeadRot) * Math.PI / 180.0D) * Math.cos((double)(-this.mob.getXRot()) * Math.PI / 180.0D);
-                    List<LivingEntity> list = this.mob.level.getEntitiesOfClass(LivingEntity.class, new AABB(extraX - radius, this.mob.getY(), extraZ - radius, extraX + radius, this.mob.getY() + radius, extraZ + radius));
+                    List<LivingEntity> list = this.mob.level().getEntitiesOfClass(LivingEntity.class, new AABB(extraX - radius, this.mob.getY(), extraZ - radius, extraX + radius, this.mob.getY() + radius, extraZ + radius));
                     for (LivingEntity target : list) {
                         if (EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(target) && !MobUtil.areAllies(this.mob, target)) {
-                            if (this.mob.doHurtTarget(target) || target.isBlocking()) {
+                            if (MobUtil.tryMeleeAttack(this.mob, target) || target.isBlocking()) {
                                 ++i;
                             }
                         }
                     }
                     if (i > 0) {
-                        this.mob.swing(InteractionHand.MAIN_HAND);
+                        this.mob.swing(InteractionHand.MAIN_HAND, this.mob.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation());
                         this.mob.playSound(ModSounds.SWING.get(), 2.0F, 0.5F);
                     }
                     this.resetAttackCooldown();
@@ -173,7 +179,7 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
                 .add(Attributes.ARMOR, AttributesConfig.BroodMotherArmor.get())
                 .add(Attributes.ATTACK_DAMAGE, AttributesConfig.BroodMotherDamage.get())
                 .add(Attributes.FOLLOW_RANGE, 32.0D)
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 2.0D)
+                .add(Attributes.STEP_HEIGHT, 2.6D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D);
     }
 
@@ -183,17 +189,17 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.BroodMotherDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
-        this.entityData.define(ATTACK_TYPE, 0);
-        this.entityData.define(ANIM_STATE, 0);
-        this.entityData.define(AUTO_MODE, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
+        builder.define(ATTACK_TYPE, 0);
+        builder.define(ANIM_STATE, 0);
+        builder.define(AUTO_MODE, false);
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_219422_) {
         if (ANIM_STATE.equals(p_219422_)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         break;
@@ -232,41 +238,41 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
         super.onSyncedDataUpdated(p_219422_);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("SummonCool", this.getSummonCooldown());
         pCompound.putInt("WebCool", this.getWebCooldown());
         pCompound.putInt("ChargeCool", this.getChargeCooldown());
         pCompound.putInt("BackOffCool", this.getBackOffCooldown());
         pCompound.putInt("MultiLay", this.getMultiLay());
         pCompound.putBoolean("AutoMode", this.isAutonomous());
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("SummonCool")) {
-            this.setSummonCooldown(pCompound.getInt("SummonCool"));
+            this.setSummonCooldown(pCompound.getIntOr("SummonCool", 0));
         }
         if (pCompound.contains("WebCool")) {
-            this.setWebCooldown(pCompound.getInt("WebCool"));
+            this.setWebCooldown(pCompound.getIntOr("WebCool", 0));
         }
         if (pCompound.contains("ChargeCool")) {
-            this.setChargeCooldown(pCompound.getInt("ChargeCool"));
+            this.setChargeCooldown(pCompound.getIntOr("ChargeCool", 0));
         }
         if (pCompound.contains("BackOffCool")) {
-            this.setBackOffCooldown(pCompound.getInt("BackOffCool"));
+            this.setBackOffCooldown(pCompound.getIntOr("BackOffCool", 0));
         }
         if (pCompound.contains("MultiLay")) {
-            this.setMultiLay(pCompound.getInt("MultiLay"));
+            this.setMultiLay(pCompound.getIntOr("MultiLay", 0));
         }
         if (pCompound.contains("AutoMode")) {
-            this.setAutonomous(pCompound.getBoolean("AutoMode"));
+            this.setAutonomous(pCompound.getBooleanOr("AutoMode", false));
         }
     }
 
-    public MobType getMobType() {
-        return MobType.ARTHROPOD;
-    }
 
     @Override
     public Predicate<Entity> summonPredicate() {
@@ -400,16 +406,14 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
 
     @Override
     public boolean canBeAffected(MobEffectInstance instance) {
-        if (instance.getEffect() == GoetyEffects.ACID_VENOM.get() || instance.getEffect() == MobEffects.POISON) {
-            net.minecraftforge.event.entity.living.MobEffectEvent.Applicable event = new net.minecraftforge.event.entity.living.MobEffectEvent.Applicable(this, instance);
-            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
-            return event.getResult() == net.minecraftforge.eventbus.api.Event.Result.ALLOW;
+        if (instance.getEffect() == GoetyEffects.ACID_VENOM || instance.getEffect() == MobEffects.POISON) {
+            return false;
         }
         return super.canBeAffected(instance);
     }
 
     @Override
-    public boolean hurt(DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
         if (this.isVehicle()) {
             if (source.getEntity() != null && this.getFirstPassenger() != null) {
                 if (source.getEntity() == this.getFirstPassenger() && MobUtil.areAllies(this, this.getFirstPassenger())) {
@@ -417,7 +421,7 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
                 }
             }
         }
-        return super.hurt(source, amount);
+        return super.hurtServer(damageLevel, source, amount);
     }
 
     protected void tickDeath() {
@@ -505,7 +509,7 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.setClimbing(this.horizontalCollision);
             AttributeInstance modifiableattributeinstance = this.getAttribute(Attributes.FOLLOW_RANGE);
             if (MobUtil.isInBrightLight(this)){
@@ -517,7 +521,7 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
                 }
             } else {
                 if (modifiableattributeinstance != null) {
-                    if (modifiableattributeinstance.hasModifier(DETECTION_MODIFIER)) {
+                    if (modifiableattributeinstance.hasModifier(DETECTION_MODIFIER.id())) {
                         modifiableattributeinstance.removeModifier(DETECTION_MODIFIER);
                     }
                 }
@@ -551,12 +555,12 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
         }
         if (this.getAttackType() > 0) {
             ++this.attackTicks;
-            if (!this.level.isClientSide) {
-                this.level.broadcastEntityEvent(this, (byte) 4);
+            if (!this.level().isClientSide()) {
+                this.level().broadcastEntityEvent(this, (byte) 4);
             }
         } else {
-            if (!this.level.isClientSide) {
-                this.level.broadcastEntityEvent(this, (byte) 5);
+            if (!this.level().isClientSide()) {
+                this.level().broadcastEntityEvent(this, (byte) 5);
             }
         }
         AttributeInstance modifiableattributeinstance = this.getAttribute(Attributes.MOVEMENT_SPEED);
@@ -565,7 +569,7 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
                 modifiableattributeinstance.removeModifier(SPEED_STOP);
                 modifiableattributeinstance.addTransientModifier(SPEED_STOP);
             } else {
-                if (modifiableattributeinstance.hasModifier(SPEED_STOP)) {
+                if (modifiableattributeinstance.hasModifier(SPEED_STOP.id())) {
                     modifiableattributeinstance.removeModifier(SPEED_STOP);
                 }
             }
@@ -584,7 +588,7 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
         if (this.getTarget() != null) {
             Predicate<Entity> predicate = entity -> entity.isAlive()
                     && ((entity instanceof SpiderServant spiderServant && spiderServant.getTrueOwner() == this) || entity instanceof Spider spider && spider.getTarget() != null && spider.getTarget() == this.getTarget() && this.isHostile());
-            int i = this.level.getEntitiesOfClass(LivingEntity.class, this.getTarget().getBoundingBox().inflate(8.0D)
+            int i = this.level().getEntitiesOfClass(LivingEntity.class, this.getTarget().getBoundingBox().inflate(8.0D)
                     , predicate).size();
 
             if (this.getAttackType() == 0
@@ -603,7 +607,7 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
     }
 
     public void attackAI(){
-        if (this.isAlive() && !this.level.isClientSide) {
+        if (this.isAlive() && !this.level().isClientSide()) {
             if (this.getAttackType() == WEB_ATTACK){
                 if (this.getAttackTicks() == 7 && this.getTarget() != null) {
                     for (int i = 0; i < 8; ++i){
@@ -614,14 +618,14 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
             }
             if (this.getAttackType() == LAY_EGG_ATTACK) {
                 if (this.getAttackTicks() == 10) {
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         SpiderEgg spiderEgg = new SpiderEgg(ModEntityType.SPIDER_EGG.get(), serverLevel);
                         BlockPos blockPos = BlockFinder.SummonRadius(this.blockPosition(), spiderEgg, serverLevel, 1);
                         spiderEgg.setTrueOwner(this);
-                        spiderEgg.moveTo(blockPos, this.getYRot(), this.getXRot());
+                        spiderEgg.snapTo(blockPos, this.getYRot(), this.getXRot());
                         spiderEgg.setPersistenceRequired();
                         spiderEgg.setLimitedLife(MathHelper.secondsToTicks(3 + serverLevel.getRandom().nextInt(3)));
-                        spiderEgg.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockPos), MobSpawnType.MOB_SUMMONED, null, null);
+                        spiderEgg.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockPos), EntitySpawnReason.MOB_SUMMONED, null);
                         if (serverLevel.addFreshEntity(spiderEgg)) {
                             spiderEgg.playSound(ModSounds.SPIDER_NEST_START.get());
                         }
@@ -677,17 +681,17 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
     }
 
     public void areaAttack(){
-        for (LivingEntity livingEntity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(16.0D),
+        for (LivingEntity livingEntity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(16.0D),
                 living -> !MobUtil.areAllies(living, this) && living.isAlive())){
             double xPower = this.getX() - livingEntity.getX();
             double yPower = this.getY() - livingEntity.getY();
             double zPower = this.getZ() - livingEntity.getZ();
             double distance = Math.sqrt(xPower * xPower + yPower * yPower + zPower * zPower);
             if (this.distanceToSqr(livingEntity) < 9.0D) {
-                if (livingEntity.hurt(this.getServantAttack(), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE))) {
+                if (livingEntity.hurtOrSimulate(this.getServantAttack(), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE))) {
                     this.playSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.0F, 1.0F);
-                    livingEntity.hurtMarked = true;
-                    if (!livingEntity.hasEffect(GoetyEffects.TANGLED.get())) {
+                    livingEntity.syncVelocity = true;
+                    if (!livingEntity.hasEffect(GoetyEffects.TANGLED)) {
                         MobUtil.push(livingEntity, -xPower / distance * 2.0D, -yPower / distance * 2.0D + 0.5D, -zPower / distance * 2.0D);
                     }
                 }
@@ -737,21 +741,21 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
     }
 
     @Override
-    public void swing(InteractionHand p_21007_) {
+    public void swing(InteractionHand p_21007_, SwingAnimation animation) {
         this.meleeTicks = 10;
         this.setAnimationState(ATTACK);
-        super.swing(p_21007_);
+        super.swing(p_21007_, animation);
     }
 
-    public boolean doHurtTarget(Entity target) {
-        if (super.doHurtTarget(target)) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity target) {
+        if (super.doHurtTarget(attackLevel, target)) {
             if (target instanceof LivingEntity livingEntity) {
                 int i = 15;
-                if (this.level.getDifficulty() == Difficulty.HARD) {
+                if (this.level().getDifficulty() == Difficulty.HARD) {
                     i = 30;
                 }
 
-                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.ACID_VENOM.get(), i * 20, 1), this);
+                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.ACID_VENOM, i * 20, 1), this);
             }
             this.playSound(ModSounds.SPIDER_BITE.get(), this.getSoundVolume(), this.getVoicePitch() + 0.25F);
             return true;
@@ -760,13 +764,12 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
         }
     }
 
-    @Override
     public double getRiderShieldingHeight() {
         return 0.5D;
     }
 
     protected void doPlayerRide(Player player) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             player.setYRot(this.getYRot());
             player.setXRot(this.getXRot());
             player.startRiding(this);
@@ -809,11 +812,11 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
                     f1 *= 0.25F;
                 }
 
-                if (this.getMobType() != MobType.UNDEAD) {
-                    if (this.isInWater() && this.getFluidTypeHeight(ForgeMod.WATER_TYPE.get()) > this.getFluidJumpThreshold() || this.isInLava() || this.isInFluidType((fluidType, height) -> this.canSwimInFluidType(fluidType) && height > this.getFluidJumpThreshold())) {
+                if (!MobUtil.isUndead(this)) {
+                    if (this.isInWater() && this.getFluidTypeHeight(NeoForgeMod.WATER_TYPE.value()) > this.getFluidJumpThreshold() || this.isInLava() || this.isInFluidType((swimmer, fluidType, height) -> swimmer.canSwimInFluidType(fluidType) && height > this.getFluidJumpThreshold())) {
                         Vec3 vector3d = this.getDeltaMovement();
                         this.setDeltaMovement(vector3d.x, 0.04F, vector3d.z);
-                        this.hasImpulse = true;
+                        this.needsSync = true;
                         if (f1 > 0.0F) {
                             float f2 = Mth.sin(this.getYRot() * ((float) Math.PI / 180F));
                             float f3 = Mth.cos(this.getYRot() * ((float) Math.PI / 180F));
@@ -824,7 +827,7 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
 
                 this.setSpeed((float) this.getAttributeValue(Attributes.MOVEMENT_SPEED));
                 super.travel(new Vec3(f, pTravelVector.y, f1));
-                this.lerpSteps = 0;
+                this.getInterpolation().cancel();
 
                 this.calculateEntityAnimation(false);
             } else {
@@ -833,16 +836,18 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
         }
     }
 
-    public boolean startRiding(Entity p_20330_) {
-        return false;
+    @Override
+    public boolean startRiding(Entity vehicle, boolean force, boolean sendEventAndTriggers) {
+        return force && super.startRiding(vehicle, true, sendEventAndTriggers);
     }
 
     public boolean isPersistenceRequired() {
         return true;
     }
 
-    public double getPassengersRidingOffset() {
-        return 1.9D;
+    @Override
+    protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
+        return new Vec3(0.0D, 1.9D, 0.0D);
     }
 
     @Override
@@ -870,7 +875,7 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
                 this.setIsJumping(false);
                 if (this.playerJumpPendingScale > 0.0F && !this.isJumping()) {
                     if (!this.isSilent()) {
-                        this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.PLAYER_ATTACK_STRONG, this.getSoundSource(), 2.0F, 0.75F, false);
+                        this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.PLAYER_ATTACK_STRONG, this.getSoundSource(), 2.0F, 0.75F, false);
                     }
                     this.executeRidersJump(this.playerJumpPendingScale, p_275693_);
                 }
@@ -887,8 +892,8 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
         this.setDeltaMovement(vec3.x, d1, vec3.z);
         ModNetwork.sendToServer(new CSetDeltaMovement(this.getId(), vec3.x, d1, vec3.z));
         this.setIsJumping(true);
-        this.hasImpulse = true;
-        net.minecraftforge.common.ForgeHooks.onLivingJump(this);
+        this.needsSync = true;
+        net.neoforged.neoforge.common.CommonHooks.onLivingJump(this);
         this.setAnimationState(JUMP);
         this.jumpTicks = 10;
         if (p_275435_.z > 0.0D) {
@@ -939,7 +944,7 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
 
     @Override
     public void performRangedAttack(LivingEntity p_33317_, float p_33318_) {
-        WebShot webShot = new WebShot(this, this.level);
+        WebShot webShot = new WebShot(this, this.level());
         webShot.setPos(webShot.position().add(0.0D, 1.0D, 0.0D));
         Vec3 vec3 = p_33317_.getDeltaMovement();
         double d0 = p_33317_.getX() + vec3.x - this.getX();
@@ -948,28 +953,22 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
         double d3 = Math.sqrt(d0 * d0 + d2 * d2);
         webShot.setXRot(webShot.getXRot() - -20.0F);
         webShot.shoot(d0, d1 + d3 * 0.2D, d2, 0.75F, 30);
-        this.level.addFreshEntity(webShot);
+        this.level().addFreshEntity(webShot);
     }
 
     public boolean isFood(ItemStack p_30440_) {
-        Item item = p_30440_.getItem();
-        return item.isEdible() && p_30440_.getFoodProperties(this).isMeat();
+        return ItemHelper.isMeat(p_30440_);
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
         ItemStack itemstack = pPlayer.getItemInHand(pHand);
         if (pPlayer == this.getTrueOwner()) {
             if (this.isFood(itemstack) && this.getHealth() < this.getMaxHealth()) {
-                FoodProperties foodProperties = itemstack.getFoodProperties(this);
+                FoodProperties foodProperties = itemstack.get(DataComponents.FOOD);
                 if (foodProperties != null){
-                    this.heal((float)foodProperties.getNutrition());
-                    if (!pPlayer.getAbilities().instabuild) {
-                        itemstack.shrink(1);
-                    }
-
-                    this.gameEvent(GameEvent.EAT, this);
-                    this.eat(this.level, itemstack);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    this.heal((float)foodProperties.nutrition());
+                    ItemHelper.feedMob(this, pPlayer, itemstack);
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -977,7 +976,7 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
                             serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                         }
                     }
-                    pPlayer.swing(pHand);
+                    pPlayer.swing(pHand, SwingAnimation.DEFAULT, false);
                     return InteractionResult.SUCCESS;
                 }
             } else if (!pPlayer.isCrouching()) {
@@ -1010,7 +1009,7 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
         @Override
         public boolean canUse() {
             Predicate<Entity> predicate = entity -> entity.isAlive() && entity instanceof SpiderServant spiderServant && spiderServant.getTrueOwner() instanceof AbstractBroodMother;
-            int i = AbstractBroodMother.this.level.getEntitiesOfClass(LivingEntity.class, AbstractBroodMother.this.getBoundingBox().inflate(32.0D, 16.0D, 32.0D)
+            int i = AbstractBroodMother.this.level().getEntitiesOfClass(LivingEntity.class, AbstractBroodMother.this.getBoundingBox().inflate(32.0D, 16.0D, 32.0D)
                     , predicate).size();
             return i < 4
                     && AbstractBroodMother.this.getSummonCooldown() <= 0
@@ -1104,7 +1103,7 @@ public class AbstractBroodMother extends Summoned implements IAutoRideable, Play
                     && AbstractBroodMother.this.getChargeCooldown() <= 0
                     && !AbstractBroodMother.this.isStaying()
                     && AbstractBroodMother.this.hasLineOfSight(AbstractBroodMother.this.getTarget())
-                    && AbstractBroodMother.this.getTarget().hasEffect(GoetyEffects.TANGLED.get());
+                    && AbstractBroodMother.this.getTarget().hasEffect(GoetyEffects.TANGLED);
         }
 
         public boolean canContinueToUse() {

@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.ally.illager;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ai.AvoidTargetGoal;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
 import com.Polarice3.Goety.common.items.ModItems;
@@ -33,10 +36,10 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.entity.vehicle.boat.Boat;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
@@ -88,32 +91,35 @@ public class Neollager extends AbstractIllagerServant {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ARMOR), AttributesConfig.NeollagerArmor.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_BABY_ID, false);
-        this.entityData.define(IS_MAGIC, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_BABY_ID, false);
+        builder.define(IS_MAGIC, false);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("Magic")){
-            this.setMagic(compound.getBoolean("Magic"));
+            this.setMagic(compound.getBooleanOr("Magic", false));
         }
         if (compound.contains("Age")){
-            this.setAge(compound.getInt("Age"));
+            this.setAge(compound.getIntOr("Age", 0));
         }
         if (compound.contains("ForcedAge")){
-            this.forcedAge = compound.getInt("ForcedAge");
+            this.forcedAge = compound.getIntOr("ForcedAge", 0);
         }
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putBoolean("Magic", this.isMagic());
         compound.putInt("Age", this.getAge());
         compound.putInt("ForcedAge", this.forcedAge);
+        saveOutput.store(compound);
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_146754_) {
@@ -147,7 +153,7 @@ public class Neollager extends AbstractIllagerServant {
     }
 
     public int getAge() {
-        if (this.level().isClientSide) {
+        if (this.level().isClientSide()) {
             return this.entityData.get(DATA_BABY_ID) ? -1 : 1;
         } else {
             return this.age;
@@ -208,7 +214,7 @@ public class Neollager extends AbstractIllagerServant {
 
     @Override
     public boolean canTrain(Level level, BlockPos blockPos, EntityType<? extends Mob> entityType) {
-        Mob mob = entityType.create(this.level);
+        Mob mob = entityType.create(this.level(), EntitySpawnReason.LOAD);
         if (super.canTrain(level, blockPos, entityType)) {
             if (mob instanceof SpellcasterIllagerServant) {
                 return this.isMagic();
@@ -221,8 +227,8 @@ public class Neollager extends AbstractIllagerServant {
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        SpawnGroupData data = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        SpawnGroupData data = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         if (pLevel.getLevel().getRandom().nextFloat() <= 0.15F){
             this.setMagic(true);
         }
@@ -232,8 +238,8 @@ public class Neollager extends AbstractIllagerServant {
     @Override
     public void convertNewEquipment(Entity entity){
         if (entity instanceof Villager villager) {
-            VillagerProfession profession = villager.getVillagerData().getProfession();
-            if (profession == VillagerProfession.CLERIC || profession == VillagerProfession.LIBRARIAN){
+            var profession = villager.getVillagerData().profession();
+            if (profession.is(VillagerProfession.CLERIC) || profession.is(VillagerProfession.LIBRARIAN)){
                 this.setMagic(true);
             }
         }
@@ -241,10 +247,10 @@ public class Neollager extends AbstractIllagerServant {
 
     public void tick(){
         super.tick();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             if (this.forcedAgeTimer > 0) {
                 if (this.forcedAgeTimer % 4 == 0) {
-                    this.level.addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0.0D, 0.0D, 0.0D);
+                    this.level().addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0.0D, 0.0D, 0.0D);
                 }
 
                 --this.forcedAgeTimer;
@@ -274,8 +280,9 @@ public class Neollager extends AbstractIllagerServant {
 
     @Nullable
     @Override
-    public <T extends Mob> T convertTo(EntityType<T> p_21407_, boolean p_21408_) {
-        T convert = super.convertTo(p_21407_, p_21408_);
+    public <T extends Mob> T convertTo(EntityType<T> type, ConversionParams params, EntitySpawnReason reason,
+                                      ConversionParams.AfterConversion<T> afterConversion) {
+        T convert = super.convertTo(type, params, reason, afterConversion);
         if (convert instanceof AbstractIllagerServant servant) {
             if (MobsConfig.IllagerServantTrainArmor.get() && MobsConfig.RaiderServantWearArmor.get()) {
                 if (this.getTrueOwner() != null && CuriosFinder.hasCurio(this.getTrueOwner(), ModItems.RING_OF_THE_FORGE.get())) {
@@ -293,10 +300,10 @@ public class Neollager extends AbstractIllagerServant {
             if (!this.isBaby() && itemstack.is(ItemTags.BANNERS) && this.getMainHandItem().isEmpty()){
                 if (this.getLeaderBannerInstance().isEmpty()){
                     this.playSound(SoundEvents.PILLAGER_AMBIENT, 1.0F, 0.75F);
-                    this.level.broadcastEntityEvent(this, (byte) 9);
+                    this.level().broadcastEntityEvent(this, (byte) 9);
                     return InteractionResult.FAIL;
                 } else if (!ItemHelper.sameBanner(itemstack, this.getBannerPatternInstance())){
-                    if (!this.level.isClientSide) {
+                    if (!this.level().isClientSide()) {
                         this.setItemSlot(EquipmentSlot.MAINHAND, itemstack.copy());
                         if (!pPlayer.getAbilities().instabuild) {
                             itemstack.shrink(1);
@@ -347,7 +354,7 @@ public class Neollager extends AbstractIllagerServant {
         public boolean canContinueToUse() {
             if (this.loom != null) {
                 if (this.path != null && this.path.canReach()) {
-                    return this.illager.level.getBlockState(this.loom).is(Blocks.LOOM) && super.canContinueToUse();
+                    return this.illager.level().getBlockState(this.loom).is(Blocks.LOOM) && super.canContinueToUse();
                 }
             }
             return false;
@@ -378,11 +385,11 @@ public class Neollager extends AbstractIllagerServant {
                 ++this.workTick;
                 if (this.workTick > 100){
                     this.illager.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-                    ItemEntity itementity = new ItemEntity(this.illager.level, this.loom.getX() + 0.5F, this.loom.getY() + 1.0F, this.loom.getZ() + 0.5F, this.illager.getLeaderBannerWithNameInstance());
+                    ItemEntity itementity = new ItemEntity(this.illager.level(), this.loom.getX() + 0.5F, this.loom.getY() + 1.0F, this.loom.getZ() + 0.5F, this.illager.getLeaderBannerWithNameInstance());
                     itementity.setDefaultPickUpDelay();
                     this.illager.playSound(SoundEvents.UI_LOOM_TAKE_RESULT);
-                    this.illager.level.addFreshEntity(itementity);
-                    if (this.illager.level instanceof ServerLevel serverLevel) {
+                    this.illager.level().addFreshEntity(itementity);
+                    if (this.illager.level() instanceof ServerLevel serverLevel) {
                         ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, ParticleTypes.HAPPY_VILLAGER, this.illager);
                     }
                 }
@@ -396,7 +403,7 @@ public class Neollager extends AbstractIllagerServant {
                 for (int j = -8; j <= 8; ++j){
                     for (int k = -8; k <= 8; ++k){
                         BlockPos blockPos1 = this.illager.blockPosition().offset(i, j, k);
-                        BlockState blockState = this.illager.level.getBlockState(blockPos1);
+                        BlockState blockState = this.illager.level().getBlockState(blockPos1);
                         if (blockState.is(Blocks.LOOM)){
                             blockPosList.add(blockPos1);
                         }

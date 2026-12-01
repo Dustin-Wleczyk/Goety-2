@@ -6,25 +6,25 @@ import com.google.common.collect.Sets;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
-import net.minecraft.util.random.SimpleWeightedRandomList;
-import net.minecraft.util.random.WeightedEntry;
+import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.SpawnData;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
-import java.util.function.Function;
 
 public class VoidSpawnerData {
     public static final String TAG_SPAWN_DATA = "spawn_data";
@@ -37,7 +37,7 @@ public class VoidSpawnerData {
                             Codec.LONG.optionalFieldOf("next_mob_spawns_at", 0L).forGetter(trialSpawnerData -> trialSpawnerData.nextMobSpawnsAt),
                             Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("total_mobs_spawned", 0).forGetter(trialSpawnerData -> trialSpawnerData.totalMobsSpawned),
                             SpawnData.CODEC.optionalFieldOf("spawn_data").forGetter(trialSpawnerData -> trialSpawnerData.nextSpawnData),
-                            ResourceLocation.CODEC.optionalFieldOf("ejecting_loot_table").forGetter(trialSpawnerData -> trialSpawnerData.ejectingLootTable)
+                            Identifier.CODEC.optionalFieldOf("ejecting_loot_table").forGetter(trialSpawnerData -> trialSpawnerData.ejectingLootTable)
                     )
                     .apply(instance, VoidSpawnerData::new)
     );
@@ -47,8 +47,8 @@ public class VoidSpawnerData {
     protected long nextMobSpawnsAt;
     protected int totalMobsSpawned;
     protected Optional<SpawnData> nextSpawnData;
-    protected Optional<ResourceLocation> ejectingLootTable;
-    protected SimpleWeightedRandomList<SpawnData> spawnPotentials;
+    protected Optional<Identifier> ejectingLootTable;
+    protected WeightedList<SpawnData> spawnPotentials;
     @Nullable
     protected Entity displayEntity;
     protected double spin;
@@ -58,7 +58,7 @@ public class VoidSpawnerData {
         this(Collections.emptySet(), Collections.emptySet(), 0L, 0L, 0, Optional.empty(), Optional.empty());
     }
 
-    public VoidSpawnerData(Set<UUID> set, Set<UUID> set2, long l, long m, int i, Optional<SpawnData> optional, Optional<ResourceLocation> optional2) {
+    public VoidSpawnerData(Set<UUID> set, Set<UUID> set2, long l, long m, int i, Optional<SpawnData> optional, Optional<Identifier> optional2) {
         this.detectedPlayers.addAll(set);
         this.currentMobs.addAll(set2);
         this.cooldownEndsAt = l;
@@ -69,11 +69,11 @@ public class VoidSpawnerData {
     }
 
     public void setSpawnPotentialsFromConfig(VoidSpawnerConfig trialSpawnerConfig) {
-        SimpleWeightedRandomList<SpawnData> simpleWeightedRandomList = trialSpawnerConfig.spawnPotentialsDefinition();
-        if (simpleWeightedRandomList.isEmpty()) {
-            this.spawnPotentials = SimpleWeightedRandomList.single(this.nextSpawnData.orElseGet(SpawnData::new));
+        WeightedList<SpawnData> potentials = trialSpawnerConfig.spawnPotentialsDefinition();
+        if (potentials.isEmpty()) {
+            this.spawnPotentials = WeightedList.of(this.nextSpawnData.orElseGet(SpawnData::new));
         } else {
-            this.spawnPotentials = simpleWeightedRandomList;
+            this.spawnPotentials = potentials;
         }
     }
 
@@ -86,8 +86,8 @@ public class VoidSpawnerData {
     }
 
     public boolean hasMobToSpawn() {
-        boolean bl = this.nextSpawnData.isPresent() && ((SpawnData)this.nextSpawnData.get()).getEntityToSpawn().contains("id", 8);
-        return bl || !this.spawnPotentials.isEmpty();
+        return this.nextSpawnData.flatMap(spawn -> spawn.entityToSpawn().getString("id")).isPresent()
+                || !this.spawnPotentials.isEmpty();
     }
 
     public boolean hasFinishedSpawningAllMobs(VoidSpawnerConfig trialSpawnerConfig, int i) {
@@ -142,7 +142,7 @@ public class VoidSpawnerData {
         if (this.nextSpawnData.isPresent()) {
             return this.nextSpawnData.get();
         } else {
-            this.nextSpawnData = Optional.of(this.spawnPotentials.getRandom(randomSource).map(WeightedEntry.Wrapper::getData).orElseGet(SpawnData::new));
+            this.nextSpawnData = Optional.of(this.spawnPotentials.getRandom(randomSource).orElseGet(SpawnData::new));
             trialSpawner.markUpdated();
             return this.nextSpawnData.get();
         }
@@ -153,8 +153,8 @@ public class VoidSpawnerData {
         if (trialSpawner.canSpawnInLevel(level) && trialSpawnerState.hasSpinningMob()) {
             if (this.displayEntity == null) {
                 CompoundTag compoundTag = this.getOrCreateNextSpawnData(trialSpawner, level.getRandom()).getEntityToSpawn();
-                if (compoundTag.contains("id", 8)) {
-                    this.displayEntity = EntityType.loadEntityRecursive(compoundTag, level, Function.identity());
+                if (compoundTag.getString("id").isPresent()) {
+                    this.displayEntity = EntityType.loadEntityRecursive(compoundTag, level, new EntitySpawnRequest(EntitySpawnReason.LOAD, false), entity -> entity);
                 }
             }
 

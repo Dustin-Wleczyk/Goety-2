@@ -7,12 +7,12 @@ import com.Polarice3.Goety.common.entities.neutral.Owned;
 import com.Polarice3.Goety.common.magic.spells.frost.FrostNovaSpell;
 import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.config.SpellConfig;
-import com.Polarice3.Goety.init.ModMobType;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -38,7 +38,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.ForgeMod;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -78,7 +77,7 @@ public class IceGolem extends AbstractGolemServant{
                 .add(Attributes.ATTACK_DAMAGE, AttributesConfig.IceGolemDamage.get())
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D)
                 .add(Attributes.ATTACK_KNOCKBACK, 1.0D)
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 1.0D)
+                .add(Attributes.STEP_HEIGHT, 1.6D)
                 .add(Attributes.FOLLOW_RANGE, AttributesConfig.IceGolemFollowRange.get());
     }
 
@@ -89,10 +88,10 @@ public class IceGolem extends AbstractGolemServant{
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.FOLLOW_RANGE), AttributesConfig.IceGolemFollowRange.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
+        builder.define(ANIM_STATE, 0);
     }
 
     @Nullable
@@ -167,7 +166,7 @@ public class IceGolem extends AbstractGolemServant{
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         break;
@@ -235,7 +234,7 @@ public class IceGolem extends AbstractGolemServant{
     }
 
     @Override
-    public boolean hurt(DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
         if (source.is(DamageTypeTags.IS_FIRE) || source.is(ModTags.DamageTypes.FIRE_ATTACKS)){
             amount *= 1.33F;
         }
@@ -250,7 +249,7 @@ public class IceGolem extends AbstractGolemServant{
                 }
             }
         }
-        return super.hurt(source, amount);
+        return super.hurtServer(damageLevel, source, amount);
     }
 
     @Override
@@ -269,15 +268,11 @@ public class IceGolem extends AbstractGolemServant{
         }
     }
 
-    @Override
-    public MobType getMobType() {
-        return ModMobType.FROST;
-    }
 
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             if (!this.isMeleeAttacking() && !this.isSmashing()){
                 if (!this.isMoving()){
                     this.setAnimationState("idle");
@@ -312,12 +307,12 @@ public class IceGolem extends AbstractGolemServant{
                 }
             }
             if (this.isUpgraded()){
-                if (this.level instanceof ServerLevel serverLevel){
+                if (this.level() instanceof ServerLevel serverLevel){
                     ServerParticleUtil.addAuraParticles(serverLevel, ParticleTypes.SNOWFLAKE, this, 1.0F);
                     for (LivingEntity living : serverLevel.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(1.0F))) {
                         if (!living.isFreezing() && living.canFreeze() && MobUtil.validEntity(living) && !MobUtil.areAllies(this, living)) {
                             ServerParticleUtil.addParticlesAroundSelf(serverLevel, ParticleTypes.SNOWFLAKE, living);
-                            living.addEffect(new MobEffectInstance(GoetyEffects.FREEZING.get(), 100, 0));
+                            living.addEffect(new MobEffectInstance(GoetyEffects.FREEZING, 100, 0));
                         }
                     }
                 }
@@ -331,7 +326,7 @@ public class IceGolem extends AbstractGolemServant{
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand p_230254_2_) {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             ItemStack itemstack = pPlayer.getItemInHand(p_230254_2_);
             Item item = itemstack.getItem();
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
@@ -347,7 +342,7 @@ public class IceGolem extends AbstractGolemServant{
                     } else {
                         this.heal(18.0F);
                     }
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -355,7 +350,7 @@ public class IceGolem extends AbstractGolemServant{
                             serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                         }
                     }
-                    pPlayer.swing(p_230254_2_);
+                    pPlayer.swing(p_230254_2_, SwingAnimation.DEFAULT, false);
                     return InteractionResult.CONSUME;
                 }
             }
@@ -389,7 +384,7 @@ public class IceGolem extends AbstractGolemServant{
         @Override
         public void start() {
             this.iceGolem.setAggressive(true);
-            this.iceGolem.level.broadcastEntityEvent(this.iceGolem, (byte) 5);
+            this.iceGolem.level().broadcastEntityEvent(this.iceGolem, (byte) 5);
             this.delayCounter = 0;
         }
 
@@ -398,7 +393,7 @@ public class IceGolem extends AbstractGolemServant{
             this.iceGolem.setMeleeAttacking(false);
             this.iceGolem.setAggressive(false);
             this.iceGolem.setSmashing(false);
-            this.iceGolem.level.broadcastEntityEvent(this.iceGolem, (byte) 6);
+            this.iceGolem.level().broadcastEntityEvent(this.iceGolem, (byte) 6);
             this.iceGolem.setAnimationState("idle");
         }
 
@@ -437,16 +432,16 @@ public class IceGolem extends AbstractGolemServant{
             }
 
             if (this.iceGolem.attackTick == 10){
-                this.iceGolem.swing(InteractionHand.MAIN_HAND);
+                this.iceGolem.swing(InteractionHand.MAIN_HAND, this.iceGolem.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation());
                 if (this.iceGolem.targetClose(livingentity, this.iceGolem.distanceToSqr(livingentity))) {
-                    this.iceGolem.doHurtTarget(livingentity);
+                    MobUtil.tryMeleeAttack(this.iceGolem, livingentity);
                     this.iceGolem.playSound(ModSounds.ICE_GOLEM_ATTACK.get(), this.iceGolem.getSoundVolume(), this.iceGolem.getVoicePitch());
                 }
             }
         }
 
         public List<LivingEntity> getNearbyTargets(){
-            return this.iceGolem.level.getEntitiesOfClass(LivingEntity.class, this.iceGolem.getBoundingBox().inflate(4.0D, 2.0D, 4.0D), living -> SummonTargetGoal.predicate(this.iceGolem).test(living));
+            return this.iceGolem.level().getEntitiesOfClass(LivingEntity.class, this.iceGolem.getBoundingBox().inflate(4.0D, 2.0D, 4.0D), living -> SummonTargetGoal.predicate(this.iceGolem).test(living));
         }
     }
 }

@@ -1,14 +1,24 @@
 package com.Polarice3.Goety.common.network.server;
 
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.utils.ColorUtil;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkEvent;
 
-import java.util.function.Supplier;
 
-public class SLightningPacket {
+public class SLightningPacket implements CustomPacketPayload {
+    public static final Type<SLightningPacket> TYPE = new Type<>(Goety.location("channel/49"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, SLightningPacket> CODEC =
+            StreamCodec.ofMember(SLightningPacket::encode, SLightningPacket::decode);
+
+    @Override
+    public Type<SLightningPacket> type() {
+        return TYPE;
+    }
+
     private final double x;
     private final double y;
     private final double z;
@@ -60,7 +70,7 @@ public class SLightningPacket {
         this.lifespan = lifespan;
     }
 
-    public static void encode(SLightningPacket packet, FriendlyByteBuf buffer) {
+    public static void encode(SLightningPacket packet, RegistryFriendlyByteBuf buffer) {
         buffer.writeDouble(packet.x);
         buffer.writeDouble(packet.y);
         buffer.writeDouble(packet.z);
@@ -73,19 +83,21 @@ public class SLightningPacket {
         buffer.writeInt(packet.lifespan);
     }
 
-    public static SLightningPacket decode(FriendlyByteBuf buffer) {
+    public static SLightningPacket decode(RegistryFriendlyByteBuf buffer) {
         return new SLightningPacket(buffer.readDouble(), buffer.readDouble(), buffer.readDouble(),
                 buffer.readDouble(), buffer.readDouble(), buffer.readDouble(),
                 buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readInt());
     }
 
-    public static void consume(SLightningPacket packet, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            Vec3 start = new Vec3(packet.x, packet.y, packet.z);
-            Vec3 end = new Vec3(packet.x2, packet.y2, packet.z2);
-            ColorUtil colorUtil = new ColorUtil(packet.red, packet.green, packet.blue, 0.8F);
-            Goety.PROXY.shock(start, end, colorUtil, packet.lifespan);
-        });
-        ctx.get().setPacketHandled(true);
+    public static final class ClientHandler {
+        public static void consume(SLightningPacket packet, IPayloadContext ctx) {
+            ctx.enqueueWork(() -> {
+                Vec3 start = new Vec3(packet.x, packet.y, packet.z);
+                Vec3 end = new Vec3(packet.x2, packet.y2, packet.z2);
+                ColorUtil colorUtil = new ColorUtil(packet.red, packet.green, packet.blue, 0.8F);
+                Goety.PROXY.shock(start, end, colorUtil, packet.lifespan);
+            });
+
+        }
     }
 }

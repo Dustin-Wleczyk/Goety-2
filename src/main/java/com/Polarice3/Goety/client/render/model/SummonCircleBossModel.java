@@ -3,24 +3,17 @@ package com.Polarice3.Goety.client.render.model;// Made with Blockbench 4.10.1
 // Paste this class into your mod and generate all required imports
 
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 
-public class SummonCircleBossModel<T extends Entity> extends HierarchicalModel<T> {
-	private final ModelPart summon;
-	private final ModelPart base;
-	private final ModelPart sides;
-
-	public SummonCircleBossModel(ModelPart root) {
-		this.summon = root.getChild("summon");
-		this.base = this.summon.getChild("base");
-		this.sides = this.summon.getChild("sides");
-	}
+public class SummonCircleBossModel extends Model<EntityRenderState> {
+    public SummonCircleBossModel(ModelPart root) {
+        super(root.getChild("summon"), RenderTypes::entityTranslucent);
+    }
 
 	public static LayerDefinition createBodyLayer() {
 		MeshDefinition meshdefinition = new MeshDefinition();
@@ -38,20 +31,5 @@ public class SummonCircleBossModel<T extends Entity> extends HierarchicalModel<T
 		.texOffs(0, 0).addBox(-8.0F, -5.0F, -8.0F, 0.0F, 5.0F, 16.0F, new CubeDeformation(0.0F)), PartPose.offset(0.0F, 0.0F, 0.0F));
 
 		return LayerDefinition.create(meshdefinition, 32, 32);
-	}
-
-	@Override
-	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-		summon.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-	}
-
-	@Override
-	public ModelPart root() {
-		return summon;
-	}
-
-	@Override
-	public void setupAnim(T p_102618_, float p_102619_, float p_102620_, float p_102621_, float p_102622_, float p_102623_) {
-
 	}
 }

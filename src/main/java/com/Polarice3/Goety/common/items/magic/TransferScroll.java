@@ -7,13 +7,17 @@ import com.Polarice3.Goety.common.network.ModNetwork;
 import com.Polarice3.Goety.common.network.server.SPlayPlayerSoundPacket;
 import com.Polarice3.Goety.common.ritual.RitualRequirements;
 import com.Polarice3.Goety.utils.EntityFinder;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -25,38 +29,34 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
-import java.util.List;
-import java.util.UUID;
+import java.util.function.Consumer;
 
 public class TransferScroll extends ItemBase {
+
+    public TransferScroll(Properties properties) {
+        super(properties);
+    }
     public static final String TAG_ENTITY = "Servant";
 
     @Override
-    public void inventoryTick(ItemStack stack, Level worldIn, Entity entityIn, int itemSlot, boolean isSelected) {
-        if (!worldIn.isClientSide) {
-            if (stack.getTag() != null){
-                LivingEntity livingEntity = getSummon(stack.getTag());
-                if (livingEntity == null || livingEntity.isDeadOrDying()){
-                    stack.getTag().remove(TAG_ENTITY);
-                }
+    public void inventoryTick(ItemStack stack, ServerLevel level, Entity owner, @Nullable EquipmentSlot slot) {
+        if (hasSummon(stack)) {
+            LivingEntity servant = getSummon(stack);
+            if (servant == null || servant.isDeadOrDying()) {
+                clearSummon(stack);
             }
         }
-        super.inventoryTick(stack, worldIn, entityIn, itemSlot, isSelected);
+        super.inventoryTick(stack, level, owner, slot);
     }
 
     public boolean onLeftClickEntity(ItemStack stack, Player player, Entity entity) {
-        if (!player.level.isClientSide) {
+        if (!player.level().isClientSide()) {
             if (entity instanceof LivingEntity target) {
                 if (stack.getItem() == this) {
                     if (entity instanceof IOwned owned) {
                         if (owned.getTrueOwner() == player) {
                             if (!hasSummon(stack)) {
-                                CompoundTag compoundTag = new CompoundTag();
-                                if (stack.hasTag()) {
-                                    compoundTag = stack.getTag();
-                                }
-                                setSummon(compoundTag, target);
-                                stack.setTag(compoundTag);
+                                CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> setSummon(tag, target));
                                 player.playSound(SoundEvents.ARROW_HIT_PLAYER, 1.0F, 0.45F);
                                 ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.ARROW_HIT_PLAYER, 1.0F, 0.45F));
                             }
@@ -68,18 +68,18 @@ public class TransferScroll extends ItemBase {
         return true;
     }
 
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack itemstack = player.getItemInHand(hand);
         if (itemstack.getItem() == this){
             if (hasSummon(itemstack)){
                 LivingEntity summon = getSummon(itemstack);
-                if (itemstack.getTag() != null) {
+                if (itemstack.has(DataComponents.CUSTOM_DATA)) {
                     if (summon instanceof IOwned owned) {
-                        if (!level.isClientSide) {
+                        if (!level.isClientSide()) {
                             if (owned.getTrueOwner() == player) {
                                 if (player.isShiftKeyDown() || player.isCrouching()){
-                                    itemstack.getTag().remove(TAG_ENTITY);
-                                    return InteractionResultHolder.success(itemstack);
+                                    clearSummon(itemstack);
+                                    return InteractionResult.SUCCESS;
                                 }
                             } else if (RitualRequirements.canSummon(level, player, summon.getType())){
                                 owned.setTrueOwner(player);
@@ -92,24 +92,24 @@ public class TransferScroll extends ItemBase {
                                 player.playSound(SoundEvents.RESPAWN_ANCHOR_SET_SPAWN, 1.0F, 1.0F);
                                 ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.RESPAWN_ANCHOR_SET_SPAWN, 1.0F, 1.0F));
                                 itemstack.shrink(1);
-                                return InteractionResultHolder.success(itemstack);
+                                return InteractionResult.SUCCESS;
                             }
                         }
                     }
                 }
             }
         }
-        return InteractionResultHolder.pass(itemstack);
+        return InteractionResult.PASS;
     }
 
     @Override
     public @NotNull InteractionResult interactLivingEntity(ItemStack itemStack, Player player, LivingEntity target, InteractionHand hand) {
-        if (!player.level.isClientSide) {
+        if (!player.level().isClientSide()) {
             if (itemStack.getItem() == this){
                 if (target instanceof Mob mob) {
                     if (hasSummon(itemStack)) {
                         LivingEntity summon = getSummon(itemStack);
-                        if (itemStack.getTag() != null) {
+                        if (itemStack.has(DataComponents.CUSTOM_DATA)) {
                             if (summon instanceof IOwned owned) {
                                 if (owned.getTrueOwner() == player) {
                                     owned.setTrueOwner(mob);
@@ -127,53 +127,46 @@ public class TransferScroll extends ItemBase {
     }
 
     public static boolean hasSummon(ItemStack stack) {
-        CompoundTag compoundtag = stack.getTag();
-        return compoundtag != null && stack.getTag().contains(TAG_ENTITY);
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).contains(TAG_ENTITY);
     }
 
-    public static void setSummon(CompoundTag compoundTag, LivingEntity livingEntity){
-        if (compoundTag != null) {
-            if (livingEntity != null) {
-                compoundTag.putUUID(TAG_ENTITY, livingEntity.getUUID());
-            }
+    public static void setSummon(CompoundTag tag, LivingEntity servant) {
+        if (tag != null && servant != null) {
+            tag.store(TAG_ENTITY, UUIDUtil.CODEC, servant.getUUID());
         }
     }
 
-    public static LivingEntity getSummon(ItemStack stack){
-        if (stack.getTag() != null){
-            return getSummon(stack.getTag());
-        }
-        return null;
+    private static void clearSummon(ItemStack stack) {
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.remove(TAG_ENTITY));
     }
 
-    public static LivingEntity getSummon(CompoundTag compoundTag){
-        boolean flag = compoundTag.contains(TAG_ENTITY);
-        if (flag){
-            UUID uuid = compoundTag.getUUID(TAG_ENTITY);
-            return EntityFinder.getLivingEntityByUuiD(uuid);
-        }
-        return null;
+    public static LivingEntity getSummon(ItemStack stack) {
+        return getSummon(stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag());
+    }
+
+    public static LivingEntity getSummon(CompoundTag tag) {
+        return tag.read(TAG_ENTITY, UUIDUtil.CODEC).map(EntityFinder::getLivingEntityByUuiD).orElse(null);
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level worldIn, List<Component> tooltip, TooltipFlag flagIn) {
-        super.appendHoverText(stack, worldIn, tooltip, flagIn);
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flagIn) {
+        super.appendHoverText(stack, context, display, tooltip, flagIn);
         addTransferText(stack, tooltip);
     }
 
-    public static void addTransferText(ItemStack stack, List<Component> tooltip){
-        if (stack.getTag() != null) {
+    public static void addTransferText(ItemStack stack, Consumer<Component> tooltip){
+        if (stack.has(DataComponents.CUSTOM_DATA)) {
             if (!hasSummon(stack)) {
-                tooltip.add(Component.translatable("info.goety.focus.noServant"));
+                tooltip.accept(Component.translatable("info.goety.focus.noServant"));
             } else {
-                LivingEntity livingEntity = getSummon(stack.getTag());
+                LivingEntity livingEntity = getSummon(stack);
                 if (livingEntity != null){
-                    tooltip.add(Component.translatable("info.goety.focus.servant").append(" ")
+                    tooltip.accept(Component.translatable("info.goety.focus.servant").append(" ")
                             .append(livingEntity.getCustomName() != null ? livingEntity.getCustomName() : livingEntity.getDisplayName())
                             .withStyle(ChatFormatting.GREEN));
                     if (livingEntity instanceof IOwned owned) {
                         if (owned.getMasterOwner() != null) {
-                            tooltip.add(Component.translatable("info.goety.focus.owner").append(" ")
+                            tooltip.accept(Component.translatable("info.goety.focus.owner").append(" ")
                                     .append(owned.getMasterOwner().getCustomName() != null ? owned.getMasterOwner().getCustomName() : owned.getMasterOwner().getDisplayName())
                                     .withStyle(ChatFormatting.GREEN));
                         }

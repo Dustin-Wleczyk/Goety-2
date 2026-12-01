@@ -1,24 +1,22 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.Polarice3.Goety.client.render.ModRenderType;
 import com.Polarice3.Goety.common.entities.util.ShootIndicatorOwner;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Camera;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.ParticleRenderType;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.util.FastColor;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 @OnlyIn(Dist.CLIENT)
-public class ShootIndicatorParticle extends Particle {
+public class ShootIndicatorParticle extends GoetyGeometryParticle {
     private static final float MAX_WIDTH = 0.4F;
 
     private final int ownerId;
@@ -38,8 +36,8 @@ public class ShootIndicatorParticle extends Particle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.CUSTOM;
+    public ParticleRenderType getGroup() {
+        return GoetyGeometryParticleGroup.DRAGON_RAY;
     }
 
     @Override
@@ -75,9 +73,8 @@ public class ShootIndicatorParticle extends Particle {
             this.updateStopped = true;
         }
         if (this.start != null && this.end != null && this.age >= 3) {
-            MultiBufferSource.BufferSource bufferSource = Minecraft.getInstance().renderBuffers().bufferSource();
-            VertexConsumer consumer = bufferSource.getBuffer(ModRenderType.DRAGON_RAYS_QUADS);
-            Vec3 camPos = camera.getPosition();
+
+            Vec3 camPos = camera.position();
             PoseStack stack = new PoseStack();
             stack.pushPose();
             stack.translate(-camPos.x, -camPos.y, -camPos.z);
@@ -88,14 +85,14 @@ public class ShootIndicatorParticle extends Particle {
             Vec3 offset = this.end.subtract(this.start);
             Vec3 sideOffset = offset.cross(sight).normalize().scale(Mth.lerp(partialTick, this.oWidth, this.width) / 2);
             PoseStack.Pose pose = stack.last();
-            int startColor = FastColor.ARGB32.color(255, Math.round(this.rCol * 255), Math.round(this.gCol * 255), Math.round(this.bCol * 255));
-            int endColor = FastColor.ARGB32.color(Math.round(Mth.lerp(this.progress, 0, 255)), Math.round(this.rCol * 255), Math.round(this.gCol * 255), Math.round(this.bCol * 255));
-            vertex(consumer, pose, this.start.add(sideOffset), startColor);
-            vertex(consumer, pose, this.start.add(sideOffset.scale(-1)), startColor);
-            vertex(consumer, pose, this.end.add(sideOffset.scale(-1)), endColor);
-            vertex(consumer, pose, this.end.add(sideOffset), endColor);
+            int startColor = ARGB.color(255, Math.round(this.rCol * 255), Math.round(this.gCol * 255), Math.round(this.bCol * 255));
+            int endColor = ARGB.color(Math.round(Mth.lerp(this.progress, 0, 255)), Math.round(this.rCol * 255), Math.round(this.gCol * 255), Math.round(this.bCol * 255));
+            vertex(buffer, pose, this.start.add(sideOffset), startColor);
+            vertex(buffer, pose, this.start.add(sideOffset.scale(-1)), startColor);
+            vertex(buffer, pose, this.end.add(sideOffset.scale(-1)), endColor);
+            vertex(buffer, pose, this.end.add(sideOffset), endColor);
             stack.popPose();
-            bufferSource.endBatch();
+
         }
     }
 
@@ -104,13 +101,13 @@ public class ShootIndicatorParticle extends Particle {
         return false;
     }
 
-    private void vertex(VertexConsumer consumer, PoseStack.Pose pose, Vec3 vec3, int color) {
-        consumer.vertex(pose.pose(), (float) vec3.x(), (float) vec3.y(), (float) vec3.z()).color(color).endVertex();
+    private void vertex(VertexConsumer buffer, PoseStack.Pose pose, Vec3 vec3, int color) {
+        buffer.addVertex(pose.pose(), (float) vec3.x(), (float) vec3.y(), (float) vec3.z()).setColor(color);
     }
 
     public static class Provider implements ParticleProvider<ShootIndicatorParticleOption> {
         @Override
-        public Particle createParticle(ShootIndicatorParticleOption options, ClientLevel level, double x, double y, double z, double dx, double dy, double dz) {
+        public Particle createParticle(ShootIndicatorParticleOption options, ClientLevel level, double x, double y, double z, double dx, double dy, double dz, RandomSource providerRandom) {
             return new ShootIndicatorParticle(level, x, y, z, dx, dy, dz, options.getOwnerId());
         }
     }

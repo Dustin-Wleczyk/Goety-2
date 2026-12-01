@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "bcb",
+    "sms"
+  ],
+  "key": {
+    "b": "minecraft:iron_bars",
+    "c": "#minecraft:coals",
+    "s": "minecraft:cobbled_deepslate_slab",
+    "m": "minecraft:magma_block"
+  },
+  "result": {
+    "id": "goety:deepslate_brazier"
+  }
+}

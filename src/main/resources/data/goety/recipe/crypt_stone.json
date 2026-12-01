@@ -1,0 +1,7 @@
+{
+  "type": "goety:cursed_infuser_recipes",
+  "ingredient": "#c:obsidians/normal",
+  "grim": true,
+  "result": "goety:crypt_stone",
+  "cookingTime": 20
+}

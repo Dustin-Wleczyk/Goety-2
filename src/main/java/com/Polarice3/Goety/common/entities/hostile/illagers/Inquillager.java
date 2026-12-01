@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.hostile.illagers;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.core.Holder;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.entities.ai.ModMeleeAttackGoal;
 import com.Polarice3.Goety.common.magic.spells.SoulHealSpell;
@@ -8,12 +12,12 @@ import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.RandomUtil;
 import com.google.common.collect.Maps;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -29,15 +33,17 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ThrownPotion;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownSplashPotion;
 import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
-import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
@@ -50,7 +56,7 @@ import java.util.Map;
 
 public class Inquillager extends HuntingIllagerEntity{
     private static final EntityDataAccessor<Integer> DATA_TYPE_ID = SynchedEntityData.defineId(Inquillager.class, EntityDataSerializers.INT);
-    public static final Map<Integer, ResourceLocation> TEXTURE_BY_TYPE = Util.make(Maps.newHashMap(), (map) -> {
+    public static final Map<Integer, Identifier> TEXTURE_BY_TYPE = Util.make(Maps.newHashMap(), (map) -> {
         map.put(0, Goety.location("textures/entity/illagers/inquillager/inquillager.png"));
         map.put(1, Goety.location("textures/entity/illagers/inquillager/inquillager_2.png"));
         map.put(2, Goety.location("textures/entity/illagers/inquillager/inquillager_3.png"));
@@ -65,7 +71,7 @@ public class Inquillager extends HuntingIllagerEntity{
         this.healTimes = 0;
     }
 
-    public ResourceLocation getResourceLocation() {
+    public Identifier getResourceLocation() {
         return TEXTURE_BY_TYPE.getOrDefault(this.getOutfitType(), TEXTURE_BY_TYPE.get(0));
     }
 
@@ -94,25 +100,28 @@ public class Inquillager extends HuntingIllagerEntity{
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_TYPE_ID, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_TYPE_ID, 0);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        this.coolDown = pCompound.getInt("Cooldown");
-        this.healTimes = pCompound.getInt("HealTimes");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        this.coolDown = pCompound.getIntOr("Cooldown", 0);
+        this.healTimes = pCompound.getIntOr("HealTimes", 0);
         if (pCompound.contains("Outfit")){
-            this.setOutfitType(pCompound.getInt("Outfit"));
+            this.setOutfitType(pCompound.getIntOr("Outfit", 0));
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("Cooldown", this.coolDown);
         pCompound.putInt("HealTimes", this.healTimes);
         pCompound.putInt("Outfit", this.getOutfitType());
+        saveOutput.store(pCompound);
     }
 
     public int getOutfitType() {
@@ -139,8 +148,8 @@ public class Inquillager extends HuntingIllagerEntity{
         }
     }
 
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
     }
 
     public void setCoolDown(int coolDown){
@@ -169,21 +178,21 @@ public class Inquillager extends HuntingIllagerEntity{
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        SpawnGroupData ilivingentitydata = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        SpawnGroupData ilivingentitydata = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         ((GroundPathNavigation)this.getNavigation()).setCanOpenDoors(true);
         RandomSource randomSource = pLevel.getRandom();
         this.populateDefaultEquipmentSlots(randomSource, pDifficulty);
-        this.populateDefaultEquipmentEnchantments(randomSource, pDifficulty);
+        this.populateDefaultEquipmentEnchantments(pLevel, randomSource, pDifficulty);
         this.setOutfitType(RandomUtil.nextInt(pLevel.getRandom(), this.OutfitTypeNumber()));
         return ilivingentitydata;
     }
 
-    public boolean hurt(@Nonnull DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel damageLevel, @Nonnull DamageSource source, float amount) {
         if (source.is(DamageTypeTags.WITCH_RESISTANT_TO)){
             return false;
         } else {
-            return super.hurt(source, amount);
+            return super.hurtServer(damageLevel, source, amount);
         }
     }
 
@@ -193,13 +202,15 @@ public class Inquillager extends HuntingIllagerEntity{
         }
     }
 
-    protected void enchantSpawnedWeapon(RandomSource randomSource, float p_241844_1_) {
-        super.enchantSpawnedWeapon(randomSource, p_241844_1_);
+    @Override
+    protected void enchantSpawnedWeapon(ServerLevelAccessor level, RandomSource randomSource, DifficultyInstance difficulty) {
+        super.enchantSpawnedWeapon(level, randomSource, difficulty);
         ItemStack itemstack = this.getMainHandItem();
         if (itemstack.getItem() == Items.IRON_SWORD) {
-            Map<Enchantment, Integer> map = EnchantmentHelper.getEnchantments(itemstack);
-            map.putIfAbsent(Enchantments.FIRE_ASPECT, 2);
-            EnchantmentHelper.setEnchantments(map, itemstack);
+            var enchantment = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.FIRE_ASPECT);
+            if (EnchantmentHelper.getItemEnchantmentLevel(enchantment, itemstack) == 0) {
+                EnchantmentHelper.updateEnchantments(itemstack, enchantments -> enchantments.set(enchantment, 2));
+            }
             this.setItemSlot(EquipmentSlot.MAINHAND, itemstack);
         }
     }
@@ -232,7 +243,7 @@ public class Inquillager extends HuntingIllagerEntity{
     }
 
     @Override
-    public void applyRaidBuffs(int pWave, boolean p_213660_2_) {
+    public void applyRaidBuffs(ServerLevel raidLevel, int pWave, boolean p_213660_2_) {
         ItemStack itemstack = new ItemStack(Items.IRON_SWORD);
         Raid raid = this.getCurrentRaid();
         int i = 2;
@@ -242,9 +253,8 @@ public class Inquillager extends HuntingIllagerEntity{
 
         boolean flag = this.random.nextFloat() <= raid.getEnchantOdds();
         if (flag) {
-            Map<Enchantment, Integer> map = Maps.newHashMap();
-            map.put(Enchantments.SHARPNESS, i);
-            EnchantmentHelper.setEnchantments(map, itemstack);
+            var enchantments = raidLevel.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+            itemstack.enchant(enchantments.getOrThrow(Enchantments.SHARPNESS), i);
         }
 
         this.setItemSlot(EquipmentSlot.MAINHAND, itemstack);
@@ -288,7 +298,7 @@ public class Inquillager extends HuntingIllagerEntity{
         }
 
         protected void performSpellCasting() {
-            if (Inquillager.this.level instanceof ServerLevel) {
+            if (Inquillager.this.level() instanceof ServerLevel) {
                 new SoulHealSpell().mobSpellResult(Inquillager.this, ItemStack.EMPTY);
                 if (Inquillager.this.getHealTimes() > 3){
                     Inquillager.this.setHealTimes(0);
@@ -321,8 +331,8 @@ public class Inquillager extends HuntingIllagerEntity{
         public boolean canUse() {
             if (this.inquillager.getTarget() != null){
                 LivingEntity livingEntity = this.inquillager.getTarget();
-                boolean noRaiders = livingEntity.level.getEntitiesOfClass(Raider.class, livingEntity.getBoundingBox().inflate(5.0D), (entity) -> !(entity instanceof Inquillager) && !(entity instanceof Tormentor)).isEmpty();
-                boolean noRaiders2 = this.inquillager.level.getEntitiesOfClass(Raider.class, this.inquillager.getBoundingBox().inflate(5.0D), (entity) -> !(entity instanceof Inquillager) && !(entity instanceof Tormentor)).isEmpty();
+                boolean noRaiders = livingEntity.level().getEntitiesOfClass(Raider.class, livingEntity.getBoundingBox().inflate(5.0D), (entity) -> !(entity instanceof Inquillager) && !(entity instanceof Tormentor)).isEmpty();
+                boolean noRaiders2 = this.inquillager.level().getEntitiesOfClass(Raider.class, this.inquillager.getBoundingBox().inflate(5.0D), (entity) -> !(entity instanceof Inquillager) && !(entity instanceof Tormentor)).isEmpty();
                 return this.inquillager.distanceTo(livingEntity) > 4.0
                         && this.inquillager.distanceTo(livingEntity) <= 10
                         && this.inquillager.getSensing().hasLineOfSight(livingEntity)
@@ -348,26 +358,24 @@ public class Inquillager extends HuntingIllagerEntity{
             LivingEntity livingEntity = this.inquillager.getTarget();
             if (livingEntity != null) {
                 ++this.bombTimer;
-                if (this.bombTimer >= 60) {
+                if (this.bombTimer >= 60 && this.inquillager.level() instanceof ServerLevel level) {
                     Vec3 vector3d = livingEntity.getDeltaMovement();
                     double d0 = livingEntity.getX() + vector3d.x - this.inquillager.getX();
                     double d1 = livingEntity.getEyeY() - (double) 1.1F - this.inquillager.getY();
                     double d2 = livingEntity.getZ() + vector3d.z - this.inquillager.getZ();
                     float f = Mth.sqrt((float) (d0 * d0 + d2 * d2));
-                    Potion potion;
+                    Holder<Potion> potion;
                     if (livingEntity.isInvertedHealAndHarm()) {
                         potion = Potions.HEALING;
                     } else {
                         potion = Potions.HARMING;
                     }
-                    ThrownPotion potionentity = new ThrownPotion(this.inquillager.level, this.inquillager);
-                    potionentity.setItem(PotionUtils.setPotion(new ItemStack(Items.SPLASH_POTION), potion));
-                    potionentity.setXRot(potionentity.getXRot() - -20.0F);
-                    potionentity.shoot(d0, d1 + (double) (f * 0.2F), d2, 0.75F, 8.0F);
+                    ItemStack potionStack = PotionContents.createItemStack(Items.SPLASH_POTION, potion);
+                    Projectile.spawnProjectileUsingShoot(ThrownSplashPotion::new, level, potionStack, this.inquillager,
+                            d0, d1 + f * 0.2F, d2, 0.75F, 8.0F);
                     if (!this.inquillager.isSilent()) {
-                        this.inquillager.level.playSound((Player) null, this.inquillager.getX(), this.inquillager.getY(), this.inquillager.getZ(), SoundEvents.WITCH_THROW, this.inquillager.getSoundSource(), 1.0F, 0.8F + this.inquillager.random.nextFloat() * 0.4F);
+                        this.inquillager.level().playSound((Player) null, this.inquillager.getX(), this.inquillager.getY(), this.inquillager.getZ(), SoundEvents.WITCH_THROW, this.inquillager.getSoundSource(), 1.0F, 0.8F + this.inquillager.random.nextFloat() * 0.4F);
                     }
-                    this.inquillager.level.addFreshEntity(potionentity);
                     this.bombTimer = 0;
                 }
             }

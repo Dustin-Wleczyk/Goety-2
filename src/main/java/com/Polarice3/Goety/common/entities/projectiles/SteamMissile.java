@@ -1,5 +1,10 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.MobUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -9,15 +14,13 @@ import com.Polarice3.Goety.utils.MathHelper;
 import com.Polarice3.Goety.utils.ModDamageSource;
 import com.Polarice3.Goety.utils.WandUtil;
 import com.google.common.collect.Maps;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -27,13 +30,12 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.minecraftforge.network.NetworkHooks;
 
 import java.util.Map;
 
 public class SteamMissile extends SpellHurtingProjectile {
     private static final EntityDataAccessor<Integer> DATA_TYPE_ID = SynchedEntityData.defineId(SteamMissile.class, EntityDataSerializers.INT);
-    public static final Map<Integer, ResourceLocation> TEXTURE_BY_TYPE = Util.make(Maps.newHashMap(), (map) -> {
+    public static final Map<Integer, Identifier> TEXTURE_BY_TYPE = Util.make(Maps.newHashMap(), (map) -> {
         map.put(0, Goety.location("textures/entity/projectiles/soul_bolt/steam_missile_1.png"));
         map.put(1, Goety.location("textures/entity/projectiles/soul_bolt/steam_missile_2.png"));
         map.put(2, Goety.location("textures/entity/projectiles/soul_bolt/steam_missile_3.png"));
@@ -51,22 +53,25 @@ public class SteamMissile extends SpellHurtingProjectile {
         super(ModEntityType.STEAM_MISSILE.get(), pShooter, pXPower, pYPower, pZPower, pLevel);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_TYPE_ID, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_TYPE_ID, 0);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
-        this.setAnimation(compound.getInt("Animation"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
+        this.setAnimation(compound.getIntOr("Animation", 0));
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putInt("Animation", this.getAnimation());
+        saveOutput.store(compound);
     }
 
-    public ResourceLocation getResourceLocation() {
+    public Identifier getResourceLocation() {
         return TEXTURE_BY_TYPE.getOrDefault(this.getAnimation(), TEXTURE_BY_TYPE.get(0));
     }
 
@@ -88,7 +93,7 @@ public class SteamMissile extends SpellHurtingProjectile {
 
     protected void onHitEntity(EntityHitResult p_37626_) {
         super.onHitEntity(p_37626_);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             float baseDamage = SpellConfig.SteamingDamage.get().floatValue() * WandUtil.damageMultiply();
             Entity entity = p_37626_.getEntity();
             Entity entity1 = this.getOwner();
@@ -100,18 +105,18 @@ public class SteamMissile extends SpellHurtingProjectile {
                     }
                 }
                 baseDamage += this.getExtraDamage();
-                flag = entity.hurt(ModDamageSource.indirectDrench(this, livingentity), baseDamage);
+                flag = entity.hurtOrSimulate(ModDamageSource.indirectDrench(this, livingentity), baseDamage);
                 if (flag) {
                     if (entity.isAlive()) {
-                        this.doEnchantDamageEffects(livingentity, entity);
+                        MobUtil.applyPostAttackEnchantments(this.level(), entity, ModDamageSource.indirectDrench(this, livingentity));
                     }
                 }
             } else {
-                flag = entity.hurt(this.damageSources().magic(), baseDamage);
+                flag = entity.hurtOrSimulate(this.damageSources().magic(), baseDamage);
             }
 
             if (flag && entity instanceof LivingEntity livingEntity) {
-                livingEntity.invulnerableTime = 15;
+                livingEntity.setInvulnerableTime(15);
             }
         }
     }
@@ -119,7 +124,7 @@ public class SteamMissile extends SpellHurtingProjectile {
     protected void onHit(HitResult p_37628_) {
         super.onHit(p_37628_);
         this.playSound(ModSounds.STEAM_IMPACT.get());
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.discard();
         }
 
@@ -145,16 +150,11 @@ public class SteamMissile extends SpellHurtingProjectile {
         return false;
     }
 
-    public boolean hurt(DamageSource p_37616_, float p_37617_) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_37616_, float p_37617_) {
         return false;
     }
 
     protected boolean shouldBurn() {
         return false;
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

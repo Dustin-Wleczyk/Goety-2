@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 
 import java.util.ArrayList;
@@ -44,10 +45,10 @@ public class BulwarkSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -57,7 +58,7 @@ public class BulwarkSpell extends Spell {
         int duration = SpellConfig.BulwarkShieldTime.get();
         if (WandUtil.enchantedFocus(caster)) {
             amount += WandUtil.getPotencyLevel(caster);
-            duration *= Math.min(4, WandUtil.getLevels(ModEnchantments.DURATION.get(), caster) + 1);
+            duration *= Math.min(4, WandUtil.getLevels(ModEnchantments.DURATION, caster) + 1);
         }
         amount += spellStat.getPotency();
         if (spellStat.getDuration() > 0){

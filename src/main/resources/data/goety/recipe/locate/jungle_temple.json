@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:locate",
+  "activation_item": "minecraft:map",
+  "craftType": "divination",
+  "structure_to_locate": {
+    "tag": "goety:explorer_maps/jungle_temple",
+    "display_name": "filled_map.goety.jungle_temple"
+  },
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:vine",
+    "minecraft:mossy_cobblestone",
+    "#c:storage_blocks/redstone",
+    "minecraft:crossbow"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

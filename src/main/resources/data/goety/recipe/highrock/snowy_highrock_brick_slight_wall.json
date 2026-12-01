@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": "goety:snowy_highrock_bricks_slight"
+  },
+  "result": {
+    "id": "goety:snowy_highrock_brick_slight_wall",
+    "count": 6
+  }
+}

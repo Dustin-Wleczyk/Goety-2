@@ -1,8 +1,14 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.Containers;
+import net.minecraft.server.level.ServerLevel;
 import com.Polarice3.Goety.api.items.magic.ITotem;
 import com.Polarice3.Goety.common.blocks.entities.SoulAbsorberBlockEntity;
 import com.Polarice3.Goety.common.crafting.SoulAbsorberRecipes;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
@@ -41,7 +47,7 @@ public class SoulAbsorberBlock extends BaseEntityBlock implements SimpleWaterlog
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
 
     public SoulAbsorberBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.STONE)
                 .strength(3.5F)
                 .sound(SoundType.STONE)
@@ -55,13 +61,13 @@ public class SoulAbsorberBlock extends BaseEntityBlock implements SimpleWaterlog
         return (state) -> state.getValue(BlockStateProperties.LIT) ? 10 : 0;
     }
 
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
         BlockEntity tileentity = pLevel.getBlockEntity(pPos);
         if (tileentity instanceof SoulAbsorberBlockEntity burnerTileEntity) {
-            ItemStack itemstack = pPlayer.getItemInHand(pHand);
+            ItemStack itemstack = heldStack;
             Optional<SoulAbsorberRecipes> optional = burnerTileEntity.getRecipes(itemstack);
             if (optional.isPresent()) {
-                if (!pLevel.isClientSide && burnerTileEntity.placeItem(pPlayer.getAbilities().instabuild ? itemstack.copy() : itemstack, optional.get().getCookingTime())) {
+                if (!pLevel.isClientSide() && burnerTileEntity.placeItem(pPlayer.getAbilities().instabuild ? itemstack.copy() : itemstack, optional.get().getCookingTime())) {
                     return InteractionResult.SUCCESS;
                 }
 
@@ -69,7 +75,7 @@ public class SoulAbsorberBlock extends BaseEntityBlock implements SimpleWaterlog
             }
             if (itemstack.getItem() instanceof ITotem){
                 if (ITotem.currentSouls(itemstack) > 0){
-                    if (!pLevel.isClientSide && burnerTileEntity.placeItem(pPlayer.getAbilities().instabuild ? itemstack.copy() : itemstack, 9999)) {
+                    if (!pLevel.isClientSide() && burnerTileEntity.placeItem(pPlayer.getAbilities().instabuild ? itemstack.copy() : itemstack, 9999)) {
                         return InteractionResult.SUCCESS;
                     }
                 }
@@ -90,31 +96,25 @@ public class SoulAbsorberBlock extends BaseEntityBlock implements SimpleWaterlog
     }
 
     public static void dropItemStack(Level pLevel, BlockPos pPos, ItemStack pStack) {
-        double d0 = (double) EntityType.ITEM.getWidth();
+        double d0 = (double) EntityTypes.ITEM.getWidth();
         double d1 = 1.0D - d0;
         double d2 = d0 / 2.0D;
-        double d3 = Math.floor(pPos.getX()) + pLevel.random.nextDouble() * d1 + d2;
-        double d4 = Math.floor(pPos.getY()) + pLevel.random.nextDouble() * d1;
-        double d5 = Math.floor(pPos.getZ()) + pLevel.random.nextDouble() * d1 + d2;
+        double d3 = Math.floor(pPos.getX()) + pLevel.getRandom().nextDouble() * d1 + d2;
+        double d4 = Math.floor(pPos.getY()) + pLevel.getRandom().nextDouble() * d1;
+        double d5 = Math.floor(pPos.getZ()) + pLevel.getRandom().nextDouble() * d1 + d2;
 
         while(!pStack.isEmpty()) {
-            ItemEntity itementity = new ItemEntity(pLevel, d3, d4, d5, pStack.split(pLevel.random.nextInt(21) + 10));
+            ItemEntity itementity = new ItemEntity(pLevel, d3, d4, d5, pStack.split(pLevel.getRandom().nextInt(21) + 10));
             float f = 0.05F;
-            itementity.setDeltaMovement(pLevel.random.nextGaussian() * (double)f, pLevel.random.nextGaussian() * (double)f + (double)0.2F, pLevel.random.nextGaussian() * (double)f);
+            itementity.setDeltaMovement(pLevel.getRandom().nextGaussian() * (double)f, pLevel.getRandom().nextGaussian() * (double)f + (double)0.2F, pLevel.getRandom().nextGaussian() * (double)f);
             pLevel.addFreshEntity(itementity);
         }
 
     }
 
-    public void onRemove(BlockState pState, Level pLevel, BlockPos pPos, BlockState pNewState, boolean pIsMoving) {
-        if (!pState.is(pNewState.getBlock())) {
-            BlockEntity tileentity = pLevel.getBlockEntity(pPos);
-            if (tileentity instanceof SoulAbsorberBlockEntity) {
-                dropItemStack(pLevel, pPos, ((SoulAbsorberBlockEntity) tileentity).getItem(0));
-            }
-
-            super.onRemove(pState, pLevel, pPos, pNewState, pIsMoving);
-        }
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        Containers.updateNeighboursAfterDestroy(state, level, pos);
     }
 
     @Nullable
@@ -125,12 +125,13 @@ public class SoulAbsorberBlock extends BaseEntityBlock implements SimpleWaterlog
         return this.defaultBlockState().setValue(WATERLOGGED, flag);
     }
 
-    public BlockState updateShape(BlockState pState, Direction pFacing, BlockState pFacingState, LevelAccessor pLevel, BlockPos pCurrentPos, BlockPos pFacingPos) {
+    public BlockState updateShape(BlockState pState, LevelReader pLevel, ScheduledTickAccess scheduledTicks, BlockPos pCurrentPos,
+            Direction pFacing, BlockPos pFacingPos, BlockState pFacingState, RandomSource shapeRandom) {
         if (pState.getValue(WATERLOGGED)) {
-            pLevel.scheduleTick(pCurrentPos, Fluids.WATER, Fluids.WATER.getTickDelay(pLevel));
+            scheduledTicks.scheduleTick(pCurrentPos, Fluids.WATER, Fluids.WATER.getTickDelay(pLevel));
         }
 
-        return super.updateShape(pState, pFacing, pFacingState, pLevel, pCurrentPos, pFacingPos);
+        return super.updateShape(pState, pLevel, scheduledTicks, pCurrentPos, pFacing, pFacingPos, pFacingState, shapeRandom);
     }
 
     public boolean placeLiquid(LevelAccessor pLevel, BlockPos pPos, BlockState pState, FluidState pFluidState) {
@@ -159,7 +160,7 @@ public class SoulAbsorberBlock extends BaseEntityBlock implements SimpleWaterlog
         pBuilder.add(WATERLOGGED, LIT);
     }
 
-    public boolean isPathfindable(BlockState pState, BlockGetter pLevel, BlockPos pPos, PathComputationType pType) {
+    public boolean isPathfindable(BlockState pState, PathComputationType pType) {
         return false;
     }
 

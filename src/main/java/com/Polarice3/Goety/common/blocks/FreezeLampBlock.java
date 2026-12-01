@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -22,7 +23,7 @@ public class FreezeLampBlock extends Block {
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
 
     public FreezeLampBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .lightLevel(ModBlocks.litBlockEmission(11))
                 .strength(0.3F)
                 .randomTicks()
@@ -35,8 +36,8 @@ public class FreezeLampBlock extends Block {
         return this.defaultBlockState().setValue(LIT, !context.getLevel().hasNeighborSignal(context.getClickedPos()));
     }
 
-    public void neighborChanged(BlockState blockState, Level level, BlockPos blockPos, Block p_55669_, BlockPos p_55670_, boolean p_55671_) {
-        if (!level.isClientSide) {
+    public void neighborChanged(BlockState blockState, Level level, BlockPos blockPos, Block p_55669_, @Nullable Orientation orientation, boolean p_55671_) {
+        if (!level.isClientSide()) {
             if (level.hasNeighborSignal(blockPos)) {
                 level.setBlock(blockPos, blockState.setValue(LIT, false), 2);
             } else {
@@ -61,9 +62,9 @@ public class FreezeLampBlock extends Block {
     public void randomTick(BlockState pState, ServerLevel pLevel, BlockPos pPos, RandomSource pRandom) {
         if (pLevel.isLoaded(pPos) && pState.getValue(LIT)) {
             for (int h = 0; h < 16; ++h) {
-                int i = pLevel.random.nextIntBetweenInclusive(-4, 4);
-                int j = pLevel.random.nextIntBetweenInclusive(-4, 4);
-                int k = pLevel.random.nextIntBetweenInclusive(-4, 4);
+                int i = pLevel.getRandom().nextIntBetweenInclusive(-4, 4);
+                int j = pLevel.getRandom().nextIntBetweenInclusive(-4, 4);
+                int k = pLevel.getRandom().nextIntBetweenInclusive(-4, 4);
                 BlockPos blockPos = pPos.offset(i, j, k);
                 BlockState blockState = pLevel.getBlockState(blockPos);
                 FluidState fluidState = pLevel.getFluidState(blockPos);
@@ -93,11 +94,11 @@ public class FreezeLampBlock extends Block {
     public void animateTick(BlockState pState, Level pLevel, BlockPos pPos, RandomSource pRand) {
         if (pState.getValue(LIT)) {
             double d0 = 0.5625D;
-            RandomSource random = pLevel.random;
+            RandomSource random = pLevel.getRandom();
 
             for (Direction direction : Direction.values()) {
                 BlockPos blockpos = pPos.relative(direction);
-                if (!pLevel.getBlockState(blockpos).isSolidRender(pLevel, blockpos)) {
+                if (!pLevel.getBlockState(blockpos).isSolidRender()) {
                     Direction.Axis direction$axis = direction.getAxis();
                     double d1 = direction$axis == Direction.Axis.X ? 0.5D + d0 * (double) direction.getStepX() : (double) random.nextFloat();
                     double d2 = direction$axis == Direction.Axis.Y ? 0.5D + d0 * (double) direction.getStepY() : (double) random.nextFloat();

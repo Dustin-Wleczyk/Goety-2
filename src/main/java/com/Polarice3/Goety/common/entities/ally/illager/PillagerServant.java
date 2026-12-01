@@ -1,5 +1,12 @@
 package com.Polarice3.Goety.common.entities.ally.illager;
 
+import java.util.Optional;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.api.entities.GoetyMobLoot;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.items.magic.IWand;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ai.BackawayCrossbowGoal;
@@ -12,7 +19,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -29,11 +36,11 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.monster.CrossbowAttackMob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
@@ -41,9 +48,8 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ServerLevelAccessor;
 
 import javax.annotation.Nullable;
-import java.util.Map;
 
-public class PillagerServant extends AbstractIllagerServant implements CrossbowAttackMob {
+public class PillagerServant extends AbstractIllagerServant implements CrossbowAttackMob, GoetyMobLoot {
     private static final EntityDataAccessor<Boolean> IS_CHARGING_CROSSBOW = SynchedEntityData.defineId(PillagerServant.class, EntityDataSerializers.BOOLEAN);
     private final BackawayCrossbowGoal<PillagerServant> crossBowGoal = new BackawayCrossbowGoal<>(this, 1.0D, 8.0F);
     private final MeleeAttackGoal meleeGoal = new MeleeAttackGoal(this, 1.2D, false) {
@@ -99,7 +105,7 @@ public class PillagerServant extends AbstractIllagerServant implements CrossbowA
     }
 
     public void reassessWeaponGoal() {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.goalSelector.removeGoal(this.meleeGoal);
             this.goalSelector.removeGoal(this.crossBowGoal);
             ItemStack itemstack = this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, item -> item instanceof ProjectileWeaponItem));
@@ -112,14 +118,14 @@ public class PillagerServant extends AbstractIllagerServant implements CrossbowA
         }
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(IS_CHARGING_CROSSBOW, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(IS_CHARGING_CROSSBOW, false);
     }
 
     public void setItemSlot(EquipmentSlot pSlot, ItemStack pStack) {
         super.setItemSlot(pSlot, pStack);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (pSlot.getType() == EquipmentSlot.Type.HAND) {
                 this.reassessWeaponGoal();
             }
@@ -143,17 +149,20 @@ public class PillagerServant extends AbstractIllagerServant implements CrossbowA
         this.noActionTime = 0;
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        this.setArrowPower(pCompound.getInt("arrowPower"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        this.setArrowPower(pCompound.getIntOr("arrowPower", 0));
         this.reassessWeaponGoal();
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         if (pCompound.contains("arrowPower")){
             pCompound.putDouble("arrowPower", this.arrowPower);
         }
+        saveOutput.store(pCompound);
     }
 
     public double getArrowPower() {
@@ -185,12 +194,12 @@ public class PillagerServant extends AbstractIllagerServant implements CrossbowA
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_33282_, DifficultyInstance p_33283_, MobSpawnType p_33284_, @Nullable SpawnGroupData p_33285_, @Nullable CompoundTag p_33286_) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_33282_, DifficultyInstance p_33283_, EntitySpawnReason p_33284_, @Nullable SpawnGroupData p_33285_) {
         RandomSource randomsource = p_33282_.getRandom();
         this.populateDefaultEquipmentSlots(randomsource, p_33283_);
-        this.populateDefaultEquipmentEnchantments(randomsource, p_33283_);
+        this.populateDefaultEquipmentEnchantments(p_33282_, randomsource, p_33283_);
         this.reassessWeaponGoal();
-        return super.finalizeSpawn(p_33282_, p_33283_, p_33284_, p_33285_, p_33286_);
+        return super.finalizeSpawn(p_33282_, p_33283_, p_33284_, p_33285_);
     }
 
     protected void populateDefaultEquipmentSlots(RandomSource p_219059_, DifficultyInstance p_219060_) {
@@ -198,14 +207,16 @@ public class PillagerServant extends AbstractIllagerServant implements CrossbowA
         this.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
     }
 
-    protected void enchantSpawnedWeapon(RandomSource p_219056_, float p_219057_) {
-        super.enchantSpawnedWeapon(p_219056_, p_219057_);
+    @Override
+    protected void enchantSpawnedWeapon(ServerLevelAccessor level, RandomSource p_219056_, DifficultyInstance difficulty) {
+        super.enchantSpawnedWeapon(level, p_219056_, difficulty);
         if (p_219056_.nextInt(300) == 0) {
             ItemStack itemstack = this.getMainHandItem();
             if (itemstack.is(Items.CROSSBOW)) {
-                Map<Enchantment, Integer> map = EnchantmentHelper.getEnchantments(itemstack);
-                map.putIfAbsent(Enchantments.PIERCING, 1);
-                EnchantmentHelper.setEnchantments(map, itemstack);
+                var enchantment = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.PIERCING);
+                if (EnchantmentHelper.getItemEnchantmentLevel(enchantment, itemstack) == 0) {
+                    EnchantmentHelper.updateEnchantments(itemstack, enchantments -> enchantments.set(enchantment, 1));
+                }
                 this.setItemSlot(EquipmentSlot.MAINHAND, itemstack);
             }
         }
@@ -228,11 +239,8 @@ public class PillagerServant extends AbstractIllagerServant implements CrossbowA
         this.performCrossbowAttack(this, 1.6F);
     }
 
-    public void shootCrossbowProjectile(LivingEntity p_33275_, ItemStack p_33276_, Projectile p_33277_, float p_33278_) {
-        if (p_33277_ instanceof AbstractArrow arrow){
-            arrow.setBaseDamage(arrow.getBaseDamage() + this.getArrowPower() + this.getBaseRangeDamage());
-        }
-        this.shootCrossbowProjectile(this, p_33275_, p_33277_, p_33278_, 1.6F);
+    public void applyCrossbowArrowDamage(AbstractArrow arrow) {
+        arrow.setBaseDamage(MobUtil.arrowBaseDamage(arrow) + this.getArrowPower() + this.getBaseRangeDamage());
     }
 
     public SoundEvent getCelebrateSound() {
@@ -251,11 +259,11 @@ public class PillagerServant extends AbstractIllagerServant implements CrossbowA
     }
 
     @Override
-    protected ResourceLocation getDefaultLootTable() {
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
         if (this.isNatural()){
-            return EntityType.PILLAGER.getDefaultLootTable();
+            return EntityTypes.PILLAGER.getDefaultLootTable();
         } else {
-            return super.getDefaultLootTable();
+            return this.getType().getDefaultLootTable();
         }
     }
 
@@ -266,11 +274,11 @@ public class PillagerServant extends AbstractIllagerServant implements CrossbowA
         if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
             if (!(pPlayer.getOffhandItem().getItem() instanceof IWand)) {
                 if (this.isMainWeapon(itemstack)) {
-                    this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC, 1.0F, 1.0F);
+                    this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), 1.0F, 1.0F);
                     this.dropEquipment(EquipmentSlot.MAINHAND, itemstack2.copyAndClear());
                     this.setItemSlot(EquipmentSlot.MAINHAND, itemstack.copyWithCount(1));
                     this.setGuaranteedDrop(EquipmentSlot.MAINHAND);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -287,7 +295,7 @@ public class PillagerServant extends AbstractIllagerServant implements CrossbowA
                     this.dropEquipment(EquipmentSlot.OFFHAND, this.getOffhandItem().copyAndClear());
                     this.setItemSlot(EquipmentSlot.OFFHAND, itemstack.split(64));
                     this.setGuaranteedDrop(EquipmentSlot.OFFHAND);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;

@@ -1,8 +1,12 @@
 package com.Polarice3.Goety.common.blocks;
 
 import com.Polarice3.Goety.common.blocks.entities.HauntedJugBlockEntity;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -11,7 +15,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUtils;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -35,9 +39,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.fluids.FluidUtil;
-import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.fluid.FluidUtil;
 import org.jetbrains.annotations.Nullable;
 
 public class HauntedJugBlock extends BaseEntityBlock implements SimpleWaterloggedBlock {
@@ -65,8 +69,8 @@ public class HauntedJugBlock extends BaseEntityBlock implements SimpleWaterlogge
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     public static final BooleanProperty ENABLED = BlockStateProperties.ENABLED;
 
-    public HauntedJugBlock() {
-        super(BlockBehaviour.Properties.of()
+    public HauntedJugBlock(BlockBehaviour.Properties properties) {
+        super(properties
                 .mapColor(MapColor.COLOR_BROWN)
                 .instrument(NoteBlockInstrument.BASS)
                 .strength(2.0F)
@@ -74,28 +78,28 @@ public class HauntedJugBlock extends BaseEntityBlock implements SimpleWaterlogge
         this.registerDefaultState(this.stateDefinition.any().setValue(WATERLOGGED, Boolean.FALSE).setValue(ENABLED, Boolean.TRUE));
     }
 
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
-        ItemStack itemStack = pPlayer.getItemInHand(pHand);
-        if (!pLevel.isClientSide){
-            if (pLevel.getBlockEntity(pPos) instanceof HauntedJugBlockEntity jugBlockEntity){
-                IFluidHandler handler = jugBlockEntity.getCapability(ForgeCapabilities.FLUID_HANDLER, pHit.getDirection()).orElse(null);
-                if (handler != null) {
-                    if (FluidUtil.interactWithFluidHandler(pPlayer, pHand, handler)) {
-                        pLevel.playSound(null, pPos, SoundEvents.BUCKET_FILL, SoundSource.BLOCKS, 1.0F, 1.0F);
-                    } else if (itemStack.getItem() == Items.GLASS_BOTTLE){
-                        pPlayer.setItemInHand(pHand, ItemUtils.createFilledResult(itemStack, pPlayer, PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.WATER)));
-                        pLevel.playSound(null, pPos, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS, 1.0F, 1.0F);
-                    } else if (itemStack.getItem() == Items.WATER_BUCKET){
-                        pPlayer.setItemInHand(pHand, ItemUtils.createFilledResult(itemStack, pPlayer, new ItemStack(Items.BUCKET)));
-                        pLevel.playSound(null, pPos, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
-                    }
-                }
-            }
+    @Override
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                          Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!(level.getBlockEntity(pos) instanceof HauntedJugBlockEntity)) {
+            return InteractionResult.PASS;
         }
-        if (FluidUtil.getFluidHandler(itemStack).isPresent()) {
+        if (stack.is(Items.GLASS_BOTTLE)) {
+            if (level instanceof ServerLevel) {
+                ItemStack potion = PotionContents.createItemStack(Items.POTION, Potions.WATER);
+                player.setItemInHand(hand, ItemUtils.createFilledResult(stack, player, potion));
+                level.playSound(null, pos, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS, 1.0F, 1.0F);
+            }
             return InteractionResult.SUCCESS;
         }
-        return super.use(pState, pLevel, pPos, pPlayer, pHand, pHit);
+
+        if (ItemAccess.forPlayerInteraction(player, hand).getCapability(Capabilities.Fluid.ITEM) != null) {
+            if (level instanceof ServerLevel) {
+                FluidUtil.interactWithFluidHandler(player, hand, level, pos, hit.getDirection(), null);
+            }
+            return InteractionResult.SUCCESS;
+        }
+        return super.useItemOn(stack, state, level, pos, player, hand, hit);
     }
 
     public RenderShape getRenderShape(BlockState p_222219_) {
@@ -110,12 +114,13 @@ public class HauntedJugBlock extends BaseEntityBlock implements SimpleWaterlogge
         return this.defaultBlockState().setValue(WATERLOGGED, flag);
     }
 
-    public BlockState updateShape(BlockState pState, Direction pFacing, BlockState pFacingState, LevelAccessor pLevel, BlockPos pCurrentPos, BlockPos pFacingPos) {
+    public BlockState updateShape(BlockState pState, LevelReader pLevel, ScheduledTickAccess scheduledTicks, BlockPos pCurrentPos,
+            Direction pFacing, BlockPos pFacingPos, BlockState pFacingState, RandomSource shapeRandom) {
         if (pState.getValue(WATERLOGGED)) {
-            pLevel.scheduleTick(pCurrentPos, Fluids.WATER, Fluids.WATER.getTickDelay(pLevel));
+            scheduledTicks.scheduleTick(pCurrentPos, Fluids.WATER, Fluids.WATER.getTickDelay(pLevel));
         }
 
-        return super.updateShape(pState, pFacing, pFacingState, pLevel, pCurrentPos, pFacingPos);
+        return super.updateShape(pState, pLevel, scheduledTicks, pCurrentPos, pFacing, pFacingPos, pFacingState, shapeRandom);
     }
 
     public boolean placeLiquid(LevelAccessor pLevel, BlockPos pPos, BlockState pState, FluidState pFluidState) {
@@ -140,7 +145,7 @@ public class HauntedJugBlock extends BaseEntityBlock implements SimpleWaterlogge
         pBuilder.add(WATERLOGGED, ENABLED);
     }
 
-    public boolean isPathfindable(BlockState pState, BlockGetter pLevel, BlockPos pPos, PathComputationType pType) {
+    public boolean isPathfindable(BlockState pState, PathComputationType pType) {
         return false;
     }
 

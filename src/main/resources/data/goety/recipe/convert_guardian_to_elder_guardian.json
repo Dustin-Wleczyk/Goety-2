@@ -1,0 +1,24 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:convert_tamed",
+  "activation_item": "goety:aging_cream",
+  "craftType": "deep",
+  "entity_to_convert": {
+    "tag": "goety:guardians",
+    "display_name": "entity.minecraft.guardian"
+  },
+  "entity_to_convert_into": "goety:elder_guardian_servant",
+  "soulCost": 5,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:tide_armor_trim_smithing_template",
+    "#minecraft:fishes",
+    "#minecraft:fishes",
+    "#minecraft:fishes",
+    "#minecraft:fishes",
+    "minecraft:nautilus_shell"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

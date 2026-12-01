@@ -23,7 +23,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 public class VoidFrameBlock extends BaseEntityBlock {
-    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final IntegerProperty TYPE = ModStateProperties.TYPE;
     public static final BooleanProperty LOCKED = BlockStateProperties.LOCKED;
     public static int SEARING_EYE = 0;
@@ -37,7 +37,7 @@ public class VoidFrameBlock extends BaseEntityBlock {
     protected static final VoxelShape FULL_SHAPE = Shapes.or(BASE_SHAPE, EYE_SHAPE);
 
     public VoidFrameBlock() {
-        super(BlockBehaviour.Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.COLOR_PURPLE)
                 .instrument(NoteBlockInstrument.BASEDRUM)
                 .sound(SoundType.GLASS)
@@ -71,7 +71,7 @@ public class VoidFrameBlock extends BaseEntityBlock {
         return true;
     }
 
-    public int getAnalogOutputSignal(BlockState p_53061_, Level p_53062_, BlockPos p_53063_) {
+    public int getAnalogOutputSignal(BlockState p_53061_, Level p_53062_, BlockPos p_53063_, Direction direction) {
         return p_53061_.getValue(LOCKED) ? 15 : 0;
     }
 
@@ -91,7 +91,7 @@ public class VoidFrameBlock extends BaseEntityBlock {
         return RenderShape.MODEL;
     }
 
-    public boolean isPathfindable(BlockState p_53056_, BlockGetter p_53057_, BlockPos p_53058_, PathComputationType p_53059_) {
+    public boolean isPathfindable(BlockState p_53056_, PathComputationType p_53059_) {
         return false;
     }
 

@@ -1,25 +1,27 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.LegacySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.init.ModEntityDataSerializers;
 import com.Polarice3.Goety.client.particles.ColoredSpellSquareParticleOption;
 import com.Polarice3.Goety.client.render.RippleRenderer;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ModDamageSource;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
@@ -31,17 +33,15 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.common.IExtensibleEnum;
-import net.minecraftforge.network.NetworkHooks;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.fml.common.asm.enumextension.ExtensionInfo;
+import net.neoforged.fml.common.asm.enumextension.IExtensibleEnum;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Vector3f;
 
 import java.util.*;
 
 public class Ripple extends SpellEntity {
-    private static final EntityDataAccessor<CompoundTag> DATA_CONFIG = SynchedEntityData.defineId(Ripple.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<CompoundTag> DATA_CONFIG = SynchedEntityData.defineId(Ripple.class, ModEntityDataSerializers.COMPOUND_TAG.get());
     private RippleStyle rippleStyle = RippleStyle.LIGHTNING;
     private RippleDamage rippleDamage = RippleDamage.NORMAL;
     private float minRadius = 0.0F;
@@ -96,15 +96,15 @@ public class Ripple extends SpellEntity {
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_CONFIG, new CompoundTag());
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_CONFIG, new CompoundTag());
     }
 
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         super.onSyncedDataUpdated(accessor);
-        if (DATA_CONFIG.equals(accessor) && this.level.isClientSide) {
+        if (DATA_CONFIG.equals(accessor) && this.level().isClientSide()) {
             this.readConfig(this.entityData.get(DATA_CONFIG));
         }
     }
@@ -158,8 +158,8 @@ public class Ripple extends SpellEntity {
     }
 
     public float getAge(float partialTicks) {
-        if (this.level.isClientSide && this.spawnTime != Long.MIN_VALUE) {
-            return (float) (this.level.getGameTime() - this.spawnTime) + partialTicks;
+        if (this.level().isClientSide() && this.spawnTime != Long.MIN_VALUE) {
+            return (float) (this.level().getGameTime() - this.spawnTime) + partialTicks;
         }
         return this.tickCount + partialTicks;
     }
@@ -398,13 +398,13 @@ public class Ripple extends SpellEntity {
         super.tick();
         this.setDeltaMovement(0, 0, 0);
 
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             RippleRenderer.clientTick(this);
             return;
         }
 
-        if (this.spawnTime == Long.MIN_VALUE || this.level.getGameTime() - this.spawnTime != this.tickCount) {
-            this.spawnTime = this.level.getGameTime() - this.tickCount;
+        if (this.spawnTime == Long.MIN_VALUE || this.level().getGameTime() - this.spawnTime != this.tickCount) {
+            this.spawnTime = this.level().getGameTime() - this.tickCount;
             this.syncConfig();
         }
 
@@ -450,10 +450,10 @@ public class Ripple extends SpellEntity {
 
     protected void onWaveStart(int wave) {
         if (!this.soundEvent.isEmpty()) {
-            ResourceLocation id = ResourceLocation.tryParse(this.soundEvent);
-            SoundEvent sound = id != null ? ForgeRegistries.SOUND_EVENTS.getValue(id) : null;
+            Identifier id = Identifier.tryParse(this.soundEvent);
+            SoundEvent sound = id != null ? BuiltInRegistries.SOUND_EVENT.getValue(id) : null;
             if (sound != null) {
-                this.level.playSound(null, this.getX(), this.getY(), this.getZ(), sound, SoundSource.HOSTILE, 1.0F, 1.0F);
+                this.level().playSound(null, this.getX(), this.getY(), this.getZ(), sound, SoundSource.HOSTILE, 1.0F, 1.0F);
             }
         }
     }
@@ -464,7 +464,7 @@ public class Ripple extends SpellEntity {
         double cx = this.getX(), cy = this.getY(), cz = this.getZ();
         AABB search = new AABB(cx - hi - 2, cy - this.maxHeightDiff - 2, cz - hi - 2, cx + hi + 2, cy + this.maxHeightDiff + 2, cz + hi + 2);
 
-        for (LivingEntity target : this.level.getEntitiesOfClass(LivingEntity.class, search)) {
+        for (LivingEntity target : this.level().getEntitiesOfClass(LivingEntity.class, search)) {
             if (!this.canHit(target, owner)) {
                 continue;
             }
@@ -537,20 +537,20 @@ public class Ripple extends SpellEntity {
     }
 
     protected DamageSource getRippleDamageSource(@Nullable LivingEntity owner) {
-        return owner != null ? this.rippleDamage.getWithOwner(this, owner) : this.rippleDamage.getWithoutOwner(this.level);
+        return owner != null ? this.rippleDamage.getWithOwner(this, owner) : this.rippleDamage.getWithoutOwner(this.level());
     }
 
     protected void applyHit(LivingEntity target, @Nullable LivingEntity owner) {
         float amount = this.getDamage() + (this.getPercentDamage() * target.getMaxHealth());
-        if (target.hurt(this.getRippleDamageSource(owner), amount)) {
+        if (target.hurtOrSimulate(this.getRippleDamageSource(owner), amount)) {
             for (MobEffectInstance effect : this.effects) {
                 target.addEffect(new MobEffectInstance(effect), owner != null ? owner : this);
             }
             if (this.fireSeconds > 0) {
-                target.setSecondsOnFire(this.fireSeconds);
+                target.igniteForSeconds(this.fireSeconds);
             }
             if (this.invTime >= 0) {
-                target.invulnerableTime = this.invTime;
+                target.setInvulnerableTime(this.invTime);
             }
             this.onRippleHit(target, owner);
         }
@@ -560,7 +560,7 @@ public class Ripple extends SpellEntity {
     }
     
     private void syncConfig() {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.entityData.set(DATA_CONFIG, this.writeConfig(new CompoundTag()));
         }
     }
@@ -593,83 +593,71 @@ public class Ripple extends SpellEntity {
             return;
         }
         try {
-            this.rippleStyle = RippleStyle.valueOf(tag.getString("Style"));
+            this.rippleStyle = RippleStyle.valueOf(tag.getStringOr("Style", this.rippleStyle.name()));
         } catch (IllegalArgumentException ignored) {
             this.rippleStyle = RippleStyle.NONE;
         }
-        this.minRadius = tag.getFloat("MinRadius");
-        this.maxRadius = tag.getFloat("MaxRadius");
-        this.speed = tag.getFloat("Speed");
-        this.margin = tag.getFloat("Margin");
-        this.angle = tag.getFloat("Angle");
-        this.rotationOffset = tag.getFloat("RotationOffset");
-        this.reversed = tag.getBoolean("Reversed");
-        this.maxHeightDiff = tag.getFloat("MaxHeightDiff");
-        this.jumpable = tag.getBoolean("Jumpable");
-        this.jumpClearance = tag.getFloat("JumpClearance");
-        this.startDelay = tag.getInt("StartDelay");
-        this.rippleCount = tag.getInt("RippleCount");
-        this.delayBetween = tag.getInt("DelayBetween");
-        this.loop = tag.getBoolean("Loop");
-        this.lifespan = tag.getInt("Lifespan");
-        this.color = tag.getInt("Color");
-        this.particleDensity = tag.getFloat("ParticleDensity");
-        this.spawnTime = tag.getLong("SpawnTime");
+        this.minRadius = tag.getFloatOr("MinRadius", this.minRadius);
+        this.maxRadius = tag.getFloatOr("MaxRadius", this.maxRadius);
+        this.speed = tag.getFloatOr("Speed", this.speed);
+        this.margin = tag.getFloatOr("Margin", this.margin);
+        this.angle = tag.getFloatOr("Angle", this.angle);
+        this.rotationOffset = tag.getFloatOr("RotationOffset", this.rotationOffset);
+        this.reversed = tag.getBooleanOr("Reversed", this.reversed);
+        this.maxHeightDiff = tag.getFloatOr("MaxHeightDiff", this.maxHeightDiff);
+        this.jumpable = tag.getBooleanOr("Jumpable", this.jumpable);
+        this.jumpClearance = tag.getFloatOr("JumpClearance", this.jumpClearance);
+        this.startDelay = tag.getIntOr("StartDelay", this.startDelay);
+        this.rippleCount = tag.getIntOr("RippleCount", this.rippleCount);
+        this.delayBetween = tag.getIntOr("DelayBetween", this.delayBetween);
+        this.loop = tag.getBooleanOr("Loop", this.loop);
+        this.lifespan = tag.getIntOr("Lifespan", this.lifespan);
+        this.color = tag.getIntOr("Color", this.color);
+        this.particleDensity = tag.getFloatOr("ParticleDensity", this.particleDensity);
+        this.spawnTime = tag.getLongOr("SpawnTime", this.spawnTime);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
-        compound.put("RippleConfig", this.writeConfig(new CompoundTag()));
-        compound.putInt("Age", this.tickCount);
-        compound.putFloat("Damage", this.damage);
-        compound.putFloat("PercentDamage", this.percentDamage);
-        compound.putBoolean("FriendlyFire", this.friendlyFire);
-        compound.putBoolean("AffectOnce", this.affectOnce);
-        compound.putInt("TimeBetweenHits", this.timeBetweenHits);
-        compound.putInt("FireSeconds", this.fireSeconds);
-        compound.putInt("InvTime", this.invTime);
-        compound.putString("SoundEvent", this.soundEvent);
-        compound.putBoolean("HadOwner", this.hadOwner);
-        ListTag list = new ListTag();
-        for (MobEffectInstance effect : this.effects) {
-            list.add(effect.save(new CompoundTag()));
-        }
-        compound.put("Effects", list);
+    public void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.store("RippleConfig", CompoundTag.CODEC, this.writeConfig(new CompoundTag()));
+        output.putInt("Age", this.tickCount);
+        output.putFloat("Damage", this.damage);
+        output.putFloat("PercentDamage", this.percentDamage);
+        output.putBoolean("FriendlyFire", this.friendlyFire);
+        output.putBoolean("AffectOnce", this.affectOnce);
+        output.putInt("TimeBetweenHits", this.timeBetweenHits);
+        output.putInt("FireSeconds", this.fireSeconds);
+        output.putInt("InvTime", this.invTime);
+        output.putString("SoundEvent", this.soundEvent);
+        output.putBoolean("HadOwner", this.hadOwner);
+        output.store("Effects", MobEffectInstance.CODEC.listOf(), this.effects);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
-        if (compound.contains("RippleConfig")) {
-            this.readConfig(compound.getCompound("RippleConfig"));
-        }
-        this.tickCount = compound.getInt("Age");
+    public void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        input.read("RippleConfig", CompoundTag.CODEC).ifPresent(this::readConfig);
+        this.tickCount = input.getIntOr("Age", 0);
         this.spawnTime = Long.MIN_VALUE;
-        this.damage = compound.getFloat("Damage");
-        this.percentDamage = compound.getFloat("PercentDamage");
-        this.friendlyFire = compound.getBoolean("FriendlyFire");
-        this.affectOnce = compound.getBoolean("AffectOnce");
-        this.timeBetweenHits = compound.getInt("TimeBetweenHits");
-        this.fireSeconds = compound.getInt("FireSeconds");
-        this.invTime = compound.getInt("InvTime");
-        this.soundEvent = compound.getString("SoundEvent");
-        this.hadOwner = compound.getBoolean("HadOwner");
+        this.damage = input.getFloatOr("Damage", this.damage);
+        this.percentDamage = input.getFloatOr("PercentDamage", this.percentDamage);
+        this.friendlyFire = input.getBooleanOr("FriendlyFire", this.friendlyFire);
+        this.affectOnce = input.getBooleanOr("AffectOnce", this.affectOnce);
+        this.timeBetweenHits = input.getIntOr("TimeBetweenHits", this.timeBetweenHits);
+        this.fireSeconds = input.getIntOr("FireSeconds", this.fireSeconds);
+        this.invTime = input.getIntOr("InvTime", this.invTime);
+        this.soundEvent = input.getStringOr("SoundEvent", "");
+        this.hadOwner = input.getBooleanOr("HadOwner", false);
         this.effects.clear();
-        ListTag list = compound.getList("Effects", Tag.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); ++i) {
-            MobEffectInstance effect = MobEffectInstance.load(list.getCompound(i));
-            if (effect != null) {
-                this.effects.add(effect);
-            }
-        }
+        this.effects.addAll(LegacySaveData.readEffects(input, "Effects"));
         this.syncConfig();
     }
-    
-    @Override
-    public AABB getBoundingBoxForCulling() {
-        double r = Math.max(this.minRadius, this.maxRadius) + 2.0;
-        return new AABB(this.getX() - r, this.getY() - 1.0, this.getZ() - r, this.getX() + r, this.getY() + 2.0, this.getZ() + r);
+
+    public AABB getRippleBounds() {
+        double radius = Math.max(this.minRadius, this.maxRadius) + 2.0;
+        return new AABB(this.getX() - radius, this.getY() - 1.0, this.getZ() - radius,
+                this.getX() + radius, this.getY() + 2.0, this.getZ() + radius);
     }
 
     @Override
@@ -686,11 +674,6 @@ public class Ripple extends SpellEntity {
     @Override
     public boolean isPickable() {
         return false;
-    }
-
-    @Override
-    public @NotNull Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 
     public enum Preset {
@@ -794,7 +777,7 @@ public class Ripple extends SpellEntity {
         ParticleOptions create(float r, float g, float b, float size, int life);
 
         ParticleFactory PIXEL = (r, g, b, size, life) -> new ColoredSpellSquareParticleOption(size, r, g, b, life);
-        ParticleFactory DUST = (r, g, b, size, life) -> new DustParticleOptions(new Vector3f(r, g, b), Mth.clamp(size, 0.01F, 4.0F));
+        ParticleFactory DUST = (r, g, b, size, life) -> new DustParticleOptions(ARGB.colorFromFloat(1.0F, r, g, b), Mth.clamp(size, 0.01F, 4.0F));
     }
 
     public record Emitter(ParticleFactory factory, float perTick, Ramp ramp, int colorA, int colorB,
@@ -908,12 +891,16 @@ public class Ripple extends SpellEntity {
             throw new IllegalStateException("Enum not extended");
         }
 
+        public static ExtensionInfo getExtensionInfo() {
+            return ExtensionInfo.nonExtended(RippleDamage.class);
+        }
+
         public DamageSource getWithOwner(Entity source, LivingEntity indirectSource) {
-            return new DamageSource(source.level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(this.withOwner), source, indirectSource);
+            return new DamageSource(source.level().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(this.withOwner), source, indirectSource);
         }
 
         public DamageSource getWithoutOwner(Level level) {
-            return new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(this.withoutOwner));
+            return new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(this.withoutOwner));
         }
     }
 }

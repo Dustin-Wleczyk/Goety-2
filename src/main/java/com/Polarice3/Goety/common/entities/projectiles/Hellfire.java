@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.client.particles.MagicSmokeParticleOption;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -8,8 +11,6 @@ import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ModDamageSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -22,7 +23,6 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
 import javax.annotation.Nullable;
 
@@ -55,9 +55,9 @@ public class Hellfire extends GroundProjectile {
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_EXTRA_DAMAGE, 0.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_EXTRA_DAMAGE, 0.0F);
     }
 
     public boolean isDying(){
@@ -77,21 +77,24 @@ public class Hellfire extends GroundProjectile {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("Dying")) {
-            this.setDying(pCompound.getBoolean("Dying"));
+            this.setDying(pCompound.getBooleanOr("Dying", false));
         }
         if (pCompound.contains("ExtraDamage")) {
-            this.setExtraDamage(pCompound.getFloat("ExtraDamage"));
+            this.setExtraDamage(pCompound.getFloatOr("ExtraDamage", 0.0F));
         }
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putBoolean("Dying", this.isDying());
         pCompound.putFloat("ExtraDamage", this.getExtraDamage());
+        saveOutput.store(pCompound);
     }
 
     public float getLightLevelDependentMagicValue() {
@@ -100,13 +103,13 @@ public class Hellfire extends GroundProjectile {
 
     public void tick() {
         super.tick();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             if (this.lifeTicks <= 26) {
                 --this.lifeTicks;
             }
-            this.level.addParticle(new MagicSmokeParticleOption(0xcf7a06, 0xb13f00, 10 + this.level.getRandom().nextInt(10), 0.2F), this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0.0D, 0.0D, 0.0D);
-            if (this.level.random.nextInt(24) == 0) {
-                this.level.playLocalSound((double)this.blockPosition().getX() + 0.5D, (double)this.blockPosition().getY() + 0.5D, (double)this.blockPosition().getZ() + 0.5D, SoundEvents.FIRE_AMBIENT, SoundSource.BLOCKS, 1.0F + this.level.random.nextFloat(), this.level.random.nextFloat() * 0.7F + 0.3F, false);
+            this.level().addParticle(new MagicSmokeParticleOption(0xcf7a06, 0xb13f00, 10 + this.level().getRandom().nextInt(10), 0.2F), this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0.0D, 0.0D, 0.0D);
+            if (this.level().getRandom().nextInt(24) == 0) {
+                this.level().playLocalSound((double)this.blockPosition().getX() + 0.5D, (double)this.blockPosition().getY() + 0.5D, (double)this.blockPosition().getZ() + 0.5D, SoundEvents.FIRE_AMBIENT, SoundSource.BLOCKS, 1.0F + this.level().getRandom().nextFloat(), this.level().getRandom().nextFloat() * 0.7F + 0.3F, false);
             }
         } else {
             if (!this.isNoGravity()) {
@@ -114,21 +117,21 @@ public class Hellfire extends GroundProjectile {
             }
 
             if (this.lifeTicks > 13) {
-                for (LivingEntity livingentity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox())) {
+                for (LivingEntity livingentity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox())) {
                     this.dealDamageTo(livingentity);
                 }
             }
 
             --this.lifeTicks;
             if (this.lifeTicks <= 26){
-                this.level.broadcastEntityEvent(this, (byte)7);
+                this.level().broadcastEntityEvent(this, (byte)7);
             }
             if (this.lifeTicks < 0) {
                 this.discard();
             }
 
             if (this.isInLava()){
-                this.level.broadcastEntityEvent(this, (byte)6);
+                this.level().broadcastEntityEvent(this, (byte)6);
                 this.discard();
             }
         }
@@ -141,8 +144,8 @@ public class Hellfire extends GroundProjectile {
         damage += this.getExtraDamage();
         if (target.isAlive() && !target.isInvulnerable()) {
             if (owner == null) {
-                if (target.hurt(ModDamageSource.getDamageSource(this.level, ModDamageSource.HELLFIRE), damage) && !target.fireImmune()) {
-                    target.invulnerableTime = 15;
+                if (target.hurtOrSimulate(ModDamageSource.getDamageSource(this.level(), ModDamageSource.HELLFIRE), damage) && !target.fireImmune()) {
+                    target.setInvulnerableTime(15);
                 }
             } else {
                 if (target == owner){
@@ -165,8 +168,8 @@ public class Hellfire extends GroundProjectile {
                 if (MobUtil.areAllies(owner, target)){
                     return;
                 }
-                if (target.hurt(ModDamageSource.hellfire(this, this.getOwner()), damage) && !target.fireImmune()) {
-                    target.invulnerableTime = 15;
+                if (target.hurtOrSimulate(ModDamageSource.hellfire(this, this.getOwner()), damage) && !target.fireImmune()) {
+                    target.setInvulnerableTime(15);
                 }
             }
         }
@@ -185,7 +188,7 @@ public class Hellfire extends GroundProjectile {
         super.handleEntityEvent(pId);
         if (pId == 6){
             if (!this.isSilent()) {
-                this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.FIRE_EXTINGUISH, this.getSoundSource(), 1.0F, 1.0F, false);
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.FIRE_EXTINGUISH, this.getSoundSource(), 1.0F, 1.0F, false);
             }
         }
         if (pId == 7){
@@ -195,10 +198,5 @@ public class Hellfire extends GroundProjectile {
             }
         }
 
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

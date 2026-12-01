@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "goety:shade_tiles"
+  },
+  "result": {
+    "id": "goety:shade_tiles_stairs",
+    "count": 4
+  }
+}

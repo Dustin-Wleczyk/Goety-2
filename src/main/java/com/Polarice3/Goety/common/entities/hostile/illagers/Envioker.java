@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.hostile.illagers;
 
+import net.minecraft.core.registries.Registries;
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ai.ModMeleeAttackGoal;
 import com.Polarice3.Goety.config.AttributesConfig;
@@ -8,6 +12,7 @@ import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.WandUtil;
 import com.google.common.collect.Maps;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -34,7 +39,7 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import javax.annotation.Nullable;
 import java.util.Map;
 
-public class Envioker extends HuntingIllagerEntity {
+public class Envioker extends HuntingIllagerEntity  implements MagicDamageModifier {
 
     public Envioker(EntityType<? extends Envioker> p_i50207_1_, Level p_i50207_2_) {
         super(p_i50207_1_, p_i50207_2_);
@@ -67,24 +72,24 @@ public class Envioker extends HuntingIllagerEntity {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.EnviokerDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
     }
 
     public SoundEvent getCelebrateSound() {
         return SoundEvents.EVOKER_CELEBRATE;
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
     }
 
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
     }
 
     public boolean isMagic(){
@@ -92,14 +97,14 @@ public class Envioker extends HuntingIllagerEntity {
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        SpawnGroupData groupData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        SpawnGroupData groupData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         if (this.getNavigation() instanceof GroundPathNavigation groundNavigation) {
             groundNavigation.setCanOpenDoors(true);
         }
         RandomSource randomSource = pLevel.getRandom();
         this.populateDefaultEquipmentSlots(randomSource, pDifficulty);
-        this.populateDefaultEquipmentEnchantments(randomSource, pDifficulty);
+        this.populateDefaultEquipmentEnchantments(pLevel, randomSource, pDifficulty);
         return groupData;
     }
 
@@ -138,24 +143,23 @@ public class Envioker extends HuntingIllagerEntity {
     }
 
     @Override
-    protected float getDamageAfterMagicAbsorb(DamageSource p_34149_, float p_34150_) {
-        p_34150_ = super.getDamageAfterMagicAbsorb(p_34149_, p_34150_);
-        if (p_34149_.getEntity() == this) {
-            p_34150_ = 0.0F;
+    public float adjustMagicDamage(DamageSource source, float damage, boolean applyEffects) {
+        if (source.getEntity() == this) {
+            damage = 0.0F;
         }
 
-        if (p_34149_.is(ModTags.DamageTypes.PHYSICAL)) {
-            p_34150_ *= 1.25F;
+        if (source.is(ModTags.DamageTypes.PHYSICAL)) {
+            damage *= 1.25F;
         }
 
-        if (p_34149_.is(ModTags.DamageTypes.ELEMENTAL)) {
-            p_34150_ *= 0.8F;
+        if (source.is(ModTags.DamageTypes.ELEMENTAL)) {
+            damage *= 0.8F;
         }
 
-        return p_34150_;
+        return damage;
     }
 
-    public void applyRaidBuffs(int pWave, boolean p_213660_2_) {
+    public void applyRaidBuffs(ServerLevel raidLevel, int pWave, boolean p_213660_2_) {
         ItemStack itemstack = new ItemStack(Items.IRON_SWORD);
         Raid raid = this.getCurrentRaid();
         if (raid == null) {
@@ -168,10 +172,9 @@ public class Envioker extends HuntingIllagerEntity {
 
         boolean flag = this.random.nextFloat() <= raid.getEnchantOdds();
         if (flag) {
-            Map<Enchantment, Integer> map = Maps.newHashMap();
-            map.put(Enchantments.SHARPNESS, i);
-            map.put(Enchantments.KNOCKBACK, i);
-            EnchantmentHelper.setEnchantments(map, itemstack);
+            var enchantments = raidLevel.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+            itemstack.enchant(enchantments.getOrThrow(Enchantments.SHARPNESS), i);
+            itemstack.enchant(enchantments.getOrThrow(Enchantments.KNOCKBACK), i);
         }
 
         this.setItemSlot(EquipmentSlot.MAINHAND, itemstack);
@@ -330,7 +333,7 @@ public class Envioker extends HuntingIllagerEntity {
             if (!super.canUse()) {
                 return false;
             } else {
-                int i = Envioker.this.level.getNearbyEntities(Tormentor.class, this.vexCountTargeting, Envioker.this, Envioker.this.getBoundingBox().inflate(16.0D)).size();
+                int i = getServerLevel(Envioker.this).getNearbyEntities(Tormentor.class, this.vexCountTargeting, Envioker.this, Envioker.this.getBoundingBox().inflate(16.0D)).size();
                 return Envioker.this.getTarget() != null
                         && i < 1 && Envioker.this.isMagic()
                         && Envioker.this.hasLineOfSight(Envioker.this.getTarget());
@@ -346,12 +349,12 @@ public class Envioker extends HuntingIllagerEntity {
         }
 
         protected void performSpellCasting() {
-            if (Envioker.this.level instanceof ServerLevel serverLevel) {
+            if (Envioker.this.level() instanceof ServerLevel serverLevel) {
                 BlockPos blockpos = Envioker.this.blockPosition().offset(-2 + Envioker.this.random.nextInt(5), 1, -2 + Envioker.this.random.nextInt(5));
-                Tormentor tormentorEntity = ModEntityType.TORMENTOR.get().create(Envioker.this.level);
+                Tormentor tormentorEntity = ModEntityType.TORMENTOR.get().create(Envioker.this.level(), EntitySpawnReason.MOB_SUMMONED);
                 if (tormentorEntity != null) {
-                    tormentorEntity.moveTo(blockpos, 0.0F, 0.0F);
-                    tormentorEntity.finalizeSpawn(serverLevel, Envioker.this.level.getCurrentDifficultyAt(blockpos), MobSpawnType.MOB_SUMMONED, null, (CompoundTag) null);
+                    tormentorEntity.snapTo(blockpos, 0.0F, 0.0F);
+                    tormentorEntity.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockpos), EntitySpawnReason.MOB_SUMMONED, null);
                     tormentorEntity.setOwner(Envioker.this);
                     tormentorEntity.setBoundOrigin(blockpos);
                     tormentorEntity.setLimitedLife(20 * (30 + Envioker.this.random.nextInt(90)));

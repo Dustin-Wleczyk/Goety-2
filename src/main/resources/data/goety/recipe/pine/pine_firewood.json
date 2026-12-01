@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SCS",
+    "FFF"
+  ],
+  "key": {
+    "C": "#minecraft:coals",
+    "S": "#c:rods/wooden",
+    "F": "goety:pine_wood"
+  },
+  "result": {
+    "id": "goety:pine_firewood"
+  }
+}

@@ -7,10 +7,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.SpawnGroupData;
-import net.minecraft.world.entity.npc.AbstractVillager;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -30,11 +30,11 @@ public abstract class VillagerMixin extends AbstractVillager {
         if (lightningBolt.getCause() != null) {
             if (CuriosFinder.hasUnholySet(lightningBolt.getCause())) {
                 ci.cancel();
-                WitchServant witch = ModEntityType.WITCH_SERVANT.get().create(serverLevel);
+                WitchServant witch = ModEntityType.WITCH_SERVANT.get().create(serverLevel, EntitySpawnReason.CONVERSION);
                 if (witch != null) {
-                    witch.moveTo(this.getX(), this.getY(), this.getZ(), this.getYRot(), this.getXRot());
+                    witch.snapTo(this.getX(), this.getY(), this.getZ(), this.getYRot(), this.getXRot());
                     witch.setTrueOwner(lightningBolt.getCause());
-                    witch.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(witch.blockPosition()), MobSpawnType.CONVERSION, (SpawnGroupData)null, (CompoundTag)null);
+                    witch.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(witch.blockPosition()), EntitySpawnReason.CONVERSION, (SpawnGroupData)null);
                     witch.setNoAi(this.isNoAi());
                     if (this.hasCustomName()) {
                         witch.setCustomName(this.getCustomName());
@@ -42,7 +42,7 @@ public abstract class VillagerMixin extends AbstractVillager {
                     }
 
                     witch.setPersistenceRequired();
-                    net.minecraftforge.event.ForgeEventFactory.onLivingConvert(this, witch);
+                    net.neoforged.neoforge.event.EventHooks.onLivingConvert(this, witch);
                     serverLevel.addFreshEntityWithPassengers(witch);
                     this.releaseAllPois();
                     this.discard();

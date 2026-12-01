@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:apostle",
+  "width": 1,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.apostle.title"
+  },
+  "author": {
+    "translate": "painting.goety.apostle.author"
+  }
+}

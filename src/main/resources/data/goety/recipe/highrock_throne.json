@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " # ",
+    "#$#",
+    "###"
+  ],
+  "key": {
+    "$": "#goety:slab_highrock_craft",
+    "#": "#goety:full_highrock_craft"
+  },
+  "result": {
+    "id": "goety:highrock_throne"
+  }
+}

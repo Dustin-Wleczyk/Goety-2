@@ -16,14 +16,12 @@ import com.Polarice3.Goety.common.items.handler.BrewBagItemHandler;
 import com.Polarice3.Goety.compat.curios.CuriosLoaded;
 import com.Polarice3.Goety.config.ItemConfig;
 import com.Polarice3.Goety.config.MobsConfig;
-import com.Polarice3.Goety.init.ModMobType;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.init.ModTags;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.monster.*;
 import net.minecraft.world.entity.player.Player;
@@ -31,6 +29,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.monster.cubemob.MagmaCube;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.SlotResult;
 
@@ -120,7 +119,7 @@ public class CuriosFinder {
         if (player != null) {
             if (CuriosFinder.findRing(player).getItem() == ModItems.RING_OF_WANT.get()){
                 if (CuriosFinder.findRing(player).isEnchanted()){
-                    float wanting = EnchantmentHelper.getTagEnchantmentLevel(ModEnchantments.WANTING.get(), CuriosFinder.findRing(player));
+                    float wanting = ModEnchantments.level(CuriosFinder.findRing(player), ModEnchantments.WANTING);
                     return wanting > 0;
                 }
             }
@@ -158,10 +157,10 @@ public class CuriosFinder {
     }
 
     public static boolean validWildMob(LivingEntity livingEntity){
-        return (livingEntity.getMobType() == ModMobType.NATURAL
-                || livingEntity.getMobType() == MobType.ARTHROPOD
+        return (MobUtil.isNatural(livingEntity)
+                || MobUtil.isArthropod(livingEntity)
                 || livingEntity instanceof Animal
-                || livingEntity.getType().is(ModTags.EntityTypes.WILD_SET_NEUTRAL))
+                || livingEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.WILD_SET_NEUTRAL))
                 && livingEntity.getMaxHealth() <= ItemConfig.WildSetMobNeutralHealth.get()
                 && !(livingEntity instanceof IOwned && !(livingEntity instanceof Enemy));
     }
@@ -184,7 +183,7 @@ public class CuriosFinder {
     }
 
     public static boolean validGeoMob(LivingEntity livingEntity){
-        return livingEntity.getType().is(ModTags.EntityTypes.GEO_SET_NEUTRAL)
+        return livingEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.GEO_SET_NEUTRAL)
                 && livingEntity.getMaxHealth() <= ItemConfig.GeoSetMobNeutralHealth.get()
                 && !(livingEntity instanceof IOwned && !(livingEntity instanceof Enemy));
     }
@@ -208,8 +207,8 @@ public class CuriosFinder {
 
     public static boolean validVoidMob(LivingEntity livingEntity){
         return (livingEntity instanceof AbstractEnderling
-                || livingEntity instanceof EnderMan
-                || livingEntity.getType().is(ModTags.EntityTypes.VOID_SET_NEUTRAL))
+                || livingEntity instanceof Enderman
+                || livingEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.VOID_SET_NEUTRAL))
                 && livingEntity.getMaxHealth() <= ItemConfig.VoidSetMobNeutralHealth.get()
                 && !(livingEntity instanceof IOwned && !(livingEntity instanceof Enemy));
     }
@@ -249,11 +248,11 @@ public class CuriosFinder {
     }
 
     public static boolean validNetherMob(LivingEntity livingEntity){
-        return (livingEntity.getMobType() == ModMobType.NETHER
+        return (MobUtil.isNether(livingEntity)
                 || livingEntity instanceof Blaze
                 || livingEntity instanceof Ghast
                 || livingEntity instanceof MagmaCube
-                || livingEntity.getType().is(ModTags.EntityTypes.NETHER_SET_NEUTRAL))
+                || livingEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.NETHER_SET_NEUTRAL))
                 && livingEntity.getMaxHealth() <= ItemConfig.NetherSetMobNeutralHealth.get()
                 && !(livingEntity instanceof IOwned && !(livingEntity instanceof Enemy));
     }
@@ -308,7 +307,7 @@ public class CuriosFinder {
     }
 
     public static boolean validNecroUndead(LivingEntity livingEntity){
-        return (livingEntity.getMobType() == MobType.UNDEAD || livingEntity.getType().is(ModTags.EntityTypes.NECRO_SET_NEUTRAL)) && livingEntity.getMaxHealth() <= ItemConfig.NecroSetUndeadNeutralHealth.get() && !(livingEntity instanceof IOwned && !(livingEntity instanceof Enemy));
+        return (MobUtil.isUndead(livingEntity) || livingEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.NECRO_SET_NEUTRAL)) && livingEntity.getMaxHealth() <= ItemConfig.NecroSetUndeadNeutralHealth.get() && !(livingEntity instanceof IOwned && !(livingEntity instanceof Enemy));
     }
 
     public static boolean hasNamelessCrown(LivingEntity livingEntity){
@@ -336,7 +335,7 @@ public class CuriosFinder {
     }
 
     public static boolean validNamelessUndead(LivingEntity livingEntity){
-        return (livingEntity.getMobType() == MobType.UNDEAD || livingEntity.getType().is(ModTags.EntityTypes.NECRO_SET_NEUTRAL)) && livingEntity.getMaxHealth() <= ItemConfig.NamelessSetUndeadNeutralHealth.get() && !(livingEntity instanceof IOwned && !(livingEntity instanceof Enemy));
+        return (MobUtil.isUndead(livingEntity) || livingEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.NECRO_SET_NEUTRAL)) && livingEntity.getMaxHealth() <= ItemConfig.NamelessSetUndeadNeutralHealth.get() && !(livingEntity instanceof IOwned && !(livingEntity instanceof Enemy));
     }
 
     public static boolean hasUndeadCrown(LivingEntity livingEntity){
@@ -371,8 +370,8 @@ public class CuriosFinder {
     }
 
     public static boolean validFrostMob(LivingEntity livingEntity){
-        return (livingEntity.getMobType() == ModMobType.FROST
-                || livingEntity.getType().is(ModTags.EntityTypes.FROST_SET_NEUTRAL))
+        return (MobUtil.isFrost(livingEntity)
+                || livingEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.FROST_SET_NEUTRAL))
                 && livingEntity.getMaxHealth() <= ItemConfig.FrostSetMobNeutralHealth.get()
                 && !(livingEntity instanceof IOwned && !(livingEntity instanceof Enemy));
     }
@@ -399,7 +398,7 @@ public class CuriosFinder {
     }
 
     public static boolean validWindMob(LivingEntity livingEntity){
-        return livingEntity.getType().is(ModTags.EntityTypes.WIND_SET_NEUTRAL)
+        return livingEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.WIND_SET_NEUTRAL)
                 && livingEntity.getMaxHealth() <= ItemConfig.WindSetMobNeutralHealth.get()
                 && !(livingEntity instanceof IOwned && !(livingEntity instanceof Enemy));
     }
@@ -422,7 +421,7 @@ public class CuriosFinder {
     }
 
     public static boolean validStormMob(LivingEntity livingEntity){
-        return livingEntity.getType().is(ModTags.EntityTypes.STORM_SET_NEUTRAL)
+        return livingEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.STORM_SET_NEUTRAL)
                 && livingEntity.getMaxHealth() <= ItemConfig.StormSetMobNeutralHealth.get()
                 && !(livingEntity instanceof IOwned && !(livingEntity instanceof Enemy));
     }
@@ -445,8 +444,8 @@ public class CuriosFinder {
     }
 
     public static boolean validAbyssMob(LivingEntity livingEntity){
-        return (livingEntity.getMobType() == MobType.WATER
-                || livingEntity.getType().is(ModTags.EntityTypes.ABYSS_SET_NEUTRAL))
+        return (MobUtil.isAquatic(livingEntity)
+                || livingEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.ABYSS_SET_NEUTRAL))
                 && livingEntity.getMaxHealth() <= ItemConfig.AbyssSetMobNeutralHealth.get()
                 && !(livingEntity instanceof IOwned && !(livingEntity instanceof Enemy));
     }
@@ -540,11 +539,11 @@ public class CuriosFinder {
         if (livingEntity instanceof Player player) {
             if (CuriosFinder.hasCurio(player, ModItems.RING_OF_THE_DRAGON.get())) {
                 ItemStack ring = CuriosFinder.findCurio(player, ModItems.RING_OF_THE_DRAGON.get());
-                if (player.level instanceof ServerLevel serverLevel) {
-                    if (!player.getCooldowns().isOnCooldown(ring.getItem())) {
+                if (player.level() instanceof ServerLevel serverLevel) {
+                    if (!player.getCooldowns().isOnCooldown(ring)) {
                         float radius = 3.0F;
-                        if (ring.getEnchantmentLevel(ModEnchantments.RADIUS.get()) > 0) {
-                            radius += ring.getEnchantmentLevel(ModEnchantments.RADIUS.get()) * 0.5F;
+                        if (ModEnchantments.level(ring, ModEnchantments.RADIUS) > 0) {
+                            radius += ModEnchantments.level(ring, ModEnchantments.RADIUS) * 0.5F;
                         }
                         ColorUtil colorUtil = ColorUtil.LIGHT_PURPLE;
                         serverLevel.sendParticles(new CircleExplodeParticleOption(colorUtil.red(), colorUtil.green(), colorUtil.blue(), radius, 1), target.x, target.y + 0.25F, target.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
@@ -554,7 +553,7 @@ public class CuriosFinder {
                         }
                         new SpellExplosion(serverLevel, player, serverLevel.damageSources().explosion(player, player), target.x, target.y, target.z, radius, 0.0F);
                         serverLevel.playSound(null, target.x, target.y, target.z, ModSounds.VOID_BLAST.get(), livingEntity.getSoundSource(), 1.3F, 1.0F);
-                        player.getCooldowns().addCooldown(ring.getItem(), 40);
+                        player.getCooldowns().addCooldown(ring, 40);
                     }
                 }
             }

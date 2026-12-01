@@ -1,6 +1,6 @@
 {
     "parent": "minecraft:block/block",
-    "loader": "forge:composite",
+    "loader": "neoforge:composite",
     "textures": {
         "particle": "goety:block/spider_sac"
     },

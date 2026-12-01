@@ -2,57 +2,65 @@ package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.model.SquallGolemModel;
+import com.Polarice3.Goety.client.render.model.SquallGolemModel.State;
 import com.Polarice3.Goety.common.entities.ally.golem.SquallGolem;
 import com.Polarice3.Goety.config.MobsConfig;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.client.renderer.entity.RenderLayerParent;
-import net.minecraft.client.renderer.entity.layers.EyesLayer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.Mth;
 
-public class SquallGolemRenderer<T extends SquallGolem> extends MobRenderer<T, SquallGolemModel<T>> {
-    private static final ResourceLocation TEXTURES = Goety.location("textures/entity/servants/squall_golem/squall_golem.png");
-    private static final ResourceLocation HOSTILE = Goety.location("textures/entity/servants/squall_golem/squall_golem_hostile.png");
+public class SquallGolemRenderer<T extends SquallGolem> extends MobRenderer<T, State, SquallGolemModel> {
+    private static final Identifier TEXTURE = Goety.location("textures/entity/servants/squall_golem/squall_golem.png");
+    private static final Identifier HOSTILE = Goety.location("textures/entity/servants/squall_golem/squall_golem_hostile.png");
+    private static final RenderType GLOW = RenderTypes.eyes(Goety.location("textures/entity/servants/squall_golem/squall_golem_glow.png"));
+    private static final RenderType HOSTILE_GLOW = RenderTypes.eyes(Goety.location("textures/entity/servants/squall_golem/squall_golem_hostile_glow.png"));
 
-    public SquallGolemRenderer(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new SquallGolemModel<>(renderManagerIn.bakeLayer(ModModelLayer.SQUALL_GOLEM)), 1.0F);
-        this.addLayer(new SquallGolemGlowLayer<>(this));
+    public SquallGolemRenderer(EntityRendererProvider.Context context) {
+        super(context, new SquallGolemModel(context.bakeLayer(ModModelLayer.SQUALL_GOLEM)), 1.0F);
+        this.addLayer(new RenderLayer<State, SquallGolemModel>(this) {
+            @Override
+            public void submit(PoseStack pose, SubmitNodeCollector collector, int light, State state, float yaw, float pitch) {
+                if (state.fansRunning) {
+                    RenderType glow = state.friendlyTexture ? GLOW : HOSTILE_GLOW;
+                    collector.submitModel(getParentModel(), state, pose, glow, LightCoordsUtil.FULL_BRIGHT,
+                            OverlayTexture.NO_OVERLAY, state.outlineColor);
+                }
+            }
+        });
     }
 
     @Override
-    public ResourceLocation getTextureLocation(T entity) {
-        if (MobsConfig.SquallGolemTexture.get() && !entity.isHostile()) {
-            return TEXTURES;
-        }
-        return HOSTILE;
+    public State createRenderState() {
+        return new State();
     }
 
-    public static class SquallGolemGlowLayer<T extends SquallGolem, M extends SquallGolemModel<T>> extends EyesLayer<T, M> {
-        private static final ResourceLocation GLOW = Goety.location("textures/entity/servants/squall_golem/squall_golem_glow.png");
-        private static final ResourceLocation GLOW_HOSTILE = Goety.location("textures/entity/servants/squall_golem/squall_golem_hostile_glow.png");
+    @Override
+    public Identifier getTextureLocation(State state) {
+        return state.friendlyTexture ? TEXTURE : HOSTILE;
+    }
 
-        public SquallGolemGlowLayer(RenderLayerParent<T, M> p_116981_) {
-            super(p_116981_);
-        }
-
-        public void render(PoseStack p_116983_, MultiBufferSource p_116984_, int p_116985_, T p_116986_, float p_116987_, float p_116988_, float p_116989_, float p_116990_, float p_116991_, float p_116992_) {
-            if (p_116986_.isStartingUp() || p_116986_.isActivated()){
-                VertexConsumer vertexconsumer = p_116984_.getBuffer(RenderType.eyes(GLOW_HOSTILE));
-                if (MobsConfig.SquallGolemTexture.get() && !p_116986_.isHostile()){
-                    vertexconsumer = p_116984_.getBuffer(this.renderType());
-                }
-                this.getParentModel().renderToBuffer(p_116983_, vertexconsumer, 15728640, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
-            }
-        }
-
-        @Override
-        public RenderType renderType() {
-            return RenderType.eyes(GLOW);
-        }
+    @Override
+    public void extractRenderState(T entity, State state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.lookAtTarget = entity.isActivated() && !entity.isDeadOrDying();
+        state.fansRunning = entity.isActivated() || entity.isStartingUp();
+        state.aggressive = entity.isAggressive();
+        state.friendlyTexture = MobsConfig.SquallGolemTexture.get() && !entity.isHostile();
+        state.groundSpeed = Mth.sqrt((float) entity.getDeltaMovement().horizontalDistanceSqr());
+        state.idle.copyFrom(entity.idleAnimationState);
+        state.alert.copyFrom(entity.alertAnimationState);
+        state.walk.copyFrom(entity.walkAnimationState);
+        state.attack.copyFrom(entity.attackAnimationState);
+        state.activate.copyFrom(entity.activateAnimationState);
+        state.deactivate.copyFrom(entity.deactivateAnimationState);
+        state.off.copyFrom(entity.offAnimationState);
     }
 }

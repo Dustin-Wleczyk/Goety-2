@@ -18,18 +18,13 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntitySelector;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.items.IItemHandler;
 
-import java.util.Optional;
 
 public class VoidShrineBlockEntity extends PedestalBlockEntity {
     public int tick;
@@ -66,10 +61,10 @@ public class VoidShrineBlockEntity extends PedestalBlockEntity {
                     }
                     if (this.tick == 100) {
                         this.breakBlocksAround();
-                        Vec3 vec3 = this.worldPosition.above().getCenter();
+                        Vec3 vec3 = Vec3.atCenterOf(this.worldPosition.above());
                         EnderKeeper keeper = new EnderKeeper(ModEntityType.ENDER_KEEPER.get(), serverLevel);
                         keeper.setPos(vec3);
-                        keeper.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(this.worldPosition), MobSpawnType.TRIGGERED, null, null);
+                        keeper.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(this.worldPosition), EntitySpawnReason.TRIGGERED, null);
                         keeper.setBoundPos(this.worldPosition);
                         keeper.setPersistenceRequired();
                         serverLevel.addFreshEntity(keeper);
@@ -77,21 +72,11 @@ public class VoidShrineBlockEntity extends PedestalBlockEntity {
                     }
                     if (this.coolTick < 20) {
                         for (Player player : serverLevel.getEntitiesOfClass(Player.class, new AABB(this.getBlockPos()).inflate(64.0F), EntitySelector.NO_CREATIVE_OR_SPECTATOR)) {
-                            player.addEffect(new MobEffectInstance(GoetyEffects.IMPAIRED.get(), 5, 0, false, false));
+                            player.addEffect(new MobEffectInstance(GoetyEffects.IMPAIRED, 5, 0, false, false));
                         }
                     }
-                    ItemStack itemStack = ItemStack.EMPTY;
-                    LazyOptional<IItemHandler> lazyOptional = this.getCapability(ForgeCapabilities.ITEM_HANDLER, null);
-                    if (lazyOptional.isPresent()) {
-                        if (lazyOptional.resolve().isPresent()) {
-                            Optional<IItemHandler> optional = lazyOptional.resolve();
-                            if (optional.isPresent()) {
-                                itemStack = optional.get().getStackInSlot(0);
-                            }
-                        }
-                    }
-                    if (this.coolTick >= 20 && itemStack.isEmpty()) {
-                        serverLevel.playSound(null, this.worldPosition, SoundEvents.RESPAWN_ANCHOR_DEPLETE.get(), SoundSource.BLOCKS, 1.0F, 0.8F);
+                    if (this.coolTick >= 20 && this.getItem().isEmpty()) {
+                        serverLevel.playSound(null, this.worldPosition, SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.BLOCKS, 1.0F, 0.8F);
                         serverLevel.setBlockAndUpdate(this.worldPosition, this.getBlockState().setValue(VoidShrineBlock.CHARGE, 0).setValue(VoidShrineBlock.TRIGGERED, false));
                     }
                 }
@@ -130,8 +115,8 @@ public class VoidShrineBlockEntity extends PedestalBlockEntity {
 
     public void readNetwork(CompoundTag compound) {
         super.readNetwork(compound);
-        this.tick = compound.getInt("Tick");
-        this.coolTick = compound.getInt("CoolTick");
+        this.tick = compound.getIntOr("Tick", 0);
+        this.coolTick = compound.getIntOr("CoolTick", 0);
     }
 
     public CompoundTag writeNetwork(CompoundTag compound) {

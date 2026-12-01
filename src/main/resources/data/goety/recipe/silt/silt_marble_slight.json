@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "mmm",
+    "mlm",
+    "mmm"
+  ],
+  "key": {
+    "m": "goety:marble",
+    "l": "goety:siltstone"
+  },
+  "result": {
+    "id": "goety:silt_marble_slight",
+    "count": 8
+  }
+}

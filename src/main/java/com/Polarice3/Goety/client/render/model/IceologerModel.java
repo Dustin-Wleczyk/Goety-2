@@ -1,8 +1,6 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.layer.HierarchicalArmor;
-import com.Polarice3.Goety.common.entities.ally.illager.IceologerServant;
-import com.Polarice3.Goety.common.entities.ally.undead.bound.BoundIceologer;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -12,17 +10,15 @@ import net.minecraft.client.animation.Keyframe;
 import net.minecraft.client.animation.KeyframeAnimations;
 import net.minecraft.client.model.ArmedModel;
 import net.minecraft.client.model.HeadedModel;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import com.Polarice3.Goety.client.render.IllagerCasterRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ArmorItem;
 
-public class IceologerModel<T extends LivingEntity> extends HierarchicalModel<T> implements ArmedModel, HeadedModel, HierarchicalArmor {
-	private final ModelPart root;
+public class IceologerModel extends EntityModel<IllagerCasterRenderState> implements ArmedModel<IllagerCasterRenderState>, HeadedModel, HierarchicalArmor {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart illager;
 	private final ModelPart upperBody;
     private final ModelPart rightLeg;
@@ -35,7 +31,7 @@ public class IceologerModel<T extends LivingEntity> extends HierarchicalModel<T>
 	private final ModelPart leftArm;
 
 	public IceologerModel(ModelPart root) {
-		this.root = root;
+		super(root);
         this.illager = root.getChild("illager");
 		this.rightLeg = this.illager.getChild("rightLeg");
 		this.leftLeg = this.illager.getChild("leftLeg");
@@ -79,34 +75,18 @@ public class IceologerModel<T extends LivingEntity> extends HierarchicalModel<T>
 		return LayerDefinition.create(meshdefinition, 128, 64);
 	}
 
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		this.head.yRot = netHeadYaw * ((float) Math.PI / 180F);
-		this.head.xRot = headPitch * ((float) Math.PI / 180F) - MathHelper.modelDegrees(8.75F);
-		if (entity instanceof IceologerServant servant){
-			this.animate(servant.idleAnimationState, IDLE, ageInTicks);
-			this.animate(servant.attackAnimationState, SPELL, ageInTicks);
-			if (servant.getCurrentAnimation() != servant.getAnimationState("attack")){
-				this.animateWalk(WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
-			}
-		}
-		if (entity instanceof BoundIceologer servant){
-			this.animate(servant.idleAnimationState, IDLE, ageInTicks);
-			this.animate(servant.attackAnimationState, SPELL, ageInTicks);
-			if (servant.getCurrentAnimation() != servant.getAnimationState("attack")){
-				this.animateWalk(WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
-			}
-		}
-		boolean flag2 = entity.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem
-				|| entity.getItemBySlot(EquipmentSlot.LEGS).getItem() instanceof ArmorItem;
-		this.clothes.visible = !flag2;
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
+    @Override
+    public void setupAnim(IllagerCasterRenderState state) {
+        super.setupAnim(state);
+        this.head.yRot = state.yRot * ((float) Math.PI / 180.0F);
+        this.head.xRot = state.xRot * ((float) Math.PI / 180.0F) - MathHelper.modelDegrees(8.75F);
+        this.keyframes.get(IDLE).apply(state.idle, state.ageInTicks);
+        this.keyframes.get(SPELL).apply(state.attack, state.ageInTicks);
+        if (!state.casting) {
+            this.keyframes.get(WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.5F, 20.0F);
+        }
+        this.clothes.visible = state.chestplate.isEmpty() && state.leggings.isEmpty();
+    }
 
 	private ModelPart getArm(HumanoidArm p_102923_) {
 		return p_102923_ == HumanoidArm.LEFT ? this.leftArm : this.rightArm;
@@ -129,7 +109,7 @@ public class IceologerModel<T extends LivingEntity> extends HierarchicalModel<T>
 	}
 
 	@Override
-	public void translateToHand(HumanoidArm arm, PoseStack poseStack) {
+	public void translateToHand(IllagerCasterRenderState state, HumanoidArm arm, PoseStack poseStack) {
 		this.illager.translateAndRotate(poseStack);
 		this.upperBody.translateAndRotate(poseStack);
 		this.getArm(arm).translateAndRotate(poseStack);

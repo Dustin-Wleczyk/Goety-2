@@ -14,6 +14,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 
 import java.util.ArrayList;
@@ -47,17 +48,17 @@ public class IronHideSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
     @Override
     public boolean conditionsMet(ServerLevel worldIn, LivingEntity caster) {
         if (caster instanceof Mob mob){
-            return !mob.hasEffect(GoetyEffects.IRON_HIDE.get());
+            return !mob.hasEffect(GoetyEffects.IRON_HIDE);
         }
         return super.conditionsMet(worldIn, caster);
     }
@@ -67,9 +68,9 @@ public class IronHideSpell extends Spell {
         int duration = spellStat.getDuration();
         if (WandUtil.enchantedFocus(caster)) {
             potency += WandUtil.getPotencyLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster);
         }
-        caster.addEffect(new MobEffectInstance(GoetyEffects.IRON_HIDE.get(), MathHelper.minutesToTicks(duration), potency, false, false, true));
+        caster.addEffect(new MobEffectInstance(GoetyEffects.IRON_HIDE, MathHelper.minutesToTicks(duration), potency, false, false, true));
         this.playSound(worldIn, caster, ModSounds.IRON_HIDE.get());
     }
 }

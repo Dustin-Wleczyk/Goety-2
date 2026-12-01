@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "f f",
+    "yyy",
+    "fff"
+  ],
+  "key": {
+    "f": "goety:occult_fabric",
+    "y": "#c:leathers"
+  },
+  "result": {
+    "id": "goety:illusion_robe",
+    "count": 1
+  }
+}

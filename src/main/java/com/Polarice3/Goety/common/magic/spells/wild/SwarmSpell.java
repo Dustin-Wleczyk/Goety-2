@@ -10,6 +10,7 @@ import com.Polarice3.Goety.common.magic.SpellStat;
 import com.Polarice3.Goety.config.SpellConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.*;
+import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.effect.MobEffect;
@@ -19,6 +20,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import org.jetbrains.annotations.Nullable;
 
@@ -65,11 +67,11 @@ public class SwarmSpell extends BreathingSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
-        list.add(ModEnchantments.RANGE.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
+        list.add(ModEnchantments.RANGE);
         return list;
     }
 
@@ -80,19 +82,19 @@ public class SwarmSpell extends BreathingSpell {
         int range = spellStat.getRange();
         if (WandUtil.enchantedFocus(caster)) {
             potency += WandUtil.getPotencyLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster);
             range += WandUtil.getRangeLevel(caster);
         }
         float damage = this.damage + potency;
-        if (!worldIn.isClientSide) {
+        if (!worldIn.isClientSide()) {
             for (Entity target : getBreathTarget(caster, range)) {
                 if (target != null) {
-                    if (target.hurt(ModDamageSource.swarm(caster, caster), damage)){
+                    if (target.hurtOrSimulate(ModDamageSource.swarm(caster, caster), damage)){
                         if (rightStaff(staff)) {
                             if (target instanceof LivingEntity livingTarget) {
-                                MobEffect mobEffect = MobEffects.POISON;
+                                Holder<MobEffect> mobEffect = MobEffects.POISON;
                                 if (CuriosFinder.hasWildRobe(caster)) {
-                                    mobEffect = GoetyEffects.ACID_VENOM.get();
+                                    mobEffect = GoetyEffects.ACID_VENOM;
                                 }
                                 livingTarget.addEffect(new MobEffectInstance(mobEffect, MathHelper.secondsToTicks(5) * duration));
                             }
@@ -101,7 +103,7 @@ public class SwarmSpell extends BreathingSpell {
                             InsectSwarm insectSwarm = new InsectSwarm(worldIn, caster, target.position());
                             insectSwarm.setLimitedLife(200 * duration);
                             if (potency > 0){
-                                insectSwarm.addEffect(new MobEffectInstance(GoetyEffects.BUFF.get(), EffectsUtil.infiniteEffect(), potency - 1, false, false));
+                                insectSwarm.addEffect(new MobEffectInstance(GoetyEffects.BUFF, EffectsUtil.infiniteEffect(), potency - 1, false, false));
                             }
                             worldIn.addFreshEntity(insectSwarm);
                         }
@@ -109,7 +111,7 @@ public class SwarmSpell extends BreathingSpell {
                 }
             }
         }
-        this.playSound(worldIn, caster, ModSounds.INSECT_SWARM.get(), worldIn.random.nextFloat() * 0.5F, worldIn.random.nextFloat() * 0.5F);
+        this.playSound(worldIn, caster, ModSounds.INSECT_SWARM.get(), worldIn.getRandom().nextFloat() * 0.5F, worldIn.getRandom().nextFloat() * 0.5F);
     }
 
     @Override

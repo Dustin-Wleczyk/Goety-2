@@ -1,5 +1,10 @@
 package com.Polarice3.Goety.common.entities.hostile.servants;
 
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.init.ModEntityDataSerializers;
 import com.Polarice3.Goety.common.entities.boss.Vizier;
 import com.Polarice3.Goety.common.entities.projectiles.SwordProjectile;
 import com.Polarice3.Goety.config.AttributesConfig;
@@ -30,9 +35,9 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.target.TargetGoal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
-import net.minecraft.world.entity.monster.SpellcasterIllager;
+import net.minecraft.world.entity.monster.illager.SpellcasterIllager;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.EvokerFangs;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -48,7 +53,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public class VizierClone extends SpellcasterIllager {
-    protected static final EntityDataAccessor<Optional<UUID>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(VizierClone.class, EntityDataSerializers.OPTIONAL_UUID);
+    protected static final EntityDataAccessor<Optional<UUID>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(VizierClone.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
     protected static final EntityDataAccessor<Integer> OWNER_CLIENT_ID = SynchedEntityData.defineId(VizierClone.class, EntityDataSerializers.INT);
     protected static final EntityDataAccessor<Integer> POSITION = SynchedEntityData.defineId(VizierClone.class, EntityDataSerializers.INT);
     protected static final EntityDataAccessor<Byte> VIZIER_FLAGS = SynchedEntityData.defineId(VizierClone.class, EntityDataSerializers.BYTE);
@@ -63,24 +68,24 @@ public class VizierClone extends SpellcasterIllager {
 
     public void move(MoverType typeIn, Vec3 pos) {
         super.move(typeIn, pos);
-        this.checkInsideBlocks();
+        this.applyEffectsFromBlocks();
     }
 
     public void tick() {
         if (this.isEffectiveAi()) {
             if (this.getOwner() == null || this.getOwner().isDeadOrDying()) {
-                if (!this.level.isClientSide) {
-                    for (int i = 0; i < this.level.random.nextInt(35) + 10; ++i) {
-                        ServerParticleUtil.smokeParticles(ParticleTypes.POOF, this.getX(), this.getEyeY(), this.getZ(), this.level);
+                if (!this.level().isClientSide()) {
+                    for (int i = 0; i < this.level().getRandom().nextInt(35) + 10; ++i) {
+                        ServerParticleUtil.smokeParticles(ParticleTypes.POOF, this.getX(), this.getEyeY(), this.getZ(), this.level());
                     }
                 }
                 this.discard();
             } else {
                 if (this.distanceTo(this.getOwner()) > 32.0F){
                     if (this.getTarget() != null && this.distanceTo(this.getTarget()) > 8.0F){
-                        this.moveTo(Vec3.atCenterOf(BlockFinder.SummonPosition(this, this.getOwner().blockPosition())));
+                        this.snapTo(Vec3.atCenterOf(BlockFinder.SummonPosition(this, this.getOwner().blockPosition())));
                     } else if (this.getTarget() == null){
-                        this.moveTo(Vec3.atCenterOf(BlockFinder.SummonPosition(this, this.getOwner().blockPosition())));
+                        this.snapTo(Vec3.atCenterOf(BlockFinder.SummonPosition(this, this.getOwner().blockPosition())));
                     }
                 }
                 if (this.isSpellcasting()) {
@@ -94,7 +99,7 @@ public class VizierClone extends SpellcasterIllager {
                         z = MobUtil.getHorizontalRightLookAngle(this.getOwner()).z * 4;
                     }
                     Vec3 vector3d = this.getDeltaMovement().multiply(1.0D, 0.6D, 1.0D);
-                    if (!this.level.isClientSide){
+                    if (!this.level().isClientSide()){
                         double d0 = vector3d.y;
                         if (this.getY() < this.getOwner().getY() + 1.0D) {
                             d0 = Math.max(0.0D, d0);
@@ -157,37 +162,39 @@ public class VizierClone extends SpellcasterIllager {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.MAX_HEALTH), AttributesConfig.VizierHealth.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(OWNER_UNIQUE_ID, Optional.empty());
-        this.entityData.define(OWNER_CLIENT_ID, -1);
-        this.entityData.define(POSITION, 0);
-        this.entityData.define(VIZIER_FLAGS, (byte)0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(OWNER_UNIQUE_ID, Optional.empty());
+        builder.define(OWNER_CLIENT_ID, -1);
+        builder.define(POSITION, 0);
+        builder.define(VIZIER_FLAGS, (byte)0);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
-        if (compound.contains("Owner") && compound.hasUUID("Owner")) {
-            this.setOwnerId(compound.getUUID("Owner"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
+        if (compound.contains("Owner") && compound.read("Owner", UUIDUtil.CODEC).isPresent()) {
+            this.setOwnerId(compound.read("Owner", UUIDUtil.CODEC).orElseThrow());
         }
 
         if (compound.contains("OwnerClient")){
-            this.setOwnerClientId(compound.getInt("OwnerClient"));
+            this.setOwnerClientId(compound.getIntOr("OwnerClient", 0));
         }
 
         if (compound.contains("Position")){
-            this.setPositionType(compound.getInt("Position"));
+            this.setPositionType(compound.getIntOr("Position", 0));
         }
 
         if (compound.contains("SpellCool")){
-            this.spellCool = compound.getInt("SpellCool");
+            this.spellCool = compound.getIntOr("SpellCool", 0);
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         if (this.getOwnerId() != null) {
-            compound.putUUID("Owner", this.getOwnerId());
+            compound.store("Owner", UUIDUtil.CODEC, this.getOwnerId());
         }
         if (this.getOwnerClientId() > -1) {
             compound.putInt("OwnerClient", this.getOwnerClientId());
@@ -196,6 +203,7 @@ public class VizierClone extends SpellcasterIllager {
             compound.putInt("Position", this.getPositionType());
         }
         compound.putInt("SpellCool", this.spellCool);
+        saveOutput.store(compound);
     }
 
     protected SoundEvent getAmbientSound() {
@@ -215,25 +223,26 @@ public class VizierClone extends SpellcasterIllager {
         return false;
     }
 
-    public boolean hurt(DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
         if (!this.isEffectiveAi()){
-            return super.hurt(source, amount);
+            return super.hurtServer(damageLevel, source, amount);
         }
         return source.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
     }
 
-    public boolean isAlliedTo(Entity pEntity) {
+    @Override
+    protected boolean considersEntityAsAlly(Entity pEntity) {
         return MobUtil.illagerAllies(this, pEntity);
     }
 
     @Nullable
     public Vizier getOwner() {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             UUID uuid = this.getOwnerId();
             return uuid == null ? null : EntityFinder.getLivingEntityByUuiD(uuid) instanceof Vizier vizier ? vizier : null;
         } else {
             int id = this.getOwnerClientId();
-            return id <= -1 ? null : this.level.getEntity(this.getOwnerClientId()) instanceof Vizier vizier ? vizier : null;
+            return id <= -1 ? null : this.level().getEntity(this.getOwnerClientId()) instanceof Vizier vizier ? vizier : null;
         }
     }
 
@@ -315,10 +324,10 @@ public class VizierClone extends SpellcasterIllager {
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_37856_, DifficultyInstance p_37857_, MobSpawnType p_37858_, @Nullable SpawnGroupData p_37859_, @Nullable CompoundTag p_37860_) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_37856_, DifficultyInstance p_37857_, EntitySpawnReason p_37858_, @Nullable SpawnGroupData p_37859_) {
         this.populateDefaultEquipmentSlots(p_37856_.getRandom(), p_37857_);
-        this.populateDefaultEquipmentEnchantments(p_37856_.getRandom(), p_37857_);
-        return super.finalizeSpawn(p_37856_, p_37857_, p_37858_, p_37859_, p_37860_);
+        this.populateDefaultEquipmentEnchantments(p_37856_, p_37856_.getRandom(), p_37857_);
+        return super.finalizeSpawn(p_37856_, p_37857_, p_37858_, p_37859_);
     }
 
     protected void populateDefaultEquipmentSlots(RandomSource randomSource, DifficultyInstance difficulty) {
@@ -326,7 +335,7 @@ public class VizierClone extends SpellcasterIllager {
         this.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
     }
 
-    public void applyRaidBuffs(int wave, boolean p_213660_2_) {
+    public void applyRaidBuffs(ServerLevel raidLevel, int wave, boolean p_213660_2_) {
     }
 
     @Override
@@ -399,7 +408,7 @@ public class VizierClone extends SpellcasterIllager {
             if (livingentity != null) {
                 VizierClone.this.getLookControl().setLookAt(livingentity.position());
                 if (VizierClone.this.getBoundingBox().inflate(1.0D).intersects(livingentity.getBoundingBox())) {
-                    VizierClone.this.doHurtTarget(livingentity);
+                    MobUtil.tryMeleeAttack(VizierClone.this, livingentity);
                     VizierClone.this.setCharging(false);
                 } else {
                     double d0 = VizierClone.this.distanceToSqr(livingentity);
@@ -443,12 +452,12 @@ public class VizierClone extends SpellcasterIllager {
             if (livingentity != null) {
                 ++this.duration;
                 ++this.duration2;
-                if (!VizierClone.this.level.isClientSide) {
-                    ServerLevel serverWorld = (ServerLevel) VizierClone.this.level;
+                if (!VizierClone.this.level().isClientSide()) {
+                    ServerLevel serverWorld = (ServerLevel) VizierClone.this.level();
                     for (int i = 0; i < 5; ++i) {
-                        double d0 = serverWorld.random.nextGaussian() * 0.02D;
-                        double d1 = serverWorld.random.nextGaussian() * 0.02D;
-                        double d2 = serverWorld.random.nextGaussian() * 0.02D;
+                        double d0 = serverWorld.getRandom().nextGaussian() * 0.02D;
+                        double d1 = serverWorld.getRandom().nextGaussian() * 0.02D;
+                        double d2 = serverWorld.getRandom().nextGaussian() * 0.02D;
                         serverWorld.sendParticles(ParticleTypes.ENCHANT, VizierClone.this.getRandomX(1.0D), VizierClone.this.getRandomY() + 1.0D, VizierClone.this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                     }
                 }
@@ -469,17 +478,17 @@ public class VizierClone extends SpellcasterIllager {
         }
 
         private void attack(LivingEntity livingEntity){
-            SwordProjectile swordProjectile = new SwordProjectile(VizierClone.this, VizierClone.this.level, VizierClone.this.getMainHandItem());
+            SwordProjectile swordProjectile = new SwordProjectile(VizierClone.this, VizierClone.this.level(), VizierClone.this.getMainHandItem());
             double d0 = livingEntity.getX() - VizierClone.this.getX();
             double d1 = livingEntity.getY(0.3333333333333333D) - swordProjectile.getY();
             double d2 = livingEntity.getZ() - VizierClone.this.getZ();
             double d3 = (double)Mth.sqrt((float) (d0 * d0 + d2 * d2));
             swordProjectile.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
-            swordProjectile.shoot(d0, d1 + d3 * (double)0.2F, d2, 1.6F, (float)(14 - VizierClone.this.level.getDifficulty().getId() * 4));
+            swordProjectile.shoot(d0, d1 + d3 * (double)0.2F, d2, 1.6F, (float)(14 - VizierClone.this.level().getDifficulty().getId() * 4));
             if (!VizierClone.this.getSensing().hasLineOfSight(livingEntity)){
                 swordProjectile.setNoPhysics(true);
             }
-            VizierClone.this.level.addFreshEntity(swordProjectile);
+            VizierClone.this.level().addFreshEntity(swordProjectile);
             if (!VizierClone.this.isSilent()) {
                 VizierClone.this.playSound(SoundEvents.DROWNED_SHOOT, 1.0F, 1.0F);
             }
@@ -492,11 +501,11 @@ public class VizierClone extends SpellcasterIllager {
 
             do {
                 BlockPos blockpos1 = blockpos.below();
-                BlockState blockstate = VizierClone.this.level.getBlockState(blockpos1);
-                if (blockstate.isFaceSturdy(VizierClone.this.level, blockpos1, Direction.UP)) {
-                    if (!VizierClone.this.level.isEmptyBlock(blockpos)) {
-                        BlockState blockstate1 = VizierClone.this.level.getBlockState(blockpos);
-                        VoxelShape voxelshape = blockstate1.getCollisionShape(VizierClone.this.level, blockpos);
+                BlockState blockstate = VizierClone.this.level().getBlockState(blockpos1);
+                if (blockstate.isFaceSturdy(VizierClone.this.level(), blockpos1, Direction.UP)) {
+                    if (!VizierClone.this.level().isEmptyBlock(blockpos)) {
+                        BlockState blockstate1 = VizierClone.this.level().getBlockState(blockpos);
+                        VoxelShape voxelshape = blockstate1.getCollisionShape(VizierClone.this.level(), blockpos);
                         if (!voxelshape.isEmpty()) {
                             d0 = voxelshape.max(Direction.Axis.Y);
                         }
@@ -510,7 +519,7 @@ public class VizierClone extends SpellcasterIllager {
             } while(blockpos.getY() >= Mth.floor(p_190876_5_) - 1);
 
             if (flag) {
-                VizierClone.this.level.addFreshEntity(new EvokerFangs(VizierClone.this.level, p_190876_1_, (double)blockpos.getY() + d0, p_190876_3_, p_190876_9_, p_190876_10_, VizierClone.this));
+                VizierClone.this.level().addFreshEntity(new EvokerFangs(VizierClone.this.level(), p_190876_1_, (double)blockpos.getY() + d0, p_190876_3_, p_190876_9_, p_190876_10_, VizierClone.this));
             }
 
         }
@@ -541,7 +550,7 @@ public class VizierClone extends SpellcasterIllager {
 
             for(int i = 0; i < 3; ++i) {
                 BlockPos blockpos1 = blockpos.offset(VizierClone.this.random.nextInt(8) - 4, VizierClone.this.random.nextInt(6) - 2, VizierClone.this.random.nextInt(8) - 4);
-                if (VizierClone.this.level.isEmptyBlock(blockpos1)) {
+                if (VizierClone.this.level().isEmptyBlock(blockpos1)) {
                     VizierClone.this.moveControl.setWantedPosition((double)blockpos1.getX() + 0.5D, (double)blockpos1.getY() + 0.5D, (double)blockpos1.getZ() + 0.5D, speed);
                     if (VizierClone.this.getTarget() == null) {
                         VizierClone.this.getLookControl().setLookAt((double)blockpos1.getX() + 0.5D, (double)blockpos1.getY() + 0.5D, (double)blockpos1.getZ() + 0.5D, 180.0F, 20.0F);
@@ -553,7 +562,7 @@ public class VizierClone extends SpellcasterIllager {
         }
     }
 
-    public boolean canChangeDimensions() {
+    public boolean canTeleport(Level from, Level to) {
         return false;
     }
 

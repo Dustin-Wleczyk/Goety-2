@@ -5,7 +5,9 @@ import com.Polarice3.Goety.config.BrewConfig;
 import com.Polarice3.Goety.utils.BlockFinder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.worldgen.features.CaveFeatures;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.effect.MobEffectCategory;
@@ -15,6 +17,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class MossifyBlockEffect extends BrewEffect {
+    private static final ResourceKey<Feature> MOSS_PATCH_BONEMEAL =
+            ResourceKey.create(Registries.FEATURE, Identifier.withDefaultNamespace("moss_patch_bonemeal"));
+
     public MossifyBlockEffect() {
         super("mossify", BrewConfig.MossifyCost.get(), MobEffectCategory.NEUTRAL, 0x647233);
     }
@@ -26,10 +31,8 @@ public class MossifyBlockEffect extends BrewEffect {
                 BlockState blockState = serverLevel.getBlockState(blockPos);
                 if (blockState.is(BlockTags.MOSS_REPLACEABLE) || blockState.is(Blocks.MOSS_BLOCK)) {
                     if (serverLevel.getBlockState(blockPos.above()).isAir()) {
-                        serverLevel.registryAccess().registry(Registries.CONFIGURED_FEATURE).flatMap((p_258973_) -> {
-                            return p_258973_.getHolder(CaveFeatures.MOSS_PATCH_BONEMEAL);
-                        }).ifPresent((p_255669_) -> {
-                            p_255669_.value().place(serverLevel, serverLevel.getChunkSource().getGenerator(), serverLevel.random, blockPos.above());
+                        serverLevel.registryAccess().get(MOSS_PATCH_BONEMEAL).ifPresent((p_255669_) -> {
+                            p_255669_.value().place(serverLevel, serverLevel.getChunkSource().getGenerator(), serverLevel.getRandom(), blockPos.above());
                         });
                     }
                 } else if (blockState.is(Blocks.COBBLESTONE)){

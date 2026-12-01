@@ -1,43 +1,32 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 
 import java.util.Locale;
 
 public class VerticalCircleExplodeParticleOption implements ParticleOptions {
-    public static final Codec<VerticalCircleExplodeParticleOption> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final MapCodec<VerticalCircleExplodeParticleOption> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.FLOAT.fieldOf("red").forGetter(d -> d.red),
             Codec.FLOAT.fieldOf("green").forGetter(d -> d.green),
             Codec.FLOAT.fieldOf("blue").forGetter(d -> d.blue),
             Codec.FLOAT.fieldOf("size").forGetter(d -> d.size),
             Codec.INT.fieldOf("speed").forGetter(d -> d.speed)
     ).apply(instance, VerticalCircleExplodeParticleOption::new));
-    public static final ParticleOptions.Deserializer<VerticalCircleExplodeParticleOption> DESERIALIZER = new ParticleOptions.Deserializer<>() {
-        public VerticalCircleExplodeParticleOption fromCommand(ParticleType<VerticalCircleExplodeParticleOption> p_235961_, StringReader p_235962_) throws CommandSyntaxException {
-            p_235962_.expect(' ');
-            float r = p_235962_.readFloat();
-            p_235962_.expect(' ');
-            float g = p_235962_.readFloat();
-            p_235962_.expect(' ');
-            float b = p_235962_.readFloat();
-            p_235962_.expect(' ');
-            float s = p_235962_.readFloat();
-            p_235962_.expect(' ');
-            int s2 = p_235962_.readInt();
-            return new VerticalCircleExplodeParticleOption(r, g, b, s, s2);
-        }
 
-        public VerticalCircleExplodeParticleOption fromNetwork(ParticleType<VerticalCircleExplodeParticleOption> p_235964_, FriendlyByteBuf p_235965_) {
-            return new VerticalCircleExplodeParticleOption(p_235965_.readFloat(), p_235965_.readFloat(), p_235965_.readFloat(), p_235965_.readFloat(), p_235965_.readInt());
-        }
-    };
+
+    static final StreamCodec<RegistryFriendlyByteBuf, VerticalCircleExplodeParticleOption> STREAM_CODEC =
+            StreamCodec.ofMember(VerticalCircleExplodeParticleOption::writeToNetwork, VerticalCircleExplodeParticleOption::readFromNetwork);
+
+    private static VerticalCircleExplodeParticleOption readFromNetwork(RegistryFriendlyByteBuf p_235965_) {
+        return new VerticalCircleExplodeParticleOption(p_235965_.readFloat(), p_235965_.readFloat(), p_235965_.readFloat(), p_235965_.readFloat(), p_235965_.readInt());
+    }
     private final float red;
     private final float green;
     private final float blue;
@@ -60,7 +49,7 @@ public class VerticalCircleExplodeParticleOption implements ParticleOptions {
         this.speed = speed;
     }
 
-    public void writeToNetwork(FriendlyByteBuf p_235956_) {
+    public void writeToNetwork(RegistryFriendlyByteBuf p_235956_) {
         p_235956_.writeFloat(this.red);
         p_235956_.writeFloat(this.green);
         p_235956_.writeFloat(this.blue);

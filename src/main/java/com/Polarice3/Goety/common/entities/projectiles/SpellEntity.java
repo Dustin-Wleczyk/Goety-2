@@ -1,11 +1,18 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.world.entity.EntityReference;
+import com.Polarice3.Goety.utils.LegacySaveData;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.init.ModEntityDataSerializers;
 import com.Polarice3.Goety.api.entities.ISpellEntity;
 import com.Polarice3.Goety.utils.EntityFinder;
 import com.Polarice3.Goety.utils.MobUtil;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -15,8 +22,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.network.NetworkHooks;
+import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
@@ -24,9 +30,18 @@ import java.util.Optional;
 import java.util.UUID;
 
 public abstract class SpellEntity extends Entity implements OwnableEntity, ISpellEntity {
-    protected static final EntityDataAccessor<Optional<UUID>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(SpellEntity.class, EntityDataSerializers.OPTIONAL_UUID);
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (!this.isInvulnerableToBase(source)) {
+            this.markHurt();
+        }
+        return false;
+    }
+
+    protected static final EntityDataAccessor<Optional<UUID>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(SpellEntity.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
     protected static final EntityDataAccessor<Integer> OWNER_CLIENT_ID = SynchedEntityData.defineId(SpellEntity.class, EntityDataSerializers.INT);
-    protected static final EntityDataAccessor<Optional<UUID>> TARGET_UNIQUE_ID = SynchedEntityData.defineId(SpellEntity.class, EntityDataSerializers.OPTIONAL_UUID);
+    protected static final EntityDataAccessor<Optional<UUID>> TARGET_UNIQUE_ID = SynchedEntityData.defineId(SpellEntity.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
     protected static final EntityDataAccessor<Integer> TARGET_CLIENT_ID = SynchedEntityData.defineId(SpellEntity.class, EntityDataSerializers.INT);
     public static final EntityDataAccessor<Float> DATA_EXTRA_DAMAGE = SynchedEntityData.defineId(SpellEntity.class, EntityDataSerializers.FLOAT);
     public boolean staff = false;
@@ -36,50 +51,52 @@ public abstract class SpellEntity extends Entity implements OwnableEntity, ISpel
         super(p_19870_, p_19871_);
     }
 
-    protected void defineSynchedData() {
-        this.entityData.define(OWNER_UNIQUE_ID, Optional.empty());
-        this.entityData.define(OWNER_CLIENT_ID, -1);
-        this.entityData.define(TARGET_UNIQUE_ID, Optional.empty());
-        this.entityData.define(TARGET_CLIENT_ID, -1);
-        this.entityData.define(DATA_EXTRA_DAMAGE, 0.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(OWNER_UNIQUE_ID, Optional.empty());
+        builder.define(OWNER_CLIENT_ID, -1);
+        builder.define(TARGET_UNIQUE_ID, Optional.empty());
+        builder.define(TARGET_CLIENT_ID, -1);
+        builder.define(DATA_EXTRA_DAMAGE, 0.0F);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("Owner")) {
-            this.setOwnerId(compound.getUUID("Owner"));
+            this.setOwnerId(compound.read("Owner", UUIDUtil.CODEC).orElseThrow());
         }
 
         if (compound.contains("OwnerClient")){
-            this.setOwnerClientId(compound.getInt("OwnerClient"));
+            this.setOwnerClientId(compound.getIntOr("OwnerClient", 0));
         }
 
-        if (compound.hasUUID("Target")) {
-            this.setTargetId(compound.getUUID("Target"));
+        if (compound.read("Target", UUIDUtil.CODEC).isPresent()) {
+            this.setTargetId(compound.read("Target", UUIDUtil.CODEC).orElseThrow());
         }
 
         if (compound.contains("TargetClient")){
-            this.setTargetClientId(compound.getInt("TargetClient"));
+            this.setTargetClientId(compound.getIntOr("TargetClient", 0));
         }
         if (compound.contains("ExtraDamage")) {
-            this.setExtraDamage(compound.getFloat("ExtraDamage"));
+            this.setExtraDamage(compound.getFloatOr("ExtraDamage", 0.0F));
         }
         if (compound.contains("staff")) {
-            this.staff = compound.getBoolean("staff");
+            this.staff = compound.getBooleanOr("staff", false);
         }
         if (compound.contains("CastingStaff")) {
-            this.setCastingStaff(ItemStack.of(compound.getCompound("CastingStaff")));
+            this.setCastingStaff(LegacySaveData.readItem(saveInput, "CastingStaff"));
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        CompoundTag compound = new CompoundTag();
         if (this.getOwnerId() != null) {
-            compound.putUUID("Owner", this.getOwnerId());
+            compound.store("Owner", UUIDUtil.CODEC, this.getOwnerId());
         }
         if (this.getOwnerClientId() > -1) {
             compound.putInt("OwnerClient", this.getOwnerClientId());
         }
         if (this.getTargetId() != null) {
-            compound.putUUID("Target", this.getTargetId());
+            compound.store("Target", UUIDUtil.CODEC, this.getTargetId());
         }
         if (this.getTargetClientId() > -1) {
             compound.putInt("TargetClient", this.getTargetClientId());
@@ -87,8 +104,9 @@ public abstract class SpellEntity extends Entity implements OwnableEntity, ISpel
         compound.putFloat("ExtraDamage", this.getExtraDamage());
         compound.putBoolean("staff", this.isStaff());
         if (!this.getCastingStaff().isEmpty()) {
-            compound.put("CastingStaff", this.getCastingStaff().save(new CompoundTag()));
+            saveOutput.store("CastingStaff", ItemStack.CODEC, this.getCastingStaff());
         }
+        saveOutput.store(compound);
     }
 
     public void setStaff(boolean staff){
@@ -101,19 +119,24 @@ public abstract class SpellEntity extends Entity implements OwnableEntity, ISpel
 
     @Nullable
     public LivingEntity getOwner() {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             UUID uuid = this.getOwnerId();
             return uuid == null ? null : EntityFinder.getLivingEntityByUuiD(uuid);
         } else {
             int id = this.getOwnerClientId();
-            return id <= -1 ? null : this.level.getEntity(this.getOwnerClientId()) instanceof LivingEntity living ? living : null;
+            return id <= -1 ? null : this.level().getEntity(this.getOwnerClientId()) instanceof LivingEntity living ? living : null;
         }
     }
 
     @Nullable
-    @Override
     public UUID getOwnerUUID() {
         return this.getOwnerId();
+    }
+
+    @Override
+    public @Nullable EntityReference<LivingEntity> getOwnerReference() {
+        UUID owner = this.getOwnerUUID();
+        return owner == null ? null : EntityReference.of(owner);
     }
 
     @Nullable
@@ -135,12 +158,12 @@ public abstract class SpellEntity extends Entity implements OwnableEntity, ISpel
 
     @Nullable
     public LivingEntity getTarget() {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             UUID uuid = this.getTargetId();
             return uuid == null ? null : EntityFinder.getLivingEntityByUuiD(uuid);
         } else {
             int id = this.getTargetClientId();
-            return id <= -1 ? null : this.level.getEntity(this.getTargetClientId()) instanceof LivingEntity living ? living : null;
+            return id <= -1 ? null : this.level().getEntity(this.getTargetClientId()) instanceof LivingEntity living ? living : null;
         }
     }
 
@@ -196,17 +219,12 @@ public abstract class SpellEntity extends Entity implements OwnableEntity, ISpel
         super.tick();
         if (this.getOwner() != null){
             if (this.getOwner().isDeadOrDying()){
-                if (this.getOwner().getType().is(Tags.EntityTypes.BOSSES)) {
+                if (this.getOwner().getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES)) {
                     this.discard();
                 } else if (MobUtil.getOwner(this.getOwner()) != null) {
                     this.setOwner(MobUtil.getOwner(this.getOwner()));
                 }
             }
         }
-    }
-
-    @Override
-    public @NotNull Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

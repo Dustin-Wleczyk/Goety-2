@@ -33,7 +33,7 @@ public class TextRadialMenuItem extends RadialMenuItem {
         String textString = text.getString();
         int x = (int) (context.x() - context.fontRenderer().width(textString) / 2);
         int y = (int) (context.y() - context.fontRenderer().lineHeight / 2);
-        context.guiGraphics().drawString(context.fontRenderer(), textString, x, y, color, false);
+        context.guiGraphics().text(context.fontRenderer(), textString, x, y, color, false);
     }
 
     @Override

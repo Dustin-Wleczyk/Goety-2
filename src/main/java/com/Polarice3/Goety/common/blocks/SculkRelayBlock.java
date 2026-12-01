@@ -1,13 +1,19 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.SoundType;
@@ -34,7 +40,7 @@ public class SculkRelayBlock extends Block {
     public static final VoxelShape SHAPE = Shapes.or(SHAPE_BASE, SHAPE_POST, SHAPE_POST_2);
 
     public SculkRelayBlock() {
-        super(Properties.of().mapColor(MapColor.COLOR_BLACK).strength(0.2F).sound(SoundType.SCULK));
+        super(ModBlocks.properties().mapColor(MapColor.COLOR_BLACK).strength(0.2F).sound(SoundType.SCULK));
         this.registerDefaultState(this.stateDefinition.any().setValue(WATERLOGGED, Boolean.valueOf(false)));
     }
 
@@ -63,12 +69,13 @@ public class SculkRelayBlock extends Block {
         return SHAPE;
     }
 
-    public BlockState updateShape(BlockState p_222204_, Direction p_222205_, BlockState p_222206_, LevelAccessor p_222207_, BlockPos p_222208_, BlockPos p_222209_) {
+    public BlockState updateShape(BlockState p_222204_, LevelReader p_222207_, ScheduledTickAccess scheduledTicks, BlockPos p_222208_,
+            Direction p_222205_, BlockPos p_222209_, BlockState p_222206_, RandomSource shapeRandom) {
         if (p_222204_.getValue(WATERLOGGED)) {
-            p_222207_.scheduleTick(p_222208_, Fluids.WATER, Fluids.WATER.getTickDelay(p_222207_));
+            scheduledTicks.scheduleTick(p_222208_, Fluids.WATER, Fluids.WATER.getTickDelay(p_222207_));
         }
 
-        return super.updateShape(p_222204_, p_222205_, p_222206_, p_222207_, p_222208_, p_222209_);
+        return super.updateShape(p_222204_, p_222207_, scheduledTicks, p_222208_, p_222205_, p_222209_, p_222206_, shapeRandom);
     }
 
     @Nullable
@@ -82,7 +89,8 @@ public class SculkRelayBlock extends Block {
     }
 
     @Override
-    public int getExpDrop(BlockState state, net.minecraft.world.level.LevelReader level, RandomSource randomSource, BlockPos pos, int fortuneLevel, int silkTouchLevel) {
-        return silkTouchLevel == 0 ? 5 : 0;
+    public int getExpDrop(BlockState state, LevelAccessor level, BlockPos pos, @Nullable BlockEntity blockEntity,
+                          @Nullable Entity breaker, ItemStack tool) {
+        return ModEnchantments.level(tool, Enchantments.SILK_TOUCH) == 0 ? 5 : 0;
     }
 }

@@ -1,17 +1,27 @@
 package com.Polarice3.Goety.common.capabilities.soulenergy;
 
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.utils.SEHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.network.NetworkDirection;
-import net.minecraftforge.network.NetworkEvent;
 
 import java.util.UUID;
-import java.util.function.Supplier;
 
-public class SEUpdatePacket {
+public class SEUpdatePacket implements CustomPacketPayload {
+    public static final Type<SEUpdatePacket> TYPE = new Type<>(Goety.location("channel/1"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, SEUpdatePacket> CODEC =
+            StreamCodec.ofMember(SEUpdatePacket::encode, SEUpdatePacket::decode);
+
+    @Override
+    public Type<SEUpdatePacket> type() {
+        return TYPE;
+    }
+
     private final UUID PlayerUUID;
     private CompoundTag tag;
 
@@ -22,31 +32,29 @@ public class SEUpdatePacket {
 
     public SEUpdatePacket(Player player) {
         this.PlayerUUID = player.getUUID();
-        player.getCapability(SEProvider.CAPABILITY, null).ifPresent((soulEnergy) -> {
-            this.tag = (CompoundTag) SEHelper.save(new CompoundTag(), soulEnergy);
-        });
+        this.tag = SEHelper.save(new CompoundTag(), SEHelper.getCapability(player));
     }
 
-    public static void encode(SEUpdatePacket packet, FriendlyByteBuf buffer) {
+    public static void encode(SEUpdatePacket packet, RegistryFriendlyByteBuf buffer) {
         buffer.writeUUID(packet.PlayerUUID);
         buffer.writeNbt(packet.tag);
     }
 
-    public static SEUpdatePacket decode(FriendlyByteBuf buffer) {
+    public static SEUpdatePacket decode(RegistryFriendlyByteBuf buffer) {
         return new SEUpdatePacket(buffer.readUUID(), buffer.readNbt());
     }
 
-    public static void consume(SEUpdatePacket packet, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            if (ctx.get().getDirection() == NetworkDirection.PLAY_TO_CLIENT) {
-                Player player = Goety.PROXY.getPlayer();
-                if (player != null && packet.tag != null) {
-                    player.getCapability(SEProvider.CAPABILITY).ifPresent((soulEnergy) -> {
-                        SEHelper.load(packet.tag, soulEnergy);
-                    });
+    public static final class ClientHandler {
+        public static void consume(SEUpdatePacket packet, IPayloadContext ctx) {
+            ctx.enqueueWork(() -> {
+                if (ctx.flow() == PacketFlow.CLIENTBOUND) {
+                    Player player = Goety.PROXY.getPlayer();
+                    if (player != null && packet.tag != null && packet.PlayerUUID.equals(player.getUUID())) {
+                        SEHelper.load(packet.tag, SEHelper.getCapability(player));
+                    }
                 }
-            }
-        });
-        ctx.get().setPacketHandled(true);
+            });
+
+        }
     }
 }

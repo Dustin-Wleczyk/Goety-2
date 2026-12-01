@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:mansion",
+  "width": 2,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.mansion.title"
+  },
+  "author": {
+    "translate": "painting.goety.mansion.author"
+  }
+}

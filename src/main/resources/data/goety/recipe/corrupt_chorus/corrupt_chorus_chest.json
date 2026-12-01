@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "#C#",
+    "###"
+  ],
+  "key": {
+    "#": "goety:corrupt_chorus_planks",
+    "C": "#c:chests/wooden"
+  },
+  "result": {
+    "id": "goety:corrupt_chorus_chest",
+    "count": 2
+  }
+}

@@ -11,20 +11,24 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
-import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 public class RepairPuttyItem extends ItemBase {
 
+    public RepairPuttyItem(Properties properties) {
+        super(properties);
+    }
+
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand hand) {
-        Level level = player.getCommandSenderWorld();
-        if (!level.isClientSide) {
+        Level level = player.level();
+        if (!level.isClientSide()) {
             if (player.getOffhandItem().getItem() instanceof HammerItem || player.getOffhandItem().is(ModTags.Items.HAMMERS)) {
                 if (target instanceof Mob mob) {
-                    if (target.getType().getDescriptionId().contains("golem") || target.getType().is(ModTags.EntityTypes.REPAIRABLE)) {
+                    if (target.getType().getDescriptionId().contains("golem") || target.getType().builtInRegistryHolder().is(ModTags.EntityTypes.REPAIRABLE)) {
                         boolean ownedByPlayer = mob instanceof OwnableEntity owned && owned.getOwner() == player;
                         boolean notTargetFriendly = mob.getTarget() == null || (mob.getTarget() != player && !MobUtil.areAllies(mob.getTarget(), player));
                         if (mob.getHealth() < mob.getMaxHealth() && !mob.isDeadOrDying()) {

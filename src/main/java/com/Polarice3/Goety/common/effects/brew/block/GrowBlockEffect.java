@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.effects.brew.block;
 
+import net.minecraft.world.level.block.BonemealSource;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.effects.brew.BrewEffect;
 import com.Polarice3.Goety.common.entities.ally.Leapleaf;
@@ -25,9 +26,9 @@ public class GrowBlockEffect extends BrewEffect {
     public void applyBlockEffect(Level pLevel, BlockPos pPos, LivingEntity pSource, int pAmplifier, int pAreaOfEffect) {
         for (BlockPos blockPos : this.getCubePos(pPos, pAreaOfEffect + 1)){
             if (pLevel.getBlockState(blockPos).getBlock() instanceof BonemealableBlock bonemealableBlock
-                    && bonemealableBlock.isValidBonemealTarget(pLevel, blockPos, pLevel.getBlockState(blockPos), pLevel.isClientSide)) {
+                    && bonemealableBlock.isValidBonemealTarget(pLevel, blockPos, pLevel.getBlockState(blockPos), BonemealSource.MOB)) {
                 if (pLevel instanceof ServerLevel serverLevel) {
-                    bonemealableBlock.performBonemeal(serverLevel, serverLevel.random, blockPos, pLevel.getBlockState(blockPos));
+                    bonemealableBlock.performBonemeal(serverLevel, serverLevel.getRandom(), blockPos, pLevel.getBlockState(blockPos), BonemealSource.MOB);
                 }
             }
             for (LivingEntity livingEntity : pLevel.getEntitiesOfClass(LivingEntity.class, new AABB(blockPos))){
@@ -40,7 +41,7 @@ public class GrowBlockEffect extends BrewEffect {
     public void applyEntityEffect(LivingEntity pTarget, @Nullable Entity pSource, int pAmplifier){
         if (pTarget instanceof AbstractVine || pTarget instanceof Whisperer || pTarget instanceof Leapleaf){
             pTarget.heal(5.0F);
-            if (pTarget.level instanceof ServerLevel serverLevel) {
+            if (pTarget.level() instanceof ServerLevel serverLevel) {
                 for (int i = 0; i < 7; ++i) {
                     double d0 = pTarget.getRandom().nextGaussian() * 0.02D;
                     double d1 = pTarget.getRandom().nextGaussian() * 0.02D;

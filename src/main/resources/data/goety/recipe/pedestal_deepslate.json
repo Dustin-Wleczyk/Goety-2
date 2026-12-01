@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "l",
+    "s",
+    "l"
+  ],
+  "key": {
+    "l": "#goety:slab_deepslate_craft",
+    "s": "#goety:full_deepslate_craft"
+  },
+  "result": {
+    "id": "goety:pedestal_deepslate",
+    "count": 1
+  }
+}

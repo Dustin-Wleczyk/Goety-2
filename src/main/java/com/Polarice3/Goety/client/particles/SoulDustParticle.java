@@ -1,7 +1,7 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.Polarice3.Goety.client.render.ModRenderType;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
@@ -12,7 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-public class SoulDustParticle extends Particle {
+public class SoulDustParticle extends GoetyGeometryParticle {
     private static final float DT = 0.05F;
     private static final float DRAG = 12.0F;
     private static final float BUOYANCY = 0.0025F;
@@ -39,8 +39,8 @@ public class SoulDustParticle extends Particle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ModRenderType.PARTICLE_DITHER_SMOKE;
+    public ParticleRenderType getGroup() {
+        return GoetyGeometryParticleGroup.DITHER_SMOKE;
     }
 
     @Override
@@ -74,7 +74,7 @@ public class SoulDustParticle extends Particle {
 
     @Override
     public void render(VertexConsumer buffer, Camera camera, float partialTicks) {
-        Vec3 cam = camera.getPosition();
+        Vec3 cam = camera.position();
         float px = (float) (Mth.lerp(partialTicks, this.xo, this.x) - cam.x);
         float py = (float) (Mth.lerp(partialTicks, this.yo, this.y) - cam.y);
         float pz = (float) (Mth.lerp(partialTicks, this.zo, this.z) - cam.z);
@@ -86,15 +86,15 @@ public class SoulDustParticle extends Particle {
         int data = this.texCoord | (emissive << 10);
         for (int i = 0; i < 4; i++) {
             c[i].rotate(rot).mul(this.halfSize).add(px, py, pz);
-            buffer.vertex(c[i].x, c[i].y, c[i].z).uv(uv[i][0], uv[i][1])
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha)
-                    .uv2(data, this.materialRandom).endVertex();
+            buffer.addVertex(c[i].x, c[i].y, c[i].z).setUv(uv[i][0], uv[i][1])
+                    .setColor(this.rCol, this.gCol, this.bCol, this.alpha)
+                    .setUv2(data, this.materialRandom);
         }
     }
 
     public static class Provider implements ParticleProvider<MCDEffectOption> {
         @Override
-        public Particle createParticle(MCDEffectOption option, ClientLevel level, double x, double y, double z, double xd, double yd, double zd) {
+        public Particle createParticle(MCDEffectOption option, ClientLevel level, double x, double y, double z, double xd, double yd, double zd, RandomSource providerRandom) {
             return new SoulDustParticle(level, x, y, z, xd, yd, zd, option);
         }
     }

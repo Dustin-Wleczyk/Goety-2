@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " ii",
+    " ei",
+    "s  "
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "i": "#c:storage_blocks/iron",
+    "s": "#minecraft:logs"
+  },
+  "result": {
+    "id": "goety:pulverize_focus"
+  }
+}

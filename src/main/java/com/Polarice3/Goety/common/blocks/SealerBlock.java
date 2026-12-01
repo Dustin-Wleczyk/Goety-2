@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.util.Prediction;
+
 import com.Polarice3.Goety.common.blocks.entities.SealerBlockEntity;
 import com.Polarice3.Goety.common.items.WaystoneItem;
 import net.minecraft.core.BlockPos;
@@ -19,17 +21,17 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 //Backported from Goety 3, made by Vivideru: https://github.com/Vivideru/Goety-3/blob/main/src/main/java/com/Vivideru/Goety/common/blocks/SealerBlock.java
 public class SealerBlock extends BaseEntityBlock {
-    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
 
     public SealerBlock(Properties properties) {
@@ -71,26 +73,26 @@ public class SealerBlock extends BaseEntityBlock {
     }
 
     @Override
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
         if (pHand == InteractionHand.MAIN_HAND){
             BlockEntity tileEntity = pLevel.getBlockEntity(pPos);
             if (tileEntity instanceof SealerBlockEntity sealer) {
                 if (pPlayer.getMainHandItem().isEmpty() && !sealer.getWaystone().isEmpty()) {
-                    if (!pLevel.isClientSide) {
+                    if (!pLevel.isClientSide()) {
                         ItemStack waystone = sealer.getWaystone();
                         if (!pPlayer.addItem(waystone)) {
-                            pPlayer.drop(waystone, false);
+                            pPlayer.drop(waystone, false, Prediction.PREDICTED);
                         }
                         sealer.setWaystone(ItemStack.EMPTY);
                         pLevel.playSound(null, pPos, SoundEvents.ITEM_FRAME_REMOVE_ITEM, SoundSource.BLOCKS, 1.0F, 0.8F);
                     }
-                    return InteractionResult.sidedSuccess(pLevel.isClientSide);
+                    return (pLevel.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
                 } else if (sealer.getWaystone().isEmpty() && pPlayer.getMainHandItem().getItem() instanceof WaystoneItem){
-                    if (!pLevel.isClientSide){
+                    if (!pLevel.isClientSide()){
                         sealer.setWaystone(pPlayer.getMainHandItem().split(1));
                         pLevel.playSound(null, pPos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 1.0F, 0.8F);
                     }
-                    return InteractionResult.sidedSuccess(pLevel.isClientSide);
+                    return (pLevel.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
                 }
             }
         }
@@ -107,13 +109,6 @@ public class SealerBlock extends BaseEntityBlock {
         return state.getValue(LIT) ? 3600000.0F : super.getExplosionResistance(state, level, pos, explosion);
     }
 
-    @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof SealerBlockEntity sealer) {
-            sealer.dropContents();
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
-    }
 
     @Nullable
     @Override
@@ -124,7 +119,7 @@ public class SealerBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : (world, pos, blockState, blockEntity) -> {
+        return level.isClientSide() ? null : (world, pos, blockState, blockEntity) -> {
             if (blockEntity instanceof SealerBlockEntity sealer) {
                 sealer.tick();
             }

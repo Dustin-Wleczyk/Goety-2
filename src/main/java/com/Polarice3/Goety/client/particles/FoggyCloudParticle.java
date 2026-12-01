@@ -1,17 +1,16 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
-import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 
 /**
  * Based on Iron's Fog Particle: <a href="https://github.com/iron431/irons-spells-n-spellbooks/blob/1.19.2/src/main/java/io/redspace/ironsspellbooks/particle/FogParticle.java">...</a>
@@ -19,8 +18,8 @@ import org.joml.Vector3f;
 public class FoggyCloudParticle extends GroundCircleParticle{
     private final int speed;
 
-    public FoggyCloudParticle(ClientLevel pLevel, double pX, double pY, double pZ, double xd, double yd, double zd, FoggyCloudParticleOption options) {
-        super(pLevel, pX, pY, pZ, 0, 0, 0);
+    public FoggyCloudParticle(ClientLevel pLevel, double pX, double pY, double pZ, double xd, double yd, double zd, FoggyCloudParticleOption options, SpriteSet sprites) {
+        super(pLevel, pX, pY, pZ, 0, 0, 0, sprites);
         float magnitude = 0.3F;
         this.xd = xd + (Math.random() * 2.0D - 1.0D) * magnitude;
         this.yd = yd + (Math.random() * 2.0D - 1.0D) * magnitude;
@@ -32,7 +31,7 @@ public class FoggyCloudParticle extends GroundCircleParticle{
         this.zd = (this.zd / d1 * d0 * magnitude) * 2.0F;
 
         this.quadSize = options.getSize();
-        this.lifetime = pLevel.random.nextIntBetweenInclusive(40, 60);
+        this.lifetime = pLevel.getRandom().nextIntBetweenInclusive(40, 60);
         this.gravity = options.hasGravity() ? 0.1F : 0.0F;
         this.speed = options.getSpeed();
 
@@ -73,25 +72,27 @@ public class FoggyCloudParticle extends GroundCircleParticle{
     }
 
     @Override
-    public void render(VertexConsumer p_233985_, Camera p_233986_, float p_233987_) {
+    public void extract(QuadParticleRenderState p_233985_, Camera p_233986_, float p_233987_) {
         this.alpha = 1.0F - Mth.clamp(((float) this.age + p_233987_) / (float) this.lifetime, 0.0F, 1.0F);
-        super.render(p_233985_, p_233986_, p_233987_);
-    }
-
-    public void makeCornerVertex(VertexConsumer pConsumer, Vector3f pVec3f, float p_233996_, float p_233997_, int p_233998_) {
-        Vec3 wiggle = new Vec3(noise((float) (age + this.x)), noise((float) (age - this.x)), noise((float) (age + this.z))).scale(0.02F);
-        pConsumer.vertex(pVec3f.x() + wiggle.x, pVec3f.y() + 0.08F + alpha * 0.125F, pVec3f.z() + wiggle.z).uv(p_233996_, p_233997_).color(this.rCol, this.gCol, this.bCol, this.alpha).uv2(p_233998_).endVertex();
+        super.extract(p_233985_, p_233986_, p_233987_);
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    protected Vec3 visualOffset(float partialTick) {
+        Vec3 wiggle = new Vec3(noise((float)(this.age + this.x)), noise((float)(this.age - this.x)),
+                noise((float)(this.age + this.z))).scale(0.02F);
+        return new Vec3(wiggle.x, 0.08F + this.alpha * 0.125F, wiggle.z);
     }
 
     @Override
-    protected int getLightColor(float pPartialTick) {
+    protected Layer getLayer() {
+        return Layer.TRANSLUCENT;
+    }
+
+    @Override
+    protected int getLightCoords(float pPartialTick) {
         BlockPos blockpos = BlockPos.containing(this.x, this.y, this.z).above();
-        return this.level.isLoaded(blockpos) ? LevelRenderer.getLightColor(this.level, blockpos) : 0;
+        return this.level.hasChunkAt(blockpos) ? LightCoordsUtil.getLightCoords(this.level, blockpos) : 0;
     }
 
     public static class Provider implements ParticleProvider<FoggyCloudParticleOption> {
@@ -101,9 +102,9 @@ public class FoggyCloudParticle extends GroundCircleParticle{
             this.sprite = pSprite;
         }
 
-        public Particle createParticle(FoggyCloudParticleOption options, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed) {
-            FoggyCloudParticle foggyCloudParticle = new FoggyCloudParticle(pLevel, pX, pY, pZ, pXSpeed, pYSpeed, pZSpeed, options);
-            foggyCloudParticle.pickSprite(this.sprite);
+        public Particle createParticle(FoggyCloudParticleOption options, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed, RandomSource providerRandom) {
+            FoggyCloudParticle foggyCloudParticle = new FoggyCloudParticle(pLevel, pX, pY, pZ, pXSpeed, pYSpeed, pZSpeed, options, this.sprite);
+            foggyCloudParticle.setSprite(this.sprite.get(foggyCloudParticle.random));
             foggyCloudParticle.setAlpha(1.0F);
             return foggyCloudParticle;
         }

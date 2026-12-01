@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:hound",
+  "width": 2,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.hound.title"
+  },
+  "author": {
+    "translate": "painting.goety.hound.author"
+  }
+}

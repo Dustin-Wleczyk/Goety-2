@@ -1,9 +1,11 @@
 package com.Polarice3.Goety.common.effects.brew.block;
 
+import com.Polarice3.Goety.common.blocks.EndSaplingBlock;
 import com.Polarice3.Goety.common.effects.brew.BrewEffect;
 import com.Polarice3.Goety.config.BrewConfig;
 import com.Polarice3.Goety.utils.BlockFinder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
@@ -11,15 +13,15 @@ import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.grower.AbstractTreeGrower;
+import net.minecraft.world.level.block.grower.TreeGrower;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class GrowTreeBlockEffect extends BrewEffect {
     public Block block;
-    public AbstractTreeGrower treeGrower;
+    public TreeGrower treeGrower;
 
-    public GrowTreeBlockEffect(Block block, AbstractTreeGrower treeGrower) {
-        super(block.getDescriptionId(), BrewConfig.GrowTreeCost.get(), 0, MobEffectCategory.NEUTRAL, 0x5a3f1e, true);
+    public GrowTreeBlockEffect(Block block, TreeGrower treeGrower) {
+        super(BuiltInRegistries.BLOCK.getKey(block).toLanguageKey("block"), BrewConfig.GrowTreeCost.get(), 0, MobEffectCategory.NEUTRAL, 0x5a3f1e, true);
         this.block = block;
         this.treeGrower = treeGrower;
     }
@@ -30,7 +32,9 @@ public class GrowTreeBlockEffect extends BrewEffect {
             BlockState blockState = serverLevel.getBlockState(pPos.above());
             if (this.treeGrower != null) {
                 if (this.block.defaultBlockState().canSurvive(pLevel, pPos.above()) || BlockFinder.canBeReplaced(pLevel, pPos)) {
-                    this.treeGrower.growTree(serverLevel, serverLevel.getChunkSource().getGenerator(), pPos.above(), blockState, serverLevel.random);
+                    TreeGrower grower = this.block instanceof EndSaplingBlock chorus
+                            ? chorus.growerAt(serverLevel, pPos.above()) : this.treeGrower;
+                    grower.growTree(serverLevel, serverLevel.getChunkSource().getGenerator(), pPos.above(), blockState, serverLevel.getRandom());
                 }
             }
         }
@@ -41,7 +45,7 @@ public class GrowTreeBlockEffect extends BrewEffect {
     }
 
     public MutableComponent getDisplayName() {
-        return Component.translatable(this.getDescriptionId()).append(" - ").append(Component.translatable(this.block.getDescriptionId()));
+        return Component.translatable(this.getDescriptionId()).append(" - ").append(this.block.getName());
     }
 
 }

@@ -1,32 +1,29 @@
 package com.Polarice3.Goety.utils;
 
 import com.Polarice3.Goety.client.render.BlockRenderType;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.color.block.BlockColors;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
-import net.minecraftforge.fluids.FluidStack;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.neoforged.neoforge.fluids.FluidStack;
+import org.joml.Matrix3fc;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
@@ -39,39 +36,46 @@ import java.util.Map;
 public class RenderBlockUtils {
     public static final int FULL_LIGHT = 0xF000F0;
 
-    public static void renderCube(Matrix4f matrix, VertexConsumer builder, BlockPos pos, ColorUtil color, float alpha) {
+    public static void setNormal(VertexConsumer consumer, Matrix3fc matrix, float x, float y, float z) {
+        consumer.setNormal(
+                matrix.m00() * x + matrix.m10() * y + matrix.m20() * z,
+                matrix.m01() * x + matrix.m11() * y + matrix.m21() * z,
+                matrix.m02() * x + matrix.m12() * y + matrix.m22() * z);
+    }
+
+    public static void renderCube(Matrix4f matrix, VertexConsumer builder, ColorUtil color, float alpha) {
         float red = color.red(), green = color.green(), blue = color.blue();
         float startX = 0, startY = 0, startZ = -1, endX = 1, endY = 1, endZ = 0;
         //down
-        builder.vertex(matrix, startX, startY, startZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, endX, startY, startZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, endX, startY, endZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, startX, startY, endZ).color(red, green, blue, alpha).endVertex();
+        builder.addVertex(matrix, startX, startY, startZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, endX, startY, startZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, endX, startY, endZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, startX, startY, endZ).setColor(red, green, blue, alpha);
         //up
-        builder.vertex(matrix, startX, endY, startZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, startX, endY, endZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, endX, endY, endZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, endX, endY, startZ).color(red, green, blue, alpha).endVertex();
+        builder.addVertex(matrix, startX, endY, startZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, startX, endY, endZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, endX, endY, endZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, endX, endY, startZ).setColor(red, green, blue, alpha);
         //east
-        builder.vertex(matrix, startX, startY, startZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, startX, endY, startZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, endX, endY, startZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, endX, startY, startZ).color(red, green, blue, alpha).endVertex();
+        builder.addVertex(matrix, startX, startY, startZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, startX, endY, startZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, endX, endY, startZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, endX, startY, startZ).setColor(red, green, blue, alpha);
         //west
-        builder.vertex(matrix, startX, startY, endZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, endX, startY, endZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, endX, endY, endZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, startX, endY, endZ).color(red, green, blue, alpha).endVertex();
+        builder.addVertex(matrix, startX, startY, endZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, endX, startY, endZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, endX, endY, endZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, startX, endY, endZ).setColor(red, green, blue, alpha);
         //south
-        builder.vertex(matrix, endX, startY, startZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, endX, endY, startZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, endX, endY, endZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, endX, startY, endZ).color(red, green, blue, alpha).endVertex();
+        builder.addVertex(matrix, endX, startY, startZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, endX, endY, startZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, endX, endY, endZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, endX, startY, endZ).setColor(red, green, blue, alpha);
         //north
-        builder.vertex(matrix, startX, startY, startZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, startX, startY, endZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, startX, endY, endZ).color(red, green, blue, alpha).endVertex();
-        builder.vertex(matrix, startX, endY, startZ).color(red, green, blue, alpha).endVertex();
+        builder.addVertex(matrix, startX, startY, startZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, startX, startY, endZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, startX, endY, endZ).setColor(red, green, blue, alpha);
+        builder.addVertex(matrix, startX, endY, startZ).setColor(red, green, blue, alpha);
     }
 
     /**
@@ -79,21 +83,14 @@ public class RenderBlockUtils {
      */
     public static void renderModelBrightnessColorQuads(PoseStack.Pose matrixEntry, VertexConsumer builder, float red, float green, float blue, float alpha, List<BakedQuad> quads,
                                                        int combinedLights, int combinedOverlay) {
-        for (BakedQuad bakedquad : quads) {
-            float r;
-            float g;
-            float b;
-            if (bakedquad.isTinted()) {
-                r = red;
-                g = green;
-                b = blue;
-            } else {
-                r = 1f;
-                g = 1f;
-                b = 1f;
-            }
-            boolean readExistingColor = false;
-            builder.putBulkData(matrixEntry, bakedquad, r, g, b, alpha, combinedLights, combinedOverlay, readExistingColor);
+        var data = new QuadInstance();
+        data.setLightCoords(combinedLights);
+        data.setOverlayCoords(combinedOverlay);
+        for (BakedQuad quad : quads) {
+            int color = quad.materialInfo().isTinted() ? ARGB.colorFromFloat(alpha, red, green, blue)
+                    : ARGB.colorFromFloat(alpha, 1.0F, 1.0F, 1.0F);
+            data.setColor(color);
+            builder.putBakedQuad(matrixEntry, quad, data);
         }
     }
 
@@ -101,17 +98,19 @@ public class RenderBlockUtils {
         if (glow >= 15) {
             return FULL_LIGHT;
         }
-        int blockLight = LightTexture.block(light);
-        int skyLight = LightTexture.sky(light);
-        return LightTexture.pack(Math.max(blockLight, glow), Math.max(skyLight, glow));
+        int blockLight = LightCoordsUtil.block(light);
+        int skyLight = LightCoordsUtil.sky(light);
+        return LightCoordsUtil.pack(Math.max(blockLight, glow), Math.max(skyLight, glow));
     }
 
     public static int getColorARGB(FluidStack fluidStack) {
         if (fluidStack.isEmpty()) {
             return -1;
         }
-        IClientFluidTypeExtensions fluidAttributes = IClientFluidTypeExtensions.of(fluidStack.getFluid());
-        return fluidAttributes.getTintColor(fluidStack);
+        var model = Minecraft.getInstance().getModelManager().getFluidStateModelSet()
+                .get(fluidStack.getFluid().defaultFluidState());
+        var tint = model.fluidTintSource();
+        return tint == null ? -1 : tint.colorAsStack(fluidStack);
     }
 
     public static float getRed(int color) {
@@ -130,178 +129,72 @@ public class RenderBlockUtils {
         return (color >> 24 & 0xFF) / 255.0F;
     }
 
-    /**
-     * Call from TESR perspective
-     */
-    public static void renderAsBlock(Level level, final BlockPos centerPos, final List<BlockPos> shape, PoseStack matrix, ItemStack stack, float alpha, float scale) {
-        BlockState renderBlockState = Block.byItem(stack.getItem()).defaultBlockState();
-        renderAsBlock(level, centerPos, shape, matrix, renderBlockState, alpha, scale);
+    public static void renderAsBlock(ClientLevel level, BlockPos center, List<BlockPos> positions, PoseStack pose,
+                                     SubmitNodeCollector collector, ItemStack stack, float alpha, float scale) {
+        renderAsBlock(level, center, positions, pose, collector, Block.byItem(stack.getItem()).defaultBlockState(), alpha, scale);
     }
 
-    /**
-     * Render this BLOCK right here in the world, start with alpha and scale near 1. Call from TESR perspective
-     * used by cyclic:light_camo
-     */
-    public static void renderAsBlock(Level world, final BlockPos centerPos, final List<BlockPos> shape, PoseStack matrix, BlockState renderBlockState, float alpha, float scale) {
-
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.setShaderTexture(0, InventoryMenu.BLOCK_ATLAS);
-
-        Minecraft mc = Minecraft.getInstance();
-        MultiBufferSource.BufferSource buffer = mc.renderBuffers().bufferSource();
-        VertexConsumer builder = buffer.getBuffer(BlockRenderType.FAKE_BLOCK);
-        BlockRenderDispatcher dispatcher = mc.getBlockRenderer();
-        matrix.pushPose();
-        matrix.translate(-centerPos.getX(), -centerPos.getY(), -centerPos.getZ());
-        for (BlockPos coordinate : shape) {
-
-            float x = coordinate.getX();
-            float y = coordinate.getY();
-            float z = coordinate.getZ();
-            matrix.pushPose();
-            matrix.translate(x, y, z);
-            //
-            //shrink it up
-            matrix.translate(-0.0005f, -0.0005f, -0.0005f);
-            matrix.scale(scale, scale, scale);
-            BakedModel ibakedmodel = dispatcher.getBlockModel(renderBlockState);
-            BlockColors blockColors = Minecraft.getInstance().getBlockColors();
-            int color = blockColors.getColor(renderBlockState, world, coordinate, 0);
-            float red = (color >> 16 & 255) / 255.0F;
-            float green = (color >> 8 & 255) / 255.0F;
-            float blue = (color & 255) / 255.0F;
-            if (renderBlockState.getRenderShape() == RenderShape.MODEL) {
-                int combinedLights = 15728640;
-                int combinedOverlay = 655360;
+    public static void renderAsBlock(ClientLevel level, BlockPos center, List<BlockPos> positions, PoseStack pose,
+                                     SubmitNodeCollector collector, BlockState state, float alpha, float scale) {
+        var minecraft = Minecraft.getInstance();
+        var model = minecraft.getModelManager().getBlockStateModelSet().get(state);
+        var colors = minecraft.getBlockColors();
+        for (BlockPos pos : positions) {
+            var parts = new ArrayList<BlockStateModelPart>();
+            model.collectParts(net.minecraft.util.RandomSource.create(state.getSeed(pos)), parts);
+            var quads = new ArrayList<BakedQuad>();
+            for (BlockStateModelPart part : parts) {
+                quads.addAll(part.getQuads(null));
                 for (Direction direction : Direction.values()) {
-                    RenderBlockUtils.renderModelBrightnessColorQuads(matrix.last(), builder, red, green, blue, alpha,
-                            ibakedmodel.getQuads(renderBlockState, direction, world.random,
-                                    ibakedmodel.getModelData(world, centerPos, renderBlockState, null), BlockRenderType.FAKE_BLOCK), // EmptyModelData.INSTANCE
-                            combinedLights, combinedOverlay);
+                    quads.addAll(part.getQuads(direction));
                 }
             }
-            matrix.popPose();
+            var tint = colors.getTintSource(state, 0);
+            ColorUtil color = tint == null ? ColorUtil.WHITE : new ColorUtil(tint.colorInWorld(state, level, pos));
+            pose.pushPose();
+            pose.translate(pos.getX() - center.getX() - 0.0005, pos.getY() - center.getY() - 0.0005,
+                    pos.getZ() - center.getZ() - 0.0005);
+            pose.scale(scale, scale, scale);
+            collector.submitCustomGeometry(pose, BlockRenderType.FAKE_BLOCK,
+                    (matrix, output) -> renderModelBrightnessColorQuads(matrix, output, color.red(), color.green(),
+                            color.blue(), alpha, quads, FULL_LIGHT, OverlayTexture.NO_OVERLAY));
+            pose.popPose();
         }
-        matrix.popPose();
     }
 
-    public static void renderOutline(BlockPos view, BlockPos pos, PoseStack matrix, float scale, ColorUtil color) {
-        List<BlockPos> coords = new ArrayList<>();
-        coords.add(pos);
-        renderOutline(view, coords, matrix, scale, color);
+    public static void renderOutline(BlockPos view, BlockPos pos, PoseStack pose, SubmitNodeCollector collector,
+                                     float scale, ColorUtil color) {
+        renderColourCubes(pose, collector, Vec3.atLowerCornerOf(view), Map.of(pos, color), scale, 0.125F);
     }
 
     public static BlockHitResult getLookingAt(Player player, int range) {
         return (BlockHitResult) player.pick(range, 0F, false);
     }
 
-    /**
-     * Used by TESRs
-     * View can be tile entity position, or player pos depending on context mc.gameRenderer.getMainCamera().getPosition();
-     */
-    public static void renderOutline(BlockPos view, List<BlockPos> coords, PoseStack matrix, float scale, ColorUtil color) {
-        final Minecraft mc = Minecraft.getInstance();
-        MultiBufferSource.BufferSource buffer = mc.renderBuffers().bufferSource();
-        matrix.pushPose();
-        matrix.translate(-view.getX(), -view.getY(), -view.getZ());
-        VertexConsumer builder;
-        builder = buffer.getBuffer(BlockRenderType.SOLID_COLOUR);
-        for (BlockPos e : coords) {
-            if (e == null) {
-                continue;
-            }
-            matrix.pushPose();
-            float ctr = (1 - scale) / 2;
-            matrix.translate(e.getX() + ctr, e.getY() + ctr, e.getZ() + ctr);
-            matrix.translate(-0.005f, -0.005f, -0.005f);
-            matrix.scale(scale, scale, scale);
-            matrix.mulPose(Axis.YP.rotationDegrees(-90.0F));
-            RenderBlockUtils.renderCube(matrix.last().pose(), builder, e, color, .125F);
-            matrix.popPose();
+    public static void renderColourCubes(PoseStack pose, SubmitNodeCollector collector, Vec3 view,
+                                         Map<BlockPos, ColorUtil> positions, float scale, float alpha) {
+        positions.forEach((pos, color) -> {
+            pose.pushPose();
+            pose.translate(pos.getX() - view.x - 0.005, pos.getY() - view.y - 0.005, pos.getZ() - view.z - 0.005);
+            pose.scale(scale, scale, scale);
+            pose.rotateDegrees(Axis.YP, -90.0F);
+            collector.submitCustomGeometry(pose, BlockRenderType.COLOURED_CUBE,
+                    (matrix, output) -> renderCube(matrix.pose(), output, color, alpha));
+            pose.popPose();
+        });
+    }
+
+    public static void createBox(SubmitNodeCollector collector, PoseStack pose, Vec3 camera, BlockPos pos) {
+        float[] rainbow = getRandomColour();
+        int color = ARGB.colorFromFloat(1.0F, rainbow[0], rainbow[1], rainbow[2]);
+        Vec3 offset = Vec3.atLowerCornerOf(pos).subtract(camera);
+        if (offset.lengthSqr() > 200.0D * 200.0D) {
+            offset = offset.add(offset.normalize().scale(200.0D));
         }
-        matrix.popPose();
-        RenderSystem.disableDepthTest();
-        buffer.endBatch(BlockRenderType.SOLID_COLOUR);
-    }
-
-    /**
-     * for ITEMS held by the PLAYER rendering cubes in world
-     */
-    public static void renderColourCubes(PoseStack matrix, Vec3 view, Map<BlockPos, ColorUtil> coords, float scale, float alpha) {
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null) {
-            final Minecraft mc = Minecraft.getInstance();
-            MultiBufferSource.BufferSource buffer = mc.renderBuffers().bufferSource();
-            matrix.pushPose();
-            matrix.translate(-view.x(), -view.y(), -view.z());
-            VertexConsumer builder = buffer.getBuffer(BlockRenderType.TRANSPARENT_COLOUR);
-            for (BlockPos posCurr : coords.keySet()) {
-                matrix.pushPose();
-                matrix.translate(posCurr.getX(), posCurr.getY(), posCurr.getZ());
-                matrix.translate(-0.005f, -0.005f, -0.005f);
-                matrix.scale(scale, scale, scale);
-                matrix.mulPose(Axis.YP.rotationDegrees(-90.0F));
-                RenderBlockUtils.renderCube(matrix.last().pose(), builder, posCurr, coords.get(posCurr), alpha);
-                matrix.popPose();
-            }
-            matrix.popPose();
-            RenderSystem.disableDepthTest();
-            buffer.endBatch(BlockRenderType.TRANSPARENT_COLOUR);
-        }
-    }
-
-    public static void createBox(PoseStack poseStack, BlockPos pos) {
-        createBox(poseStack, pos, Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
-    }
-    public static void createBox(PoseStack poseStack, BlockPos pos, Vec3 cameraPosition) {
-        poseStack.pushPose();
-        Minecraft mc = Minecraft.getInstance();
-        createBox(mc.renderBuffers().bufferSource(), cameraPosition, poseStack, pos.getX(), pos.getY(), pos.getZ(), 1.0F);
-        poseStack.popPose();
-    }
-
-
-    public static void createBox(MultiBufferSource.BufferSource bufferSource, Vec3 cameraPosition, PoseStack poseStack, float x, float y, float z, float offset) {
-        //rainbow magic
-        float[] color = getRandomColour();
-        // get a closer pos if too far
-        Vec3 vec = new Vec3(x, y, z).subtract(cameraPosition);
-        if (vec.distanceTo(Vec3.ZERO) > 200d) { // could be 300
-            vec = vec.normalize().scale(200d);
-            x += vec.x;
-            y += vec.y;
-            z += vec.z;
-        }
-        RenderSystem.disableDepthTest();
-        VertexConsumer vertexConsumer = bufferSource.getBuffer(BlockRenderType.TOMB_LINES);
-        poseStack.translate(-cameraPosition.x, -cameraPosition.y, -cameraPosition.z);
-        Matrix4f pose = poseStack.last().pose();
-        vertexConsumer.vertex(pose, x, y, z).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x + offset, y, z).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x, y, z).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x, y + offset, z).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x, y, z).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x, y, z + offset).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x + offset, y + offset, z + offset).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x, y + offset, z + offset).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x + offset, y + offset, z + offset).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x + offset, y, z + offset).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x + offset, y + offset, z + offset).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x + offset, y + offset, z).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x, y + offset, z).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x, y + offset, z + offset).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x, y + offset, z).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x + offset, y + offset, z).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x + offset, y, z).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x + offset, y, z + offset).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x + offset, y, z).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x + offset, y + offset, z).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x, y, z + offset).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x + offset, y, z + offset).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x, y, z + offset).color(color[0], color[1], color[2], 1.0F).endVertex();
-        vertexConsumer.vertex(pose, x, y + offset, z + offset).color(color[0], color[1], color[2], 1.0F).endVertex();
-        bufferSource.endBatch(BlockRenderType.TOMB_LINES);
-        RenderSystem.enableDepthTest();
+        pose.pushPose();
+        pose.translate(offset.x, offset.y, offset.z);
+        collector.submitShapeOutline(pose, Shapes.block(), BlockRenderType.TOMB_LINES, color, 2.5F, false);
+        pose.popPose();
     }
 
     public static float[] getRandomColour() {

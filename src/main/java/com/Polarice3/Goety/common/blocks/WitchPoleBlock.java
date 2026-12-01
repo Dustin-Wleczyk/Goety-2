@@ -2,6 +2,8 @@ package com.Polarice3.Goety.common.blocks;
 
 import com.Polarice3.Goety.common.blocks.properties.ModStateProperties;
 import com.Polarice3.Goety.utils.BlockFinder;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -29,7 +31,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import javax.annotation.Nullable;
 
 public class WitchPoleBlock extends Block implements SimpleWaterloggedBlock {
-    public static final DirectionProperty FACING = ModStateProperties.FACING;
+    public static final EnumProperty<Direction> FACING = ModStateProperties.FACING;
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
     protected static final VoxelShape POLE = Block.box(6.0D, 0.0D, 6.0D,
@@ -54,10 +56,10 @@ public class WitchPoleBlock extends Block implements SimpleWaterloggedBlock {
                     10.0D, 15.0D, 6.0D));
 
     public WitchPoleBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.WOOD)
                 .ignitedByLava()
-                .pushReaction(PushReaction.DESTROY)
+                .pushReaction(PushReaction.POPPED)
                 .strength(2.5F)
                 .requiresCorrectToolForDrops()
                 .sound(SoundType.WOOD)
@@ -109,12 +111,12 @@ public class WitchPoleBlock extends Block implements SimpleWaterloggedBlock {
         pLevel.setBlock(pPos.above(), pState.setValue(HALF, DoubleBlockHalf.UPPER).setValue(WATERLOGGED, pLevel.getFluidState(pPos.above()).getType() == Fluids.WATER), 3);
     }
 
-    public void playerWillDestroy(Level p_52755_, BlockPos p_52756_, BlockState p_52757_, Player p_52758_) {
-        if (!p_52755_.isClientSide && p_52758_.isCreative()) {
+    public BlockState playerWillDestroy(Level p_52755_, BlockPos p_52756_, BlockState p_52757_, Player p_52758_) {
+        if (!p_52755_.isClientSide() && p_52758_.isCreative()) {
             BlockFinder.preventCreativeDropFromBottomPart(p_52755_, p_52756_, p_52757_, p_52758_);
         }
 
-        super.playerWillDestroy(p_52755_, p_52756_, p_52757_, p_52758_);
+        return super.playerWillDestroy(p_52755_, p_52756_, p_52757_, p_52758_);
     }
 
     @Nullable
@@ -128,7 +130,7 @@ public class WitchPoleBlock extends Block implements SimpleWaterloggedBlock {
         for(Direction direction : p_51750_.getNearestLookingDirections()) {
             if (direction.getAxis() != Direction.Axis.Y) {
                 blockstate = blockstate.setValue(FACING, direction).setValue(HALF, DoubleBlockHalf.LOWER);
-                if (blockstate.canSurvive(levelreader, blockpos) && blockpos.getY() < levelreader.getMaxBuildHeight() - 1 && levelreader.getBlockState(blockpos.above()).canBeReplaced(p_51750_)) {
+                if (blockstate.canSurvive(levelreader, blockpos) && blockpos.getY() < (levelreader.getMaxY() + 1) - 1 && levelreader.getBlockState(blockpos.above()).canBeReplaced(p_51750_)) {
                     return blockstate.setValue(WATERLOGGED, flag);
                 }
             }
@@ -157,7 +159,7 @@ public class WitchPoleBlock extends Block implements SimpleWaterloggedBlock {
     }
 
     public PushReaction getPistonPushReaction(BlockState p_52814_) {
-        return PushReaction.DESTROY;
+        return PushReaction.POPPED;
     }
 
     public BlockState rotate(BlockState p_54125_, Rotation p_54126_) {
@@ -168,12 +170,13 @@ public class WitchPoleBlock extends Block implements SimpleWaterloggedBlock {
         return p_54122_.rotate(p_54123_.getRotation(p_54122_.getValue(FACING)));
     }
 
-    public BlockState updateShape(BlockState p_51771_, Direction p_51772_, BlockState p_51773_, LevelAccessor p_51774_, BlockPos p_51775_, BlockPos p_51776_) {
+    public BlockState updateShape(BlockState p_51771_, LevelReader p_51774_, ScheduledTickAccess scheduledTicks, BlockPos p_51775_,
+            Direction p_51772_, BlockPos p_51776_, BlockState p_51773_, RandomSource shapeRandom) {
         DoubleBlockHalf doubleblockhalf = p_51771_.getValue(HALF);
         if (p_51772_.getAxis() == Direction.Axis.Y && doubleblockhalf == DoubleBlockHalf.LOWER == (p_51772_ == Direction.UP)) {
             return p_51773_.is(this) && p_51773_.getValue(HALF) != doubleblockhalf ? p_51771_.setValue(FACING, p_51773_.getValue(FACING)) : Blocks.AIR.defaultBlockState();
         } else {
-            return doubleblockhalf == DoubleBlockHalf.LOWER && p_51772_ == Direction.DOWN && p_51772_ == p_51771_.getValue(FACING) && !p_51771_.canSurvive(p_51774_, p_51775_) ? Blocks.AIR.defaultBlockState() : super.updateShape(p_51771_, p_51772_, p_51773_, p_51774_, p_51775_, p_51776_);
+            return doubleblockhalf == DoubleBlockHalf.LOWER && p_51772_ == Direction.DOWN && p_51772_ == p_51771_.getValue(FACING) && !p_51771_.canSurvive(p_51774_, p_51775_) ? Blocks.AIR.defaultBlockState() : super.updateShape(p_51771_, p_51774_, scheduledTicks, p_51775_, p_51772_, p_51776_, p_51773_, shapeRandom);
         }
     }
 
@@ -185,7 +188,7 @@ public class WitchPoleBlock extends Block implements SimpleWaterloggedBlock {
         p_51778_.add(FACING, WATERLOGGED, HALF);
     }
 
-    public boolean isPathfindable(BlockState p_51762_, BlockGetter p_51763_, BlockPos p_51764_, PathComputationType p_51765_) {
+    public boolean isPathfindable(BlockState p_51762_, PathComputationType p_51765_) {
         return false;
     }
 }

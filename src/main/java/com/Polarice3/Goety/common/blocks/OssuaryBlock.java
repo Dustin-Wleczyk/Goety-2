@@ -17,11 +17,11 @@ import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.pathfinder.PathComputationType;
@@ -33,7 +33,7 @@ import javax.annotation.Nullable;
 
 public class OssuaryBlock extends TrainingBlock implements SimpleWaterloggedBlock {
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
-    public static final DirectionProperty FACING = ModStateProperties.FACING;
+    public static final EnumProperty<Direction> FACING = ModStateProperties.FACING;
     public static final VoxelShape SHAPE_BOTTOM = Block.box(0.0D, 0.0D, 0.0D,
             16.0D, 2.0D, 16.0D);
     public static final VoxelShape SHAPE_MID = Block.box(2.0D, 2.0D, 2.0D,
@@ -59,7 +59,7 @@ public class OssuaryBlock extends TrainingBlock implements SimpleWaterloggedBloc
         this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(WATERLOGGED, Boolean.FALSE).setValue(POWERED, Boolean.FALSE));
     }
 
-    public boolean isPathfindable(BlockState state, BlockGetter worldIn, BlockPos pos, PathComputationType type) {
+    public boolean isPathfindable(BlockState state, PathComputationType type) {
         return false;
     }
 
@@ -114,6 +114,6 @@ public class OssuaryBlock extends TrainingBlock implements SimpleWaterloggedBloc
 
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level p_152755_, BlockState p_152756_, BlockEntityType<T> p_152757_) {
-        return createTickerHelper(p_152757_, ModBlockEntities.SHADE_OSSUARY.get(), p_152755_.isClientSide ? GravestoneBlockEntity::clientTick : GravestoneBlockEntity::serverTick);
+        return createTickerHelper(p_152757_, ModBlockEntities.SHADE_OSSUARY.get(), p_152755_.isClientSide() ? GravestoneBlockEntity::clientTick : GravestoneBlockEntity::serverTick);
     }
 }

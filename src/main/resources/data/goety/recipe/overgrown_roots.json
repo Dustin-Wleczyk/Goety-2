@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "$#$",
+    "#B#",
+    "$#$"
+  ],
+  "key": {
+    "#": "goety:quick_growing_seed",
+    "$": "#minecraft:saplings",
+    "B": "minecraft:bone_meal"
+  },
+  "result": {
+    "id": "goety:overgrown_roots",
+    "count": 4
+  }
+}

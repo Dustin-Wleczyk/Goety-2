@@ -21,10 +21,10 @@ public interface IMiner extends ILooter {
 
     default void readMinerData(CompoundTag pCompound) {
         if (pCompound.contains("MineTimes")){
-            this.setMineTimes(pCompound.getInt("EnchantCool"));
+            this.setMineTimes(pCompound.getIntOr("MineTimes", 0));
         }
         if (pCompound.contains("Mining")) {
-            this.setMining(pCompound.getBoolean("Mining"));
+            this.setMining(pCompound.getBooleanOr("Mining", false));
         }
     }
 

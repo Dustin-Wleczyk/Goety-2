@@ -1,21 +1,20 @@
-#version 150
+#version 330
+#extension GL_ARB_separate_shader_objects : require
 
-#moj_import <fog.glsl>
+#include <minecraft:fog.glsl>
+#include <minecraft:dynamictransforms.glsl>
 
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 uniform sampler2D Sampler3;
-uniform vec4 ColorModulator;
-uniform float FogStart;
-uniform float FogEnd;
-uniform vec4 FogColor;
 
-in float vertexDistance;
-in vec2 texCoord0;
-in vec4 vertexColor;
-flat in vec3 particleData;
+layout(location = 0) in float sphericalVertexDistance;
+layout(location = 1) in float cylindricalVertexDistance;
+layout(location = 2) in vec2 texCoord0;
+layout(location = 3) in vec4 vertexColor;
+layout(location = 4) flat in vec3 particleData;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 const float RADIAL_DENSITY = 2.33;
 const float SMOKE_DENSITY = 3.0;
@@ -47,5 +46,5 @@ void main() {
 
     float spirit = texture(Sampler1, uv).r;
     vec3 color = toLdr(vertexColor.rgb * (1.0 + spirit * particleData.z));
-    fragColor = linear_fog(vec4(color, 1.0) * ColorModulator, vertexDistance, FogStart, FogEnd, FogColor);
+    fragColor = apply_fog(vec4(color, 1.0) * ColorModulator, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
 }

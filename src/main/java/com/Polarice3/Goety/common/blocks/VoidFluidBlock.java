@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.entity.InsideBlockEffectApplier;
 import com.Polarice3.Goety.common.blocks.fluids.ModFluids;
 import com.Polarice3.Goety.utils.BlockFinder;
 import net.minecraft.core.BlockPos;
@@ -14,18 +15,18 @@ import net.minecraft.world.level.material.PushReaction;
 public class VoidFluidBlock extends LiquidBlock {
 
     public VoidFluidBlock() {
-        super(ModFluids.VOID_FLUID_SOURCE, Properties.of().mapColor(MapColor.COLOR_PURPLE)
-                .noCollission()
+        super(ModFluids.VOID_FLUID_SOURCE.value(), ModBlocks.properties().mapColor(MapColor.COLOR_PURPLE)
+                .noCollision()
                 .strength(100.0F)
-                .emissiveRendering((state, world, pos) -> true)
+                .emissiveRendering(state -> true)
                 .lightLevel((state) -> 1)
                 .noLootTable()
                 .replaceable()
                 .liquid()
-                .pushReaction(PushReaction.DESTROY));
+                .pushReaction(PushReaction.POPPED));
     }
 
-    public void entityInside(BlockState pState, Level pLevel, BlockPos pPos, Entity pEntity) {
+    public void entityInside(BlockState pState, Level pLevel, BlockPos pPos, Entity pEntity, InsideBlockEffectApplier effectApplier, boolean isPrecise) {
         if (pEntity instanceof LivingEntity livingEntity) {
             BlockFinder.voidedEffect(pLevel, livingEntity);
         }

@@ -1,0 +1,22 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "#goety:rotting_focus",
+  "craftType": "necroturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "research": "front",
+  "ingredients": [
+    "minecraft:shield",
+    "minecraft:anvil",
+    "goety:cursed_metal_block",
+    "goety:dark_fabric",
+    "goety:black_iron_helmet",
+    "goety:black_iron_chestplate",
+    "goety:black_iron_boots",
+    "goety:soul_ruby"
+  ],
+  "result": {
+    "id": "goety:blackguard_focus"
+  }
+}

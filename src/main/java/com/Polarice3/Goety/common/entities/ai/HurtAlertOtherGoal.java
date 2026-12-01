@@ -1,6 +1,8 @@
 package com.Polarice3.Goety.common.entities.ai;
 
+import com.Polarice3.Goety.utils.WorldRules;
 import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -8,7 +10,7 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.target.TargetGoal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 
 import java.util.EnumSet;
@@ -31,7 +33,7 @@ public class HurtAlertOtherGoal extends TargetGoal {
         int i = this.mob.getLastHurtByMobTimestamp();
         LivingEntity livingentity = this.mob.getLastHurtByMob();
         if (i != this.timestamp && livingentity != null) {
-            if (livingentity.getType() == EntityType.PLAYER && this.mob.level().getGameRules().getBoolean(GameRules.RULE_UNIVERSAL_ANGER)) {
+            if (livingentity.getType() == EntityTypes.PLAYER && WorldRules.get(this.mob.level(), GameRules.UNIVERSAL_ANGER)) {
                 return false;
             } else {
                 return this.canAttack(livingentity, HURT_BY_TARGETING);

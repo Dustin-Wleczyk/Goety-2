@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "gdg",
+    "cec",
+    "gdg"
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "c": "#c:stones",
+    "g": "#c:gunpowders",
+    "d": "minecraft:dispenser"
+  },
+  "result": {
+    "id": "goety:smack_stone_focus"
+  }
+}

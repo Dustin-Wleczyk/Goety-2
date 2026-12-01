@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.ally;
 
+import com.Polarice3.Goety.utils.ItemHelper;
+import net.minecraft.core.component.DataComponents;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IAutoRideable;
 import com.Polarice3.Goety.api.items.magic.IWand;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
@@ -36,11 +42,11 @@ import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
-import net.minecraft.world.entity.ai.goal.TryFindWaterGoal;
+import com.Polarice3.Goety.common.entities.ai.ModFindWaterGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation;
-import net.minecraft.world.entity.animal.AbstractFish;
-import net.minecraft.world.entity.animal.Turtle;
+import net.minecraft.world.entity.animal.fish.AbstractFish;
+import net.minecraft.world.entity.animal.turtle.Turtle;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
@@ -49,11 +55,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.fluids.FluidType;
+import net.neoforged.neoforge.fluids.FluidType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -68,7 +73,7 @@ public class Gnasher extends AnimalSummon implements PlayerRideable, IAutoRideab
         super(type, worldIn);
         this.moveControl = new GnasherMoveController(this);
         this.lookControl = new GnasherLookController(this);
-        this.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
+        this.setPathfindingMalus(PathType.WATER, 0.0F);
     }
 
     protected void registerGoals() {
@@ -76,7 +81,7 @@ public class Gnasher extends AnimalSummon implements PlayerRideable, IAutoRideab
         this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.4F, false));
         this.goalSelector.addGoal(2, new BreedGoal(this, 1.0D));
         this.goalSelector.addGoal(5, new WaterWanderGoal<>(this, 1.0D));
-        this.goalSelector.addGoal(6, new TryFindWaterGoal(this));
+        this.goalSelector.addGoal(6, new ModFindWaterGoal(this));
         this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 6.0F));
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
     }
@@ -109,15 +114,12 @@ public class Gnasher extends AnimalSummon implements PlayerRideable, IAutoRideab
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.GnasherDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(MOVING, false);
-        this.entityData.define(AUTO_MODE, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(MOVING, false);
+        builder.define(AUTO_MODE, false);
     }
 
-    public MobType getMobType() {
-        return MobType.WATER;
-    }
 
     public boolean canDrownInFluidType(FluidType type){
         return false;
@@ -146,18 +148,19 @@ public class Gnasher extends AnimalSummon implements PlayerRideable, IAutoRideab
     }
 
     @Override
-    public double getPassengersRidingOffset() {
-        return (double)this.dimensions.height * 0.5D;
+    protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
+        return new Vec3(0.0D, (double)this.getBbHeight() * 0.5D, 0.0D);
     }
 
-    protected float getStandingEyeHeight(Pose p_28352_, EntityDimensions p_28353_) {
-        return 0.3F;
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        return super.getDefaultDimensions(pose).withEyeHeight(0.3F);
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @javax.annotation.Nullable SpawnGroupData pSpawnData, @javax.annotation.Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
-        if (pReason == MobSpawnType.MOB_SUMMONED && this.getTrueOwner() != null){
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @javax.annotation.Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
+        if (pReason == EntitySpawnReason.MOB_SUMMONED && this.getTrueOwner() != null){
             ServerParticleUtil.addParticlesAroundMiddleSelf(pLevel.getLevel(), ParticleTypes.LARGE_SMOKE, this);
             ColorUtil color = new ColorUtil(0);
             ServerParticleUtil.windParticle(pLevel.getLevel(), color, 1.0F, 0.0F, this.getId(), this.position());
@@ -187,7 +190,7 @@ public class Gnasher extends AnimalSummon implements PlayerRideable, IAutoRideab
     }
 
     protected void handleAirSupply(int p_30344_) {
-        if (this.isAlive() && !this.isInWaterOrBubble()) {
+        if (this.isAlive() && !this.isInWater()) {
             this.setAirSupply(p_30344_ - 1);
             if (this.getAirSupply() == -20) {
                 this.setAirSupply(0);
@@ -208,7 +211,7 @@ public class Gnasher extends AnimalSummon implements PlayerRideable, IAutoRideab
     //Based on @TeamAbnormal's tail animation codes:https://github.com/team-abnormals/upgrade-aquatic/blob/1.20.x/src/main/java/com/teamabnormals/upgrade_aquatic/common/entity/monster/Thrasher.java
     public void aiStep() {
         if (this.isAlive()) {
-            if (this.level.isClientSide) {
+            if (this.level().isClientSide()) {
                 this.prevFinAnimation = this.finAnimation;
 
                 if (!this.isInWater()) {
@@ -227,7 +230,7 @@ public class Gnasher extends AnimalSummon implements PlayerRideable, IAutoRideab
             if (!this.isInWater() && this.onGround() && this.verticalCollision) {
                 this.setDeltaMovement(this.getDeltaMovement().add((this.random.nextFloat() * 2.0F - 1.0F) * 0.05F, (double)0.4F, (double)((this.random.nextFloat() * 2.0F - 1.0F) * 0.05F)));
                 this.setOnGround(false);
-                this.hasImpulse = true;
+                this.needsSync = true;
                 this.playSound(this.getFlopSound(), this.getSoundVolume(), this.getVoicePitch());
             }
         }
@@ -258,19 +261,22 @@ public class Gnasher extends AnimalSummon implements PlayerRideable, IAutoRideab
         this.entityData.set(MOVING, moving);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_33353_) {
-        super.addAdditionalSaveData(p_33353_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_33353_ = new CompoundTag();
         p_33353_.putBoolean("IsMoving", this.isMoving());
         p_33353_.putBoolean("AutoMode", this.isAutonomous());
+        saveOutput.store(p_33353_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_33344_) {
-        super.readAdditionalSaveData(p_33344_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_33344_ = EntitySaveData.read(saveInput);
         if (p_33344_.contains("IsMoving")) {
-            this.setMoving(p_33344_.getBoolean("IsMoving"));
+            this.setMoving(p_33344_.getBooleanOr("IsMoving", false));
         }
         if (p_33344_.contains("AutoMode")) {
-            this.setAutonomous(p_33344_.getBoolean("AutoMode"));
+            this.setAutonomous(p_33344_.getBooleanOr("AutoMode", false));
         }
     }
 
@@ -334,7 +340,7 @@ public class Gnasher extends AnimalSummon implements PlayerRideable, IAutoRideab
     }
 
     protected void doPlayerRide(Player player) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             player.setYRot(this.getYRot());
             player.setXRot(this.getXRot());
             player.startRiding(this);
@@ -348,9 +354,9 @@ public class Gnasher extends AnimalSummon implements PlayerRideable, IAutoRideab
 
     @Override
     public void dismiss() {
-        if (!this.level.isClientSide){
-            for(int i = 0; i < this.level.random.nextInt(10) + 10; ++i) {
-                ServerParticleUtil.smokeParticles(ParticleTypes.SMOKE, this.getX(), this.getEyeY(), this.getZ(), this.level);
+        if (!this.level().isClientSide()){
+            for(int i = 0; i < this.level().getRandom().nextInt(10) + 10; ++i) {
+                ServerParticleUtil.smokeParticles(ParticleTypes.SMOKE, this.getX(), this.getEyeY(), this.getZ(), this.level());
             }
         }
         this.discard();
@@ -361,8 +367,7 @@ public class Gnasher extends AnimalSummon implements PlayerRideable, IAutoRideab
     }
 
     public boolean isFood(ItemStack p_30440_) {
-        Item item = p_30440_.getItem();
-        return item.isEdible() && p_30440_.getFoodProperties(this).isMeat();
+        return ItemHelper.isMeat(p_30440_);
     }
 
     public void travel(Vec3 travelVector) {
@@ -376,20 +381,15 @@ public class Gnasher extends AnimalSummon implements PlayerRideable, IAutoRideab
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             ItemStack itemstack = pPlayer.getItemInHand(pHand);
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
                 if (itemstack.is(ItemTags.FISHES) && this.getHealth() < this.getMaxHealth()) {
-                    FoodProperties foodProperties = itemstack.getFoodProperties(this);
+                    FoodProperties foodProperties = itemstack.get(DataComponents.FOOD);
                     if (foodProperties != null){
-                        this.heal((float)foodProperties.getNutrition());
-                        if (!pPlayer.getAbilities().instabuild) {
-                            itemstack.shrink(1);
-                        }
-
-                        this.gameEvent(GameEvent.EAT, this);
-                        this.eat(this.level, itemstack);
-                        if (this.level instanceof ServerLevel serverLevel) {
+                        this.heal((float)foodProperties.nutrition());
+                        ItemHelper.feedMob(this, pPlayer, itemstack);
+                        if (this.level() instanceof ServerLevel serverLevel) {
                             for (int i = 0; i < 7; ++i) {
                                 double d0 = this.random.nextGaussian() * 0.02D;
                                 double d1 = this.random.nextGaussian() * 0.02D;
@@ -397,7 +397,7 @@ public class Gnasher extends AnimalSummon implements PlayerRideable, IAutoRideab
                                 serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                             }
                         }
-                        pPlayer.swing(pHand);
+                        pPlayer.swing(pHand, SwingAnimation.DEFAULT, false);
                         return InteractionResult.CONSUME;
                     }
                 } else if (!pPlayer.isCrouching() && !this.isBaby()) {
@@ -415,13 +415,13 @@ public class Gnasher extends AnimalSummon implements PlayerRideable, IAutoRideab
     }
 
     @Override
-    public boolean doHurtTarget(Entity entityIn) {
-        boolean flag = super.doHurtTarget(entityIn);
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
+        boolean flag = super.doHurtTarget(attackLevel, entityIn);
         if (flag) {
             this.playSound(SoundEvents.PHANTOM_BITE, 1.0F, 0.75F);
             if (this.isUpgraded()){
                 if (entityIn instanceof LivingEntity livingEntity) {
-                    livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SAPPED.get(), MathHelper.secondsToTicks(5), 0), this);
+                    livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SAPPED, MathHelper.secondsToTicks(5), 0), this);
                 }
             }
         }

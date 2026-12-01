@@ -1,182 +1,96 @@
 package com.Polarice3.Goety.init;
 
+import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.blocks.ModBlocks;
 import com.Polarice3.Goety.common.items.ModItems;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import net.minecraft.Util;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.cauldron.CauldronInteraction;
+import net.minecraft.core.cauldron.CauldronInteractions;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUtils;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.neoforged.neoforge.event.RegisterCauldronInteractionEvent;
 
-import java.util.Map;
+public final class ModCauldronInteraction {
+    private static final Identifier EMPTY_ID = Identifier.withDefaultNamespace("empty");
+    private static final Identifier VOID_ID = Goety.location("void");
+    private static final Identifier MUD_ID = Goety.location("end_mud");
+    private static final Identifier MINERAL_ID = Goety.location("end_mineral");
+    public static final CauldronInteraction.Dispatcher VOID = new CauldronInteraction.Dispatcher();
+    public static final CauldronInteraction.Dispatcher MUD = new CauldronInteraction.Dispatcher();
+    public static final CauldronInteraction.Dispatcher MINERAL = new CauldronInteraction.Dispatcher();
 
-public interface ModCauldronInteraction {
-    Map<Item, CauldronInteraction> VOID = newInteractionMap();
-    Map<Item, CauldronInteraction> MUD = newInteractionMap();
-    Map<Item, CauldronInteraction> MINERAL = newInteractionMap();
-
-    static Object2ObjectOpenHashMap<Item, CauldronInteraction> newInteractionMap() {
-        return Util.make(new Object2ObjectOpenHashMap<>(), (interaction) -> {
-            interaction.defaultReturnValue((blockState, level, blockPos, player, hand, itemStack) -> InteractionResult.PASS);
-        });
+    private ModCauldronInteraction() {
     }
 
-    static void init() {
-        VOID.put(Items.BUCKET, (p_175725_, p_175726_, p_175727_, p_175728_, p_175729_, p_175730_) -> {
-            return CauldronInteraction.fillBucket(p_175725_, p_175726_, p_175727_, p_175728_, p_175729_, p_175730_, new ItemStack(ModItems.VOID_BUCKET.get()), (p_175660_) -> {
-                return p_175660_.getValue(LayeredCauldronBlock.LEVEL) == 3;
-            }, SoundEvents.BUCKET_FILL);
-        });
-        VOID.put(Items.GLASS_BOTTLE, (p_175718_, p_175719_, p_175720_, p_175721_, p_175722_, p_175723_) -> {
-            if (!p_175719_.isClientSide) {
-                Item item = p_175723_.getItem();
-                p_175721_.setItemInHand(p_175722_, ItemUtils.createFilledResult(p_175723_, p_175721_, new ItemStack(ModItems.VOID_BOTTLE.get())));
-                p_175721_.awardStat(Stats.USE_CAULDRON);
-                p_175721_.awardStat(Stats.ITEM_USED.get(item));
-                LayeredCauldronBlock.lowerFillLevel(p_175718_, p_175719_, p_175720_);
-                p_175719_.playSound((Player)null, p_175720_, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS, 1.0F, 1.0F);
-                p_175719_.gameEvent((Entity)null, GameEvent.FLUID_PICKUP, p_175720_);
+    public static void registerDispatchers(RegisterCauldronInteractionEvent.Dispatcher event) {
+        event.register(VOID_ID, VOID);
+        event.register(MUD_ID, MUD);
+        event.register(MINERAL_ID, MINERAL);
+    }
+
+    public static void registerInteractions(RegisterCauldronInteractionEvent.Interaction event) {
+        registerFluid(event, VOID_ID, ModBlocks.VOID_CAULDRON.get().defaultBlockState(), ModItems.VOID_BUCKET.get(),
+                ModItems.VOID_BOTTLE.get(), SoundEvents.BUCKET_EMPTY_LAVA);
+        registerFluid(event, MUD_ID, ModBlocks.END_MUD_CAULDRON.get().defaultBlockState(), ModItems.END_MUD_BUCKET.get(),
+                ModItems.END_MUD_BOTTLE.get(), SoundEvents.BUCKET_EMPTY);
+        registerFluid(event, MINERAL_ID, ModBlocks.END_MINERAL_CAULDRON.get().defaultBlockState(), ModItems.END_MINERAL_BUCKET.get(),
+                ModItems.END_MINERAL_BOTTLE.get(), SoundEvents.BUCKET_EMPTY);
+    }
+
+    private static void registerFluid(RegisterCauldronInteractionEvent.Interaction event, Identifier filledId,
+                                      BlockState emptyFill, Item bucket, Item bottle, SoundEvent emptySound) {
+        BlockState full = emptyFill.setValue(LayeredCauldronBlock.LEVEL, LayeredCauldronBlock.MAX_FILL_LEVEL);
+        event.register(filledId, Items.BUCKET, (state, level, pos, player, hand, stack) ->
+                CauldronInteractions.fillBucket(state, level, pos, player, hand, stack, new ItemStack(bucket),
+                        candidate -> candidate.getValue(LayeredCauldronBlock.LEVEL) == LayeredCauldronBlock.MAX_FILL_LEVEL,
+                        SoundEvents.BUCKET_FILL));
+        event.register(filledId, Items.GLASS_BOTTLE, (state, level, pos, player, hand, stack) -> {
+            if (!level.isClientSide()) {
+                player.setItemInHand(hand, ItemUtils.createFilledResult(stack, player, new ItemStack(bottle)));
+                player.awardStat(Stats.USE_CAULDRON);
+                player.awardStat(Stats.ITEM_USED.get(stack.getItem()));
+                LayeredCauldronBlock.lowerFillLevel(state, level, pos);
+                level.playSound(null, pos, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS, 1.0F, 1.0F);
+                level.gameEvent(null, GameEvent.FLUID_PICKUP, pos);
             }
-
-            return InteractionResult.sidedSuccess(p_175719_.isClientSide);
+            return InteractionResult.SUCCESS;
         });
-        VOID.put(ModItems.VOID_BOTTLE.get(), (p_175704_, p_175705_, p_175706_, p_175707_, p_175708_, p_175709_) -> {
-            if (p_175704_.getValue(LayeredCauldronBlock.LEVEL) != 3) {
-                if (!p_175705_.isClientSide) {
-                    p_175707_.setItemInHand(p_175708_, ItemUtils.createFilledResult(p_175709_, p_175707_, new ItemStack(Items.GLASS_BOTTLE)));
-                    p_175707_.awardStat(Stats.USE_CAULDRON);
-                    p_175707_.awardStat(Stats.ITEM_USED.get(p_175709_.getItem()));
-                    p_175705_.setBlockAndUpdate(p_175706_, p_175704_.cycle(LayeredCauldronBlock.LEVEL));
-                    p_175705_.playSound(null, p_175706_, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
-                    p_175705_.gameEvent(null, GameEvent.FLUID_PLACE, p_175706_);
-                }
-
-                return InteractionResult.sidedSuccess(p_175705_.isClientSide);
-            } else {
-                return InteractionResult.PASS;
+        event.register(filledId, bottle, (state, level, pos, player, hand, stack) -> {
+            if (state.getValue(LayeredCauldronBlock.LEVEL) == LayeredCauldronBlock.MAX_FILL_LEVEL) {
+                return InteractionResult.TRY_WITH_EMPTY_HAND;
             }
+            return emptyBottle(level, pos, player, hand, stack, state.cycle(LayeredCauldronBlock.LEVEL));
         });
-        CauldronInteraction.EMPTY.put(ModItems.VOID_BOTTLE.get(), (p_175732_, p_175733_, p_175734_, p_175735_, p_175736_, p_175737_) -> {
-            if (!p_175733_.isClientSide) {
-                Item item = p_175737_.getItem();
-                p_175735_.setItemInHand(p_175736_, ItemUtils.createFilledResult(p_175737_, p_175735_, new ItemStack(Items.GLASS_BOTTLE)));
-                p_175735_.awardStat(Stats.USE_CAULDRON);
-                p_175735_.awardStat(Stats.ITEM_USED.get(item));
-                p_175733_.setBlockAndUpdate(p_175734_, ModBlocks.VOID_CAULDRON.get().defaultBlockState());
-                p_175733_.playSound(null, p_175734_, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
-                p_175733_.gameEvent(null, GameEvent.FLUID_PLACE, p_175734_);
-            }
+        event.register(EMPTY_ID, bottle, (state, level, pos, player, hand, stack) ->
+                emptyBottle(level, pos, player, hand, stack, emptyFill));
+        event.register(EMPTY_ID, bucket, (state, level, pos, player, hand, stack) ->
+                CauldronInteractions.emptyBucket(level, pos, player, hand, stack, full, emptySound));
+    }
 
-            return InteractionResult.sidedSuccess(p_175733_.isClientSide);
-        });
-        CauldronInteraction.EMPTY.put(ModItems.VOID_BUCKET.get(), (blockState, level, blockPos, player, hand, itemStack) -> CauldronInteraction.emptyBucket(level, blockPos, player, hand, itemStack, ModBlocks.VOID_CAULDRON.get().defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3), SoundEvents.BUCKET_EMPTY_LAVA));
-
-        MUD.put(Items.BUCKET, (p_175725_, p_175726_, p_175727_, p_175728_, p_175729_, p_175730_) -> {
-            return CauldronInteraction.fillBucket(p_175725_, p_175726_, p_175727_, p_175728_, p_175729_, p_175730_, new ItemStack(ModItems.END_MUD_BUCKET.get()), (p_175660_) -> {
-                return p_175660_.getValue(LayeredCauldronBlock.LEVEL) == 3;
-            }, SoundEvents.BUCKET_FILL);
-        });
-        MUD.put(Items.GLASS_BOTTLE, (p_175718_, p_175719_, p_175720_, p_175721_, p_175722_, p_175723_) -> {
-            if (!p_175719_.isClientSide) {
-                Item item = p_175723_.getItem();
-                p_175721_.setItemInHand(p_175722_, ItemUtils.createFilledResult(p_175723_, p_175721_, new ItemStack(ModItems.END_MUD_BOTTLE.get())));
-                p_175721_.awardStat(Stats.USE_CAULDRON);
-                p_175721_.awardStat(Stats.ITEM_USED.get(item));
-                LayeredCauldronBlock.lowerFillLevel(p_175718_, p_175719_, p_175720_);
-                p_175719_.playSound((Player)null, p_175720_, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS, 1.0F, 1.0F);
-                p_175719_.gameEvent((Entity)null, GameEvent.FLUID_PICKUP, p_175720_);
-            }
-
-            return InteractionResult.sidedSuccess(p_175719_.isClientSide);
-        });
-        MUD.put(ModItems.END_MUD_BOTTLE.get(), (p_175704_, p_175705_, p_175706_, p_175707_, p_175708_, p_175709_) -> {
-            if (p_175704_.getValue(LayeredCauldronBlock.LEVEL) != 3) {
-                if (!p_175705_.isClientSide) {
-                    p_175707_.setItemInHand(p_175708_, ItemUtils.createFilledResult(p_175709_, p_175707_, new ItemStack(Items.GLASS_BOTTLE)));
-                    p_175707_.awardStat(Stats.USE_CAULDRON);
-                    p_175707_.awardStat(Stats.ITEM_USED.get(p_175709_.getItem()));
-                    p_175705_.setBlockAndUpdate(p_175706_, p_175704_.cycle(LayeredCauldronBlock.LEVEL));
-                    p_175705_.playSound(null, p_175706_, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
-                    p_175705_.gameEvent(null, GameEvent.FLUID_PLACE, p_175706_);
-                }
-
-                return InteractionResult.sidedSuccess(p_175705_.isClientSide);
-            } else {
-                return InteractionResult.PASS;
-            }
-        });
-        CauldronInteraction.EMPTY.put(ModItems.END_MUD_BOTTLE.get(), (p_175732_, p_175733_, p_175734_, p_175735_, p_175736_, p_175737_) -> {
-            if (!p_175733_.isClientSide) {
-                Item item = p_175737_.getItem();
-                p_175735_.setItemInHand(p_175736_, ItemUtils.createFilledResult(p_175737_, p_175735_, new ItemStack(Items.GLASS_BOTTLE)));
-                p_175735_.awardStat(Stats.USE_CAULDRON);
-                p_175735_.awardStat(Stats.ITEM_USED.get(item));
-                p_175733_.setBlockAndUpdate(p_175734_, ModBlocks.END_MUD_CAULDRON.get().defaultBlockState());
-                p_175733_.playSound(null, p_175734_, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
-                p_175733_.gameEvent(null, GameEvent.FLUID_PLACE, p_175734_);
-            }
-
-            return InteractionResult.sidedSuccess(p_175733_.isClientSide);
-        });
-        CauldronInteraction.EMPTY.put(ModItems.END_MUD_BUCKET.get(), (blockState, level, blockPos, player, hand, itemStack) -> CauldronInteraction.emptyBucket(level, blockPos, player, hand, itemStack, ModBlocks.END_MUD_CAULDRON.get().defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3), SoundEvents.BUCKET_EMPTY));
-
-        MINERAL.put(Items.BUCKET, (p_175725_, p_175726_, p_175727_, p_175728_, p_175729_, p_175730_) -> {
-            return CauldronInteraction.fillBucket(p_175725_, p_175726_, p_175727_, p_175728_, p_175729_, p_175730_, new ItemStack(ModItems.END_MINERAL_BUCKET.get()), (p_175660_) -> {
-                return p_175660_.getValue(LayeredCauldronBlock.LEVEL) == 3;
-            }, SoundEvents.BUCKET_FILL);
-        });
-        MINERAL.put(Items.GLASS_BOTTLE, (p_175718_, p_175719_, p_175720_, p_175721_, p_175722_, p_175723_) -> {
-            if (!p_175719_.isClientSide) {
-                Item item = p_175723_.getItem();
-                p_175721_.setItemInHand(p_175722_, ItemUtils.createFilledResult(p_175723_, p_175721_, new ItemStack(ModItems.END_MINERAL_BOTTLE.get())));
-                p_175721_.awardStat(Stats.USE_CAULDRON);
-                p_175721_.awardStat(Stats.ITEM_USED.get(item));
-                LayeredCauldronBlock.lowerFillLevel(p_175718_, p_175719_, p_175720_);
-                p_175719_.playSound((Player)null, p_175720_, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS, 1.0F, 1.0F);
-                p_175719_.gameEvent((Entity)null, GameEvent.FLUID_PICKUP, p_175720_);
-            }
-
-            return InteractionResult.sidedSuccess(p_175719_.isClientSide);
-        });
-        MINERAL.put(ModItems.END_MINERAL_BOTTLE.get(), (p_175704_, p_175705_, p_175706_, p_175707_, p_175708_, p_175709_) -> {
-            if (p_175704_.getValue(LayeredCauldronBlock.LEVEL) != 3) {
-                if (!p_175705_.isClientSide) {
-                    p_175707_.setItemInHand(p_175708_, ItemUtils.createFilledResult(p_175709_, p_175707_, new ItemStack(Items.GLASS_BOTTLE)));
-                    p_175707_.awardStat(Stats.USE_CAULDRON);
-                    p_175707_.awardStat(Stats.ITEM_USED.get(p_175709_.getItem()));
-                    p_175705_.setBlockAndUpdate(p_175706_, p_175704_.cycle(LayeredCauldronBlock.LEVEL));
-                    p_175705_.playSound(null, p_175706_, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
-                    p_175705_.gameEvent(null, GameEvent.FLUID_PLACE, p_175706_);
-                }
-
-                return InteractionResult.sidedSuccess(p_175705_.isClientSide);
-            } else {
-                return InteractionResult.PASS;
-            }
-        });
-        CauldronInteraction.EMPTY.put(ModItems.END_MINERAL_BOTTLE.get(), (p_175732_, p_175733_, p_175734_, p_175735_, p_175736_, p_175737_) -> {
-            if (!p_175733_.isClientSide) {
-                Item item = p_175737_.getItem();
-                p_175735_.setItemInHand(p_175736_, ItemUtils.createFilledResult(p_175737_, p_175735_, new ItemStack(Items.GLASS_BOTTLE)));
-                p_175735_.awardStat(Stats.USE_CAULDRON);
-                p_175735_.awardStat(Stats.ITEM_USED.get(item));
-                p_175733_.setBlockAndUpdate(p_175734_, ModBlocks.END_MINERAL_CAULDRON.get().defaultBlockState());
-                p_175733_.playSound(null, p_175734_, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
-                p_175733_.gameEvent(null, GameEvent.FLUID_PLACE, p_175734_);
-            }
-
-            return InteractionResult.sidedSuccess(p_175733_.isClientSide);
-        });
-        CauldronInteraction.EMPTY.put(ModItems.END_MINERAL_BUCKET.get(), (blockState, level, blockPos, player, hand, itemStack) -> CauldronInteraction.emptyBucket(level, blockPos, player, hand, itemStack, ModBlocks.END_MINERAL_CAULDRON.get().defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3), SoundEvents.BUCKET_EMPTY));
+    private static InteractionResult emptyBottle(Level level, BlockPos pos, Player player, InteractionHand hand,
+                                                 ItemStack stack, BlockState newState) {
+        if (!level.isClientSide()) {
+            player.setItemInHand(hand, ItemUtils.createFilledResult(stack, player, new ItemStack(Items.GLASS_BOTTLE)));
+            player.awardStat(Stats.USE_CAULDRON);
+            player.awardStat(Stats.ITEM_USED.get(stack.getItem()));
+            level.setBlockAndUpdate(pos, newState);
+            level.playSound(null, pos, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
+            level.gameEvent(null, GameEvent.FLUID_PLACE, pos);
+        }
+        return InteractionResult.SUCCESS;
     }
 }

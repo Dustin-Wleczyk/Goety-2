@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:stonedrake",
+  "width": 2,
+  "height": 1,
+  "title": {
+    "translate": "painting.goety.stonedrake.title"
+  },
+  "author": {
+    "translate": "painting.goety.stonedrake.author"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:locate",
+  "activation_item": "minecraft:map",
+  "craftType": "divination",
+  "structure_to_locate": {
+    "tag": "goety:explorer_maps/ruined_monastery",
+    "display_name": "filled_map.goety.ruined_monastery"
+  },
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:gold_candlestick",
+    "#goety:full_silt_craft",
+    "goety:rotten_sapling",
+    "#goety:full_crag_craft"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

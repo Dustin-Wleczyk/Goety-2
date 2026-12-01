@@ -16,9 +16,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
 
@@ -56,10 +57,10 @@ public class HoggingSpell extends SummonSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.DURATION.get());
-        list.add(ModEnchantments.RADIUS.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.DURATION);
+        list.add(ModEnchantments.RADIUS);
         return list;
     }
 
@@ -83,8 +84,8 @@ public class HoggingSpell extends SummonSpell {
         int duration = spellStat.getDuration();
         float radius = (float) spellStat.getRadius();
         if (WandUtil.enchantedFocus(caster)){
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster) + 1;
-            radius += WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster) / 2.0F;
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster) + 1;
+            radius += WandUtil.getLevels(ModEnchantments.RADIUS, caster) / 2.0F;
         }
         BlockPos left = BlockPos.containing(MobUtil.getLeftPos(caster, 2));
         left = BlockFinder.findGroundBelow(worldIn, left);
@@ -96,7 +97,7 @@ public class HoggingSpell extends SummonSpell {
         }
         hoglin.setLimitedLife(100 * duration);
         hoglin.setExplosionPower(hoglin.getExplosionPower() + radius);
-        hoglin.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(caster.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+        hoglin.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(caster.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
         this.setTarget(caster, hoglin);
         if (worldIn.addFreshEntity(hoglin)) {
             this.uponSummon(worldIn, caster, staff, hoglin);
@@ -111,7 +112,7 @@ public class HoggingSpell extends SummonSpell {
             hoglin2.setWindUpTime(10);
             hoglin2.setLimitedLife(100 * duration);
             hoglin2.setExplosionPower(hoglin2.getExplosionPower() + radius);
-            hoglin2.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(caster.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+            hoglin2.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(caster.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
             this.setTarget(caster, hoglin2);
             if (worldIn.addFreshEntity(hoglin2)) {
                 this.uponSummon(worldIn, caster, staff, hoglin2);

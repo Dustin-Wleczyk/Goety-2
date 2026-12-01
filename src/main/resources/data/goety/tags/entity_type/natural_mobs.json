@@ -1,0 +1,23 @@
+{
+  "replace": false,
+  "values": [
+    "goety:quick_growing_vine",
+    "goety:quick_growing_kelp",
+    "goety:poison_quill_vine",
+    "goety:poison_anemone",
+    "goety:hostile_black_wolf",
+    "goety:slime_servant",
+    "goety:black_wolf",
+    "goety:winter_wolf",
+    "goety:stormhound",
+    "goety:hellhound",
+    "goety:twilight_goat",
+    "goety:bear_servant",
+    "goety:polar_bear_servant",
+    "goety:hoglin_servant",
+    "goety:black_beast",
+    "goety:whisperer",
+    "goety:wavewhisperer",
+    "goety:leapleaf"
+  ]
+}

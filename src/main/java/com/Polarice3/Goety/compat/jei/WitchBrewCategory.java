@@ -13,7 +13,7 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -37,8 +37,13 @@ public class WitchBrewCategory implements IRecipeCategory<WitchBrewJeiRecipe> {
     }
 
     @Override
-    public IDrawable getBackground() {
-        return background;
+    public int getWidth() {
+        return this.background.getWidth();
+    }
+
+    @Override
+    public int getHeight() {
+        return this.background.getHeight();
     }
 
     @Override
@@ -65,11 +70,11 @@ public class WitchBrewCategory implements IRecipeCategory<WitchBrewJeiRecipe> {
                 .addItemStack(new ItemStack(Items.GLASS_BOTTLE))
                 .setSlotName(inputSlotName);
 
-        builder.addSlot(RecipeIngredientRole.CATALYST, 36, y)
+        builder.addSlot(RecipeIngredientRole.CRAFTING_STATION, 36, y)
                 .addItemStack(new ItemStack(ModItems.HENBANE_FLOWER.get()))
-                .setSlotName(catalystSlotName);
+                .setSlotName("henbane");
 
-        builder.addSlot(RecipeIngredientRole.CATALYST, 72, y)
+        builder.addSlot(RecipeIngredientRole.CRAFTING_STATION, 72, y)
                 .addItemStack(recipe.getCatalyst())
                 .setSlotName(catalystSlotName);
 
@@ -80,7 +85,8 @@ public class WitchBrewCategory implements IRecipeCategory<WitchBrewJeiRecipe> {
 
 
     @Override
-    public void draw(@NotNull WitchBrewJeiRecipe recipe, IRecipeSlotsView recipeSlotsView, @NotNull GuiGraphics graphics, double mouseX, double mouseY) {
+    public void draw(@NotNull WitchBrewJeiRecipe recipe, IRecipeSlotsView recipeSlotsView, @NotNull GuiGraphicsExtractor graphics, double mouseX, double mouseY) {
+        this.background.draw(graphics);
         Optional<ItemStack> rightStack = recipeSlotsView.findSlotByName(catalystSlotName)
                 .flatMap(IRecipeSlotView::getDisplayedItemStack);
 
@@ -103,20 +109,20 @@ public class WitchBrewCategory implements IRecipeCategory<WitchBrewJeiRecipe> {
                     63, 9);
         }
 
-        graphics.pose().pushPose();
-        graphics.pose().translate((getWidth() / 1.5F) - 10 * 1.4F, (getHeight() / 2.0F) + 8, 0);
-        graphics.pose().scale(1.4F, 1.4F, 1.4F);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate((getWidth() / 1.5F) - 10 * 1.4F, (getHeight() / 2.0F) + 8);
+        graphics.pose().scale(1.4F, 1.4F);
         this.cauldron.draw(graphics);
-        graphics.pose().popPose();
+        graphics.pose().popMatrix();
 
-        graphics.pose().pushPose();
-        graphics.pose().translate((getWidth() / 3.0F) - 6 * 1.4F, (getHeight() / 2.0F) + 8, 0);
-        graphics.pose().scale(1.4F, 1.4F, 1.4F);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate((getWidth() / 3.0F) - 6 * 1.4F, (getHeight() / 2.0F) + 8);
+        graphics.pose().scale(1.4F, 1.4F);
         this.cauldron.draw(graphics);
-        graphics.pose().popPose();
+        graphics.pose().popMatrix();
     }
 
-    protected void drawStringCentered(GuiGraphics matrixStack, Font fontRenderer, String text, int x, int y) {
-        matrixStack.drawString(fontRenderer, text, (int) (x - fontRenderer.width(text) / 2.0f), y, 0, false);
+    protected void drawStringCentered(GuiGraphicsExtractor matrixStack, Font fontRenderer, String text, int x, int y) {
+        matrixStack.text(fontRenderer, text, (int) (x - fontRenderer.width(text) / 2.0f), y, 0xFF000000, false);
     }
 }

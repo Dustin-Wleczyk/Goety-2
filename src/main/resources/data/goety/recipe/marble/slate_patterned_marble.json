@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#",
+    "$"
+  ],
+  "key": {
+    "#": "goety:slate_marble_slab",
+    "$": "#goety:marble_slabs"
+  },
+  "result": {
+    "id": "goety:slate_patterned_marble",
+    "count": 1
+  }
+}

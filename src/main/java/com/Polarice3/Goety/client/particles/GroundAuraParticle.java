@@ -1,9 +1,9 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
-import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -14,7 +14,7 @@ public class GroundAuraParticle extends GroundCircleParticle {
     public final Vec3 origin;
 
     protected GroundAuraParticle(ClientLevel level, double x, double y, double z, double xd, double yd, double zd, float red, float green, float blue, SpriteSet spriteSet, int ownerId, float size) {
-        super(level, x, y, z);
+        super(level, x, y, z, spriteSet);
         this.ownerId = ownerId;
         this.xd = xd;
         this.yd = yd;
@@ -40,7 +40,7 @@ public class GroundAuraParticle extends GroundCircleParticle {
         return this.ownerId == -1 ? null : this.level.getEntity(this.ownerId);
     }
 
-    public int getLightColor(final float partialTicks) {
+    public int getLightCoords(final float partialTicks) {
         return 240;
     }
 
@@ -58,8 +58,8 @@ public class GroundAuraParticle extends GroundCircleParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    protected Layer getLayer() {
+        return Layer.TRANSLUCENT;
     }
 
     public static class Provider implements ParticleProvider<GroundAuraParticleOption> {
@@ -69,7 +69,7 @@ public class GroundAuraParticle extends GroundCircleParticle {
             this.sprites = p_i50607_1_;
         }
 
-        public Particle createParticle(GroundAuraParticleOption pType, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed) {
+        public Particle createParticle(GroundAuraParticleOption pType, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed, RandomSource providerRandom) {
             return new GroundAuraParticle(pLevel, pX, pY, pZ, pXSpeed, pYSpeed, pZSpeed, pType.getRed(), pType.getGreen(), pType.getBlue(), this.sprites, pType.getOwnerId(), pType.getSize());
         }
     }

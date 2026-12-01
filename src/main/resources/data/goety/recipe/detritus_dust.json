@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "#": "goety:detritus"
+  },
+  "pattern": [
+    "###"
+  ],
+  "result": {
+    "id": "goety:detritus_dust",
+    "count": 6
+  }
+}

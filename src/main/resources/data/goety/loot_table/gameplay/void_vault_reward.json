@@ -1,0 +1,49 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:loot_table",
+          "weight": 8,
+          "value": "goety:gameplay/vault_rare"
+        },
+        {
+          "type": "minecraft:loot_table",
+          "weight": 2,
+          "value": "goety:gameplay/vault_common"
+        }
+      ],
+      "rolls": 1
+    },
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:loot_table",
+          "value": "goety:gameplay/vault_common"
+        }
+      ],
+      "rolls": {
+        "type": "minecraft:uniform",
+        "max": 3,
+        "min": 1
+      }
+    },
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:loot_table",
+          "value": "goety:gameplay/vault_unique"
+        }
+      ],
+      "rolls": 1,
+      "condition": {
+        "chance": 0.5,
+        "type": "minecraft:random_chance"
+      }
+    }
+  ]
+}

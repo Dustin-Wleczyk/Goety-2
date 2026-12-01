@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.utils;
 
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,21 +27,21 @@ public interface PlayerDetector {
 			serverLevel, player -> player.blockPosition().closerThan(blockPos, d) && !player.isCreative() && !player.isSpectator()
 		)
 		.stream()
-		.filter(player -> !bl || inLineOfSight(serverLevel, blockPos.getCenter(), player.getEyePosition()))
+		.filter(player -> !bl || inLineOfSight(serverLevel, Vec3.atCenterOf(blockPos), player.getEyePosition()))
 		.map(Entity::getUUID)
 		.toList();
 	PlayerDetector INCLUDING_CREATIVE_PLAYERS = (serverLevel, entitySelector, blockPos, d, bl) -> entitySelector.getPlayers(
 			serverLevel, player -> player.blockPosition().closerThan(blockPos, d) && !player.isSpectator()
 		)
 		.stream()
-		.filter(player -> !bl || inLineOfSight(serverLevel, blockPos.getCenter(), player.getEyePosition()))
+		.filter(player -> !bl || inLineOfSight(serverLevel, Vec3.atCenterOf(blockPos), player.getEyePosition()))
 		.map(Entity::getUUID)
 		.toList();
 	PlayerDetector SHEEP = (serverLevel, entitySelector, blockPos, d, bl) -> {
 		AABB aABB = new AABB(blockPos).inflate(d);
-		return entitySelector.getEntities(serverLevel, EntityType.SHEEP, aABB, LivingEntity::isAlive)
+		return entitySelector.getEntities(serverLevel, EntityTypes.SHEEP, aABB, LivingEntity::isAlive)
 			.stream()
-			.filter(sheep -> !bl || inLineOfSight(serverLevel, blockPos.getCenter(), sheep.getEyePosition()))
+			.filter(sheep -> !bl || inLineOfSight(serverLevel, Vec3.atCenterOf(blockPos), sheep.getEyePosition()))
 			.map(Entity::getUUID)
 			.toList();
 	};
@@ -47,7 +49,7 @@ public interface PlayerDetector {
 	List<UUID> detect(ServerLevel serverLevel, EntitySelector entitySelector, BlockPos blockPos, double d, boolean bl);
 
 	private static boolean inLineOfSight(Level level, Vec3 vec3, Vec3 vec32) {
-		BlockHitResult blockHitResult = level.clip(new ClipContext(vec32, vec3, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, null));
+		BlockHitResult blockHitResult = level.clip(new ClipContext(vec32, vec3, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, CollisionContext.empty()));
 		return blockHitResult.getBlockPos().equals(BlockPos.containing(vec3)) || blockHitResult.getType() == HitResult.Type.MISS;
 	}
 

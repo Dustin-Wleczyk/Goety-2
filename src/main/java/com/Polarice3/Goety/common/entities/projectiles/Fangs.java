@@ -1,5 +1,10 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.ISpellEntity;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.config.SpellConfig;
@@ -8,8 +13,6 @@ import com.Polarice3.Goety.utils.SEHelper;
 import com.Polarice3.Goety.utils.WandUtil;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -21,12 +24,20 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.network.NetworkHooks;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
 
 public class Fangs extends Entity implements ISpellEntity {
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (!this.isInvulnerableToBase(source)) {
+            this.markHurt();
+        }
+        return false;
+    }
+
     public static final EntityDataAccessor<Boolean> ABSORBING = SynchedEntityData.defineId(Fangs.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Boolean> TOTEM = SynchedEntityData.defineId(Fangs.class, EntityDataSerializers.BOOLEAN);
     public int warmupDelayTicks;
@@ -65,9 +76,9 @@ public class Fangs extends Entity implements ISpellEntity {
         this.setPos(pPosX, pPosY, pPosZ);
     }
 
-    protected void defineSynchedData() {
-        this.entityData.define(ABSORBING, false);
-        this.entityData.define(TOTEM, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(ABSORBING, false);
+        builder.define(TOTEM, false);
     }
 
     public boolean isAbsorbing() {
@@ -109,8 +120,8 @@ public class Fangs extends Entity implements ISpellEntity {
 
     @Nullable
     public LivingEntity getOwner() {
-        if (this.owner == null && this.ownerUUID != null && this.level instanceof ServerLevel) {
-            Entity entity = ((ServerLevel)this.level).getEntity(this.ownerUUID);
+        if (this.owner == null && this.ownerUUID != null && this.level() instanceof ServerLevel) {
+            Entity entity = ((ServerLevel)this.level()).getEntity(this.ownerUUID);
             if (entity instanceof LivingEntity) {
                 this.owner = (LivingEntity)entity;
             }
@@ -119,27 +130,29 @@ public class Fangs extends Entity implements ISpellEntity {
         return this.owner;
     }
 
-    protected void readAdditionalSaveData(CompoundTag pCompound) {
-        this.warmupDelayTicks = pCompound.getInt("Warmup");
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        this.warmupDelayTicks = pCompound.getIntOr("Warmup", 0);
         if (pCompound.contains("Damage")){
-            this.damage = pCompound.getInt("Damage");
+            this.damage = pCompound.getIntOr("Damage", 0);
         }
         if (pCompound.contains("Burning")){
-            this.burning = pCompound.getInt("Burning");
+            this.burning = pCompound.getIntOr("Burning", 0);
         }
         if (pCompound.contains("SoulEater")){
-            this.soulEater = pCompound.getInt("SoulEater");
+            this.soulEater = pCompound.getIntOr("SoulEater", 0);
         }
         if (pCompound.contains("Absorbing")){
-            this.setAbsorbing(pCompound.getBoolean("Absorbing"));
+            this.setAbsorbing(pCompound.getBooleanOr("Absorbing", false));
         }
-        if (pCompound.hasUUID("Owner")) {
-            this.ownerUUID = pCompound.getUUID("Owner");
+        if (pCompound.read("Owner", UUIDUtil.CODEC).isPresent()) {
+            this.ownerUUID = pCompound.read("Owner", UUIDUtil.CODEC).orElseThrow();
         }
 
     }
 
-    protected void addAdditionalSaveData(CompoundTag pCompound) {
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("Warmup", this.warmupDelayTicks);
         if (this.damage > 0){
             pCompound.putInt("Damage", this.damage);
@@ -154,8 +167,9 @@ public class Fangs extends Entity implements ISpellEntity {
             pCompound.putBoolean("Absorbing", this.isAbsorbing());
         }
         if (this.ownerUUID != null) {
-            pCompound.putUUID("Owner", this.ownerUUID);
+            pCompound.store("Owner", UUIDUtil.CODEC, this.ownerUUID);
         }
+        saveOutput.store(pCompound);
     }
 
     public void tick() {
@@ -164,7 +178,7 @@ public class Fangs extends Entity implements ISpellEntity {
     }
 
     public void fangTick() {
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             if (this.clientSideAttackStarted) {
                 --this.lifeTicks;
                 if (this.lifeTicks == 14) {
@@ -175,19 +189,19 @@ public class Fangs extends Entity implements ISpellEntity {
                         double d3 = (this.random.nextDouble() * 2.0D - 1.0D) * 0.3D;
                         double d4 = 0.3D + this.random.nextDouble() * 0.3D;
                         double d5 = (this.random.nextDouble() * 2.0D - 1.0D) * 0.3D;
-                        this.level.addParticle(ParticleTypes.CRIT, d0, d1 + 1.0D, d2, d3, d4, d5);
+                        this.level().addParticle(ParticleTypes.CRIT, d0, d1 + 1.0D, d2, d3, d4, d5);
                     }
                 }
             }
         } else if (--this.warmupDelayTicks < 0) {
             if (this.warmupDelayTicks == -8) {
-                for(LivingEntity livingentity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(0.2D, 0.0D, 0.2D))) {
+                for(LivingEntity livingentity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(0.2D, 0.0D, 0.2D))) {
                     this.dealDamageTo(livingentity);
                 }
             }
 
             if (!this.sentSpikeEvent) {
-                this.level.broadcastEntityEvent(this, (byte)4);
+                this.level().broadcastEntityEvent(this, (byte)4);
                 this.sentSpikeEvent = true;
             }
 
@@ -215,16 +229,16 @@ public class Fangs extends Entity implements ISpellEntity {
                     if (this.isTotemSpawned()){
                         target.hurt(target.damageSources().indirectMagic(this, livingentity), baseDamage);
                         if (this.burning > 0){
-                            target.setSecondsOnFire(5 * this.burning);
+                            target.igniteForSeconds(5 * this.burning);
                         }
                     } else {
-                        if (target.hurt(this.damageSources().indirectMagic(this, livingentity), baseDamage)){
+                        if (target.hurtOrSimulate(this.damageSources().indirectMagic(this, livingentity), baseDamage)){
                             if (SEHelper.getSoulGiven(target) > 0) {
                                 int soulEater = Mth.clamp(this.getSoulEater(), 0, 10);
                                 SEHelper.increaseSouls(player, SpellConfig.FangGainSouls.get() * soulEater);
                             }
                             if (this.burning > 0){
-                                target.setSecondsOnFire(5 * this.burning);
+                                target.igniteForSeconds(5 * this.burning);
                             }
                         }
                     }
@@ -244,7 +258,7 @@ public class Fangs extends Entity implements ISpellEntity {
         if (event == 4) {
             this.clientSideAttackStarted = true;
             if (!this.isSilent()) {
-                this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.EVOKER_FANGS_ATTACK, this.getSoundSource(), 1.0F, this.random.nextFloat() * 0.2F + 0.85F, false);
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.EVOKER_FANGS_ATTACK, this.getSoundSource(), 1.0F, this.random.nextFloat() * 0.2F + 0.85F, false);
             }
         }
     }
@@ -256,10 +270,6 @@ public class Fangs extends Entity implements ISpellEntity {
             int i = this.lifeTicks - 2;
             return i <= 0 ? 1.0F : 1.0F - ((float)i - p_36937_) / 20.0F;
         }
-    }
-
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 
 }

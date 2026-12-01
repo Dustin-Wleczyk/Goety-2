@@ -9,6 +9,7 @@ import com.Polarice3.Goety.common.ritual.RitualRequirements;
 import com.Polarice3.Goety.common.ritual.RitualTypes;
 import com.Polarice3.Goety.utils.ColorUtil;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -29,19 +30,19 @@ public class StormRitualType implements IRitualType {
 
     @Override
     public ItemStack getJeiIcon() {
-        return new ItemStack(Items.LIGHTNING_ROD);
+        return new ItemStack(Items.LIGHTNING_ROD.weathering().unaffected());
     }
 
     @Override
     public boolean getRequirement(RitualBlockEntity pTileEntity, Player pPlayer, BlockPos pPos, Level pLevel) {
         if (!pLevel.canSeeSky(pPos.above())) {
             if (pPlayer != null) {
-                pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.exposed"), true);
+                pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.exposed"));
             }
             return false;
         } else if (!pLevel.isThundering()) {
             if (pPlayer != null) {
-                pPlayer.displayClientMessage(Component.translatable("info.goety.ritual.structure.storm"), true);
+                pPlayer.sendOverlayMessage(Component.translatable("info.goety.ritual.structure.storm"));
             }
             return false;
         }
@@ -52,7 +53,7 @@ public class StormRitualType implements IRitualType {
                                  Player castingPlayer, ItemStack activationItem) {
         if (world instanceof ServerLevel serverLevel) {
             ColorUtil color = new ColorUtil(0xffffff);
-            ServerParticleUtil.windParticle(serverLevel, color, 1.0F + world.random.nextFloat() * 0.5F, 0.0F, -1, Vec3.atBottomCenterOf(darkAltarPos));
+            ServerParticleUtil.windParticle(serverLevel, color, 1.0F + world.getRandom().nextFloat() * 0.5F, 0.0F, -1, Vec3.atBottomCenterOf(darkAltarPos));
             Vec3 vec3 = Vec3.atCenterOf(darkAltarPos);
             if (world.getRandom().nextInt(20) == 0) {
                 Vec3 endVec = vec3.add(0.0D, 2.5D, 0.0D);
@@ -63,7 +64,7 @@ public class StormRitualType implements IRitualType {
 
     @Override
     public void onFinishRitual(Level world, BlockPos darkAltarPos, DarkAltarBlockEntity tileEntity, Player castingPlayer, ItemStack activationItem) {
-        LightningBolt lightningBolt = new LightningBolt(EntityType.LIGHTNING_BOLT, world);
+        LightningBolt lightningBolt = new LightningBolt(EntityTypes.LIGHTNING_BOLT, world);
         lightningBolt.setVisualOnly(true);
         lightningBolt.setPos(Vec3.atCenterOf(darkAltarPos));
         world.addFreshEntity(lightningBolt);

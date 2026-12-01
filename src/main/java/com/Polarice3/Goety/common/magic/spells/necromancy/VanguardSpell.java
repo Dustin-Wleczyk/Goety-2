@@ -17,8 +17,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
 
@@ -60,10 +61,10 @@ public class VanguardSpell extends SummonSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -79,7 +80,7 @@ public class VanguardSpell extends SummonSpell {
 
     @Override
     public void commonResultHit(ServerLevel worldIn, LivingEntity caster) {
-        for (int i = 0; i < caster.level.random.nextInt(35) + 10; ++i) {
+        for (int i = 0; i < caster.level().getRandom().nextInt(35) + 10; ++i) {
             worldIn.sendParticles(ModParticleTypes.LICH.get(), caster.getX(), caster.getEyeY(), caster.getZ(), 1, 0.0F, 0.0F, 0.0F, 0);
         }
         this.playSound(worldIn, caster, ModSounds.VANGUARD_SUMMON.get());
@@ -91,7 +92,7 @@ public class VanguardSpell extends SummonSpell {
         int duration = spellStat.getDuration();
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster) + 1;
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster) + 1;
         }
         if (!isShifting(caster)) {
             if (staff.is(ModItems.NAMELESS_STAFF.get())){
@@ -104,14 +105,14 @@ public class VanguardSpell extends SummonSpell {
                     summonedentity.setTrueOwner(caster);
                     Vec3 vec32 = new Vec3(((2 * stepX) + (i1 * stepZ)) + vec3.x(), vec3.y(), ((2 * stepZ) + (i1 * stepX)) + vec3.z());
                     if (!worldIn.noCollision(summonedentity, summonedentity.getBoundingBox().move(vec32))){
-                        vec32 = Vec3.atCenterOf(BlockFinder.SummonRadius(caster.blockPosition(), summonedentity, caster.level));
+                        vec32 = Vec3.atCenterOf(BlockFinder.SummonRadius(caster.blockPosition(), summonedentity, caster.level()));
                     }
                     summonedentity.setPos(vec32);
                     MobUtil.moveDownToGround(summonedentity);
                     summonedentity.setPersistenceRequired();
                     summonedentity.setLimitedLife(MobUtil.getSummonLifespan(worldIn) * duration);
                     this.buffSummon(caster, summonedentity, potency);
-                    summonedentity.finalizeSpawn(worldIn, caster.level.getCurrentDifficultyAt(caster.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+                    summonedentity.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(caster.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
                     summonedentity.setYHeadRot(caster.getYHeadRot());
                     summonedentity.setYRot(caster.getYRot());
                     this.SummonSap(caster, summonedentity);
@@ -124,17 +125,17 @@ public class VanguardSpell extends SummonSpell {
             } else {
                 int i = 1;
                 if (rightStaff(staff)){
-                    i = 2 + caster.level.random.nextInt(6);
+                    i = 2 + caster.level().getRandom().nextInt(6);
                 }
                 for (int i1 = 0; i1 < i; ++i1) {
                     VanguardServant summonedentity = new VanguardServant(ModEntityType.VANGUARD_SERVANT.get(), worldIn);
                     summonedentity.setTrueOwner(caster);
-                    summonedentity.moveTo(BlockFinder.SummonRadius(caster.blockPosition(), summonedentity, worldIn), 0.0F, 0.0F);
+                    summonedentity.snapTo(BlockFinder.SummonRadius(caster.blockPosition(), summonedentity, worldIn), 0.0F, 0.0F);
                     MobUtil.moveDownToGround(summonedentity);
                     summonedentity.setPersistenceRequired();
                     summonedentity.setLimitedLife(MobUtil.getSummonLifespan(worldIn) * duration);
                     this.buffSummon(caster, summonedentity, potency);
-                    summonedentity.finalizeSpawn(worldIn, caster.level.getCurrentDifficultyAt(caster.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+                    summonedentity.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(caster.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
                     this.SummonSap(caster, summonedentity);
                     this.setTarget(caster, summonedentity);
                     if (worldIn.addFreshEntity(summonedentity)) {

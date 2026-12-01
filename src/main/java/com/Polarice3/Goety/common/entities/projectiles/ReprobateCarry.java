@@ -1,12 +1,14 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.MobUtil;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -23,7 +25,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.NotNull;
 
 public class ReprobateCarry extends ThrowableProjectile {
@@ -40,33 +41,37 @@ public class ReprobateCarry extends ThrowableProjectile {
     }
 
     public ReprobateCarry(LivingEntity p_37463_, Level p_37464_) {
-        super(ModEntityType.REPROBATE_CARRY.get(), p_37463_, p_37464_);
+        super(ModEntityType.REPROBATE_CARRY.get(), p_37463_.getX(), p_37463_.getEyeY() - 0.1F, p_37463_.getZ(), p_37464_);
+        this.setOwner(p_37463_);
     }
 
     @Override
-    protected void defineSynchedData() {
-        this.entityData.define(BARREL, false);
-        this.entityData.define(Y_ROT_VISUAL, 0.0F);
-        this.entityData.define(X_ROT_VISUAL, 0.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(BARREL, false);
+        builder.define(Y_ROT_VISUAL, 0.0F);
+        builder.define(X_ROT_VISUAL, 0.0F);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putBoolean("IsBarrel", this.isBarrel());
         compound.putFloat("VisualYRot", this.getYRotVisual());
         compound.putFloat("VisualXRot", this.getXRotVisual());
+        saveOutput.store(compound);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
-        this.setBarrel(compound.getBoolean("IsBarrel"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
+        this.setBarrel(compound.getBooleanOr("IsBarrel", false));
         if (compound.contains("VisualYRot")) {
-            this.setYRotVisual(compound.getFloat("VisualYRot"));
-            this.setXRotVisual(compound.getFloat("VisualXRot"));
-            this.setYRot(compound.getFloat("VisualYRot"));
-            this.setXRot(compound.getFloat("VisualXRot"));
+            this.setYRotVisual(compound.getFloatOr("VisualYRot", 0.0F));
+            this.setXRotVisual(compound.getFloatOr("VisualXRot", 0.0F));
+            this.setYRot(compound.getFloatOr("VisualYRot", 0.0F));
+            this.setXRot(compound.getFloatOr("VisualXRot", 0.0F));
         }
     }
 
@@ -96,7 +101,7 @@ public class ReprobateCarry extends ThrowableProjectile {
 
     protected void onHit(HitResult pResult) {
         super.onHit(pResult);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             Vec3 vec3 = this.position();
             if (pResult instanceof EntityHitResult entityHitResult){
                 vec3 = entityHitResult.getEntity().position();
@@ -106,7 +111,7 @@ public class ReprobateCarry extends ThrowableProjectile {
     }
 
     public void blowUp(Vec3 vec3) {
-        AcidPool acidPool = new AcidPool(ModEntityType.ACID_POOL.get(), this.level);
+        AcidPool acidPool = new AcidPool(ModEntityType.ACID_POOL.get(), this.level());
         if (this.getOwner() instanceof LivingEntity livingEntity) {
             acidPool.setOwner(livingEntity);
         }
@@ -116,7 +121,7 @@ public class ReprobateCarry extends ThrowableProjectile {
         acidPool.setDamage(4.0F);
         acidPool.setDuration(60);
         acidPool.setPos(vec3);
-        if (this.level.addFreshEntity(acidPool)) {
+        if (this.level().addFreshEntity(acidPool)) {
             this.playSound(SoundEvents.GLASS_BREAK, 2.0F, 1.0F);
             this.playSound(SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, 1.0F, 1.0F);
             this.playSound(ModSounds.BREW_GAS_ALT.get(), 2.0F, 1.0F);
@@ -125,13 +130,13 @@ public class ReprobateCarry extends ThrowableProjectile {
     }
 
     @Override
-    public boolean hurt(DamageSource p_19946_, float p_19947_) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_19946_, float p_19947_) {
         if (p_19946_.getDirectEntity() != null) {
             if (this.canHitEntity(p_19946_.getDirectEntity())) {
                 this.blowUp(this.position());
             }
         }
-        return super.hurt(p_19946_, p_19947_);
+        return super.hurtServer(damageLevel, p_19946_, p_19947_);
     }
 
     @Override
@@ -144,7 +149,7 @@ public class ReprobateCarry extends ThrowableProjectile {
             float xRot = (float)(Mth.atan2(delta.y, hDist) * (180D / Math.PI)) * -1.0F;
             this.setYRot(yRot);
             this.setXRot(xRot);
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 this.setYRotVisual(yRot);
                 this.setXRotVisual(xRot);
             }
@@ -183,10 +188,5 @@ public class ReprobateCarry extends ThrowableProjectile {
             }
         }
         return super.canHitEntity(pEntity);
-    }
-
-    @Override
-    public @NotNull Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

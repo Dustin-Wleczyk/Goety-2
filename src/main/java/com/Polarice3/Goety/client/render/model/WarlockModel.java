@@ -6,7 +6,7 @@ import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
 
-public class WarlockModel<T extends Warlock> extends CultistModel<T> {
+public class WarlockModel extends CultistModel {
 
 	public WarlockModel(ModelPart root) {
 		super(root);
@@ -15,7 +15,7 @@ public class WarlockModel<T extends Warlock> extends CultistModel<T> {
 	public static LayerDefinition createBodyLayer() {
 		MeshDefinition meshdefinition = createMesh();
 		PartDefinition partdefinition = meshdefinition.getRoot();
-		PartDefinition hat = partdefinition.addOrReplaceChild("hat", CubeListBuilder.create().texOffs(32, 0).addBox(-4.0F, -10.0F, -4.0F, 8.0F, 10.0F, 8.0F, new CubeDeformation(0.5F)), PartPose.ZERO);
+		PartDefinition hat = partdefinition.getChild("head").addOrReplaceChild("hat", CubeListBuilder.create().texOffs(32, 0).addBox(-4.0F, -10.0F, -4.0F, 8.0F, 10.0F, 8.0F, new CubeDeformation(0.5F)), PartPose.ZERO);
 		hat.addOrReplaceChild("tip", CubeListBuilder.create().texOffs(40, 58).addBox(-4.0F, 3.0F, 1.0F, 8.0F, 2.0F, 4.0F, new CubeDeformation(0.5F)), PartPose.offsetAndRotation(0.0F, -13.0F, 5.0F, -0.4363F, 0.0F, 0.0F));
 		PartDefinition head = partdefinition.getChild("head");
 		PartDefinition nose = head.getChild("nose");
@@ -24,14 +24,14 @@ public class WarlockModel<T extends Warlock> extends CultistModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
 		this.hat.visible = true;
 		this.nose.setPos(0.0F, -2.0F, 0.0F);
-		float f = 0.01F * (float)(entity.getId() % 10);
-		this.nose.xRot = Mth.sin((float)entity.tickCount * f) * 4.5F * ((float)Math.PI / 180F);
+		float f = 0.01F * (float)(state.entityId % 10);
+		this.nose.xRot = Mth.sin((float)state.tick * f) * 4.5F * ((float)Math.PI / 180F);
 		this.nose.yRot = 0.0F;
-		this.nose.zRot = Mth.cos((float)entity.tickCount * f) * 2.5F * ((float)Math.PI / 180F);
+		this.nose.zRot = Mth.cos((float)state.tick * f) * 2.5F * ((float)Math.PI / 180F);
 	}
 
 }

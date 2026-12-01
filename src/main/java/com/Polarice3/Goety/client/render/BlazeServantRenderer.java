@@ -4,47 +4,54 @@ import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.entities.neutral.BlazeServant;
 import com.Polarice3.Goety.config.MobsConfig;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.model.BlazeModel;
-import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.model.monster.blaze.BlazeModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
-public class BlazeServantRenderer extends MobRenderer<BlazeServant, BlazeModel<BlazeServant>> {
-    private static final ResourceLocation ORIGINAL = new ResourceLocation("textures/entity/blaze.png");
+public class BlazeServantRenderer extends MobRenderer<BlazeServant, BlazeServantRenderer.State, BlazeModel> {
+    private static final Identifier ORIGINAL = Identifier.withDefaultNamespace("textures/entity/blaze/blaze.png");
+    private static final Identifier BANDS = Goety.location("textures/entity/servants/blaze/blaze_servant_bands.png");
 
-   public BlazeServantRenderer(EntityRendererProvider.Context p_173933_) {
-      super(p_173933_, new BlazeModel<>(p_173933_.bakeLayer(ModelLayers.BLAZE)), 0.5F);
-      this.addLayer(new ServantBandsLayer(this, p_173933_.getModelSet()));
-   }
+    public BlazeServantRenderer(EntityRendererProvider.Context context) {
+        super(context, new BlazeModel(context.bakeLayer(ModelLayers.BLAZE)), 0.5F);
+        this.addLayer(new RenderLayer<State, BlazeModel>(this) {
+            @Override
+            public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, State state, float yRot, float xRot) {
+                if (state.showBands) {
+                    coloredCutoutModelCopyLayerRender(getParentModel(), BANDS, pose, nodes, light, state, -1, 1);
+                }
+            }
+        });
+    }
 
-   protected int getBlockLightLevel(BlazeServant p_113910_, BlockPos p_113911_) {
-      return 15;
-   }
+    @Override
+    protected int getBlockLightLevel(BlazeServant entity, BlockPos pos) {
+        return 15;
+    }
 
-   public ResourceLocation getTextureLocation(BlazeServant p_113908_) {
-      return ORIGINAL;
-   }
+    @Override
+    public Identifier getTextureLocation(State state) {
+        return ORIGINAL;
+    }
 
-   public static class ServantBandsLayer extends RenderLayer<BlazeServant, BlazeModel<BlazeServant>> {
-      private static final ResourceLocation TEXTURES = Goety.location("textures/entity/servants/blaze/blaze_servant_bands.png");
-      private final BlazeModel<BlazeServant> layerModel;
+    @Override
+    public State createRenderState() {
+        return new State();
+    }
 
-      public ServantBandsLayer(RenderLayerParent<BlazeServant, BlazeModel<BlazeServant>> p_i50919_1_, EntityModelSet p_174555_) {
-         super(p_i50919_1_);
-         this.layerModel = new BlazeModel<>(p_174555_.bakeLayer(ModelLayers.BLAZE));
-      }
+    @Override
+    public void extractRenderState(BlazeServant entity, State state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.showBands = MobsConfig.BlazeServantTexture.get() && !entity.isHostile();
+    }
 
-      @Override
-      public void render(PoseStack pMatrixStack, MultiBufferSource pBuffer, int pPackedLight, BlazeServant pLivingEntity, float pLimbSwing, float pLimbSwingAmount, float pPartialTicks, float pAgeInTicks, float pNetHeadYaw, float pHeadPitch) {
-         if (MobsConfig.BlazeServantTexture.get() && !pLivingEntity.isHostile()) {
-            coloredCutoutModelCopyLayerRender(this.getParentModel(), this.layerModel, TEXTURES, pMatrixStack, pBuffer, pPackedLight, pLivingEntity, pLimbSwing, pLimbSwingAmount, pAgeInTicks, pNetHeadYaw, pHeadPitch, pPartialTicks, 1.0F, 1.0F, 1.0F);
-         }
-      }
-   }
+    public static final class State extends LivingEntityRenderState {
+        private boolean showBands;
+    }
 }

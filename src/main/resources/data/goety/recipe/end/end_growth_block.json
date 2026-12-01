@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "goety:end_rock",
+    "minecraft:bubble_coral",
+    "minecraft:bone_meal",
+    "goety:end_soil_debris"
+  ],
+  "result": {
+    "id": "goety:end_growth_block"
+  }
+}

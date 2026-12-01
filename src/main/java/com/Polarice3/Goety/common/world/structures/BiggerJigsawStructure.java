@@ -1,11 +1,14 @@
 package com.Polarice3.Goety.common.world.structures;
 
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
+import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.WorldGenerationContext;
@@ -19,10 +22,10 @@ import java.util.Optional;
 import java.util.function.Function;
 
 public class BiggerJigsawStructure extends Structure {
-    public static final Codec<BiggerJigsawStructure> CODEC = RecordCodecBuilder.<BiggerJigsawStructure>mapCodec((p_227640_) -> {
+    public static final MapCodec<BiggerJigsawStructure> CODEC = RecordCodecBuilder.<BiggerJigsawStructure>mapCodec((p_227640_) -> {
         return p_227640_.group(settingsCodec(p_227640_), StructureTemplatePool.CODEC.fieldOf("start_pool").forGetter((p_227656_) -> {
             return p_227656_.startPool;
-        }), ResourceLocation.CODEC.optionalFieldOf("start_jigsaw_name").forGetter((p_227654_) -> {
+        }), Identifier.CODEC.optionalFieldOf("start_jigsaw_name").forGetter((p_227654_) -> {
             return p_227654_.startJigsawName;
         }), Codec.intRange(0, 30).fieldOf("size").forGetter((p_227652_) -> {
             return p_227652_.maxDepth;
@@ -33,9 +36,9 @@ public class BiggerJigsawStructure extends Structure {
         }), Codec.intRange(1, 1024).fieldOf("max_distance_from_center").forGetter((p_227642_) -> {
             return p_227642_.maxDistanceFromCenter;
         })).apply(p_227640_, BiggerJigsawStructure::new);
-    }).flatXmap(verifyRange(), verifyRange()).codec();
+    }).flatXmap(verifyRange(), verifyRange());
     public final Holder<StructureTemplatePool> startPool;
-    public final Optional<ResourceLocation> startJigsawName;
+    public final Optional<Identifier> startJigsawName;
     public final int maxDepth;
     public final HeightProvider startHeight;
     public final Optional<Heightmap.Types> projectStartToHeightmap;
@@ -51,6 +54,7 @@ public class BiggerJigsawStructure extends Structure {
                 case BURY:
                 case BEARD_THIN:
                 case BEARD_BOX:
+                case ENCAPSULATE:
                     b0 = 12;
                     break;
                 default:
@@ -62,7 +66,7 @@ public class BiggerJigsawStructure extends Structure {
         };
     }
 
-    public BiggerJigsawStructure(StructureSettings p_227627_, Holder<StructureTemplatePool> p_227628_, Optional<ResourceLocation> p_227629_, int p_227630_, HeightProvider p_227631_, Optional<Heightmap.Types> p_227633_, int p_227634_) {
+    public BiggerJigsawStructure(StructureSettings p_227627_, Holder<StructureTemplatePool> p_227628_, Optional<Identifier> p_227629_, int p_227630_, HeightProvider p_227631_, Optional<Heightmap.Types> p_227633_, int p_227634_) {
         super(p_227627_);
         this.startPool = p_227628_;
         this.startJigsawName = p_227629_;
@@ -76,7 +80,9 @@ public class BiggerJigsawStructure extends Structure {
         ChunkPos chunkpos = p_227636_.chunkPos();
         int i = this.startHeight.sample(p_227636_.random(), new WorldGenerationContext(p_227636_.chunkGenerator(), p_227636_.heightAccessor()));
         BlockPos blockpos = new BlockPos(chunkpos.getMinBlockX(), i, chunkpos.getMinBlockZ());
-        return JigsawPlacement.addPieces(p_227636_, this.startPool, this.startJigsawName, this.maxDepth, blockpos, false, this.projectStartToHeightmap, this.maxDistanceFromCenter);
+        return JigsawPlacement.addPieces(p_227636_, this.startPool, this.startJigsawName, this.maxDepth, blockpos, false, this.projectStartToHeightmap,
+                new JigsawStructure.MaxDistance(this.maxDistanceFromCenter), PoolAliasLookup.EMPTY,
+                JigsawStructure.DEFAULT_DIMENSION_PADDING, JigsawStructure.DEFAULT_LIQUID_SETTINGS);
     }
 
     public StructureType<?> type() {

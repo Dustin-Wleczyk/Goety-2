@@ -6,8 +6,7 @@ import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
 
-public class CroneModel<T extends Crone> extends CultistModel<T> {
-	private boolean holdingItem;
+public class CroneModel extends CultistModel {
 
 	public CroneModel(ModelPart root) {
 		super(root);
@@ -53,15 +52,14 @@ public class CroneModel<T extends Crone> extends CultistModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
-		this.hat.visible = false;
+	public void setupAnim(State state) {
+		super.setupAnim(state);
 		this.nose.setPos(0.0F, -2.0F, 0.0F);
-		float f = 0.01F * (float)(entity.getId() % 10);
-		this.nose.xRot = Mth.sin((float)entity.tickCount * f) * 4.5F * ((float)Math.PI / 180F);
+		float f = 0.01F * (float)(state.entityId % 10);
+		this.nose.xRot = Mth.sin((float)state.tick * f) * 4.5F * ((float)Math.PI / 180F);
 		this.nose.yRot = 0.0F;
-		this.nose.zRot = Mth.cos((float)entity.tickCount * f) * 2.5F * ((float)Math.PI / 180F);
-		if (this.holdingItem) {
+		this.nose.zRot = Mth.cos((float)state.tick * f) * 2.5F * ((float)Math.PI / 180F);
+		if (state.holdingPotion) {
 			this.nose.setPos(0.0F, 1.0F, -1.5F);
 			this.nose.xRot = -0.9F;
 		}
@@ -71,7 +69,4 @@ public class CroneModel<T extends Crone> extends CultistModel<T> {
 		return this.nose;
 	}
 
-	public void setHoldingItem(boolean p_104075_) {
-		this.holdingItem = p_104075_;
-	}
 }

@@ -1,0 +1,4 @@
+{
+  "entities": ["#curios:player_like"],
+  "slots": ["belt", "body", "back", "charm", "head", "necklace", "hands", "ring"]
+}

@@ -1,5 +1,19 @@
 package com.Polarice3.Goety.utils;
 
+import com.Polarice3.Goety.common.items.equipment.HammerItem;
+import com.Polarice3.Goety.common.items.equipment.DarkScytheItem;
+import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
+import net.minecraft.world.item.component.Consumable;
+import java.util.Optional;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.util.Prediction;
+import com.Polarice3.Goety.common.enchantments.ModEnchantments;
+import com.Polarice3.Goety.common.items.armor.GoetyArmorItem;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.items.ModItems;
 import com.Polarice3.Goety.common.items.ModTiers;
@@ -7,21 +21,22 @@ import com.Polarice3.Goety.common.items.armor.MaleficHelm;
 import com.Polarice3.Goety.common.items.equipment.PhilosophersMaceItem;
 import com.Polarice3.Goety.config.ItemConfig;
 import com.Polarice3.Goety.init.ModTags;
-import com.google.common.collect.Maps;
+import net.minecraft.world.item.equipment.Equippable;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.ChatFormatting;
-import net.minecraft.Util;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.util.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -31,61 +46,111 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.BannerPattern;
+import net.minecraft.world.level.block.ColorCollection;
+import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.fluids.FluidType;
-import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraft.world.item.equipment.ArmorMaterial;
+import net.neoforged.neoforge.fluids.FluidType;
 
+import javax.annotation.Nullable;
+
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
 public class ItemHelper {
+    public static boolean isMaterialTool(ItemStack stack) {
+        return stack.has(DataComponents.TOOL) && stack.has(DataComponents.WEAPON)
+                && (stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES) || stack.is(ItemTags.PICKAXES)
+                        || stack.is(ItemTags.SHOVELS) || stack.is(ItemTags.HOES)
+                        || stack.getItem() instanceof HammerItem
+                        || stack.getItem() instanceof DarkScytheItem);
+    }
 
-    public static <T extends LivingEntity> void hurtAndRemove(ItemStack stack, int pAmount, T pEntity) {
-        if (!pEntity.level.isClientSide && (!(pEntity instanceof Player) || !((Player)pEntity).getAbilities().instabuild)) {
-            if (stack.isDamageableItem()) {
-                if (stack.hurt(pAmount, pEntity.getRandom(), pEntity instanceof ServerPlayer ? (ServerPlayer)pEntity : null)) {
-                    stack.shrink(1);
-                    stack.setDamageValue(0);
-                }
-            }
+    public static boolean isMeat(ItemStack stack) {
+        return stack.has(DataComponents.FOOD) && stack.is(ItemTags.MEAT);
+    }
+
+    public static boolean hasFoodEffects(ItemStack stack) {
+        Consumable consumable = stack.get(DataComponents.CONSUMABLE);
+        return consumable != null && consumable.onConsumeEffects().stream()
+                .anyMatch(ApplyStatusEffectsConsumeEffect.class::isInstance);
+    }
+
+    public static void applyFoodEffects(ItemStack stack, LivingEntity mob) {
+        Consumable consumable = stack.get(DataComponents.CONSUMABLE);
+        if (consumable != null && !mob.level().isClientSide()) {
+            consumable.onConsumeEffects().stream()
+                    .filter(ApplyStatusEffectsConsumeEffect.class::isInstance)
+                    .forEach(effect -> effect.apply(mob.level(), stack, mob));
         }
     }
 
-    public static <T extends LivingEntity> void hurtAndBreak(ItemStack itemStack, int pAmount, T pEntity) {
-        itemStack.hurtAndBreak(pAmount, pEntity, (p_220045_0_) -> p_220045_0_.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+    public static void feedMob(LivingEntity mob, Player player, ItemStack stack) {
+        Consumable consumable = stack.get(DataComponents.CONSUMABLE);
+        if (stack.has(DataComponents.FOOD) && consumable != null) {
+            consumable.onConsume(mob.level(), mob, stack.copyWithCount(1));
+        } else {
+            mob.gameEvent(GameEvent.EAT);
+        }
+        if (!player.hasInfiniteMaterials()) {
+            stack.shrink(1);
+        }
     }
 
-    public static void hurtNoEntity(ItemStack itemStack, int pAmount, Level level){
-        if (!level.isClientSide) {
-            if (itemStack.isDamageableItem()) {
-                if (itemStack.hurt(pAmount, level.getRandom(), null)) {
-                    itemStack.shrink(1);
-                    itemStack.setDamageValue(0);
-                }
-            }
+    public static @Nullable ItemStackTemplate copyIngredient(ItemInstance instance, int count) {
+        if (instance instanceof ItemStackTemplate template && count > 0) {
+            return template.withCount(count);
+        }
+        if (instance instanceof ItemStack stack && !stack.isEmpty() && count > 0) {
+            return ItemStackTemplate.fromNonEmptyStack(stack, count);
+        }
+        return null;
+    }
+
+    public static ItemStack craftingRemainder(ItemStack ingredient) {
+        if (ingredient.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStackTemplate remainder = ingredient.getCraftingRemainder();
+        return remainder == null ? ItemStack.EMPTY : remainder.create();
+    }
+
+
+    public static <T extends LivingEntity> void hurtAndRemove(ItemStack stack, int amount, T owner) {
+        if (owner.level() instanceof ServerLevel level) {
+            stack.hurtAndBreak(amount, level, owner, broken -> {});
+        }
+    }
+
+    public static <T extends LivingEntity> void hurtAndBreak(ItemStack stack, int amount, T owner) {
+        EquipmentSlot slot = stack == owner.getOffhandItem() ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND;
+        stack.hurtAndBreak(amount, owner, slot);
+    }
+
+    public static void hurtNoEntity(ItemStack stack, int amount, Level level) {
+        if (level instanceof ServerLevel serverLevel) {
+            stack.hurtAndBreak(amount, serverLevel, (LivingEntity) null, broken -> {});
         }
     }
 
     public static ItemEntity itemEntityDrop(LivingEntity livingEntity, ItemStack itemStack){
-        return new ItemEntity(livingEntity.level, livingEntity.getX(), livingEntity.getY(), livingEntity.getZ(), itemStack);
+        return new ItemEntity(livingEntity.level(), livingEntity.getX(), livingEntity.getY(), livingEntity.getZ(), itemStack);
     }
 
     public static void addItemEntity(Level level, BlockPos blockPos, ItemStack itemStack){
-        double d0 = (double) (level.random.nextFloat() * 0.5F) + 0.25D;
-        double d1 = (double) (level.random.nextFloat() * 0.5F) + 0.25D;
-        double d2 = (double) (level.random.nextFloat() * 0.5F) + 0.25D;
+        double d0 = (double) (level.getRandom().nextFloat() * 0.5F) + 0.25D;
+        double d1 = (double) (level.getRandom().nextFloat() * 0.5F) + 0.25D;
+        double d2 = (double) (level.getRandom().nextFloat() * 0.5F) + 0.25D;
         ItemEntity itementity = new ItemEntity(level, (double) blockPos.getX() + d0, (double) blockPos.getY() + d1, (double) blockPos.getZ() + d2, itemStack);
         itementity.setDefaultPickUpDelay();
         level.addFreshEntity(itementity);
@@ -102,7 +167,7 @@ public class ItemHelper {
                 player.setItemInHand(hand, toAdd);
             } else if (addToInventory){
                 if (!player.getInventory().add(toAdd)) {
-                    player.drop(toAdd, false, true);
+                    player.drop(toAdd, false, Prediction.SERVER_ONLY);
                 }
             }
         } else {
@@ -110,7 +175,7 @@ public class ItemHelper {
                 stack.shrink(1);
             }
             if (!player.getInventory().add(toAdd)) {
-                player.drop(toAdd, false, true);
+                player.drop(toAdd, false, Prediction.SERVER_ONLY);
             }
         }
     }
@@ -147,26 +212,19 @@ public class ItemHelper {
         return player.getItemBySlot(EquipmentSlot.HEAD).getItem() == item;
     }
 
-    public static boolean armorSet(LivingEntity living, ArmorMaterial material){
-        int i = 0;
-        if (living.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof ArmorItem helmet && helmet.getMaterial() == material) {
-            for (EquipmentSlot equipmentSlot : EquipmentSlot.values()) {
-                if (equipmentSlot.getType() == EquipmentSlot.Type.ARMOR) {
-                    if (living.getItemBySlot(equipmentSlot).getItem() instanceof ArmorItem armorItem) {
-                        if (armorItem.getMaterial() == material) {
-                            ++i;
-                        }
-                    }
-                }
+    public static boolean armorSet(LivingEntity living, ArmorMaterial material) {
+        for (EquipmentSlot slot : List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET)) {
+            if (!(living.getItemBySlot(slot).getItem() instanceof GoetyArmorItem armor) || armor.getArmorMaterial() != material) {
+                return false;
             }
         }
-        return i >= 4;
+        return true;
     }
 
     public static boolean isFullEquipped(LivingEntity living){
         int i = 0;
         for (EquipmentSlot equipmentSlot : EquipmentSlot.values()){
-            if (equipmentSlot.getType() == EquipmentSlot.Type.ARMOR){
+            if (equipmentSlot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR){
                 if (!living.getItemBySlot(equipmentSlot).isEmpty()){
                     ++i;
                 }
@@ -175,11 +233,31 @@ public class ItemHelper {
         return i >= 4;
     }
 
+    @Nullable
+    public static EquipmentSlot armorSlot(ItemStack stack) {
+        Equippable equipment = stack.get(DataComponents.EQUIPPABLE);
+        if (equipment == null || !equipment.slot().isArmor()) {
+            return null;
+        }
+        if (stack.getItem() instanceof GoetyArmorItem
+                || stack.is(ItemTags.HEAD_ARMOR) || stack.is(ItemTags.CHEST_ARMOR)
+                || stack.is(ItemTags.LEG_ARMOR) || stack.is(ItemTags.FOOT_ARMOR)) {
+            return equipment.slot();
+        }
+        var attributes = stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
+        return attributes.modifiers().stream().anyMatch(entry -> entry.attribute().equals(Attributes.ARMOR))
+                ? equipment.slot() : null;
+    }
+
+    public static boolean isArmor(ItemStack stack) {
+        return armorSlot(stack) != null;
+    }
+
     public static boolean isFullArmored(LivingEntity living){
         int i = 0;
         for (EquipmentSlot equipmentSlot : EquipmentSlot.values()){
-            if (equipmentSlot.getType() == EquipmentSlot.Type.ARMOR){
-                if (living.getItemBySlot(equipmentSlot).getItem() instanceof ArmorItem){
+            if (equipmentSlot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR){
+                if (isArmor(living.getItemBySlot(equipmentSlot))){
                     ++i;
                 }
             }
@@ -190,7 +268,7 @@ public class ItemHelper {
     public static boolean noArmor(LivingEntity living){
         int i = 0;
         for (EquipmentSlot equipmentSlot : EquipmentSlot.values()){
-            if (equipmentSlot.getType() == EquipmentSlot.Type.ARMOR){
+            if (equipmentSlot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR){
                 if (living.getItemBySlot(equipmentSlot).isEmpty()){
                     ++i;
                 }
@@ -202,12 +280,13 @@ public class ItemHelper {
     public static void repairTick(ItemStack stack, Entity entityIn, boolean isSelected){
         if (ItemConfig.SoulRepair.get()) {
             if (entityIn instanceof Player player) {
-                if (!(player.swinging && isSelected)) {
+                if (!(player.isSwinging() && isSelected)) {
                     if (stack.isDamaged()) {
                         if (SEHelper.getSoulsContainer(player)){
                             int i = 1;
-                            if (!stack.getAllEnchantments().isEmpty() && ItemConfig.SoulRepairEnchant.get()) {
-                                i += stack.getAllEnchantments().size();
+                            if (ItemConfig.SoulRepairEnchant.get()) {
+                                var enchantments = player.level().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+                                i += stack.getAllEnchantments(enchantments).size();
                             }
                             if (SEHelper.getSoulsAmount(player, ItemConfig.ItemsRepairAmount.get() * i)){
                                 if (player.tickCount % 20 == 0) {
@@ -222,68 +301,65 @@ public class ItemHelper {
         }
     }
 
-    /**
-     * Based on fluid codes from @Vazkii.
-     */
     public static boolean isValidFluidContainerToDrain(ItemStack stack, Fluid fluid) {
-        if (stack.isEmpty() || stack.getCount() != 1) {
-            return false;
-        }
-
-        return stack.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).map(handler -> {
-            FluidStack simulate = handler.drain(new FluidStack(fluid, FluidType.BUCKET_VOLUME), IFluidHandler.FluidAction.SIMULATE);
-            return !simulate.isEmpty() && simulate.getFluid() == fluid && simulate.getAmount() == FluidType.BUCKET_VOLUME;
-        }).orElse(false);
+        return stack.getCount() == 1 && moveFluid(stack, fluid, false, false).isPresent();
     }
 
     public static ItemStack drain(Fluid fluid, ItemStack stack) {
-        return stack.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM)
-                .map(handler -> {
-                    handler.drain(new FluidStack(fluid, FluidType.BUCKET_VOLUME), IFluidHandler.FluidAction.EXECUTE);
-                    return handler.getContainer();
-                })
-                .orElse(stack);
+        return moveFluid(stack, fluid, false, true).orElse(stack);
     }
 
     public static boolean isValidFluidContainerToFill(ItemStack stack, Fluid fluid) {
-        if (stack.isEmpty()) {
-            return false;
-        }
-
-        ItemStack container = stack;
-        if (stack.getCount() > 1) {
-            container = new ItemStack(stack.getItem());
-        }
-
-        return container.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).map(handler -> {
-            int amount = handler.fill(new FluidStack(fluid, FluidType.BUCKET_VOLUME), IFluidHandler.FluidAction.SIMULATE);
-            return amount == FluidType.BUCKET_VOLUME;
-        }).orElse(false);
+        return moveFluid(stack, fluid, true, false).isPresent();
     }
 
     public static ItemStack fill(Fluid fluid, ItemStack stack) {
-        return stack.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM)
-                .map(handler -> {
-                    handler.fill(new FluidStack(fluid, FluidType.BUCKET_VOLUME), IFluidHandler.FluidAction.EXECUTE);
-                    return handler.getContainer();
-                })
-                .orElse(stack);
+        return moveFluid(stack, fluid, true, true).orElse(stack);
+    }
+
+    public static Optional<ItemStack> exchangeBucket(ItemStack stack, Fluid fluid, boolean fill) {
+        return moveFluid(stack, fluid, fill, true);
+    }
+
+    private static Optional<ItemStack> moveFluid(ItemStack stack, Fluid fluid, boolean fill, boolean execute) {
+        if (stack.isEmpty()) {
+            return Optional.empty();
+        }
+        // A single-item slot allows a fluid capability to replace, for example, an empty bucket with a water bucket.
+        SimpleContainer container = new SimpleContainer(stack.copyWithCount(1));
+        ItemAccess access = ItemAccess.forHandlerIndexStrict(VanillaContainerWrapper.ofUncached(container), 0);
+        var handler = access.getCapability(Capabilities.Fluid.ITEM);
+        if (handler == null) {
+            return Optional.empty();
+        }
+        FluidResource resource = FluidResource.of(fluid);
+        try (var transaction = Transaction.openRoot()) {
+            int moved = fill
+                    ? handler.insert(resource, FluidType.BUCKET_VOLUME, transaction)
+                    : handler.extract(resource, FluidType.BUCKET_VOLUME, transaction);
+            if (moved != FluidType.BUCKET_VOLUME) {
+                return Optional.empty();
+            }
+            if (execute) {
+                transaction.commit();
+            }
+            return Optional.of(container.getItem(0).copy());
+        }
     }
 
     public static void setItemEffect(ItemStack stack, LivingEntity victim){
-        if (stack.getItem() instanceof TieredItem weapon){
-            if (weapon.getTier() == ModTiers.DARK) {
-                victim.addEffect(new MobEffectInstance(GoetyEffects.WANE.get(), 60));
-            }
-            if (weapon == ModItems.FELL_BLADE.get() && victim.getRandom().nextBoolean()) {
-                victim.addEffect(new MobEffectInstance(GoetyEffects.BUSTED.get(), MathHelper.secondsToTicks(5)));
-            }
-            if (weapon == ModItems.FROZEN_BLADE.get()) {
-                victim.addEffect(new MobEffectInstance(GoetyEffects.FREEZING.get(), MathHelper.secondsToTicks(2)));
-            }
-        } else if (stack.getItem() instanceof PhilosophersMaceItem){
-            int i2 = EnchantmentHelper.getTagEnchantmentLevel(Enchantments.MOB_LOOTING, stack);
-            victim.addEffect(new MobEffectInstance(GoetyEffects.GOLD_TOUCHED.get(), 300, i2));
+        if (ModTiers.isDark(stack)) {
+            victim.addEffect(new MobEffectInstance(GoetyEffects.WANE, 60));
+        }
+        if (stack.is(ModItems.FELL_BLADE.get()) && victim.getRandom().nextBoolean()) {
+            victim.addEffect(new MobEffectInstance(GoetyEffects.BUSTED, MathHelper.secondsToTicks(5)));
+        }
+        if (stack.is(ModItems.FROZEN_BLADE.get())) {
+            victim.addEffect(new MobEffectInstance(GoetyEffects.FREEZING, MathHelper.secondsToTicks(2)));
+        }
+        if (stack.getItem() instanceof PhilosophersMaceItem) {
+            int i2 = ModEnchantments.level(stack, Enchantments.LOOTING);
+            victim.addEffect(new MobEffectInstance(GoetyEffects.GOLD_TOUCHED, 300, i2));
         }
     }
 
@@ -294,99 +370,74 @@ public class ItemHelper {
     }
 
     public static void addOnShift(List<Component> tooltip, Runnable lambda) {
-        if (Screen.hasShiftDown()) {
+        addOnShift(tooltip::add, lambda);
+    }
+
+    public static void addOnShift(java.util.function.Consumer<Component> tooltip, Runnable lambda) {
+        if (Minecraft.getInstance().hasShiftDown()) {
             lambda.run();
         } else {
-            tooltip.add(getShiftInfoTooltip());
+            tooltip.accept(getShiftInfoTooltip());
         }
     }
 
-    public static boolean sameBanner(ItemStack banner1, ItemStack banner2){
-        if (banner1.getItem() instanceof BannerItem && banner2.getItem() instanceof BannerItem) {
-            CompoundTag compoundtag1 = BlockItem.getBlockEntityData(banner1);
-            CompoundTag compoundtag2 = BlockItem.getBlockEntityData(banner2);
-            if (compoundtag1 != null && compoundtag2 != null) {
-                if (compoundtag1.contains("Patterns") && compoundtag2.contains("Patterns")) {
-                    ListTag listtag1 = compoundtag1.getList("Patterns", 10);
-                    ListTag listtag2 = compoundtag2.getList("Patterns", 10);
-                    if (listtag1.size() == listtag2.size()) {
-                        for (int j = 0; j < listtag1.size(); ++j) {
-                            CompoundTag compoundtag3 = listtag1.getCompound(j);
-                            CompoundTag compoundtag4 = listtag2.getCompound(j);
-                            Holder<BannerPattern> holder1 = BannerPattern.byHash(compoundtag3.getString("Pattern"));
-                            Holder<BannerPattern> holder2 = BannerPattern.byHash(compoundtag4.getString("Pattern"));
-                            if (holder1 == null || holder2 == null) {
-                                return false;
-                            }
-                            if (!holder1.get().getHashname().equals(holder2.get().getHashname())) {
-                                return false;
-                            }
-                            if (compoundtag3.getInt("Color") != compoundtag4.getInt("Color")) {
-                                return false;
-                            }
-                        }
-                        return true;
-                    }
-                }
-            }
+    public static boolean sameBanner(ItemStack first, ItemStack second) {
+        if (!(first.getItem() instanceof BannerItem) || !(second.getItem() instanceof BannerItem)) {
+            return false;
         }
-        return false;
+
+        BannerPatternLayers firstPatterns = first.getOrDefault(DataComponents.BANNER_PATTERNS, BannerPatternLayers.EMPTY);
+        BannerPatternLayers secondPatterns = second.getOrDefault(DataComponents.BANNER_PATTERNS, BannerPatternLayers.EMPTY);
+        return !firstPatterns.layers().isEmpty() && firstPatterns.equals(secondPatterns);
     }
 
-    public static int repairPlayerItems(Player p_147093_, int experience) {
-        Map.Entry<EquipmentSlot, ItemStack> entry = EnchantmentHelper.getRandomItemWith(Enchantments.MENDING, p_147093_, ItemStack::isDamaged);
-        if (entry != null) {
-            ItemStack itemstack = entry.getValue();
-            int i = Math.min((int) (experience * itemstack.getXpRepairRatio()), itemstack.getDamageValue());
-            itemstack.setDamageValue(itemstack.getDamageValue() - i);
-            int j = experience - durabilityToXp(i);
-            return j > 0 ? repairPlayerItems(p_147093_, j) : 0;
-        } else {
+    public static int repairPlayerItems(Player player, int experience) {
+        if (!(player.level() instanceof ServerLevel level)) {
             return experience;
         }
+
+        while (experience > 0) {
+            var equipped = EnchantmentHelper.getRandomItemWith(
+                    EnchantmentEffectComponents.REPAIR_WITH_XP, player, ItemStack::isDamaged);
+            if (equipped.isEmpty()) {
+                break;
+            }
+
+            ItemStack item = equipped.get().itemStack();
+            int capacity = EnchantmentHelper.modifyDurabilityToRepairFromXp(
+                    level, item, (int) (experience * item.getXpRepairRatio()));
+            int repaired = Math.min(capacity, item.getDamageValue());
+            if (repaired <= 0) {
+                break;
+            }
+            item.setDamageValue(item.getDamageValue() - repaired);
+            experience -= repaired * experience / capacity;
+        }
+        return experience;
     }
 
-    private static int durabilityToXp(int p_20794_) {
-        return p_20794_ / 2;
-    }
-
-    public static InteractionResultHolder<ItemStack> getVoidBottle(Player player, Level world, InteractionHand hand) {
+    public static InteractionResult getVoidBottle(Player player, Level world, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
 
-        if (stack.isEmpty() || !stack.is(Items.GLASS_BOTTLE) || world.dimension().location().toString().contains("aether")) {
-            return InteractionResultHolder.pass(stack);
+        if (stack.isEmpty() || !stack.is(Items.GLASS_BOTTLE) || world.dimension().identifier().toString().contains("aether")) {
+            return InteractionResult.PASS;
         }
 
-        BlockHitResult result = getPlayerPOVHitResult(world, player, ClipContext.Fluid.ANY);
+        BlockHitResult result = Item.getPlayerPOVHitResult(world, player, ClipContext.Fluid.ANY);
 
-        if (result.getLocation().y <= world.getMinBuildHeight()) {
-            if (!world.isClientSide) {
+        if (result.getLocation().y <= world.getMinY()) {
+            if (!world.isClientSide()) {
                 ItemStack enderAir = new ItemStack(ModItems.VOID_BOTTLE.get());
-                player.getInventory().placeItemBackInInventory(enderAir);
+                player.getInventory().placeItemBackInInventory(enderAir, Prediction.SERVER_ONLY);
                 stack.shrink(1);
                 world.playSound(null, player.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.NEUTRAL, 0.5F, 1.0F);
                 world.gameEvent(player, GameEvent.FLUID_PICKUP, player.position());
             }
 
-            return InteractionResultHolder.sidedSuccess(stack, world.isClientSide());
+            return (world.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
         }
 
-        return InteractionResultHolder.pass(stack);
-    }
-
-    protected static BlockHitResult getPlayerPOVHitResult(Level p_41436_, Player p_41437_, ClipContext.Fluid p_41438_) {
-        float f = p_41437_.getXRot();
-        float f1 = p_41437_.getYRot();
-        Vec3 vec3 = p_41437_.getEyePosition();
-        float f2 = Mth.cos(-f1 * ((float)Math.PI / 180F) - (float)Math.PI);
-        float f3 = Mth.sin(-f1 * ((float)Math.PI / 180F) - (float)Math.PI);
-        float f4 = -Mth.cos(-f * ((float)Math.PI / 180F));
-        float f5 = Mth.sin(-f * ((float)Math.PI / 180F));
-        float f6 = f3 * f4;
-        float f7 = f2 * f4;
-        double d0 = p_41437_.getBlockReach();
-        Vec3 vec31 = vec3.add((double)f6 * d0, (double)f5 * d0, (double)f7 * d0);
-        return p_41436_.clip(new ClipContext(vec3, vec31, ClipContext.Block.OUTLINE, p_41438_, p_41437_));
+        return InteractionResult.PASS;
     }
 
     public static boolean hasMaleficHelm(LivingEntity wearer) {
@@ -402,42 +453,14 @@ public class ItemHelper {
     }
 
     public static final Map<ItemLike, DyeColor> DYE_BY_WOOL = Util.make(() -> {
-        Map<ItemLike, DyeColor> ret = new HashMap<>();
-        ret.put(Items.WHITE_WOOL, DyeColor.WHITE);
-        ret.put(Items.ORANGE_WOOL, DyeColor.ORANGE);
-        ret.put(Items.MAGENTA_WOOL, DyeColor.MAGENTA);
-        ret.put(Items.LIGHT_BLUE_WOOL, DyeColor.LIGHT_BLUE);
-        ret.put(Items.YELLOW_WOOL, DyeColor.YELLOW);
-        ret.put(Items.LIME_WOOL, DyeColor.LIME);
-        ret.put(Items.PINK_WOOL, DyeColor.PINK);
-        ret.put(Items.GRAY_WOOL, DyeColor.GRAY);
-        ret.put(Items.LIGHT_GRAY_WOOL, DyeColor.LIGHT_GRAY);
-        ret.put(Items.CYAN_WOOL, DyeColor.CYAN);
-        ret.put(Items.PURPLE_WOOL, DyeColor.PURPLE);
-        ret.put(Items.BLUE_WOOL, DyeColor.BLUE);
-        ret.put(Items.BROWN_WOOL, DyeColor.BROWN);
-        ret.put(Items.GREEN_WOOL, DyeColor.GREEN);
-        ret.put(Items.RED_WOOL, DyeColor.RED);
-        ret.put(Items.BLACK_WOOL, DyeColor.BLACK);
-        return ret;
+        Map<ItemLike, DyeColor> colors = new HashMap<>();
+        ColorCollection.zipApply(Items.WOOL, ColorCollection.VALUES, colors::put);
+        return colors;
     });
 
-    public static final Map<DyeColor, ItemLike> ITEM_BY_DYE = Util.make(Maps.newEnumMap(DyeColor.class), (p_29841_) -> {
-        p_29841_.put(DyeColor.WHITE, Blocks.WHITE_WOOL);
-        p_29841_.put(DyeColor.ORANGE, Blocks.ORANGE_WOOL);
-        p_29841_.put(DyeColor.MAGENTA, Blocks.MAGENTA_WOOL);
-        p_29841_.put(DyeColor.LIGHT_BLUE, Blocks.LIGHT_BLUE_WOOL);
-        p_29841_.put(DyeColor.YELLOW, Blocks.YELLOW_WOOL);
-        p_29841_.put(DyeColor.LIME, Blocks.LIME_WOOL);
-        p_29841_.put(DyeColor.PINK, Blocks.PINK_WOOL);
-        p_29841_.put(DyeColor.GRAY, Blocks.GRAY_WOOL);
-        p_29841_.put(DyeColor.LIGHT_GRAY, Blocks.LIGHT_GRAY_WOOL);
-        p_29841_.put(DyeColor.CYAN, Blocks.CYAN_WOOL);
-        p_29841_.put(DyeColor.PURPLE, Blocks.PURPLE_WOOL);
-        p_29841_.put(DyeColor.BLUE, Blocks.BLUE_WOOL);
-        p_29841_.put(DyeColor.BROWN, Blocks.BROWN_WOOL);
-        p_29841_.put(DyeColor.GREEN, Blocks.GREEN_WOOL);
-        p_29841_.put(DyeColor.RED, Blocks.RED_WOOL);
-        p_29841_.put(DyeColor.BLACK, Blocks.BLACK_WOOL);
+    public static final Map<DyeColor, ItemLike> ITEM_BY_DYE = Util.make(() -> {
+        Map<DyeColor, ItemLike> items = new EnumMap<>(DyeColor.class);
+        ColorCollection.zipApply(ColorCollection.VALUES, Blocks.WOOL, items::put);
+        return items;
     });
 }

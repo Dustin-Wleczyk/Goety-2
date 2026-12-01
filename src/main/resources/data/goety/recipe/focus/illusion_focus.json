@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:animation_core",
+  "craftType": "animation",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:glass_blocks",
+    "minecraft:arrow",
+    "#c:glass_blocks",
+    "minecraft:arrow",
+    "#c:gems/lapis",
+    "#c:dusts/glowstone",
+    "#c:ender_pearls",
+    "#c:gems/lapis"
+  ],
+  "result": {
+    "id": "goety:illusion_focus"
+  }
+}

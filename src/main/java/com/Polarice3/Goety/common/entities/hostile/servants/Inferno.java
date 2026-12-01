@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.hostile.servants;
 
+import java.util.Optional;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.api.entities.GoetyMobLoot;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.neutral.BlazeServant;
@@ -12,7 +15,7 @@ import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ModLootTables;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -29,7 +32,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ServerLevelAccessor;
-import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -37,12 +40,13 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
 
-public class Inferno extends BlazeServant {
+public class Inferno extends BlazeServant implements GoetyMobLoot {
 
     public Inferno(EntityType<? extends Owned> type, Level worldIn) {
         super(type, worldIn);
@@ -86,26 +90,26 @@ public class Inferno extends BlazeServant {
     }
 
     @Override
-    protected ResourceLocation getDefaultLootTable() {
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
         if (this.isNatural()){
-            return EntityType.BLAZE.getDefaultLootTable();
+            return EntityTypes.BLAZE.getDefaultLootTable();
         } else {
-            return super.getDefaultLootTable();
+            return this.getType().getDefaultLootTable();
         }
     }
 
-    protected void dropCustomDeathLoot(DamageSource p_33574_, int p_33575_, boolean p_33576_) {
-        super.dropCustomDeathLoot(p_33574_, p_33575_, p_33576_);
+    protected void dropCustomDeathLoot(ServerLevel lootLevel, DamageSource p_33574_, boolean p_33576_) {
+        super.dropCustomDeathLoot(lootLevel, p_33574_, p_33576_);
         if (this.isNatural()) {
-            if (this.level.getServer() != null) {
-                LootTable loottable = this.level.getServer().getLootData().getLootTable(ModLootTables.INFERNO);
-                LootParams.Builder lootparams$builder = (new LootParams.Builder((ServerLevel) this.level)).withParameter(LootContextParams.THIS_ENTITY, this).withParameter(LootContextParams.ORIGIN, this.position()).withParameter(LootContextParams.DAMAGE_SOURCE, p_33574_).withOptionalParameter(LootContextParams.KILLER_ENTITY, p_33574_.getEntity()).withOptionalParameter(LootContextParams.DIRECT_KILLER_ENTITY, p_33574_.getDirectEntity());
-                if (this.lastHurtByPlayerTime > 0 && this.lastHurtByPlayer != null) {
-                    lootparams$builder = lootparams$builder.withParameter(LootContextParams.LAST_DAMAGE_PLAYER, this.lastHurtByPlayer).withLuck(this.lastHurtByPlayer.getLuck());
+            if (this.level().getServer() != null) {
+                LootTable loottable = ModLootTables.get(this.level().getServer(), ModLootTables.INFERNO);
+                LootParams.Builder lootparams$builder = (new LootParams.Builder((ServerLevel) this.level())).withParameter(LootContextParams.THIS_ENTITY, this).withParameter(LootContextParams.ORIGIN, this.position()).withParameter(LootContextParams.DAMAGE_SOURCE, p_33574_).withOptionalParameter(LootContextParams.ATTACKING_ENTITY, p_33574_.getEntity()).withOptionalParameter(LootContextParams.DIRECT_ATTACKING_ENTITY, p_33574_.getDirectEntity());
+                if (this.getLastHurtByPlayerMemoryTime() > 0 && this.getLastHurtByPlayer() instanceof net.minecraft.server.level.ServerPlayer player) {
+                    lootparams$builder = lootparams$builder.withParameter(LootContextParams.LAST_DAMAGE_PLAYER, player).withLuck(player.getLuck());
                 }
 
                 LootParams lootparams = lootparams$builder.create(LootContextParamSets.ENTITY);
-                loottable.getRandomItems(lootparams).forEach(this::spawnAtLocation);
+                loottable.getRandomItems(lootparams).forEach(stack -> this.spawnAtLocation(lootLevel, stack));
             }
         }
     }
@@ -121,7 +125,7 @@ public class Inferno extends BlazeServant {
         if (livingentity != null && livingentity.getEyeY() + 1.0F > this.getEyeY() && this.canAttack(livingentity)) {
             Vec3 vec3 = this.getDeltaMovement();
             this.setDeltaMovement(this.getDeltaMovement().add(0.0D, ((double)0.3F - vec3.y) * (double)0.3F, 0.0D));
-            this.hasImpulse = true;
+            this.needsSync = true;
         }
     }
 
@@ -134,11 +138,11 @@ public class Inferno extends BlazeServant {
     @Override
     public void clientTick() {
         if (this.random.nextInt(24) == 0 && !this.isSilent()) {
-            this.level.playLocalSound(this.getX() + 0.5D, this.getY() + 0.5D, this.getZ() + 0.5D, SoundEvents.BLAZE_BURN, this.getSoundSource(), 1.0F + this.random.nextFloat(), this.random.nextFloat() * 0.7F + 0.3F, false);
+            this.level().playLocalSound(this.getX() + 0.5D, this.getY() + 0.5D, this.getZ() + 0.5D, SoundEvents.BLAZE_BURN, this.getSoundSource(), 1.0F + this.random.nextFloat(), this.random.nextFloat() * 0.7F + 0.3F, false);
         }
 
         for(int i = 0; i < 2; ++i) {
-            this.level.addParticle(ModParticleTypes.BIG_FIRE.get(), this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0.0D, 0.0D, 0.0D);
+            this.level().addParticle(ModParticleTypes.BIG_FIRE.get(), this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0.0D, 0.0D, 0.0D);
         }
     }
 
@@ -149,7 +153,7 @@ public class Inferno extends BlazeServant {
     private void floatInferno() {
         if (this.isInLava()) {
             CollisionContext collisioncontext = CollisionContext.of(this);
-            if (collisioncontext.isAbove(LiquidBlock.STABLE_SHAPE, this.blockPosition(), true) && !this.level.getFluidState(this.blockPosition().above()).is(FluidTags.LAVA)) {
+            if (collisioncontext.isAbove(this.getLiquidCollisionShape(), this.blockPosition(), true) && !this.level().getFluidState(this.blockPosition().above()).is(FluidTags.LAVA)) {
                 this.setOnGround(true);
             } else {
                 this.setDeltaMovement(this.getDeltaMovement().scale(0.5D).add(0.0D, 0.05D, 0.0D));
@@ -168,8 +172,8 @@ public class Inferno extends BlazeServant {
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        SpawnGroupData spawnGroupData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        SpawnGroupData spawnGroupData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         if (this.isNatural()){
             this.setHostile(true);
         }
@@ -191,17 +195,22 @@ public class Inferno extends BlazeServant {
         return false;
     }
 
-    protected boolean isAffectedByFluids() {
+    @Override
+    public VoxelShape getLiquidCollisionShape() {
+        return Block.column(16.0, 0.0, 8.0);
+    }
+
+    public boolean isAffectedByFluids() {
         return !this.isInWater();
     }
 
     @Override
-    public boolean hurt(DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
         if (source.is(DamageTypeTags.IS_FIRE)){
             this.heal(amount);
             return false;
         }
-        return super.hurt(source, amount);
+        return super.hurtServer(damageLevel, source, amount);
     }
 
     static class InfernoAttackGoal extends Goal {
@@ -254,7 +263,7 @@ public class Inferno extends BlazeServant {
 
                     if (this.attackTime <= 0 || this.blaze.isCharged()) {
                         this.attackTime = 20;
-                        this.blaze.doHurtTarget(livingentity);
+                        MobUtil.tryMeleeAttack(this.blaze, livingentity);
                     }
 
                     this.blaze.getMoveControl().setWantedPosition(livingentity.getX(), livingentity.getY(), livingentity.getZ(), 1.0D);
@@ -290,10 +299,10 @@ public class Inferno extends BlazeServant {
                             float damage = AttributesConfig.InfernoRangeDamage.get().floatValue() + this.blaze.getFireBallDamage();
 
                             for(int i = 0; i < 1; ++i) {
-                                HellBolt hellBolt = new HellBolt(this.blaze, d1, d2, d3, this.blaze.level);
+                                HellBolt hellBolt = new HellBolt(this.blaze, d1, d2, d3, this.blaze.level());
                                 hellBolt.setPos(hellBolt.getX(), this.blaze.getY(0.5D) + 0.5D, hellBolt.getZ());
                                 hellBolt.setDamage(damage);
-                                this.blaze.level.addFreshEntity(hellBolt);
+                                this.blaze.level().addFreshEntity(hellBolt);
                             }
                         }
                     }

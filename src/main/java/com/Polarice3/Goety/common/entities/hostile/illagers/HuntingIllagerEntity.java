@@ -1,5 +1,10 @@
 package com.Polarice3.Goety.common.entities.hostile.illagers;
 
+import com.Polarice3.Goety.utils.ItemSaveData;
+import net.minecraft.server.level.ServerLevel;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.ICustomAttributes;
 import com.Polarice3.Goety.api.items.magic.ITotem;
 import com.Polarice3.Goety.common.entities.ai.StealTotemGoal;
@@ -18,11 +23,11 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
-import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Ravager;
-import net.minecraft.world.entity.monster.SpellcasterIllager;
-import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.monster.illager.SpellcasterIllager;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.item.ItemStack;
@@ -75,21 +80,21 @@ public abstract class HuntingIllagerEntity extends SpellcasterIllager implements
                 }
             }
         }
-        for (LivingEntity entity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(8.0D), field_213690_b)) {
+        for (LivingEntity entity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(8.0D), field_213690_b)) {
             if (this.isRider()){
                 if (entity instanceof Raider raider && (raider instanceof Ravager || raider instanceof Trampler)){
                     if (!raider.isVehicle() && !this.isPassenger()){
-                        this.startRiding(raider, true);
+                        this.startRiding(raider, true, true);
                     }
                 }
             }
         }
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(RIDER, false);
-        this.entityData.define(FLAGS, (byte)0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(RIDER, false);
+        builder.define(FLAGS, (byte)0);
     }
 
     private boolean getFlag(int mask) {
@@ -128,26 +133,29 @@ public abstract class HuntingIllagerEntity extends SpellcasterIllager implements
         return super.isCastingSpell() || this.isCasting();
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         ListTag listnbt = new ListTag();
 
         for(int i = 0; i < this.inventory.getContainerSize(); ++i) {
             ItemStack itemstack = this.inventory.getItem(i);
             if (!itemstack.isEmpty()) {
-                listnbt.add(itemstack.save(new CompoundTag()));
+                listnbt.add(ItemSaveData.writeStack(itemstack, this.registryAccess()));
             }
         }
 
         pCompound.put("Inventory", listnbt);
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        ListTag listnbt = pCompound.getList("Inventory", 10);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        ListTag listnbt = pCompound.getListOrEmpty("Inventory");
 
         for(int i = 0; i < listnbt.size(); ++i) {
-            ItemStack itemstack = ItemStack.of(listnbt.getCompound(i));
+            ItemStack itemstack = ItemSaveData.readStack(listnbt.getCompoundOrEmpty(i), saveInput.lookup());
             if (!itemstack.isEmpty()) {
                 this.inventory.addItem(itemstack);
             }
@@ -157,11 +165,12 @@ public abstract class HuntingIllagerEntity extends SpellcasterIllager implements
         this.setConfigurableAttributes();
     }
 
-    public boolean isAlliedTo(Entity pEntity) {
+    @Override
+    protected boolean considersEntityAsAlly(Entity pEntity) {
         return MobUtil.illagerAllies(this, pEntity);
     }
 
-    public void pickUpItem(ItemEntity pItemEntity) {
+    public void pickUpItem(ServerLevel pickupLevel, ItemEntity pItemEntity) {
         ItemStack itemstack = pItemEntity.getItem();
         if (itemstack.getItem() instanceof ITotem) {
             if (this.inventory.canAddItem(itemstack)) {
@@ -170,7 +179,7 @@ public abstract class HuntingIllagerEntity extends SpellcasterIllager implements
                 this.take(pItemEntity, itemstack.getCount());
                 pItemEntity.discard();
             } else {
-                super.pickUpItem(pItemEntity);
+                super.pickUpItem(pickupLevel, pItemEntity);
             }
         } else if (itemstack.getItem() == Items.TOTEM_OF_UNDYING) {
             EquipmentSlot equipmentslottype = EquipmentSlot.OFFHAND;
@@ -186,10 +195,10 @@ public abstract class HuntingIllagerEntity extends SpellcasterIllager implements
                 this.take(pItemEntity, itemstack.getCount());
                 pItemEntity.discard();
             } else {
-                super.pickUpItem(pItemEntity);
+                super.pickUpItem(pickupLevel, pItemEntity);
             }
         } else {
-            super.pickUpItem(pItemEntity);
+            super.pickUpItem(pickupLevel, pItemEntity);
         }
 
     }
@@ -200,7 +209,7 @@ public abstract class HuntingIllagerEntity extends SpellcasterIllager implements
 
     public SlotAccess getSlot(int p_149743_) {
         int i = p_149743_ - 300;
-        return i >= 0 && i < this.inventory.getContainerSize() ? SlotAccess.forContainer(this.inventory, i) : super.getSlot(p_149743_);
+        return i >= 0 && i < this.inventory.getContainerSize() ? SlotAccess.of(() -> this.inventory.getItem(i), stack -> this.inventory.setItem(i, stack)) : super.getSlot(p_149743_);
     }
 
     public void die(DamageSource pCause) {
@@ -211,9 +220,9 @@ public abstract class HuntingIllagerEntity extends SpellcasterIllager implements
                     if (itemstack.getItem() instanceof ITotem){
                         ITotem.increaseSouls(itemstack, MainConfig.IllagerSouls.get());
                     }
-                    ItemEntity itemEntity = new ItemEntity(this.level, this.getX(), this.getY(), this.getZ(), itemstack);
+                    ItemEntity itemEntity = new ItemEntity(this.level(), this.getX(), this.getY(), this.getZ(), itemstack);
                     itemEntity.setDefaultPickUpDelay();
-                    this.level.addFreshEntity(itemEntity);
+                    this.level().addFreshEntity(itemEntity);
                 }
             }
 

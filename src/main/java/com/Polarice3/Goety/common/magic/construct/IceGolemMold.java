@@ -5,14 +5,14 @@ import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ally.golem.IceGolem;
 import com.Polarice3.Goety.config.SpellConfig;
 import com.google.common.collect.ImmutableList;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -99,15 +99,15 @@ public class IceGolemMold implements IMold {
 
     @Override
     public boolean spawnServant(Player player, ItemStack stack, Level level, BlockPos blockPos) {
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             if (level.getBlockState(blockPos).is(Blocks.BLUE_ICE)) {
                 if (conditionsMet(level, player)) {
                     if (canSpawn(level, blockPos)) {
-                        IceGolem iceGolem = ModEntityType.ICE_GOLEM.get().create(level);
+                        IceGolem iceGolem = ModEntityType.ICE_GOLEM.get().create(level, EntitySpawnReason.MOB_SUMMONED);
                         if (iceGolem != null) {
                             iceGolem.setTrueOwner(player);
-                            iceGolem.finalizeSpawn((ServerLevelAccessor) level, level.getCurrentDifficultyAt(iceGolem.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
-                            iceGolem.moveTo((double) blockPos.getX() + 0.5D, (double) blockPos.below().getY() + 0.05D, (double) blockPos.getZ() + 0.5D, 0.0F, 0.0F);
+                            iceGolem.finalizeSpawn((ServerLevelAccessor) level, ((ServerLevelAccessor) level).getCurrentDifficultyAt(iceGolem.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
+                            iceGolem.snapTo((double) blockPos.getX() + 0.5D, (double) blockPos.below().getY() + 0.05D, (double) blockPos.getZ() + 0.5D, 0.0F, 0.0F);
                             if (level.addFreshEntity(iceGolem)) {
                                 removeBlocks(level, blockPos);
                                 stack.shrink(1);
@@ -118,10 +118,10 @@ public class IceGolemMold implements IMold {
                             }
                         }
                     } else {
-                        player.displayClientMessage(Component.translatable("info.goety.block.fail"), true);
+                        player.sendOverlayMessage(Component.translatable("info.goety.block.fail"));
                     }
                 } else {
-                    player.displayClientMessage(Component.translatable("info.goety.summon.limit"), true);
+                    player.sendOverlayMessage(Component.translatable("info.goety.summon.limit"));
                 }
             }
         }
@@ -129,7 +129,7 @@ public class IceGolemMold implements IMold {
     }
 
     public static void removeBlocks(Level level, BlockPos blockPos){
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             BlockPos blockPos1 = blockPos.offset(BLUE_ICE);
             if (level.getBlockState(blockPos1).is(Blocks.BLUE_ICE)) {
                 level.levelEvent(2001, blockPos1, Block.getId(level.getBlockState(blockPos1)));

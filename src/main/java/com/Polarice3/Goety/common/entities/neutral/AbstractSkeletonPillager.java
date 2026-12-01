@@ -19,18 +19,18 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.CrossbowAttackMob;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ProjectileWeaponItem;
-import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ServerLevelAccessor;
 
-import java.util.Map;
 
 public class AbstractSkeletonPillager extends AbstractSkeletonServant implements CrossbowAttackMob {
     private final CreatureCrossbowAttackGoal<AbstractSkeletonPillager> crossbowAttackGoal = new CreatureCrossbowAttackGoal<>(this, 1.0D, 8.0F);
@@ -61,7 +61,7 @@ public class AbstractSkeletonPillager extends AbstractSkeletonServant implements
     }
 
     public void reassessWeaponGoal() {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.goalSelector.removeGoal(this.meleeGoal);
             this.goalSelector.removeGoal(this.crossbowAttackGoal);
             ItemStack itemstack = this.getMainHandItem();
@@ -75,14 +75,11 @@ public class AbstractSkeletonPillager extends AbstractSkeletonServant implements
         }
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(IS_CHARGING_CROSSBOW, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(IS_CHARGING_CROSSBOW, false);
     }
 
-    public MobType getMobType() {
-        return MobType.UNDEAD;
-    }
 
     protected SoundEvent getAmbientSound() {
         return SoundEvents.SKELETON_AMBIENT;
@@ -124,14 +121,16 @@ public class AbstractSkeletonPillager extends AbstractSkeletonServant implements
         this.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW));
     }
 
-    protected void enchantSpawnedWeapon(RandomSource p_219056_, float p_219057_) {
-        super.enchantSpawnedWeapon(p_219056_, p_219057_);
+    @Override
+    protected void enchantSpawnedWeapon(ServerLevelAccessor level, RandomSource p_219056_, DifficultyInstance difficulty) {
+        super.enchantSpawnedWeapon(level, p_219056_, difficulty);
         if (p_219056_.nextInt(300) == 0) {
             ItemStack itemstack = this.getMainHandItem();
             if (itemstack.is(Items.CROSSBOW)) {
-                Map<Enchantment, Integer> map = EnchantmentHelper.getEnchantments(itemstack);
-                map.putIfAbsent(Enchantments.PIERCING, 1);
-                EnchantmentHelper.setEnchantments(map, itemstack);
+                var enchantment = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.PIERCING);
+                if (EnchantmentHelper.getItemEnchantmentLevel(enchantment, itemstack) == 0) {
+                    EnchantmentHelper.updateEnchantments(itemstack, enchantments -> enchantments.set(enchantment, 1));
+                }
                 this.setItemSlot(EquipmentSlot.MAINHAND, itemstack);
             }
         }
@@ -142,11 +141,8 @@ public class AbstractSkeletonPillager extends AbstractSkeletonServant implements
         this.performCrossbowAttack(this, 1.6F);
     }
 
-    public void shootCrossbowProjectile(LivingEntity p_33275_, ItemStack p_33276_, Projectile p_33277_, float p_33278_) {
-        if (p_33277_ instanceof AbstractArrow arrow){
-            arrow.setBaseDamage(arrow.getBaseDamage() + this.getArrowPower() + this.getBaseRangeDamage());
-        }
-        this.shootCrossbowProjectile(this, p_33275_, p_33277_, p_33278_, 1.6F);
+    public void applyCrossbowArrowDamage(AbstractArrow arrow) {
+        arrow.setBaseDamage(MobUtil.arrowBaseDamage(arrow) + this.getArrowPower() + this.getBaseRangeDamage());
     }
 
     @Override
@@ -159,7 +155,7 @@ public class AbstractSkeletonPillager extends AbstractSkeletonServant implements
             if (MobsConfig.SkeletonPillagerHostileConvert.get()) {
                 if (this.getType() != ModEntityType.SKELETON_PILLAGER.get()) {
                     if (this.tickCount % 10 == 0) {
-                        HostileSkeletonPillager mob = this.convertTo(ModEntityType.SKELETON_PILLAGER.get(), true);
+                        HostileSkeletonPillager mob = MobUtil.convertMob(this, ModEntityType.SKELETON_PILLAGER.get(), true);
                         if (mob != null) {
                             mob.setTrueOwner(null);
                             mob.setNatural(true);

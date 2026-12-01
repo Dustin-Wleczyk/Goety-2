@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.entity.InsideBlockEffectApplier;
+import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.common.blocks.entities.ModBlockEntities;
 import com.Polarice3.Goety.common.blocks.entities.OminousPyreBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -9,8 +11,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobType;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -41,7 +42,7 @@ public class OminousPyreBlock extends BarracksBlock {
     public static final VoxelShape SHAPE = Shapes.or(SHAPE_BASE, SHAPE_PILLAR, SHAPE_TOP);
 
     public OminousPyreBlock() {
-        super(BlockBehaviour.Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.STONE)
                 .instrument(NoteBlockInstrument.BASEDRUM)
                 .requiresCorrectToolForDrops()
@@ -53,22 +54,22 @@ public class OminousPyreBlock extends BarracksBlock {
         this.registerDefaultState(this.stateDefinition.any().setValue(POWERED, Boolean.FALSE));
     }
 
-    public void entityInside(BlockState pState, Level pLevel, BlockPos pPos, Entity pEntity) {
+    public void entityInside(BlockState pState, Level pLevel, BlockPos pPos, Entity pEntity, InsideBlockEffectApplier effectApplier, boolean isPrecise) {
         if (pState.getValue(POWERED)) {
-            if (!pEntity.fireImmune() && pEntity instanceof LivingEntity livingEntity && !EnchantmentHelper.hasFrostWalker(livingEntity)
-                    && livingEntity.getY() >= pPos.getY() + 0.5F && livingEntity.getMobType() != MobType.ILLAGER) {
+            if (!pEntity.fireImmune() && pEntity instanceof LivingEntity livingEntity && !ModEnchantments.hasFrostWalker(livingEntity)
+                    && livingEntity.getY() >= pPos.getY() + 0.5F && !MobUtil.isIllagerType(livingEntity)) {
                 float damage = 1.0F;
                 pEntity.hurt(pEntity.damageSources().inFire(), damage);
             }
         }
-        super.entityInside(pState, pLevel, pPos, pEntity);
+        super.entityInside(pState, pLevel, pPos, pEntity, effectApplier, isPrecise);
     }
 
     public VoxelShape getShape(BlockState pState, BlockGetter pLevel, BlockPos pPos, CollisionContext pContext) {
         return SHAPE;
     }
 
-    public boolean isPathfindable(BlockState state, BlockGetter worldIn, BlockPos pos, PathComputationType type) {
+    public boolean isPathfindable(BlockState state, PathComputationType type) {
         return false;
     }
 
@@ -104,6 +105,6 @@ public class OminousPyreBlock extends BarracksBlock {
 
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level p_152755_, BlockState p_152756_, BlockEntityType<T> p_152757_) {
-        return createTickerHelper(p_152757_, ModBlockEntities.OMINOUS_PYRE.get(), p_152755_.isClientSide ? OminousPyreBlockEntity::clientTick : OminousPyreBlockEntity::serverTick);
+        return createTickerHelper(p_152757_, ModBlockEntities.OMINOUS_PYRE.get(), p_152755_.isClientSide() ? OminousPyreBlockEntity::clientTick : OminousPyreBlockEntity::serverTick);
     }
 }

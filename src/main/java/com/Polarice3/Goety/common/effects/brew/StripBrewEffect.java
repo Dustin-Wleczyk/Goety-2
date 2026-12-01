@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.effects.brew;
 
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import com.Polarice3.Goety.common.network.ModNetwork;
 import com.Polarice3.Goety.common.network.server.SPlayWorldSoundPacket;
 import com.Polarice3.Goety.utils.MobUtil;
@@ -33,30 +34,35 @@ public class StripBrewEffect extends BrewEffect {
 
     public void applyEntityEffect(LivingEntity pTarget, @Nullable Entity pSource, @Nullable Entity pIndirectSource, int pAmplifier){
         for (int i = 0; i < pAmplifier + 1; ++i){
-            EquipmentSlot equipmentSlot = EquipmentSlot.byTypeAndIndex(EquipmentSlot.Type.ARMOR, pTarget.getRandom().nextInt(4));
+            EquipmentSlot equipmentSlot = switch (pTarget.getRandom().nextInt(4)) {
+                case 0 -> EquipmentSlot.FEET;
+                case 1 -> EquipmentSlot.LEGS;
+                case 2 -> EquipmentSlot.CHEST;
+                default -> EquipmentSlot.HEAD;
+            };
             ItemStack armor = pTarget.getItemBySlot(equipmentSlot);
             if (pTarget instanceof Mob mob){
                 if (MobUtil.getEquipmentDropChance(mob, equipmentSlot) <= 0.0F){
                     armor = ItemStack.EMPTY;
                 }
             }
-            if (EnchantmentHelper.hasBindingCurse(armor)){
+            if (EnchantmentHelper.has(armor, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)){
                 armor = ItemStack.EMPTY;
             }
             if (!armor.isEmpty()){
-                ItemEntity itemEntity = new ItemEntity(pTarget.level,
+                ItemEntity itemEntity = new ItemEntity(pTarget.level(),
                         pTarget.getX() + pTarget.getRandom().nextDouble(),
                         pTarget.getY() + pTarget.getRandom().nextDouble(),
                         pTarget.getZ() + pTarget.getRandom().nextDouble(), armor);
                 itemEntity.setPickUpDelay(80);
                 ItemStack itemStack = itemEntity.getItem();
                 Item item = itemStack.getItem();
-                if (pTarget.level.addFreshEntity(itemEntity) || item.hasCustomEntity(itemStack)){
+                if (pTarget.level().addFreshEntity(itemEntity) || item.hasCustomEntity(itemStack)){
                     pTarget.setItemSlot(equipmentSlot, ItemStack.EMPTY);
-                    if (!pTarget.level.isClientSide) {
-                        ModNetwork.sendToALL(new SPlayWorldSoundPacket(pTarget.blockPosition(), SoundEvents.ARMOR_EQUIP_GENERIC, 10.0F, 1.5F));
+                    if (!pTarget.level().isClientSide()) {
+                        ModNetwork.sendToALL(new SPlayWorldSoundPacket(pTarget.blockPosition(), SoundEvents.ARMOR_EQUIP_GENERIC.value(), 10.0F, 1.5F));
                     }
-                    pTarget.playSound(SoundEvents.ARMOR_EQUIP_GENERIC, 10.0F, 1.5F);
+                    pTarget.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), 10.0F, 1.5F);
                 }
             }
         }

@@ -1,11 +1,16 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.init.ModEntityDataSerializers;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.utils.EntityFinder;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ModDamageSource;
 import com.google.common.collect.Sets;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -19,7 +24,6 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Blocks;
@@ -39,7 +43,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 public class SpellLightningBolt extends LightningBolt {
-    protected static final EntityDataAccessor<Optional<UUID>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(SpellLightningBolt.class, EntityDataSerializers.OPTIONAL_UUID);
+    protected static final EntityDataAccessor<Optional<UUID>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(SpellLightningBolt.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
     protected static final EntityDataAccessor<Integer> OWNER_CLIENT_ID = SynchedEntityData.defineId(SpellLightningBolt.class, EntityDataSerializers.INT);
     private static final int START_LIFE = 2;
     private static final double DAMAGE_RADIUS = 3.0D;
@@ -60,32 +64,34 @@ public class SpellLightningBolt extends LightningBolt {
         this.flashes = this.random.nextInt(3) + 1;
     }
 
-    protected void defineSynchedData() {
-        this.entityData.define(OWNER_UNIQUE_ID, Optional.empty());
-        this.entityData.define(OWNER_CLIENT_ID, -1);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(OWNER_UNIQUE_ID, Optional.empty());
+        builder.define(OWNER_CLIENT_ID, -1);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        if (compound.hasUUID("Owner")) {
-            this.setOwnerId(compound.getUUID("Owner"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        CompoundTag compound = EntitySaveData.read(saveInput);
+        if (compound.read("Owner", UUIDUtil.CODEC).isPresent()) {
+            this.setOwnerId(compound.read("Owner", UUIDUtil.CODEC).orElseThrow());
         }
         if (compound.contains("OwnerClient")){
-            this.setOwnerClientId(compound.getInt("OwnerClient"));
+            this.setOwnerClientId(compound.getIntOr("OwnerClient", 0));
         }
         if (compound.contains("Damage")){
-            this.setDamage(compound.getFloat("Damage"));
+            this.setDamage(compound.getFloatOr("Damage", 0.0F));
         }
         if (compound.contains("VisualOnly")){
-            this.setVisualOnly(compound.getBoolean("VisualOnly"));
+            this.setVisualOnly(compound.getBooleanOr("VisualOnly", false));
         }
         if (compound.contains("SetFire")){
-            this.setFire(compound.getBoolean("SetFire"));
+            this.setFire(compound.getBooleanOr("SetFire", false));
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        CompoundTag compound = new CompoundTag();
         if (this.getOwnerId() != null) {
-            compound.putUUID("Owner", this.getOwnerId());
+            compound.store("Owner", UUIDUtil.CODEC, this.getOwnerId());
         }
         if (this.getOwnerClientId() > -1) {
             compound.putInt("OwnerClient", this.getOwnerClientId());
@@ -93,16 +99,17 @@ public class SpellLightningBolt extends LightningBolt {
         compound.putFloat("Damage", this.getTrueDamage());
         compound.putBoolean("VisualOnly", this.isVisualOnly());
         compound.putBoolean("SetFire", this.isSetFire());
+        saveOutput.store(compound);
     }
 
     @Nullable
     public LivingEntity getOwner() {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             UUID uuid = this.getOwnerId();
             return uuid == null ? null : EntityFinder.getLivingEntityByUuiD(uuid);
         } else {
             int id = this.getOwnerClientId();
-            return id <= -1 ? null : this.level.getEntity(this.getOwnerClientId()) instanceof LivingEntity living ? living : null;
+            return id <= -1 ? null : this.level().getEntity(this.getOwnerClientId()) instanceof LivingEntity living ? living : null;
         }
     }
 
@@ -165,9 +172,9 @@ public class SpellLightningBolt extends LightningBolt {
 
     private void powerLightningRod() {
         BlockPos blockpos = this.getStrikePosition();
-        BlockState blockstate = this.level.getBlockState(blockpos);
-        if (blockstate.is(Blocks.LIGHTNING_ROD)) {
-            ((LightningRodBlock)blockstate.getBlock()).onLightningStrike(blockstate, this.level, blockpos);
+        BlockState blockstate = this.level().getBlockState(blockpos);
+        if (blockstate.getBlock() instanceof LightningRodBlock) {
+            ((LightningRodBlock)blockstate.getBlock()).onLightningStrike(blockstate, this.level(), blockpos);
         }
 
     }
@@ -187,17 +194,17 @@ public class SpellLightningBolt extends LightningBolt {
     public void tick() {
         this.baseTick();
         if (this.life == 2) {
-            if (this.level.isClientSide()) {
-                this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER, 10000.0F, 0.8F + this.random.nextFloat() * 0.2F, false);
-                this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.WEATHER, 2.0F, 0.5F + this.random.nextFloat() * 0.2F, false);
+            if (this.level().isClientSide()) {
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER, 10000.0F, 0.8F + this.random.nextFloat() * 0.2F, false);
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.WEATHER, 2.0F, 0.5F + this.random.nextFloat() * 0.2F, false);
             } else {
-                Difficulty difficulty = this.level.getDifficulty();
+                Difficulty difficulty = this.level().getDifficulty();
                 if (difficulty == Difficulty.NORMAL || difficulty == Difficulty.HARD) {
                     this.spawnFire(4);
                 }
 
                 this.powerLightningRod();
-                clearCopperOnLightningStrike(this.level, this.getStrikePosition());
+                clearCopperOnLightningStrike(this.level(), this.getStrikePosition());
                 this.gameEvent(GameEvent.LIGHTNING_STRIKE);
             }
         }
@@ -205,8 +212,8 @@ public class SpellLightningBolt extends LightningBolt {
         --this.life;
         if (this.life < 0) {
             if (this.flashes == 0) {
-                if (this.level instanceof ServerLevel serverLevel) {
-                    List<Entity> list = this.level.getEntities(this, new AABB(this.getX() - 15.0D, this.getY() - 15.0D, this.getZ() - 15.0D, this.getX() + 15.0D, this.getY() + 6.0D + 15.0D, this.getZ() + 15.0D), (p_147140_) -> p_147140_.isAlive() && !this.hitEntities.contains(p_147140_));
+                if (this.level() instanceof ServerLevel serverLevel) {
+                    List<Entity> list = this.level().getEntities(this, new AABB(this.getX() - 15.0D, this.getY() - 15.0D, this.getZ() - 15.0D, this.getX() + 15.0D, this.getY() + 6.0D + 15.0D, this.getZ() + 15.0D), (p_147140_) -> p_147140_.isAlive() && !this.hitEntities.contains(p_147140_));
 
                     for(ServerPlayer serverplayer : serverLevel.getPlayers((p_147157_) -> p_147157_.distanceTo(this) < 256.0F)) {
                         CriteriaTriggers.LIGHTNING_STRIKE.trigger(serverplayer, this, list);
@@ -223,14 +230,14 @@ public class SpellLightningBolt extends LightningBolt {
         }
 
         if (this.life >= 0) {
-            if (!(this.level instanceof ServerLevel)) {
-                this.level.setSkyFlashTime(2);
+            if (!(this.level() instanceof ServerLevel)) {
+                this.level().setSkyFlashTime(2);
             } else if (!this.isVisualOnly()) {
-                List<Entity> list1 = this.level.getEntities(this, new AABB(this.getX() - 3.0D, this.getY() - 3.0D, this.getZ() - 3.0D, this.getX() + 3.0D, this.getY() + 6.0D + 3.0D, this.getZ() + 3.0D), this::canHitEntity);
+                List<Entity> list1 = this.level().getEntities(this, new AABB(this.getX() - 3.0D, this.getY() - 3.0D, this.getZ() - 3.0D, this.getX() + 3.0D, this.getY() + 6.0D + 3.0D, this.getZ() + 3.0D), this::canHitEntity);
 
                 for(Entity entity : list1) {
-                    if (!net.minecraftforge.event.ForgeEventFactory.onEntityStruckByLightning(entity, this)) {
-                        entity.thunderHit((ServerLevel) this.level, this);
+                    if (!net.neoforged.neoforge.event.EventHooks.onEntityStruckByLightning(entity, this)) {
+                        entity.thunderHit((ServerLevel) this.level(), this);
                     }
                     if (entity instanceof LivingEntity livingEntity) {
                         if (EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(livingEntity)) {
@@ -266,19 +273,19 @@ public class SpellLightningBolt extends LightningBolt {
     }
 
     private void spawnFire(int p_20871_) {
-        if (!this.isVisualOnly() && !this.level.isClientSide && this.level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK) && this.isSetFire()) {
+        if (!this.isVisualOnly() && this.level() instanceof ServerLevel level && level.canSpreadFireAround(this.blockPosition()) && this.isSetFire()) {
             BlockPos blockpos = this.blockPosition();
-            BlockState blockstate = BaseFireBlock.getState(this.level, blockpos);
-            if (this.level.getBlockState(blockpos).isAir() && blockstate.canSurvive(this.level, blockpos)) {
-                this.level.setBlockAndUpdate(blockpos, blockstate);
+            BlockState blockstate = BaseFireBlock.getState(this.level(), blockpos);
+            if (this.level().getBlockState(blockpos).isAir() && blockstate.canSurvive(this.level(), blockpos)) {
+                this.level().setBlockAndUpdate(blockpos, blockstate);
                 ++this.blocksSetOnFire;
             }
 
             for(int i = 0; i < p_20871_; ++i) {
                 BlockPos blockpos1 = blockpos.offset(this.random.nextInt(3) - 1, this.random.nextInt(3) - 1, this.random.nextInt(3) - 1);
-                blockstate = BaseFireBlock.getState(this.level, blockpos1);
-                if (this.level.getBlockState(blockpos1).isAir() && blockstate.canSurvive(this.level, blockpos1)) {
-                    this.level.setBlockAndUpdate(blockpos1, blockstate);
+                blockstate = BaseFireBlock.getState(this.level(), blockpos1);
+                if (this.level().getBlockState(blockpos1).isAir() && blockstate.canSurvive(this.level(), blockpos1)) {
+                    this.level().setBlockAndUpdate(blockpos1, blockstate);
                     ++this.blocksSetOnFire;
                 }
             }
@@ -290,7 +297,7 @@ public class SpellLightningBolt extends LightningBolt {
         BlockState blockstate = p_147151_.getBlockState(p_147152_);
         BlockPos blockpos;
         BlockState blockstate1;
-        if (blockstate.is(Blocks.LIGHTNING_ROD)) {
+        if (blockstate.getBlock() instanceof LightningRodBlock) {
             blockpos = p_147152_.relative(blockstate.getValue(LightningRodBlock.FACING).getOpposite());
             blockstate1 = p_147151_.getBlockState(blockpos);
         } else {
@@ -301,10 +308,10 @@ public class SpellLightningBolt extends LightningBolt {
         if (blockstate1.getBlock() instanceof WeatheringCopper) {
             p_147151_.setBlockAndUpdate(blockpos, WeatheringCopper.getFirst(p_147151_.getBlockState(blockpos)));
             BlockPos.MutableBlockPos blockpos$mutableblockpos = p_147152_.mutable();
-            int i = p_147151_.random.nextInt(3) + 3;
+            int i = p_147151_.getRandom().nextInt(3) + 3;
 
             for(int j = 0; j < i; ++j) {
-                int k = p_147151_.random.nextInt(8) + 1;
+                int k = p_147151_.getRandom().nextInt(8) + 1;
                 randomWalkCleaningCopper(p_147151_, blockpos, blockpos$mutableblockpos, k);
             }
 
@@ -326,7 +333,7 @@ public class SpellLightningBolt extends LightningBolt {
     }
 
     private static Optional<BlockPos> randomStepCleaningCopper(Level p_147154_, BlockPos p_147155_) {
-        for(BlockPos blockpos : BlockPos.randomInCube(p_147154_.random, 10, p_147155_, 1)) {
+        for(BlockPos blockpos : BlockPos.randomInCube(p_147154_.getRandom(), 10, p_147155_, 1)) {
             BlockState blockstate = p_147154_.getBlockState(blockpos);
             if (blockstate.getBlock() instanceof WeatheringCopper) {
                 WeatheringCopper.getPrevious(blockstate).ifPresent((p_147144_) -> {

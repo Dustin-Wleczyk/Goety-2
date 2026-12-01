@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.ally.golem;
 
+import net.minecraft.world.item.component.SwingAnimation;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
 import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.init.ModSounds;
@@ -27,8 +28,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -63,7 +63,7 @@ public class StoneMinistrosity extends RaiderGolemServant {
                 .add(Attributes.MOVEMENT_SPEED, 0.3D)
                 .add(Attributes.ATTACK_DAMAGE, AttributesConfig.StoneMinistrosityDamage.get())
                 .add(Attributes.ARMOR, AttributesConfig.StoneMinistrosityArmor.get())
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 1.0D)
+                .add(Attributes.STEP_HEIGHT, 1.6D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.75D)
                 .add(Attributes.FOLLOW_RANGE, AttributesConfig.StoneMinistrosityFollowRange.get());
     }
@@ -75,9 +75,9 @@ public class StoneMinistrosity extends RaiderGolemServant {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.FOLLOW_RANGE), AttributesConfig.StoneMinistrosityFollowRange.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ANIM_STATE, 0);
     }
 
     @Nullable
@@ -161,7 +161,7 @@ public class StoneMinistrosity extends RaiderGolemServant {
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         break;
@@ -185,12 +185,12 @@ public class StoneMinistrosity extends RaiderGolemServant {
     @Override
     public void tick() {
         super.tick();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             this.idleAnimationState.animateWhen(!this.walkAnimation.isMoving() && this.getCurrentAnimation() == 0 && !this.isStaying(), this.tickCount);
             this.sitAnimationState.animateWhen(!this.walkAnimation.isMoving() && this.getCurrentAnimation() == 0 && this.isStaying(), this.tickCount);
         }
         if (this.isAlive()) {
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 if (this.isMeleeAttacking()) {
                     this.getNavigation().stop();
                     --this.attackTick;
@@ -202,9 +202,9 @@ public class StoneMinistrosity extends RaiderGolemServant {
     }
 
     @Override
-    public void swing(InteractionHand p_21007_) {
-        super.swing(p_21007_);
-        if (!this.level.isClientSide) {
+    public void swing(InteractionHand p_21007_, SwingAnimation animation) {
+        super.swing(p_21007_, animation);
+        if (!this.level().isClientSide()) {
             this.attackTick = 10;
             this.setAnimationState(ATTACK);
             this.playSound(SoundEvents.FOX_BITE, this.getSoundVolume(), this.getVoicePitch() * 0.5F);
@@ -212,21 +212,21 @@ public class StoneMinistrosity extends RaiderGolemServant {
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand p_230254_2_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             ItemStack itemstack = pPlayer.getItemInHand(p_230254_2_);
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
-                if (itemstack.is(Tags.Items.STONE) && this.getHealth() < this.getMaxHealth()) {
+                if (itemstack.is(Tags.BlockItems.STONES.item()) && this.getHealth() < this.getMaxHealth()) {
                     if (!pPlayer.getAbilities().instabuild) {
                         itemstack.shrink(1);
                     }
                     this.heal(this.getMaxHealth() / 2.0F);
                     this.gameEvent(GameEvent.EAT, this);
-                    this.playSound(this.getEatingSound(itemstack), 1.0F, 1.0F + (this.random.nextFloat() - this.random.nextFloat()) * 0.4F);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    this.playSound(SoundEvents.GENERIC_EAT.value(), 1.0F, 1.0F + (this.random.nextFloat() - this.random.nextFloat()) * 0.4F);
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
-                            double d0 = serverLevel.random.nextGaussian() * 0.02D;
-                            double d1 = serverLevel.random.nextGaussian() * 0.02D;
-                            double d2 = serverLevel.random.nextGaussian() * 0.02D;
+                            double d0 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                            double d1 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                            double d2 = serverLevel.getRandom().nextGaussian() * 0.02D;
                             serverLevel.sendParticles(DustParticleOptions.REDSTONE, this.getRandomX(1.0D), this.getRandomY(), this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                         }
                     }

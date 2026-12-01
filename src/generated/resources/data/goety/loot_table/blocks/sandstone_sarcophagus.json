@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "goety:sandstone_sarcophagus",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "goety:sandstone_sarcophagus",
+            "state": {
+              "part": "head"
+            }
+          }
+        }
+      ],
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
+    }
+  ],
+  "random_sequence": "goety:blocks/sandstone_sarcophagus"
+}

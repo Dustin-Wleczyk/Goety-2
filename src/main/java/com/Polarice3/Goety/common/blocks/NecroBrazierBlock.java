@@ -4,22 +4,28 @@ import com.Polarice3.Goety.common.blocks.entities.NecroBrazierBlockEntity;
 import com.Polarice3.Goety.utils.ConstantPaths;
 import com.Polarice3.Goety.utils.LichdomHelper;
 import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -34,7 +40,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.MapColor;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -53,8 +59,8 @@ public class NecroBrazierBlock extends BaseEntityBlock implements SimpleWaterlog
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
 
-    public NecroBrazierBlock() {
-        super(Properties.of()
+    public NecroBrazierBlock(Properties properties) {
+        super(properties
                 .mapColor(MapColor.METAL)
                 .strength(3.5F)
                 .sound(SoundType.CHAIN)
@@ -68,53 +74,54 @@ public class NecroBrazierBlock extends BaseEntityBlock implements SimpleWaterlog
         return (state) -> state.getValue(BlockStateProperties.LIT) ? 10 : 0;
     }
 
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
-        BlockEntity tileentity = pLevel.getBlockEntity(pPos);
-        if (tileentity instanceof NecroBrazierBlockEntity burnerTileEntity) {
-            ItemStack itemstack = pPlayer.getItemInHand(pHand);
-            if (itemstack.isEmpty() || MobUtil.isShifting(pPlayer)){
-                burnerTileEntity.removeItem(pPlayer);
-                return InteractionResult.SUCCESS;
-            } else if (!pLevel.isClientSide && pState.getValue(LIT) && burnerTileEntity.addItem(pPlayer, itemstack)) {
-                return InteractionResult.SUCCESS;
-            }
-
-            return InteractionResult.CONSUME;
+    @Override
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                          Player player, InteractionHand hand, BlockHitResult hit) {
+        if (MobUtil.isShifting(player)) {
+            return this.useWithoutItem(state, level, pos, player, hit);
         }
-
-        return InteractionResult.PASS;
+        if (!(level.getBlockEntity(pos) instanceof NecroBrazierBlockEntity brazier)) {
+            return InteractionResult.PASS;
+        }
+        if (level instanceof ServerLevel && state.getValue(LIT)) {
+            brazier.addItem(player, stack);
+        }
+        return InteractionResult.SUCCESS;
     }
 
-    public void onRemove(BlockState pState, Level pLevel, BlockPos pPos, BlockState pNewState, boolean pIsMoving) {
-        if (!pState.is(pNewState.getBlock())) {
-            BlockEntity tileentity = pLevel.getBlockEntity(pPos);
-            if (tileentity instanceof NecroBrazierBlockEntity) {
-                Containers.dropContents(pLevel, pPos, ((NecroBrazierBlockEntity)tileentity).getItems());
-            }
-
-            super.onRemove(pState, pLevel, pPos, pNewState, pIsMoving);
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (!(level.getBlockEntity(pos) instanceof NecroBrazierBlockEntity brazier)) {
+            return InteractionResult.PASS;
         }
+        if (level instanceof ServerLevel) {
+            brazier.removeItem(player);
+        }
+        return InteractionResult.SUCCESS;
     }
 
     public RenderShape getRenderShape(BlockState p_222219_) {
         return RenderShape.MODEL;
     }
 
-    public void entityInside(BlockState pState, Level pLevel, BlockPos pPos, Entity pEntity) {
-        if (pState.getValue(LIT)) {
+    protected void entityInside(BlockState pState, Level pLevel, BlockPos pPos, Entity pEntity,
+                                InsideBlockEffectApplier effects, boolean crossIntersection) {
+        if (pState.getValue(LIT) && pLevel instanceof ServerLevel serverLevel) {
             if (!pEntity.fireImmune()
                     && pEntity instanceof LivingEntity livingEntity
-                    && livingEntity.getMobType() != MobType.UNDEAD
+                    && !MobUtil.isUndead(livingEntity)
                     && !LichdomHelper.isInLichMode(livingEntity)
-                    && !EnchantmentHelper.hasFrostWalker((LivingEntity) pEntity)
+                    && EnchantmentHelper.getItemEnchantmentLevel(
+                            serverLevel.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.FROST_WALKER),
+                            livingEntity.getItemBySlot(EquipmentSlot.FEET)) == 0
                     && pEntity.getY() >= pPos.getY() + 0.5F) {
-                pEntity.hurt(pEntity.damageSources().inFire(), 1.0F);
+                pEntity.hurtServer(serverLevel, pEntity.damageSources().inFire(), 1.0F);
             }
             BlockEntity tileentity = pLevel.getBlockEntity(pPos);
             if (tileentity instanceof NecroBrazierBlockEntity blockEntity) {
                 if (pEntity instanceof ItemEntity itemEntity) {
-                    if (!pLevel.isClientSide) {
-                        if (itemEntity.isAlive() && !itemEntity.getItem().isEmpty() && !itemEntity.getTags().contains(ConstantPaths.resultItem())) {
+                    if (!pLevel.isClientSide()) {
+                        if (itemEntity.isAlive() && !itemEntity.getItem().isEmpty() && !itemEntity.entityTags().contains(ConstantPaths.resultItem())) {
                             if (blockEntity.currentTime <= 0) {
                                 if (blockEntity.addItem(null, itemEntity.getItem())) {
                                     pLevel.playSound(null, pPos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 1.0F, 1.0F);
@@ -127,7 +134,7 @@ public class NecroBrazierBlock extends BaseEntityBlock implements SimpleWaterlog
             }
         }
 
-        super.entityInside(pState, pLevel, pPos, pEntity);
+        super.entityInside(pState, pLevel, pPos, pEntity, effects, crossIntersection);
     }
 
     public static void syncItem(ItemEntity entity) {
@@ -144,12 +151,13 @@ public class NecroBrazierBlock extends BaseEntityBlock implements SimpleWaterlog
         return this.defaultBlockState().setValue(WATERLOGGED, flag);
     }
 
-    public BlockState updateShape(BlockState pState, Direction pFacing, BlockState pFacingState, LevelAccessor pLevel, BlockPos pCurrentPos, BlockPos pFacingPos) {
+    public BlockState updateShape(BlockState pState, LevelReader pLevel, ScheduledTickAccess scheduledTicks, BlockPos pCurrentPos,
+            Direction pFacing, BlockPos pFacingPos, BlockState pFacingState, RandomSource shapeRandom) {
         if (pState.getValue(WATERLOGGED)) {
-            pLevel.scheduleTick(pCurrentPos, Fluids.WATER, Fluids.WATER.getTickDelay(pLevel));
+            scheduledTicks.scheduleTick(pCurrentPos, Fluids.WATER, Fluids.WATER.getTickDelay(pLevel));
         }
 
-        return super.updateShape(pState, pFacing, pFacingState, pLevel, pCurrentPos, pFacingPos);
+        return super.updateShape(pState, pLevel, scheduledTicks, pCurrentPos, pFacing, pFacingPos, pFacingState, shapeRandom);
     }
 
     public boolean placeLiquid(LevelAccessor pLevel, BlockPos pPos, BlockState pState, FluidState pFluidState) {
@@ -174,12 +182,12 @@ public class NecroBrazierBlock extends BaseEntityBlock implements SimpleWaterlog
         pBuilder.add(WATERLOGGED, LIT);
     }
 
-    public boolean isPathfindable(BlockState pState, BlockGetter pLevel, BlockPos pPos, PathComputationType pType) {
+    public boolean isPathfindable(BlockState pState, PathComputationType pType) {
         return false;
     }
 
-    public BlockPathTypes getBlockPathType(BlockState state, BlockGetter level, BlockPos pos, @Nullable Mob mob) {
-        return state.getValue(LIT) ? BlockPathTypes.DAMAGE_FIRE : super.getBlockPathType(state, level, pos, mob);
+    public PathType getBlockPathType(BlockState state, BlockGetter level, BlockPos pos, @Nullable Mob mob) {
+        return state.getValue(LIT) ? PathType.FIRE : super.getBlockPathType(state, level, pos, mob);
     }
 
     @org.jetbrains.annotations.Nullable

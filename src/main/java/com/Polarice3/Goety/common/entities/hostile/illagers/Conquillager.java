@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.hostile.illagers;
 
+import com.Polarice3.Goety.utils.CrossbowHelper;
+import com.Polarice3.Goety.utils.ItemHelper;
+import net.minecraft.server.level.ServerLevel;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -37,6 +40,7 @@ import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
@@ -44,7 +48,7 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.NodeEvaluator;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -83,25 +87,25 @@ public class Conquillager extends HuntingIllagerEntity implements CrossbowAttack
 
     public void tick() {
         super.tick();
-        for (LivingEntity entity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(8.0D), EntitySelector.NO_CREATIVE_OR_SPECTATOR)) {
-            if (entity.isAlive() && !(entity instanceof PatrollingMonster) && !(entity instanceof RaiderServant) && entity.getMobType() != MobType.UNDEAD) {
+        for (LivingEntity entity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(8.0D), EntitySelector.NO_CREATIVE_OR_SPECTATOR)) {
+            if (entity.isAlive() && !(entity instanceof PatrollingMonster) && !(entity instanceof RaiderServant) && !MobUtil.isUndead(entity)) {
                 if (this.tickCount % 100 == 0 && this.getRandom().nextInt(20) == 0) {
-                    entity.addEffect(new MobEffectInstance(GoetyEffects.ILLAGUE.get(), 2000, 0, false, false));
+                    entity.addEffect(new MobEffectInstance(GoetyEffects.ILLAGUE, 2000, 0, false, false));
                 }
             }
         }
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             if (this.tickCount % 20 == 0){
                 for(int i = 0; i < 8; ++i) {
-                    this.level.addParticle(ModParticleTypes.PLAGUE_EFFECT.get(), this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0.0D, 0.5D, 0.0D);
+                    this.level().addParticle(ModParticleTypes.PLAGUE_EFFECT.get(), this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0.0D, 0.5D, 0.0D);
                 }
             }
         }
     }
 
-    public void pickUpItem(ItemEntity pItemEntity) {
-        if (!(pItemEntity.getItem().getItem() instanceof TieredItem)){
-            super.pickUpItem(pItemEntity);
+    public void pickUpItem(ServerLevel pickupLevel, ItemEntity pItemEntity) {
+        if (!(ItemHelper.isMaterialTool(pItemEntity.getItem()))){
+            super.pickUpItem(pickupLevel, pItemEntity);
         }
     }
 
@@ -110,9 +114,9 @@ public class Conquillager extends HuntingIllagerEntity implements CrossbowAttack
         return null;
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(IS_CHARGING_CROSSBOW, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(IS_CHARGING_CROSSBOW, false);
     }
 
     public boolean canFireProjectileWeapon(ProjectileWeaponItem p_230280_1_) {
@@ -147,33 +151,35 @@ public class Conquillager extends HuntingIllagerEntity implements CrossbowAttack
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_33282_, DifficultyInstance p_33283_, MobSpawnType p_33284_, @Nullable SpawnGroupData p_33285_, @Nullable CompoundTag p_33286_) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_33282_, DifficultyInstance p_33283_, EntitySpawnReason p_33284_, @Nullable SpawnGroupData p_33285_) {
         RandomSource randomsource = p_33282_.getRandom();
         this.populateDefaultEquipmentSlots(randomsource, p_33283_);
-        this.populateDefaultEquipmentEnchantments(randomsource, p_33283_);
-        if (p_33284_ == MobSpawnType.EVENT) {
-            if (p_33282_.getLevel().random.nextFloat() <= 0.25F && !this.isPassenger()) {
+        this.populateDefaultEquipmentEnchantments(p_33282_, randomsource, p_33283_);
+        if (p_33284_ == EntitySpawnReason.EVENT) {
+            if (p_33282_.getLevel().getRandom().nextFloat() <= 0.25F && !this.isPassenger()) {
                 Trampler trampler = new Trampler(ModEntityType.TRAMPLER.get(), p_33282_.getLevel());
-                trampler.finalizeSpawn(p_33282_, p_33282_.getLevel().getCurrentDifficultyAt(this.blockPosition()), MobSpawnType.EVENT, null, null);
+                trampler.finalizeSpawn(p_33282_, p_33282_.getLevel().getCurrentDifficultyAt(this.blockPosition()), EntitySpawnReason.EVENT, null);
                 trampler.setPos(this.position());
                 p_33282_.getLevel().addFreshEntity(trampler);
                 this.startRiding(trampler);
             }
         }
-        return super.finalizeSpawn(p_33282_, p_33283_, p_33284_, p_33285_, p_33286_);
+        return super.finalizeSpawn(p_33282_, p_33283_, p_33284_, p_33285_);
     }
 
     protected void populateDefaultEquipmentSlots(RandomSource randomSource, DifficultyInstance pDifficulty) {
         this.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW));
     }
 
-    protected void enchantSpawnedWeapon(RandomSource randomsource, float p_241844_1_) {
-        super.enchantSpawnedWeapon(randomsource, p_241844_1_);
+    @Override
+    protected void enchantSpawnedWeapon(ServerLevelAccessor level, RandomSource randomsource, DifficultyInstance difficulty) {
+        super.enchantSpawnedWeapon(level, randomsource, difficulty);
         ItemStack itemstack = this.getMainHandItem();
         if (itemstack.getItem() instanceof CrossbowItem) {
-            Map<Enchantment, Integer> map = EnchantmentHelper.getEnchantments(itemstack);
-            map.putIfAbsent(Enchantments.PIERCING, 4);
-            EnchantmentHelper.setEnchantments(map, itemstack);
+            var enchantment = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.PIERCING);
+            if (EnchantmentHelper.getItemEnchantmentLevel(enchantment, itemstack) == 0) {
+                EnchantmentHelper.updateEnchantments(itemstack, enchantments -> enchantments.set(enchantment, 4));
+            }
             this.setItemSlot(EquipmentSlot.MAINHAND, itemstack);
         }
     }
@@ -201,8 +207,8 @@ public class Conquillager extends HuntingIllagerEntity implements CrossbowAttack
     public void performCrossbowAttack(LivingEntity shooter, float velocity) {
         InteractionHand hand = ProjectileUtil.getWeaponHoldingHand(shooter, item -> item instanceof CrossbowItem);
         ItemStack itemstack = shooter.getItemInHand(hand);
-        if (shooter.isHolding(itemStack -> itemStack.getItem() instanceof CrossbowItem)) {
-            CrossbowItem.performShooting(shooter.level, shooter, hand, itemstack, velocity, (float)(14 - shooter.level.getDifficulty().getId() * 4));
+        if (itemstack.getItem() instanceof CrossbowItem crossbow) {
+            crossbow.performShooting(shooter.level(), shooter, hand, itemstack, velocity, (float)(14 - shooter.level().getDifficulty().getId() * 4), this.getTarget());
         }
 
         this.onCrossbowAttackPerformed();
@@ -212,30 +218,29 @@ public class Conquillager extends HuntingIllagerEntity implements CrossbowAttack
         double d0 = target.getX() - shooter.getX();
         double d1 = target.getY(0.5F) - shooter.getY(0.5F);
         double d2 = target.getZ() - shooter.getZ();
-        Vector3f vector3f = this.getProjectileShotVector(shooter, new Vec3(d0, d1, d2), p_234279_4_);
-        projectileEntity.shoot(vector3f.x(), vector3f.y(), vector3f.z(), velocity, (float)(14 - shooter.level.getDifficulty().getId() * 4));
+        Vector3f vector3f = CrossbowHelper.getProjectileShotVector(shooter, new Vec3(d0, d1, d2), p_234279_4_);
+        projectileEntity.shoot(vector3f.x(), vector3f.y(), vector3f.z(), velocity, (float)(14 - shooter.level().getDifficulty().getId() * 4));
         shooter.playSound(SoundEvents.CROSSBOW_SHOOT, 1.0F, 1.0F / (shooter.getRandom().nextFloat() * 0.4F + 0.8F));
     }
 
     public ItemStack getProjectile(ItemStack pShootable) {
-        int difficulty = this.level.getCurrentDifficultyAt(this.blockPosition()).getDifficulty().getId();
+        int difficulty = this.level().getDifficulty().getId();
         return MobUtil.createFirework(difficulty * 2, DyeColor.values());
     }
 
-    public void applyRaidBuffs(int pWave, boolean p_213660_2_) {
+    public void applyRaidBuffs(ServerLevel raidLevel, int pWave, boolean p_213660_2_) {
         Raid raid = this.getCurrentRaid();
         boolean flag = this.random.nextFloat() <= raid.getEnchantOdds();
         if (flag) {
             ItemStack itemstack = new ItemStack(Items.CROSSBOW);
-            Map<Enchantment, Integer> map = Maps.newHashMap();
+            var enchantments = raidLevel.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
             if (pWave > raid.getNumGroups(Difficulty.NORMAL)) {
-                map.put(Enchantments.QUICK_CHARGE, 3);
+                itemstack.enchant(enchantments.getOrThrow(Enchantments.QUICK_CHARGE), 3);
             } else if (pWave > raid.getNumGroups(Difficulty.EASY)) {
-                map.put(Enchantments.QUICK_CHARGE, 2);
+                itemstack.enchant(enchantments.getOrThrow(Enchantments.QUICK_CHARGE), 2);
             }
 
-            map.put(Enchantments.MULTISHOT, 1);
-            EnchantmentHelper.setEnchantments(map, itemstack);
+            itemstack.enchant(enchantments.getOrThrow(Enchantments.MULTISHOT), 1);
             this.setItemSlot(EquipmentSlot.MAINHAND, itemstack);
         }
 
@@ -290,7 +295,7 @@ public class Conquillager extends HuntingIllagerEntity implements CrossbowAttack
             if (this.mob.isUsingItem()) {
                 this.mob.stopUsingItem();
                 this.mob.setChargingCrossbow(false);
-                CrossbowItem.setCharged(this.mob.getUseItem(), false);
+                CrossbowHelper.clearChargedProjectiles(this.mob.getUseItem());
             }
         }
 
@@ -298,7 +303,7 @@ public class Conquillager extends HuntingIllagerEntity implements CrossbowAttack
             LivingEntity livingentity = this.mob.getTarget();
             if (livingentity != null) {
                 boolean canSeeEnemy = this.mob.getSensing().hasLineOfSight(livingentity);
-                boolean noRaiders = livingentity.level.getEntitiesOfClass(Raider.class, livingentity.getBoundingBox().inflate(5.0D), (entity) -> entity != this.mob && this.mob.hasLineOfSight(entity) && !(entity instanceof Tormentor)).isEmpty();
+                boolean noRaiders = livingentity.level().getEntitiesOfClass(Raider.class, livingentity.getBoundingBox().inflate(5.0D), (entity) -> entity != this.mob && this.mob.hasLineOfSight(entity) && !(entity instanceof Tormentor)).isEmpty();
 
                 if (canSeeEnemy) {
                     ++this.seeTime;
@@ -337,7 +342,7 @@ public class Conquillager extends HuntingIllagerEntity implements CrossbowAttack
                     }
 
                     int i = this.mob.getTicksUsingItem();
-                    if (i >= CrossbowItem.getChargeDuration(activeStack) || CrossbowItem.isCharged(activeStack)) {
+                    if (i >= CrossbowItem.getChargeDuration(activeStack, this.mob) || CrossbowItem.isCharged(activeStack)) {
                         this.mob.releaseUsingItem();
                         this.crossbowState = CrossbowState.CHARGED;
                         this.attackDelay = 20 + this.mob.getRandom().nextInt(20);
@@ -353,7 +358,7 @@ public class Conquillager extends HuntingIllagerEntity implements CrossbowAttack
                     }
                 } else if (this.crossbowState == CrossbowState.READY_TO_ATTACK && canSeeEnemy && noRaiders) {
                     this.mob.performRangedAttack(livingentity, 1.0F);
-                    CrossbowItem.setCharged(this.mob.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this.mob, item -> item instanceof CrossbowItem)), false);
+                    CrossbowHelper.clearChargedProjectiles(this.mob.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this.mob, item -> item instanceof CrossbowItem)));
                     this.crossbowState = CrossbowState.UNCHARGED;
                 }
 
@@ -363,7 +368,7 @@ public class Conquillager extends HuntingIllagerEntity implements CrossbowAttack
         private boolean isWalkable() {
             PathNavigation pathnavigator = this.mob.getNavigation();
             NodeEvaluator nodeprocessor = pathnavigator.getNodeEvaluator();
-            return nodeprocessor.getBlockPathType(this.mob.level(), Mth.floor(this.mob.getX() + 1.0D), Mth.floor(this.mob.getY()), Mth.floor(this.mob.getZ() + 1.0D)) == BlockPathTypes.WALKABLE;
+            return nodeprocessor.getPathType(this.mob, BlockPos.containing(this.mob.getX() + 1.0D, this.mob.getY(), this.mob.getZ() + 1.0D)) == PathType.WALKABLE;
         }
 
         private boolean isCrossbowUncharged() {

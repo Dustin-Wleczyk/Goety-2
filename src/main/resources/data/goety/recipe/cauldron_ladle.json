@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "  p",
+    " s ",
+    "s  "
+  ],
+  "key": {
+    "s": "#c:rods/wooden",
+    "p": "goety:shade_stone"
+  },
+  "result": {
+    "id": "goety:cauldron_ladle",
+    "count": 1
+  }
+}

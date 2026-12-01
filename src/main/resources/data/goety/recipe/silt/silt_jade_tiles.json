@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "lml",
+    "m m",
+    "lml"
+  ],
+  "key": {
+    "m": "goety:jade_tiles",
+    "l": "goety:siltstone"
+  },
+  "result": {
+    "id": "goety:silt_jade_tiles",
+    "count": 4
+  }
+}

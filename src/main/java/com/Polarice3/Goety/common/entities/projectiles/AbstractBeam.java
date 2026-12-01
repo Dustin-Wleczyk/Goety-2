@@ -5,11 +5,12 @@ import com.Polarice3.Goety.common.network.ModNetwork;
 import com.Polarice3.Goety.common.network.client.CBeamPacket;
 import com.Polarice3.Goety.config.SpellConfig;
 import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -25,8 +26,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.entity.IEntityAdditionalSpawnData;
-import net.minecraftforge.network.NetworkHooks;
+import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
@@ -39,7 +39,16 @@ import java.util.function.Predicate;
 /**
  * Beam codes based on ArtifactBeamEntity on @Thelnfamous1's Dungeon Gears
  */
-public abstract class AbstractBeam extends Entity implements IEntityAdditionalSpawnData, ISpellEntity {
+public abstract class AbstractBeam extends Entity implements IEntityWithComplexSpawn, ISpellEntity {
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (!this.isInvulnerableToBase(source)) {
+            this.markHurt();
+        }
+        return false;
+    }
+
     protected static final EntityDataAccessor<Integer> OWNER = SynchedEntityData.defineId(AbstractBeam.class, EntityDataSerializers.INT);
 
     public static final double MAX_RAYTRACE_DISTANCE = 64;
@@ -67,7 +76,7 @@ public abstract class AbstractBeam extends Entity implements IEntityAdditionalSp
     }
 
     public Optional<LivingEntity> getOptionalOwner() {
-        if (level().isClientSide) {
+        if (level().isClientSide()) {
             int ownerId = this.getOwnerId();
             if ((owner == null || ownerId != owner.getId()) && level().getEntity(ownerId) instanceof LivingEntity living) {
                 owner = living;
@@ -79,9 +88,9 @@ public abstract class AbstractBeam extends Entity implements IEntityAdditionalSp
     @Override
     public void tick() {
         LivingEntity owner = getOwner();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             if (this.owner instanceof Player) {
-                ModNetwork.INSTANCE.sendToServer(new CBeamPacket(this));
+                ModNetwork.sendToServer(new CBeamPacket(this));
             }
             this.updatePositionAndRotation();
         }
@@ -92,7 +101,7 @@ public abstract class AbstractBeam extends Entity implements IEntityAdditionalSp
             owner.zza = 0.0F;
         }
 
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (owner == null || !owner.isAlive() || (this.itemBase && !MobUtil.isSpellCasting(owner))) {
                 this.discard();
                 return;
@@ -104,7 +113,7 @@ public abstract class AbstractBeam extends Entity implements IEntityAdditionalSp
             double distanceToDestination = beamTraceDistance(MAX_RAYTRACE_DISTANCE, 1.0f, false);
             double distanceTraveled = 0;
             while (!(this.position().distanceTo(aabb.getCenter()) > distanceToDestination) && !(this.position().distanceTo(aabb.getCenter()) > MAX_RAYTRACE_DISTANCE)) {
-                for (Entity entity : this.level.getEntitiesOfClass(Entity.class, aabb)) {
+                for (Entity entity : this.level().getEntitiesOfClass(Entity.class, aabb)) {
                     LivingEntity livingEntity = MobUtil.getLivingTarget(entity);
                     if (livingEntity != null && canHitEntity(owner).test(livingEntity)) {
                         entities.add(livingEntity);
@@ -177,7 +186,7 @@ public abstract class AbstractBeam extends Entity implements IEntityAdditionalSp
         Vec3 vector3d = this.getWorldPosition(ticks);
         Vec3 vector3d1 = this.getViewVector(ticks);
         Vec3 vector3d2 = vector3d.add(vector3d1.x * distance, vector3d1.y * distance, vector3d1.z * distance);
-        return level.clip(new ClipContext(vector3d, vector3d2, ClipContext.Block.COLLIDER, passesWater ? ClipContext.Fluid.ANY : ClipContext.Fluid.NONE, this));
+        return level().clip(new ClipContext(vector3d, vector3d2, ClipContext.Block.COLLIDER, passesWater ? ClipContext.Fluid.ANY : ClipContext.Fluid.NONE, this));
     }
 
     public double beamTraceDistance(double distance, float ticks, boolean passesWater) {
@@ -194,63 +203,48 @@ public abstract class AbstractBeam extends Entity implements IEntityAdditionalSp
     @Nullable
     public LivingEntity getOwner() {
         if (this.owner == null && this.ownerUUID != null) {
-            if (this.level instanceof ServerLevel serverLevel) {
+            if (this.level() instanceof ServerLevel serverLevel) {
                 Entity entity = serverLevel.getEntity(this.ownerUUID);
                 if (entity instanceof LivingEntity) {
                     this.owner = (LivingEntity) entity;
                 }
-            } else if (this.level.isClientSide) {
-                this.owner = this.level.getPlayerByUUID(this.ownerUUID);
+            } else if (this.level().isClientSide()) {
+                this.owner = this.level().getPlayerByUUID(this.ownerUUID);
             }
         }
         return this.owner;
     }
 
     @Override
-    protected void defineSynchedData() {
-        this.entityData.define(OWNER, -1);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(OWNER, -1);
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag pCompound) {
-        if (pCompound.contains("ExtraDamage")){
-            this.extraDamage = pCompound.getFloat("ExtraDamage");
-        }
-        if (pCompound.hasUUID("Owner")) {
-            this.ownerUUID = pCompound.getUUID("Owner");
-        }
-        if (pCompound.contains("ItemBase")){
-            this.itemBase = pCompound.getBoolean("ItemBase");
-        }
+    protected void readAdditionalSaveData(ValueInput input) {
+        this.extraDamage = input.getFloatOr("ExtraDamage", 0.0F);
+        this.ownerUUID = input.read("Owner", UUIDUtil.CODEC).orElse(null);
+        this.itemBase = input.getBooleanOr("ItemBase", false);
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag pCompound) {
-        if (this.extraDamage > 0){
-            pCompound.putFloat("ExtraDamage", this.extraDamage);
+    protected void addAdditionalSaveData(ValueOutput output) {
+        if (this.extraDamage > 0) {
+            output.putFloat("ExtraDamage", this.extraDamage);
         }
-        if (this.ownerUUID != null) {
-            pCompound.putUUID("Owner", this.ownerUUID);
-        }
-        pCompound.putBoolean("ItemBase", this.itemBase);
+        output.storeNullable("Owner", UUIDUtil.CODEC, this.ownerUUID);
+        output.putBoolean("ItemBase", this.itemBase);
     }
 
     @Override
-    public void writeSpawnData(FriendlyByteBuf buffer) {
-        if (this.ownerUUID != null) {
-            buffer.writeUUID(this.ownerUUID);
-        }
+    public void writeSpawnData(RegistryFriendlyByteBuf buffer) {
+        buffer.writeNullable(this.ownerUUID, RegistryFriendlyByteBuf::writeUUID);
         buffer.writeBoolean(this.itemBase);
     }
 
     @Override
-    public void readSpawnData(FriendlyByteBuf additionalData) {
-        this.ownerUUID = additionalData.readUUID();
+    public void readSpawnData(RegistryFriendlyByteBuf additionalData) {
+        this.ownerUUID = additionalData.readNullable(RegistryFriendlyByteBuf::readUUID);
         this.itemBase = additionalData.readBoolean();
-    }
-
-    @Override
-    public @NotNull Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

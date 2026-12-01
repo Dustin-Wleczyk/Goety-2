@@ -1,18 +1,20 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.block.AbstractGlassBlock;
+import net.minecraft.world.level.block.TransparentBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.EntityCollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -21,7 +23,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-public class HauntedGlassBlock extends AbstractGlassBlock {
+public class HauntedGlassBlock extends TransparentBlock {
     public static final BooleanProperty CONNECTED_DOWN = BooleanProperty.create("connected_down");
     public static final BooleanProperty CONNECTED_UP = BooleanProperty.create("connected_up");
     public static final BooleanProperty CONNECTED_NORTH = BooleanProperty.create("connected_north");
@@ -38,20 +40,14 @@ public class HauntedGlassBlock extends AbstractGlassBlock {
         this.registerDefaultState(stateDefinition.any().setValue(CONNECTED_DOWN, Boolean.FALSE).setValue(CONNECTED_EAST, Boolean.FALSE).setValue(CONNECTED_NORTH, Boolean.FALSE).setValue(CONNECTED_SOUTH, Boolean.FALSE).setValue(CONNECTED_UP, Boolean.FALSE).setValue(CONNECTED_WEST, Boolean.FALSE));
     }
 
-    public boolean propagatesSkylightDown(BlockState blockState, BlockGetter blockGetter, BlockPos blockPos) {
-        if (this.isTinted){
-            return false;
-        } else {
-            return super.propagatesSkylightDown(blockState, blockGetter, blockPos);
-        }
+    @Override
+    protected boolean propagatesSkylightDown(BlockState state) {
+        return !this.isTinted && super.propagatesSkylightDown(state);
     }
 
-    public int getLightBlock(BlockState blockState, BlockGetter blockGetter, BlockPos blockPos) {
-        if (this.isTinted) {
-            return blockGetter.getMaxLightLevel();
-        } else {
-            return super.getLightBlock(blockState, blockGetter, blockPos);
-        }
+    @Override
+    protected int getLightDampening(BlockState state) {
+        return this.isTinted ? 15 : super.getLightDampening(state);
     }
 
     public boolean skipRendering(@Nonnull BlockState state, BlockState adjacentBlockState, @Nonnull Direction side) {
@@ -74,10 +70,10 @@ public class HauntedGlassBlock extends AbstractGlassBlock {
         return state.getShape(world, pos);
     }
 
-    public BlockPathTypes getBlockPathType(BlockState state, BlockGetter level, BlockPos pos, @Nullable Mob mob) {
+    public PathType getBlockPathType(BlockState state, BlockGetter level, BlockPos pos, @Nullable Mob mob) {
         if (state.getBlock() instanceof HauntedGlassBlock glassBlock){
             if (!glassBlock.isPlayerOnly){
-                return BlockPathTypes.OPEN;
+                return PathType.OPEN;
             }
         }
         return super.getBlockPathType(state, level, pos, mob);
@@ -98,7 +94,8 @@ public class HauntedGlassBlock extends AbstractGlassBlock {
 
     @Nonnull
     @Override
-    public BlockState updateShape(BlockState stateIn, @Nonnull Direction facing, @Nonnull BlockState facingState, @Nonnull LevelAccessor world, @Nonnull BlockPos pos, @Nonnull BlockPos facingPos) {
+    public BlockState updateShape(BlockState stateIn, @Nonnull LevelReader world, ScheduledTickAccess scheduledTicks, @Nonnull BlockPos pos,
+            @Nonnull Direction facing, @Nonnull BlockPos facingPos, @Nonnull BlockState facingState, RandomSource shapeRandom) {
         return stateIn.setValue(CONNECTED_DOWN, this.isSideConnectable(world, pos, Direction.DOWN))
                 .setValue(CONNECTED_EAST, this.isSideConnectable(world, pos, Direction.EAST))
                 .setValue(CONNECTED_NORTH, this.isSideConnectable(world, pos, Direction.NORTH))

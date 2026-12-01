@@ -1,17 +1,18 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
 
-public class EndGlowParticle extends TextureSheetParticle {
+public class EndGlowParticle extends SingleQuadParticle {
     private static final float START_SIZE = 0.6F;
     private static final float END_SIZE = 0.75F;
 
     protected EndGlowParticle(ClientLevel level, double x, double y, double z, SpriteSet sprites) {
-        super(level, x, y, z);
+        super(level, x, y, z, sprites.first());
         this.xd = 0.0D;
         this.yd = 0.0D;
         this.zd = 0.0D;
@@ -21,7 +22,7 @@ public class EndGlowParticle extends TextureSheetParticle {
         this.quadSize = START_SIZE;
         this.setColor(0.69F, 0.94F, 0.0F);
         this.alpha = 0.4F;
-        this.pickSprite(sprites);
+        this.setSprite(sprites.get(this.random));
     }
 
     @Override
@@ -31,13 +32,13 @@ public class EndGlowParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    protected Layer getLayer() {
+        return Layer.TRANSLUCENT;
     }
 
     @Override
-    protected int getLightColor(float partialTick) {
-        return LightTexture.FULL_BRIGHT;
+    protected int getLightCoords(float partialTick) {
+        return LightCoordsUtil.FULL_BRIGHT;
     }
 
     public static class HaloProvider implements ParticleProvider<SimpleParticleType> {
@@ -48,7 +49,7 @@ public class EndGlowParticle extends TextureSheetParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xd, double yd, double zd) {
+        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xd, double yd, double zd, RandomSource providerRandom) {
             return new EndGlowParticle(level, x, y, z, this.sprites);
         }
     }

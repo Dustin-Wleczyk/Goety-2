@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:convert_complete_tamed",
+  "activation_item": "goety:rampaging_axe",
+  "craftType": "magic",
+  "entity_to_convert": {
+    "tag": "goety:villagers",
+    "display_name": "entity.minecraft.villager"
+  },
+  "entity_to_convert_into": "goety:neollager",
+  "soulCost": 5,
+  "duration": 30,
+  "ingredients": [
+    "#c:storage_blocks/lapis",
+    "goety:soul_emerald",
+    "minecraft:phantom_membrane"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

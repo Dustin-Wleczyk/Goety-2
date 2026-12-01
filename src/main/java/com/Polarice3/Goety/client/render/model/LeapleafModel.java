@@ -1,18 +1,20 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.LeapleafAnimations;
-import com.Polarice3.Goety.common.entities.ally.Leapleaf;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class LeapleafModel<T extends Leapleaf> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class LeapleafModel extends EntityModel<LeapleafModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
+
 	private final ModelPart head;
 
 	public LeapleafModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.head = root.getChild("body").getChild("main").getChild("chest").getChild("head");
 	}
 
@@ -86,20 +88,20 @@ public class LeapleafModel<T extends Leapleaf> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying() && !entity.isResting()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		if (!state.dead && !state.resting){
+			this.animateHeadLookTarget(state.yRot, state.xRot);
 		}
-		this.animate(entity.idleAnimationState, LeapleafAnimations.IDLE, ageInTicks);
-		if (entity.canAnimateMove() && entity.isMoving()) {
-			this.animateWalk(LeapleafAnimations.WALK, limbSwing, limbSwingAmount, 1.5F, 2.5F);
+		this.keyframes.get(LeapleafAnimations.IDLE).apply(state.idleAnimationState, state.ageInTicks);
+		if (state.walking) {
+			this.keyframes.get(LeapleafAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 1.5F, 2.5F);
 		}
-		this.animate(entity.smashAnimationState, LeapleafAnimations.SMASH, ageInTicks);
-		this.animate(entity.chargeAnimationState, LeapleafAnimations.CHARGE, ageInTicks);
-		this.animate(entity.leapAnimationState, LeapleafAnimations.LEAP, ageInTicks);
-		this.animate(entity.restAnimationState, LeapleafAnimations.REST, ageInTicks);
-		this.animate(entity.alertAnimationState, LeapleafAnimations.ALERT, ageInTicks);
+		this.keyframes.get(LeapleafAnimations.SMASH).apply(state.smashAnimationState, state.ageInTicks);
+		this.keyframes.get(LeapleafAnimations.CHARGE).apply(state.chargeAnimationState, state.ageInTicks);
+		this.keyframes.get(LeapleafAnimations.LEAP).apply(state.leapAnimationState, state.ageInTicks);
+		this.keyframes.get(LeapleafAnimations.REST).apply(state.restAnimationState, state.ageInTicks);
+		this.keyframes.get(LeapleafAnimations.ALERT).apply(state.alertAnimationState, state.ageInTicks);
 	}
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
@@ -107,8 +109,16 @@ public class LeapleafModel<T extends Leapleaf> extends HierarchicalModel<T> {
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public static class State extends LivingEntityRenderState {
+		public boolean dead;
+		public boolean resting;
+		public boolean walking;
+		public boolean servant;
+		public final AnimationState idleAnimationState = new AnimationState();
+		public final AnimationState smashAnimationState = new AnimationState();
+		public final AnimationState chargeAnimationState = new AnimationState();
+		public final AnimationState leapAnimationState = new AnimationState();
+		public final AnimationState restAnimationState = new AnimationState();
+		public final AnimationState alertAnimationState = new AnimationState();
 	}
 }

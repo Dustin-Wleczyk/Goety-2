@@ -10,16 +10,20 @@ import com.Polarice3.Goety.common.network.server.SPlayWorldSoundPacket;
 import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.SEHelper;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -28,32 +32,32 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class TroopFocus extends MagicFocus{
     public static final String TAG_ENTITY_TYPE = "Summon Type";
 
-    public TroopFocus() {
-        super(ModSpells.TROOP);
+    public TroopFocus(Properties properties) {
+        super(properties, ModSpells.TROOP);
     }
 
     public boolean onLeftClickEntity(ItemStack stack, Player player, Entity entity) {
-        if (!player.level.isClientSide) {
+        if (!player.level().isClientSide()) {
             if (entity instanceof LivingEntity target) {
                 if (stack.getItem() instanceof TroopFocus) {
                     if (entity instanceof IOwned owned) {
                         if (owned.getTrueOwner() == player) {
                             CompoundTag compoundTag = new CompoundTag();
-                            if (stack.hasTag()) {
-                                compoundTag = stack.getTag();
+                            if (stack.has(DataComponents.CUSTOM_DATA)) {
+                                compoundTag = readFocusData(stack);
                             }
                             if (!hasSummonType(stack)) {
                                 setSummonType(compoundTag, target.getType());
-                                stack.setTag(compoundTag);
+                                writeFocusData(stack, compoundTag);
                                 player.playSound(SoundEvents.ARROW_HIT_PLAYER, 1.0F, 0.45F);
                                 ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.ARROW_HIT_PLAYER, 1.0F, 0.45F));
                             }
@@ -65,25 +69,25 @@ public class TroopFocus extends MagicFocus{
         return true;
     }
 
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack itemstack = player.getItemInHand(hand);
         if (player.isShiftKeyDown() || player.isCrouching()){
             if (itemstack.getItem() instanceof TroopFocus){
-                if (itemstack.getTag() != null){
+                if (itemstack.has(DataComponents.CUSTOM_DATA)){
                     if (hasSummonType(itemstack)){
-                        itemstack.getTag().remove(TAG_ENTITY_TYPE);
+                        CustomData.update(DataComponents.CUSTOM_DATA, itemstack, tag -> tag.remove(TAG_ENTITY_TYPE));
                     }
                 }
             }
-            return InteractionResultHolder.sidedSuccess(itemstack, level.isClientSide());
+            return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
         }
-        return InteractionResultHolder.pass(itemstack);
+        return InteractionResult.PASS;
     }
 
     public static void call(ServerPlayer player, ItemStack stack){
-        if (stack.getTag() != null) {
-            CompoundTag compoundTag = stack.getTag();
-            if (player.level instanceof ServerLevel serverLevel) {
+        if (stack.has(DataComponents.CUSTOM_DATA)) {
+            CompoundTag compoundTag = readFocusData(stack);
+            if (player.level() instanceof ServerLevel serverLevel) {
                 List<LivingEntity> list = new ArrayList<>();
                 if (hasSummonType(stack)){
                     EntityType<?> entityType = getSummonType(compoundTag);
@@ -113,8 +117,8 @@ public class TroopFocus extends MagicFocus{
                                     blockPos = player.blockPosition();
                                 }
                             }
-                            if (livingEntity1.level.dimension() == player.level.dimension()) {
-                                net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(livingEntity1, blockPos.getX(), blockPos.getY(), blockPos.getZ());
+                            if (livingEntity1.level().dimension() == player.level().dimension()) {
+                                net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(livingEntity1, blockPos.getX(), blockPos.getY(), blockPos.getZ());
                                 if (event.isCanceled()) {
                                     break;
                                 }
@@ -128,17 +132,19 @@ public class TroopFocus extends MagicFocus{
                                 if (livingEntity1 instanceof IServant servant){
                                     servant.setFollowing();
                                 }
-                            } else if (player.getServer() != null) {
-                                ServerLevel serverWorld = player.getServer().getLevel(player.level.dimension());
+                            } else if (player.level() instanceof ServerLevel serverWorld) {
                                 if (serverWorld != null) {
                                     blockPos = BlockFinder.SummonRadius(player.blockPosition(), livingEntity1, serverWorld);
-                                    Vec3 vec3 = new Vec3(blockPos.getX(), blockPos.getY(), blockPos.getZ());
-                                    net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(livingEntity1, blockPos.getX(), blockPos.getY(), blockPos.getZ());
+                                        net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(livingEntity1, blockPos.getX(), blockPos.getY(), blockPos.getZ());
                                     if (event.isCanceled()) {
                                         break;
                                     }
-                                    livingEntity1.changeDimension(serverWorld, new ArcaTeleporter(vec3));
-                                    livingEntity1.teleportTo(event.getTargetX(), event.getTargetY(), event.getTargetZ());
+                                    Entity moved = ArcaTeleporter.teleport(livingEntity1, serverWorld,
+                                            new Vec3(event.getTargetX(), event.getTargetY(), event.getTargetZ()));
+                                    if (!(moved instanceof LivingEntity relocated)) {
+                                        continue;
+                                    }
+                                    livingEntity1 = relocated;
                                     MobUtil.moveDownToGround(livingEntity1);
                                     ModNetwork.sendToALL(new SPlayWorldSoundPacket(player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, 1.0F, 1.0F));
                                     if (original instanceof IServant servant){
@@ -157,14 +163,14 @@ public class TroopFocus extends MagicFocus{
     }
 
     public static boolean hasSummonType(ItemStack stack) {
-        CompoundTag compoundtag = stack.getTag();
-        return compoundtag != null && stack.getTag().contains(TAG_ENTITY_TYPE);
+        CompoundTag compoundtag = readFocusData(stack);
+        return compoundtag != null && readFocusData(stack).contains(TAG_ENTITY_TYPE);
     }
 
     public static void setSummonType(CompoundTag compoundTag, EntityType<?> entityType){
         if (compoundTag != null) {
             if (entityType != null) {
-                ResourceLocation name = ForgeRegistries.ENTITY_TYPES.getKey(entityType);
+                Identifier name = BuiltInRegistries.ENTITY_TYPE.getKey(entityType);
                 if (name != null) {
                     compoundTag.putString(TAG_ENTITY_TYPE, name.toString());
                 }
@@ -173,11 +179,11 @@ public class TroopFocus extends MagicFocus{
     }
 
     public static EntityType<?> getSummonType(ItemStack stack){
-        CompoundTag compoundTag = stack.getTag();
+        CompoundTag compoundTag = readFocusData(stack);
         if (compoundTag != null) {
             boolean flag = compoundTag.contains(TAG_ENTITY_TYPE);
             if (flag) {
-                return ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation(compoundTag.getString(TAG_ENTITY_TYPE)));
+                return compoundTag.read(TAG_ENTITY_TYPE, EntityType.CODEC).orElse(null);
             }
         }
         return null;
@@ -186,25 +192,25 @@ public class TroopFocus extends MagicFocus{
     public static EntityType<?> getSummonType(CompoundTag compoundTag){
         boolean flag = compoundTag.contains(TAG_ENTITY_TYPE);
         if (flag){
-            return ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation(compoundTag.getString(TAG_ENTITY_TYPE)));
+            return compoundTag.read(TAG_ENTITY_TYPE, EntityType.CODEC).orElse(null);
         }
         return null;
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level worldIn, List<Component> tooltip, TooltipFlag flagIn) {
-        super.appendHoverText(stack, worldIn, tooltip, flagIn);
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flagIn) {
+        super.appendHoverText(stack, context, display, tooltip, flagIn);
         addCallText(stack, tooltip);
     }
 
-    public static void addCallText(ItemStack stack, List<Component> tooltip){
-        if (stack.getTag() != null) {
+    public static void addCallText(ItemStack stack, Consumer<Component> tooltip){
+        if (stack.has(DataComponents.CUSTOM_DATA)) {
             if (!hasSummonType(stack)) {
-                tooltip.add(Component.translatable("info.goety.focus.noSummonType"));
+                tooltip.accept(Component.translatable("info.goety.focus.noSummonType"));
             } else {
-                EntityType<?> entityType = getSummonType(stack.getTag());
+                EntityType<?> entityType = getSummonType(readFocusData(stack));
                 if (entityType != null){
-                    tooltip.add(Component.translatable("info.goety.focus.summonType").append(" ")
+                    tooltip.accept(Component.translatable("info.goety.focus.summonType").append(" ")
                             .append(entityType.getDescription())
                             .withStyle(ChatFormatting.DARK_GREEN));
                 }

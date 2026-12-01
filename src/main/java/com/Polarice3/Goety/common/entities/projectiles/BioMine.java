@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.CircleExplodeParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.client.particles.SphereExplodeParticleOption;
@@ -26,28 +28,31 @@ public class BioMine extends SpellEntity {
         super(p_19870_, p_19871_);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("LifeTicks")){
-            this.lifeTicks = pCompound.getInt("LifeTicks");
+            this.lifeTicks = pCompound.getIntOr("LifeTicks", 0);
         }
         if (pCompound.contains("Duration")){
-            this.extraDuration = pCompound.getInt("Duration");
+            this.extraDuration = pCompound.getIntOr("Duration", 0);
         }
         if (pCompound.contains("CurrentTicks")){
-            this.tickCount = pCompound.getInt("CurrentTicks");
+            this.tickCount = pCompound.getIntOr("CurrentTicks", 0);
         }
         if (pCompound.contains("ExtraRadius")) {
-            this.setExtraRadius(pCompound.getFloat("ExtraRadius"));
+            this.setExtraRadius(pCompound.getFloatOr("ExtraRadius", 0.0F));
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("LifeTicks", this.lifeTicks);
         pCompound.putInt("Duration", this.extraDuration);
         pCompound.putInt("CurrentTicks", this.tickCount);
         pCompound.putFloat("ExtraRadius", this.getExtraRadius());
+        saveOutput.store(pCompound);
     }
 
     public float getExtraRadius(){
@@ -89,8 +94,8 @@ public class BioMine extends SpellEntity {
     public void tick() {
         super.tick();
         --this.lifeTicks;
-        if (!this.level.isClientSide) {
-            if (this.lifeTicks <= 0 && this.level.getRandom().nextInt(8) == 0){
+        if (!this.level().isClientSide()) {
+            if (this.lifeTicks <= 0 && this.level().getRandom().nextInt(8) == 0){
                 this.trigger();
             }
             if (!this.isNoGravity() && !this.isInWater()) {
@@ -98,7 +103,7 @@ public class BioMine extends SpellEntity {
             }
             if (this.tickCount >= 20) {
                 double bbSize = 3.0D + this.getExtraRadius();
-                for (LivingEntity livingentity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(bbSize, bbSize / 2.0D, bbSize))) {
+                for (LivingEntity livingentity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(bbSize, bbSize / 2.0D, bbSize))) {
                     if (livingentity.isAlive() && !livingentity.isInvulnerable()) {
                         if (this.getOwner() != null) {
                             if (!MobUtil.areAllies(this.getOwner(), livingentity) && livingentity != this.getOwner()) {
@@ -114,11 +119,11 @@ public class BioMine extends SpellEntity {
     }
 
     public void trigger(){
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             double bbSize = 3.0D + this.getExtraRadius();
             float damage = SpellConfig.BiomineAcidDamage.get().floatValue() * WandUtil.damageMultiply();
             damage += this.getExtraDamage();
-            for (LivingEntity livingentity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(bbSize, bbSize / 2.0D, bbSize))) {
+            for (LivingEntity livingentity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(bbSize, bbSize / 2.0D, bbSize))) {
                 if (livingentity.isAlive() && !livingentity.isInvulnerable()) {
                     if (this.getOwner() != null) {
                         if (!MobUtil.areAllies(this.getOwner(), livingentity) && livingentity != this.getOwner()) {
@@ -129,7 +134,7 @@ public class BioMine extends SpellEntity {
                     }
                 }
             }
-            AcidPool acidPool = new AcidPool(ModEntityType.ACID_POOL.get(), this.level);
+            AcidPool acidPool = new AcidPool(ModEntityType.ACID_POOL.get(), this.level());
             acidPool.setPos(this.position());
             acidPool.setRadius(2.0F + this.getExtraRadius());
             acidPool.setDamage(damage);
@@ -141,8 +146,8 @@ public class BioMine extends SpellEntity {
             if (this.getOwner() != null) {
                 acidPool.setOwner(this.getOwner());
             }
-            this.level.addFreshEntity(acidPool);
-            if (this.level instanceof ServerLevel serverLevel) {
+            this.level().addFreshEntity(acidPool);
+            if (this.level() instanceof ServerLevel serverLevel) {
                 ColorUtil colorUtil = ColorUtil.WHITE;
                 serverLevel.sendParticles(new SphereExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, (float) bbSize, 1), this.getX(), this.getY(), this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
                 serverLevel.sendParticles(new CircleExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, (float) bbSize, 1), this.getX(), this.getY(), this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
@@ -153,7 +158,7 @@ public class BioMine extends SpellEntity {
     }
 
     public void explodeDamage(LivingEntity livingEntity) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             float damage = SpellConfig.BiomineDamage.get().floatValue() * WandUtil.damageMultiply();
             damage += this.getExtraDamage();
             if (this.getOwner() != null){
@@ -164,13 +169,13 @@ public class BioMine extends SpellEntity {
         }
     }
 
-    public boolean hurt(DamageSource p_31050_, float p_31051_) {
-        if (this.isInvulnerableTo(p_31050_)) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_31050_, float p_31051_) {
+        if (this.isInvulnerableToBase(p_31050_)) {
             return false;
         } else if (MobUtil.areAllies(this, p_31050_.getEntity())) {
             return false;
         } else {
-            if (!this.isRemoved() && !this.level.isClientSide) {
+            if (!this.isRemoved() && !this.level().isClientSide()) {
                 this.trigger();
                 this.remove(Entity.RemovalReason.KILLED);
             }

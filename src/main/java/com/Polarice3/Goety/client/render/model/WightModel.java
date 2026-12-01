@@ -3,15 +3,17 @@ package com.Polarice3.Goety.client.render.model;
 import com.Polarice3.Goety.client.render.animation.WightAnimations;
 import com.Polarice3.Goety.common.entities.hostile.Wight;
 import com.Polarice3.Goety.utils.MathHelper;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Pose;
 
-public class WightModel<T extends Wight> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class WightModel extends EntityModel<WightModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart wight;
 	private final ModelPart body;
 	private final ModelPart head;
@@ -24,7 +26,7 @@ public class WightModel<T extends Wight> extends HierarchicalModel<T> {
 	private final ModelPart left_lower_leg;
 
 	public WightModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.wight = root.getChild("wight");
 		this.body = this.wight.getChild("body");
 		this.head = this.body.getChild("head");
@@ -84,37 +86,32 @@ public class WightModel<T extends Wight> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()) {
-			boolean isCrouching = entity.getPose() == Pose.CROUCHING;
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
+        float ageInTicks = state.ageInTicks;
+        float netHeadYaw = state.yRot;
+        float headPitch = state.xRot;
+		if (!state.dying) {
+			boolean isCrouching = state.hasPose(Pose.CROUCHING);
 			if (isCrouching){
-				this.animate(entity.idleAnimationState, WightAnimations.CROUCH, ageInTicks);
+				this.keyframes.get(WightAnimations.CROUCH).apply(state.idle, ageInTicks);
 			} else {
-				this.animate(entity.idleAnimationState, WightAnimations.IDLE, ageInTicks);
+				this.keyframes.get(WightAnimations.IDLE).apply(state.idle, ageInTicks);
 			}
-			if (!entity.isMeleeAttacking()) {
+			if (!state.melee) {
 				this.animateHeadLookTarget(netHeadYaw, headPitch);
 				if (isCrouching) {
 					this.head.xRot -= MathHelper.modelDegrees(75);
 				}
-				if (entity.isClimbing()){
-					this.animateWalk(WightAnimations.CLIMB, limbSwing, limbSwingAmount, 2.5F, 1.0F);
+				if (state.climbing){
+					this.keyframes.get(WightAnimations.CLIMB).applyWalk(limbSwing, limbSwingAmount, 2.5F, 1.0F);
 				} else {
-					this.animateWalk(WightAnimations.WALK, limbSwing, limbSwingAmount, 5.0F, 1.0F);
+					this.keyframes.get(WightAnimations.WALK).applyWalk(limbSwing, limbSwingAmount, 5.0F, 1.0F);
 				}
 			} else if (!isCrouching) {
-				boolean flag = entity.getFallFlyingTicks() > 4;
-				float f = 1.0F;
-				if (flag) {
-					f = (float)entity.getDeltaMovement().lengthSqr();
-					f /= 0.2F;
-					f *= f * f;
-				}
-
-				if (f < 1.0F) {
-					f = 1.0F;
-				}
+                float f = state.movementDivisor;
 				this.right_leg.xRot = Mth.cos(limbSwing * 0.6662F) * 1.4F * limbSwingAmount / f;
 				this.left_leg.xRot = Mth.cos(limbSwing * 0.6662F + (float)Math.PI) * 1.4F * limbSwingAmount / f;
 				if (this.right_leg.xRot > 0.4F) {
@@ -131,15 +128,15 @@ public class WightModel<T extends Wight> extends HierarchicalModel<T> {
 				}
 			}
 			if (isCrouching){
-				this.animate(entity.attackAnimationState, WightAnimations.CROUCH_ATTACK, ageInTicks, entity.attackFast ? 2 : 1);
-				this.animate(entity.smashAnimationState, WightAnimations.CROUCH_SMASH, ageInTicks, entity.attackFast ? 2 : 1);
+				this.keyframes.get(WightAnimations.CROUCH_ATTACK).apply(state.attack, ageInTicks, state.fast ? 2 : 1);
+				this.keyframes.get(WightAnimations.CROUCH_SMASH).apply(state.smash, ageInTicks, state.fast ? 2 : 1);
 			} else {
-				this.animate(entity.attackAnimationState, WightAnimations.ATTACK, ageInTicks, entity.attackFast ? 2 : 1);
-				this.animate(entity.smashAnimationState, WightAnimations.SMASH, ageInTicks, entity.attackFast ? 2 : 1);
+				this.keyframes.get(WightAnimations.ATTACK).apply(state.attack, ageInTicks, state.fast ? 2 : 1);
+				this.keyframes.get(WightAnimations.SMASH).apply(state.smash, ageInTicks, state.fast ? 2 : 1);
 			}
-			this.animate(entity.unleashAnimationState, WightAnimations.UNLEASH, ageInTicks);
-			this.animate(entity.summonAnimationState, WightAnimations.SUMMON, ageInTicks);
-			this.animate(entity.superSmashAnimationState, WightAnimations.SUPER_SMASH, ageInTicks);
+			this.keyframes.get(WightAnimations.UNLEASH).apply(state.unleash, ageInTicks);
+			this.keyframes.get(WightAnimations.SUMMON).apply(state.summon, ageInTicks);
+			this.keyframes.get(WightAnimations.SUPER_SMASH).apply(state.superSmash, ageInTicks);
 		} else {
 			this.right_arm.xRot = Mth.cos(ageInTicks * 0.6662F) * 0.25F;
 			this.left_arm.xRot = -Mth.cos(ageInTicks * 0.6662F) * 0.25F;
@@ -168,8 +165,14 @@ public class WightModel<T extends Wight> extends HierarchicalModel<T> {
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
+    public static final class State extends LivingEntityRenderState {
+        public final AnimationState idle = new AnimationState();
+        public final AnimationState attack = new AnimationState();
+        public final AnimationState smash = new AnimationState();
+        public final AnimationState unleash = new AnimationState();
+        public final AnimationState summon = new AnimationState();
+        public final AnimationState superSmash = new AnimationState();
+        public boolean dying, melee, climbing, fast, easterEgg;
+        public float movementDivisor;
+    }
 }

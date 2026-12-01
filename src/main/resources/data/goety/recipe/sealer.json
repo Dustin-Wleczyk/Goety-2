@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:animator",
+  "craftType": "forge",
+  "soulCost": 5,
+  "duration": 20,
+  "ingredients": [
+    "goety:dark_ingot",
+    "minecraft:comparator",
+    "goety:ectoplasm",
+    "goety:ectoplasm"
+  ],
+  "result": {
+    "id": "goety:sealer"
+  }
+}

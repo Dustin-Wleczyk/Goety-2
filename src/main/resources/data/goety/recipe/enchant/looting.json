@@ -1,0 +1,18 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:enchant",
+  "activation_item": "minecraft:book",
+  "craftType": "magic",
+  "soulCost": 25,
+  "duration": 10,
+  "enchantment": "minecraft:looting",
+  "xpLevelCost": 10,
+  "ingredients": [
+    "#c:storage_blocks/gold",
+    "#c:storage_blocks/emerald",
+    "#c:storage_blocks/lapis"
+  ],
+  "result": {
+    "id": "minecraft:enchanted_book"
+  }
+}

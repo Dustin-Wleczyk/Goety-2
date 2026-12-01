@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.mixin;
 
+import net.minecraft.world.level.ScheduledTickAccess;
+
+import net.minecraft.util.RandomSource;
+
 import com.Polarice3.Goety.init.ModTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -35,8 +39,8 @@ public abstract class ChorusPlantBlockMixin extends Block {
         }
     }
 
-    @Inject(method = "Lnet/minecraft/world/level/block/ChorusPlantBlock;getStateForPlacement" + "(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)" + "Lnet/minecraft/world/level/block/state/BlockState;", at = @At("RETURN"), cancellable = true)
-    private void getStateForPlacement(BlockGetter blockGetter, BlockPos blockPos, CallbackInfoReturnable<BlockState> info) {
+    @Inject(method = "getStateWithConnections", at = @At("RETURN"), cancellable = true)
+    private static void goety$connectSoil(BlockGetter blockGetter, BlockPos blockPos, BlockState defaultState, CallbackInfoReturnable<BlockState> info) {
         BlockState plant = info.getReturnValue();
         BlockState blockState = blockGetter.getBlockState(blockPos.below());
         if (plant.is(Blocks.CHORUS_PLANT) && blockState.is(ModTags.Blocks.CHORUS_GROW)) {
@@ -53,7 +57,7 @@ public abstract class ChorusPlantBlockMixin extends Block {
     }
 
     @Inject(method = "updateShape", at = @At("RETURN"), cancellable = true)
-    private void updateShape(BlockState state, Direction direction, BlockState newState, LevelAccessor world, BlockPos pos, BlockPos posFrom, CallbackInfoReturnable<BlockState> info) {
+    private void updateShape(BlockState state, LevelReader world, ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos posFrom, BlockState newState, RandomSource random, CallbackInfoReturnable<BlockState> info) {
         BlockState plant = info.getReturnValue();
         BlockState blockState = world.getBlockState(pos.below());
         if (plant.is(Blocks.CHORUS_PLANT) && blockState.is(ModTags.Blocks.CHORUS_GROW)) {

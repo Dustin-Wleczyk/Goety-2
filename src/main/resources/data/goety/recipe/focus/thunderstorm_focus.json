@@ -1,0 +1,20 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:lightning_focus",
+  "craftType": "storm",
+  "soulCost": 5,
+  "duration": 10,
+  "ingredients": [
+    "#c:storage_blocks/redstone",
+    "#c:tools/trident",
+    "#c:storage_blocks/copper",
+    "#c:storage_blocks/lapis",
+    "#c:storage_blocks/copper",
+    "goety:lightning_focus",
+    "#c:storage_blocks/redstone"
+  ],
+  "result": {
+    "id": "goety:thunderstorm_focus"
+  }
+}

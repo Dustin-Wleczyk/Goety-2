@@ -1,0 +1,18 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "minecraft:gold_ingot",
+  "craftType": "magic",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:ingots/gold",
+    "#c:sands",
+    "minecraft:piston",
+    "#c:ender_pearls",
+    "#c:gems/lapis"
+  ],
+  "result": {
+    "id": "goety:ring_of_force"
+  }
+}

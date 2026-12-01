@@ -1,10 +1,13 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import net.minecraft.util.ARGB;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.DustCloudParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ai.SummonTargetGoal;
 import com.Polarice3.Goety.config.MobsConfig;
-import com.Polarice3.Goety.init.ModMobType;
 import com.Polarice3.Goety.utils.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -23,7 +26,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -32,8 +34,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.fluids.FluidType;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.fluids.FluidType;
 import org.joml.Vector3f;
 
 public abstract class AbstractVine extends AbstractMonolith{
@@ -49,49 +51,48 @@ public abstract class AbstractVine extends AbstractMonolith{
         super(type, worldIn);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(PERPETUAL, false);
-        this.entityData.define(BURSTED, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(PERPETUAL, false);
+        builder.define(BURSTED, false);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_31485_) {
-        super.addAdditionalSaveData(p_31485_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_31485_ = new CompoundTag();
         p_31485_.putInt("ActiveTick", this.activeTick);
         p_31485_.putInt("ProximityTick", this.proximityTick);
         p_31485_.putInt("Warmup", this.warmupDelayTicks);
         p_31485_.putInt("BurrowCooldown", this.burrowCooldown);
         p_31485_.putBoolean("Proximity", this.proximity);
         p_31485_.putBoolean("Perpetual", this.isPerpetual());
+        saveOutput.store(p_31485_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_31474_) {
-        super.readAdditionalSaveData(p_31474_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_31474_ = EntitySaveData.read(saveInput);
         if (p_31474_.contains("ActiveTick")) {
-            this.activeTick = p_31474_.getInt("ActiveTick");
+            this.activeTick = p_31474_.getIntOr("ActiveTick", 0);
         }
         if (p_31474_.contains("ProximityTick")) {
-            this.proximityTick = p_31474_.getInt("ProximityTick");
+            this.proximityTick = p_31474_.getIntOr("ProximityTick", 0);
         }
         if (p_31474_.contains("Warmup")) {
-            this.warmupDelayTicks = p_31474_.getInt("Warmup");
+            this.warmupDelayTicks = p_31474_.getIntOr("Warmup", 0);
         }
         if (p_31474_.contains("BurrowCooldown")) {
-            this.burrowCooldown = p_31474_.getInt("BurrowCooldown");
+            this.burrowCooldown = p_31474_.getIntOr("BurrowCooldown", 0);
         }
         if (p_31474_.contains("Proximity")){
-            this.proximity = p_31474_.getBoolean("Proximity");
+            this.proximity = p_31474_.getBooleanOr("Proximity", false);
         }
         if (p_31474_.contains("Perpetual")){
-            this.setPerpetual(p_31474_.getBoolean("Perpetual"));
+            this.setPerpetual(p_31474_.getBooleanOr("Perpetual", false));
         }
         this.entityData.set(BURSTED, this.activeTick > 0);
     }
 
-    @Override
-    public MobType getMobType() {
-        return ModMobType.NATURAL;
-    }
 
     public boolean isPerpetual(){
         return this.entityData.get(PERPETUAL);
@@ -102,7 +103,7 @@ public abstract class AbstractVine extends AbstractMonolith{
     }
 
     public boolean isBursted() {
-        return this.level.isClientSide ? this.entityData.get(BURSTED) : this.activeTick > 0;
+        return this.level().isClientSide() ? this.entityData.get(BURSTED) : this.activeTick > 0;
     }
 
     public void setWarmup(int warmupDelayTicks) {
@@ -123,27 +124,27 @@ public abstract class AbstractVine extends AbstractMonolith{
     }
 
     @Override
-    public void kill() {
+    public void kill(ServerLevel level) {
         if (this.activeTick < 1) {
-            if (this.level instanceof ServerLevel serverLevel) {
+            if (this.level() instanceof ServerLevel serverLevel) {
                 ServerParticleUtil.blockBreakParticles(this.getParticles(), BlockPos.containing(this.position()), this.getState(), serverLevel);
                 SoundType soundType = this.getState().getSoundType();
                 serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(), soundType.getBreakSound(), this.getSoundSource(), soundType.getVolume(), soundType.getPitch());
             }
             this.discard();
         } else {
-            this.hurt(ModDamageSource.getDamageSource(this.level, ModDamageSource.DISMISSED), Float.MAX_VALUE);
+            this.hurt(ModDamageSource.getDamageSource(this.level(), ModDamageSource.DISMISSED), Float.MAX_VALUE);
         }
     }
 
     @Override
-    public boolean hurt(DamageSource p_21016_, float p_21017_) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_21016_, float p_21017_) {
         if (this.isEmerging() || this.isDescending()){
             if (!p_21016_.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
                 return false;
             }
         }
-        return super.hurt(p_21016_, p_21017_);
+        return super.hurtServer(damageLevel, p_21016_, p_21017_);
     }
 
     protected AABB getTargetSearchArea() {
@@ -151,7 +152,7 @@ public abstract class AbstractVine extends AbstractMonolith{
     }
 
     protected boolean hasTarget() {
-        return !this.level.getEntitiesOfClass(LivingEntity.class, this.getTargetSearchArea(), (p_148152_) -> SummonTargetGoal.predicate(this).test(p_148152_)).isEmpty();
+        return !this.level().getEntitiesOfClass(LivingEntity.class, this.getTargetSearchArea(), (p_148152_) -> SummonTargetGoal.predicate(this).test(p_148152_)).isEmpty();
     }
 
     public void playAmbientSound() {
@@ -169,7 +170,7 @@ public abstract class AbstractVine extends AbstractMonolith{
     }
 
     protected void handleAirSupply(int p_30344_) {
-        if (this.isAlive() && !this.isInWaterOrBubble()) {
+        if (this.isAlive() && !this.isInWater()) {
             this.setAirSupply(p_30344_ - 1);
             if (this.getAirSupply() == -20) {
                 this.setAirSupply(0);
@@ -191,7 +192,7 @@ public abstract class AbstractVine extends AbstractMonolith{
 
     public boolean canDrownInFluidType(FluidType type) {
         if (this.isAquatic()) {
-            return type != ForgeMod.WATER_TYPE.get();
+            return type != NeoForgeMod.WATER_TYPE.value();
         } else {
             return super.canDrownInFluidType(type);
         }
@@ -202,7 +203,7 @@ public abstract class AbstractVine extends AbstractMonolith{
     }
 
     @Override
-    public boolean canBeCollidedWith() {
+    public boolean canBeCollidedWith(Entity other) {
         return this.isBursted();
     }
 
@@ -216,10 +217,10 @@ public abstract class AbstractVine extends AbstractMonolith{
         if (this.isBursted()) {
             super.aiStep();
         }
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.warmupDelayTicks > 0){
                 --this.warmupDelayTicks;
-                if (!this.canSpawn(this.level)){
+                if (!this.canSpawn(this.level())){
                     this.discard();
                 }
             } else {
@@ -234,25 +235,25 @@ public abstract class AbstractVine extends AbstractMonolith{
         if (!this.isEmerging()){
             if (!this.isActivate()){
                 this.setActivate(true);
-                if (!this.level.isClientSide) {
-                    this.level.broadcastEntityEvent(this, (byte) 100);
+                if (!this.level().isClientSide()) {
+                    this.level().broadcastEntityEvent(this, (byte) 100);
                 }
             }
             if (!this.isPerpetual()) {
-                if (!this.level.isClientSide) {
+                if (!this.level().isClientSide()) {
                     if (this.activeTick == MathHelper.secondsToTicks(this.getLifeSpan())){
                         this.burrow();
                     }
                     if (this.activeTick >= MathHelper.secondsToTicks(this.getLifeSpan())){
                         this.setAge(this.getAge() - this.getAgeSpeed());
-                        this.level.broadcastEntityEvent(this, (byte) 5);
+                        this.level().broadcastEntityEvent(this, (byte) 5);
                     }
                     if (this.getAge() <= 0){
                         this.discard();
                     }
                 }
             } else {
-                if (!this.level.isClientSide) {
+                if (!this.level().isClientSide()) {
                     if (this.proximity) {
                         if (this.proximityTick > 0) {
                             if (!this.hasTarget() && this.getAge() >= this.localEmergingTime()) {
@@ -264,7 +265,7 @@ public abstract class AbstractVine extends AbstractMonolith{
                     }
                 }
             }
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 if (!this.isOnFire() && !this.isDeadOrDying() && (!this.limitedLifespan || this.limitedLifeTicks > 20)) {
                     if (this.getHealth() < this.getMaxHealth()){
                         if (this.getTrueOwner() instanceof Player owner) {
@@ -283,7 +284,7 @@ public abstract class AbstractVine extends AbstractMonolith{
                                     if (this.tickCount % (MathHelper.secondsToTicks(healRate) + 1) == 0) {
                                         this.heal(healAmount);
                                         Vec3 vector3d = this.getDeltaMovement();
-                                        if (this.level instanceof ServerLevel serverWorld) {
+                                        if (this.level() instanceof ServerLevel serverWorld) {
                                             SEHelper.decreaseSouls(owner, soulCost);
                                             serverWorld.sendParticles(ParticleTypes.SCULK_SOUL, this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 0, vector3d.x * -0.2D, 0.1D, vector3d.z * -0.2D, 0.5F);
                                         }
@@ -310,7 +311,7 @@ public abstract class AbstractVine extends AbstractMonolith{
                 this.proximityTick = 20;
             }
             ++this.activeTick;
-            this.level.broadcastEntityEvent(this, (byte) 6);
+            this.level().broadcastEntityEvent(this, (byte) 6);
             this.burst();
         }
     }
@@ -331,23 +332,23 @@ public abstract class AbstractVine extends AbstractMonolith{
         }
         if (this.getAge() > 0) {
             this.setAge(this.getAge() - this.getAgeSpeed());
-            this.level.broadcastEntityEvent(this, (byte) 5);
+            this.level().broadcastEntityEvent(this, (byte) 5);
         } else {
             this.activeTick = 0;
-            this.level.broadcastEntityEvent(this, (byte) 7);
+            this.level().broadcastEntityEvent(this, (byte) 7);
             this.setActivate(false);
-            this.level.broadcastEntityEvent(this, (byte) 101);
+            this.level().broadcastEntityEvent(this, (byte) 101);
             this.burrowCooldown = 20;
         }
     }
 
     public void diggingParticles(){
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             BlockPos blockPos = BlockPos.containing(this.getX(), this.getY() - 1.0F, this.getZ());
             BlockParticleOption option = new BlockParticleOption(ParticleTypes.BLOCK, serverLevel.getBlockState(blockPos));
-            Vector3f vector3f = new Vector3f(Vec3.fromRGB24(0xcf75af).toVector3f());
+            Vector3f vector3f = ARGB.vector3fFromRGB24(0xcf75af);
             if (this.isAquatic()){
-                vector3f = new Vector3f(Vec3.fromRGB24(0x87a6d5).toVector3f());
+                vector3f = ARGB.vector3fFromRGB24(0x87a6d5);
             }
             DustCloudParticleOption cloudParticleOptions = new DustCloudParticleOption(vector3f, 1.0F);
             for (int i = 0; i < 8; ++i) {
@@ -373,7 +374,7 @@ public abstract class AbstractVine extends AbstractMonolith{
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand p_230254_2_) {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             ItemStack itemstack = pPlayer.getItemInHand(p_230254_2_);
             Item item = itemstack.getItem();
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
@@ -384,7 +385,7 @@ public abstract class AbstractVine extends AbstractMonolith{
                     if (this.getHealth() < this.getMaxHealth()) {
                         this.heal(5.0F);
                         this.playSound(SoundEvents.GROWING_PLANT_CROP, this.getSoundVolume(), this.getVoicePitch() + 0.25F);
-                        if (this.level instanceof ServerLevel serverLevel) {
+                        if (this.level() instanceof ServerLevel serverLevel) {
                             for (int i = 0; i < 7; ++i) {
                                 double d0 = this.random.nextGaussian() * 0.02D;
                                 double d1 = this.random.nextGaussian() * 0.02D;
@@ -394,7 +395,7 @@ public abstract class AbstractVine extends AbstractMonolith{
                         }
                     } else {
                         this.playSound(SoundEvents.BONE_MEAL_USE, this.getSoundVolume(), this.getVoicePitch());
-                        if (this.level instanceof ServerLevel serverLevel) {
+                        if (this.level() instanceof ServerLevel serverLevel) {
                             for (int i = 0; i < 7; ++i) {
                                 double d0 = this.random.nextGaussian() * 0.02D;
                                 double d1 = this.random.nextGaussian() * 0.02D;
@@ -402,13 +403,13 @@ public abstract class AbstractVine extends AbstractMonolith{
                                 serverLevel.sendParticles(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                             }
                         }
-                        if (this.level.random.nextFloat() <= 0.45F){
+                        if (this.level().getRandom().nextFloat() <= 0.45F){
                             if (!this.getSeed().isEmpty()){
-                                ItemHelper.addItemEntity(this.level, this.blockPosition().above(), this.getSeed());
+                                ItemHelper.addItemEntity(this.level(), this.blockPosition().above(), this.getSeed());
                             }
                         }
                     }
-                    pPlayer.swing(p_230254_2_);
+                    pPlayer.swing(p_230254_2_, SwingAnimation.DEFAULT, false);
                     return InteractionResult.SUCCESS;
                 }
             }

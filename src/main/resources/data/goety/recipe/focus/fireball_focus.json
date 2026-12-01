@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "bdg",
+    "cec",
+    "gdb"
+  ],
+  "key": {
+    "b": "#c:rods/blaze",
+    "e": "goety:ignite_focus",
+    "c": "#c:storage_blocks/coal",
+    "g": "#c:gunpowders",
+    "d": "minecraft:dispenser"
+  },
+  "result": {
+    "id": "goety:fireball_focus"
+  }
+}

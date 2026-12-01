@@ -1,19 +1,18 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.Polarice3.Goety.client.render.ModRenderType;
 import com.Polarice3.Goety.utils.Easing;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.core.particles.SimpleParticleType;
-import net.minecraft.util.FastColor;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-public class GodRayParticle extends TextureSheetParticle {
+public class GodRayParticle extends GoetyGeometryParticle {
     private final float halfLife;
 
     public GodRayParticle(ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
@@ -25,7 +24,6 @@ public class GodRayParticle extends TextureSheetParticle {
         this.xd = 0.0D;
         this.yd = 0.0D;
         this.zd = 0.0D;
-        this.quadSize = 3.0F;
         this.alpha = 0.0F;
         // don't be too shiny
         this.rCol = (float) xSpeed * 0.3F;
@@ -49,13 +47,8 @@ public class GodRayParticle extends TextureSheetParticle {
     }
 
     @Override
-    protected int getLightColor(float light) {
-        return LightTexture.FULL_BLOCK;
-    }
-
-    @Override
     public void render(VertexConsumer buffer, Camera camera, float partialTicks) {
-        Vec3 camPos = camera.getPosition();
+        Vec3 camPos = camera.position();
         PoseStack stack = new PoseStack();
         stack.pushPose();
         stack.translate(x - camPos.x, y - camPos.y, z - camPos.z);
@@ -66,28 +59,28 @@ public class GodRayParticle extends TextureSheetParticle {
             float flashDistFromCenter = Mth.lerp(flashProgress, smoothAge < halfLife ? 0.75f : 0.9f, 0.65f);
             float flashHeight = 2.5f * flashProgress;
 
-            int baseColor = FastColor.ARGB32.color(Math.round(Mth.lerp(flashProgress, 0.5F, 1.0F) * 255), Math.round(rCol * 255), Math.round(gCol * 255), Math.round(bCol * 255));
-            int topColor = FastColor.ARGB32.color(0, Math.round(rCol * 255), Math.round(gCol * 255), Math.round(bCol * 255));
+            int baseColor = ARGB.color(Math.round(Mth.lerp(flashProgress, 0.5F, 1.0F) * 255), Math.round(rCol * 255), Math.round(gCol * 255), Math.round(bCol * 255));
+            int topColor = ARGB.color(0, Math.round(rCol * 255), Math.round(gCol * 255), Math.round(bCol * 255));
 
-            buffer.vertex(pose.pose(), -flashDistFromCenter, 0, -flashDistFromCenter).color(baseColor).endVertex();
-            buffer.vertex(pose.pose(), -flashDistFromCenter, 0, flashDistFromCenter).color(baseColor).endVertex();
-            buffer.vertex(pose.pose(), -flashDistFromCenter, flashHeight, flashDistFromCenter).color(topColor).endVertex();
-            buffer.vertex(pose.pose(), -flashDistFromCenter, flashHeight, -flashDistFromCenter).color(topColor).endVertex();
+            buffer.addVertex(pose.pose(), -flashDistFromCenter, 0, -flashDistFromCenter).setColor(baseColor);
+            buffer.addVertex(pose.pose(), -flashDistFromCenter, 0, flashDistFromCenter).setColor(baseColor);
+            buffer.addVertex(pose.pose(), -flashDistFromCenter, flashHeight, flashDistFromCenter).setColor(topColor);
+            buffer.addVertex(pose.pose(), -flashDistFromCenter, flashHeight, -flashDistFromCenter).setColor(topColor);
 
-            buffer.vertex(pose.pose(), -flashDistFromCenter, 0, -flashDistFromCenter).color(baseColor).endVertex();
-            buffer.vertex(pose.pose(), flashDistFromCenter, 0, -flashDistFromCenter).color(baseColor).endVertex();
-            buffer.vertex(pose.pose(), flashDistFromCenter, flashHeight, -flashDistFromCenter).color(topColor).endVertex();
-            buffer.vertex(pose.pose(), -flashDistFromCenter, flashHeight, -flashDistFromCenter).color(topColor).endVertex();
+            buffer.addVertex(pose.pose(), -flashDistFromCenter, 0, -flashDistFromCenter).setColor(baseColor);
+            buffer.addVertex(pose.pose(), flashDistFromCenter, 0, -flashDistFromCenter).setColor(baseColor);
+            buffer.addVertex(pose.pose(), flashDistFromCenter, flashHeight, -flashDistFromCenter).setColor(topColor);
+            buffer.addVertex(pose.pose(), -flashDistFromCenter, flashHeight, -flashDistFromCenter).setColor(topColor);
 
-            buffer.vertex(pose.pose(), flashDistFromCenter, 0, -flashDistFromCenter).color(baseColor).endVertex();
-            buffer.vertex(pose.pose(), flashDistFromCenter, 0, flashDistFromCenter).color(baseColor).endVertex();
-            buffer.vertex(pose.pose(), flashDistFromCenter, flashHeight, flashDistFromCenter).color(topColor).endVertex();
-            buffer.vertex(pose.pose(), flashDistFromCenter, flashHeight, -flashDistFromCenter).color(topColor).endVertex();
+            buffer.addVertex(pose.pose(), flashDistFromCenter, 0, -flashDistFromCenter).setColor(baseColor);
+            buffer.addVertex(pose.pose(), flashDistFromCenter, 0, flashDistFromCenter).setColor(baseColor);
+            buffer.addVertex(pose.pose(), flashDistFromCenter, flashHeight, flashDistFromCenter).setColor(topColor);
+            buffer.addVertex(pose.pose(), flashDistFromCenter, flashHeight, -flashDistFromCenter).setColor(topColor);
 
-            buffer.vertex(pose.pose(), -flashDistFromCenter, 0, flashDistFromCenter).color(baseColor).endVertex();
-            buffer.vertex(pose.pose(), flashDistFromCenter, 0, flashDistFromCenter).color(baseColor).endVertex();
-            buffer.vertex(pose.pose(), flashDistFromCenter, flashHeight, flashDistFromCenter).color(topColor).endVertex();
-            buffer.vertex(pose.pose(), -flashDistFromCenter, flashHeight, flashDistFromCenter).color(topColor).endVertex();
+            buffer.addVertex(pose.pose(), -flashDistFromCenter, 0, flashDistFromCenter).setColor(baseColor);
+            buffer.addVertex(pose.pose(), flashDistFromCenter, 0, flashDistFromCenter).setColor(baseColor);
+            buffer.addVertex(pose.pose(), flashDistFromCenter, flashHeight, flashDistFromCenter).setColor(topColor);
+            buffer.addVertex(pose.pose(), -flashDistFromCenter, flashHeight, flashDistFromCenter).setColor(topColor);
         }
         stack.popPose();
     }
@@ -98,21 +91,14 @@ public class GodRayParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ModRenderType.PARTICLE_GOD_RAY;
+    public ParticleRenderType getGroup() {
+        return GoetyGeometryParticleGroup.GOD_RAY;
     }
 
     public static class Provider implements ParticleProvider<SimpleParticleType> {
-        private final SpriteSet sprites;
-
-        public Provider(SpriteSet sprites) {
-            this.sprites = sprites;
-        }
-
         @Override
-        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
+        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, RandomSource providerRandom) {
             GodRayParticle particle = new GodRayParticle(level, x, y, z, xSpeed, ySpeed, zSpeed);
-            particle.pickSprite(this.sprites);
             return particle;
         }
     }

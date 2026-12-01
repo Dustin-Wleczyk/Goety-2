@@ -15,11 +15,12 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -68,10 +69,10 @@ public class WhirlwindSpell extends EverChargeSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RADIUS.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RADIUS);
         return list;
     }
 
@@ -85,7 +86,7 @@ public class WhirlwindSpell extends EverChargeSpell {
         }
         if (WandUtil.enchantedFocus(caster)) {
             y += WandUtil.getPotencyLevel(caster) / 100.0D;
-            radius += WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster);
+            radius += WandUtil.getLevels(ModEnchantments.RADIUS, caster);
         }
         if (vec3.y < 0.0D) {
             y = 0.2D;
@@ -102,7 +103,7 @@ public class WhirlwindSpell extends EverChargeSpell {
                     boolean flag = entity instanceof LivingEntity
                             || (entity instanceof AbstractArrow arrow
                             && (arrow.getOwner() == null
-                            || !arrow.getOwner().getType().is(Tags.EntityTypes.BOSSES)));
+                            || !arrow.getOwner().getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES)));
                     if (flag) {
                         Vec3 vec31 = new Vec3(caster.getX(), caster.getY(), caster.getZ());
                         Vec3 vec32 = new Vec3(entity.getX(), entity.getY(), entity.getZ());

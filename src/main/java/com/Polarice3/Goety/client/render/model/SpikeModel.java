@@ -1,19 +1,18 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
 
-public class SpikeModel<T extends Entity> extends HierarchicalModel<T> {
+public class SpikeModel extends EntityModel<SpikeModel.State> {
     private final ModelPart base;
     private final ModelPart upper_jaw;
 
     public SpikeModel(ModelPart root) {
+        super(root);
         this.base = root.getChild("base");
         this.upper_jaw = root.getChild("upper_jaw");
     }
@@ -39,21 +38,19 @@ public class SpikeModel<T extends Entity> extends HierarchicalModel<T> {
     }
 
     @Override
-    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        float f1 = (limbSwing + Mth.sin(limbSwing * 2.7F)) * 0.6F * 12.0F;
-        this.upper_jaw.yRot -= ageInTicks;
-        this.upper_jaw.y = 18.0F - f1;
-        this.base.y = 24.0F - f1;
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        float progress = state.progress;
+        float height = (progress + Mth.sin(progress * 2.7F)) * 7.2F;
+        this.upper_jaw.yRot -= state.spin;
+        this.upper_jaw.y = 18.0F - height;
+        this.base.y = 24.0F - height;
     }
 
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-        base.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-        upper_jaw.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-    }
 
-    @Override
-    public ModelPart root() {
-        return this.base;
+    public static final class State extends EntityRenderState {
+        public float yaw;
+        public float progress;
+        public float spin;
     }
 }

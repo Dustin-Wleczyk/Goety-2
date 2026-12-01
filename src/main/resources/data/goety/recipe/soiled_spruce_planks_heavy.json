@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "lm",
+    "ml"
+  ],
+  "key": {
+    "m": "goety:soiled_spruce_planks",
+    "l": "goety:detritus_dust"
+  },
+  "result": {
+    "id": "goety:soiled_spruce_planks_heavy",
+    "count": 2
+  }
+}

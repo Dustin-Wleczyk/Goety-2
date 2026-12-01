@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sss",
+    "sts",
+    "sss"
+  ],
+  "key": {
+    "s": "#goety:steepable_wood",
+    "t": "#goety:totems"
+  },
+  "result": {
+    "id": "goety:steep_wood",
+    "count": 8
+  }
+}

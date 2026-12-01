@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "csc",
+    "ses",
+    "csc"
+  ],
+  "key": {
+    "e": "goety:soul_light_focus",
+    "s": "#c:dusts/glowstone",
+    "c": "#c:netherracks"
+  },
+  "result": {
+    "id": "goety:glow_light_focus",
+    "count": 1
+  }
+}

@@ -1,24 +1,20 @@
 package com.Polarice3.Goety.compat.vampirism;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.registries.ForgeRegistries;
+
+import java.util.Optional;
 
 public class VampirismIntegration {
 
-    public static MobEffect getSunscreen() {
-        return ForgeRegistries.MOB_EFFECTS.getValue(new ResourceLocation("vampirism", "sunscreen"));
+    public static Optional<Holder.Reference<MobEffect>> getSunscreen() {
+        return BuiltInRegistries.MOB_EFFECT.get(Identifier.fromNamespaceAndPath("vampirism", "sunscreen"));
     }
 
     public static boolean hasSunscreen(LivingEntity livingEntity) {
-        if (getSunscreen() != null) {
-            try {
-                return livingEntity.hasEffect(getSunscreen());
-            } catch (NullPointerException exception) {
-                return false;
-            }
-        }
-        return false;
+        return getSunscreen().filter(livingEntity::hasEffect).isPresent();
     }
 }

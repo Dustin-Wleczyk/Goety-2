@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:wicker",
+  "width": 1,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.wicker.title"
+  },
+  "author": {
+    "translate": "painting.goety.wicker.author"
+  }
+}

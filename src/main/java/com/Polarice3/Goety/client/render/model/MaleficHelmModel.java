@@ -1,16 +1,13 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.google.common.collect.ImmutableList;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.LayerDefinitions;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 
-public class MaleficHelmModel extends HumanoidModel<LivingEntity> {
+public class MaleficHelmModel extends HumanoidModel<HumanoidRenderState> {
 	private final ModelPart head;
 
 	public MaleficHelmModel(ModelPart root) {
@@ -31,21 +28,8 @@ public class MaleficHelmModel extends HumanoidModel<LivingEntity> {
 
 		PartDefinition left_antler = head.addOrReplaceChild("left_antler", CubeListBuilder.create().texOffs(0, 16).mirror().addBox(-0.5F, -12.5F - up, 0.0F, 10.0F, 13.0F, 0.0F, new CubeDeformation(0.0F)).mirror(false), PartPose.offsetAndRotation(5.0F, -3.0F, 1.0F, 0.0F, -0.7854F, 0.0F));
 
+		head.addOrReplaceChild("hat", CubeListBuilder.create(), PartPose.ZERO);
 		return LayerDefinition.create(meshdefinition, 64, 64);
 	}
 
-	@Override
-	public void setupAnim(LivingEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
-	}
-
-	@Override
-	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-		this.bodyParts().forEach((modelPart -> modelPart.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha)));
-	}
-
-	@Override
-	protected Iterable<ModelPart> bodyParts() {
-		return ImmutableList.of(this.head);
-	}
 }

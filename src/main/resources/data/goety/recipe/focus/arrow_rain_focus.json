@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:wind_core",
+  "craftType": "magic",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:tools/bow",
+    "minecraft:fletching_table",
+    "#c:tools/bow",
+    "minecraft:fletching_table",
+    "#c:tools/bow",
+    "minecraft:fletching_table",
+    "#c:tools/bow",
+    "minecraft:fletching_table"
+  ],
+  "result": {
+    "id": "goety:arrow_rain_focus"
+  }
+}

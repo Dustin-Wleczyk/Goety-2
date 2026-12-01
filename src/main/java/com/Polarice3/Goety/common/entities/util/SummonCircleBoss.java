@@ -1,14 +1,15 @@
 package com.Polarice3.Goety.common.entities.util;
 
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.TeleportInShockwaveParticleOption;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -16,9 +17,17 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
 public class SummonCircleBoss extends Entity {
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (!this.isInvulnerableToBase(source)) {
+            this.markHurt();
+        }
+        return false;
+    }
+
     public Entity entity;
     private int oldTick;
     public int lifeSpan = 50;
@@ -45,36 +54,25 @@ public class SummonCircleBoss extends Entity {
     }
 
     @Override
-    protected void defineSynchedData() {
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag pCompound) {
-        Entity entity = EntityType.loadEntityRecursive(pCompound, this.level, (p_58740_) -> {
-            return p_58740_;
-        });
-        if (entity != null) {
-            this.entity = entity;
-        }
-        if (pCompound.contains("LifeSpan")) {
-            this.lifeSpan = pCompound.getInt("lifeSpan");
-        }
-        if (pCompound.contains("CurrentLife")) {
-            this.tickCount = pCompound.getInt("CurrentLife");
-        }
-        if (pCompound.contains("PlayedEvent")) {
-            this.playedEvent = pCompound.getBoolean("PlayedEvent");
-        }
+    protected void readAdditionalSaveData(ValueInput input) {
+        this.entity = SummonCircle.readSummonedEntity(this, input);
+        this.lifeSpan = input.getIntOr("lifeSpan", input.getIntOr("LifeSpan", 50));
+        this.tickCount = input.getIntOr("CurrentLife", 0);
+        this.playedEvent = input.getBooleanOr("PlayedEvent", false);
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag pCompound) {
-        if (this.entity != null){
-            this.entity.save(pCompound);
+    protected void addAdditionalSaveData(ValueOutput output) {
+        if (this.entity != null) {
+            this.entity.save(output.child("SummonedEntity"));
         }
-        pCompound.putInt("lifeSpan", this.lifeSpan);
-        pCompound.putInt("CurrentLife", this.tickCount);
-        pCompound.putBoolean("PlayedEvent", this.playedEvent);
+        output.putInt("lifeSpan", this.lifeSpan);
+        output.putInt("CurrentLife", this.tickCount);
+        output.putBoolean("PlayedEvent", this.playedEvent);
     }
 
     public void setLifeSpan(int lifeSpan){
@@ -89,7 +87,7 @@ public class SummonCircleBoss extends Entity {
     }
 
     public PushReaction getPistonPushReaction() {
-        return PushReaction.IGNORE;
+        return PushReaction.IGNORE_ENTITY;
     }
 
     public void tick() {
@@ -102,7 +100,7 @@ public class SummonCircleBoss extends Entity {
             this.playedEvent = true;
             this.playSound(ModSounds.BOSS_SUMMON.get(), 16.0F, 1.0F);
         }
-        if (this.level instanceof ServerLevel serverWorld) {
+        if (this.level() instanceof ServerLevel serverWorld) {
             float f = 1.5F;
             float f5 = (float) Math.PI * f * f;
             if (this.tickCount % 5 == 0){
@@ -135,10 +133,5 @@ public class SummonCircleBoss extends Entity {
     @Override
     public boolean shouldBeSaved() {
         return false;
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

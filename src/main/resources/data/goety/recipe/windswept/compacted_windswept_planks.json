@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "bark",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "goety:windswept_slab"
+  },
+  "result": {
+    "id": "goety:compacted_windswept_planks"
+  }
+}

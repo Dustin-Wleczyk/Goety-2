@@ -7,7 +7,10 @@ import com.Polarice3.Goety.common.items.ModTiers;
 import com.Polarice3.Goety.config.ItemConfig;
 import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.tags.BlockTags;
@@ -18,7 +21,8 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
-import net.minecraft.world.item.ShovelItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AbstractSkullBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -27,15 +31,14 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.phys.BlockHitResult;
 
-import java.util.Objects;
 
-public class GraverobberShovelItem extends ShovelItem {
-    public GraverobberShovelItem() {
-        super(ModTiers.SPECIAL, 1.5F, -3.0F, (new Properties()).rarity(Rarity.UNCOMMON));
+public class GraverobberShovelItem extends Item {
+    public GraverobberShovelItem(Properties properties) {
+        super(properties.shovel(ModTiers.SPECIAL.material(), 1.5F, -3.0F).rarity(Rarity.UNCOMMON));
     }
 
     public boolean mineBlock(ItemStack pStack, Level pLevel, BlockState pState, BlockPos pPos, LivingEntity pEntityLiving) {
-        if (pState.is(BlockTags.MINEABLE_WITH_SHOVEL)){
+        if (pLevel instanceof ServerLevel level && pState.is(BlockTags.MINEABLE_WITH_SHOVEL)) {
             boolean flag = !MobUtil.isShifting(pEntityLiving);
             if (ItemConfig.GraverobberShovelCrouch.get()) {
                 flag = MobUtil.isShifting(pEntityLiving);
@@ -46,52 +49,54 @@ public class GraverobberShovelItem extends ShovelItem {
                     if (blockstate.is(BlockTags.MINEABLE_WITH_SHOVEL)) {
                         if (BlockFinder.breakBlock(pLevel, blockPos, pStack, pEntityLiving)) {
                             if (blockstate.getDestroySpeed(pLevel, blockPos) != 0) {
-                                pStack.hurtAndBreak(1, pEntityLiving, (p_220044_0_)
-                                        -> p_220044_0_.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+                                pStack.hurtAndBreak(1, pEntityLiving, EquipmentSlot.MAINHAND);
                             }
                         }
                     }
                 }
             }
-            if (pLevel.getServer() != null) {
-                double d0 = (double) (pLevel.getRandom().nextFloat() * 0.5F) + 0.25D;
-                double d1 = (double) (pLevel.getRandom().nextFloat() * 0.5F) + 0.25D;
-                double d2 = (double) (pLevel.getRandom().nextFloat() * 0.5F) + 0.25D;
-                LootTable loottable = pLevel.getServer().getLootData().getLootTable(EntityType.SKELETON.getDefaultLootTable());
-                if ((pState.is(BlockTags.DIRT) || pState.is(BlockTags.SAND))){
-                    if (pLevel.getRandom().nextFloat() <= 0.1F){
-                        if (pLevel.getRandom().nextBoolean()){
-                            loottable = pLevel.getServer().getLootData().getLootTable(EntityType.ZOMBIE.getDefaultLootTable());
-                        }
-                        LootParams.Builder lootcontext$builder = MobUtil.createLootContext(pLevel.damageSources().generic(), pEntityLiving);
-                        LootParams ctx = lootcontext$builder.create(LootContextParamSets.ENTITY);
-                        loottable.getRandomItems(ctx).forEach((loot) -> {
-                            ItemEntity itemEntity = new ItemEntity(pLevel, pPos.getX() + d0, pPos.getY() + d1, pPos.getZ() + d2, loot);
-                            if (pState.is(BlockTags.SAND)) {
-                                if (loot.getFoodProperties(pEntityLiving) != null && Objects.requireNonNull(loot.getFoodProperties(pEntityLiving)).getEffects().isEmpty()) {
-                                    itemEntity.setItem(new ItemStack(Items.BONE));
-                                }
+            double d0 = (double) (pLevel.getRandom().nextFloat() * 0.5F) + 0.25D;
+            double d1 = (double) (pLevel.getRandom().nextFloat() * 0.5F) + 0.25D;
+            double d2 = (double) (pLevel.getRandom().nextFloat() * 0.5F) + 0.25D;
+            LootTable loottable = lootTable(level, EntityTypes.SKELETON);
+            if ((pState.is(BlockTags.DIRT) || pState.is(BlockTags.SAND))){
+                if (pLevel.getRandom().nextFloat() <= 0.1F){
+                    if (pLevel.getRandom().nextBoolean()){
+                        loottable = lootTable(level, EntityTypes.ZOMBIE);
+                    }
+                    LootParams.Builder lootcontext$builder = MobUtil.createLootContext(pLevel.damageSources().generic(), pEntityLiving);
+                    LootParams ctx = lootcontext$builder.create(LootContextParamSets.ENTITY);
+                    loottable.getRandomItems(ctx).forEach((loot) -> {
+                        ItemEntity itemEntity = new ItemEntity(pLevel, pPos.getX() + d0, pPos.getY() + d1, pPos.getZ() + d2, loot);
+                        if (pState.is(BlockTags.SAND)) {
+                            Consumable consumable = loot.get(DataComponents.CONSUMABLE);
+                            if (loot.has(DataComponents.FOOD) && (consumable == null || consumable.onConsumeEffects().isEmpty())) {
+                                itemEntity.setItem(new ItemStack(Items.BONE));
                             }
-                            pLevel.addFreshEntity(itemEntity);
-                        });
-                    }
-                } else if (pState.is(BlockTags.WITHER_SUMMON_BASE_BLOCKS)){
-                    if (pLevel.getRandom().nextFloat() <= 0.1F){
-                        LootParams.Builder lootcontext$builder = MobUtil.createLootContext(pLevel.damageSources().generic(), pEntityLiving);
-                        LootParams ctx = lootcontext$builder.create(LootContextParamSets.ENTITY);
-                        loottable.getRandomItems(ctx).forEach((loot) -> {
-                            ItemEntity itemEntity = new ItemEntity(pLevel, pPos.getX() + d0, pPos.getY() + d1, pPos.getZ() + d2, loot);
-                            pLevel.addFreshEntity(itemEntity);
-                        });
-                    }
+                        }
+                        level.addFreshEntity(itemEntity);
+                    });
                 }
-                if (pLevel.getRandom().nextFloat() <= 0.0025F){
-                    ItemEntity itemEntity = new ItemEntity(pLevel, pPos.getX() + d0, pPos.getY() + d1, pPos.getZ() + d2, new ItemStack(ModItems.GRAVE_DUST.get()));
-                    pLevel.addFreshEntity(itemEntity);
+            } else if (pState.is(BlockTags.WITHER_SUMMON_BASE_BLOCKS)){
+                if (pLevel.getRandom().nextFloat() <= 0.1F){
+                    LootParams.Builder lootcontext$builder = MobUtil.createLootContext(pLevel.damageSources().generic(), pEntityLiving);
+                    LootParams ctx = lootcontext$builder.create(LootContextParamSets.ENTITY);
+                    loottable.getRandomItems(ctx).forEach((loot) -> {
+                        ItemEntity itemEntity = new ItemEntity(pLevel, pPos.getX() + d0, pPos.getY() + d1, pPos.getZ() + d2, loot);
+                        level.addFreshEntity(itemEntity);
+                    });
                 }
+            }
+            if (pLevel.getRandom().nextFloat() <= 0.0025F){
+                ItemEntity itemEntity = new ItemEntity(pLevel, pPos.getX() + d0, pPos.getY() + d1, pPos.getZ() + d2, new ItemStack(ModItems.GRAVE_DUST.get()));
+                level.addFreshEntity(itemEntity);
             }
         }
         return super.mineBlock(pStack, pLevel, pState, pPos, pEntityLiving);
+    }
+
+    private static LootTable lootTable(ServerLevel level, EntityType<?> type) {
+        return type.getDefaultLootTable().map(level.getServer().reloadableRegistries()::getLootTable).orElse(LootTable.EMPTY);
     }
 
     public static Iterable<BlockPos> multiBlockBreak(LivingEntity livingEntity, BlockPos blockPos){

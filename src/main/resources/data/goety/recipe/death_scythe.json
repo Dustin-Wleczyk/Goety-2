@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:dark_metal_scythe",
+  "craftType": "necroturgy",
+  "soulCost": 1,
+  "duration": 30,
+  "ingredients": [
+    "#c:bones",
+    "#c:bones",
+    "#minecraft:soul_fire_base_blocks",
+    "#c:gems/lapis",
+    "goety:unholy_blood",
+    "minecraft:dragon_breath",
+    "goety:ectoplasm",
+    "goety:savage_tooth"
+  ],
+  "result": {
+    "id": "goety:death_scythe"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:raw_materials/gold",
+    "goety:philosophers_stone"
+  ],
+  "result": {
+    "id": "minecraft:raw_gold",
+    "count": 2
+  }
+}

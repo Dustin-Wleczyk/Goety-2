@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "  f",
+    "gfl",
+    "fff"
+  ],
+  "key": {
+    "f": "goety:dark_fabric",
+    "g": "minecraft:gold_ingot",
+    "l": "#c:leathers"
+  },
+  "result": {
+    "id": "goety:dark_hat",
+    "count": 1
+  }
+}

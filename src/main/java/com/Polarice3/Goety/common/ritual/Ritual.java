@@ -13,22 +13,22 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraftforge.items.ItemStackHandler;
 
 import java.util.*;
 
@@ -45,7 +45,7 @@ public abstract class Ritual {
 
     public RitualRecipe recipe;
 
-    public ResourceLocation factoryId;
+    public Identifier factoryId;
 
     public Ritual(RitualRecipe recipe) {
         this.recipe = recipe;
@@ -76,11 +76,11 @@ public abstract class Ritual {
         return remainingAdditionalIngredients;
     }
 
-    public ResourceLocation getFactoryID() {
+    public Identifier getFactoryID() {
         return this.factoryId;
     }
 
-    public void setFactoryId(ResourceLocation factoryId) {
+    public void setFactoryId(Identifier factoryId) {
         this.factoryId = factoryId;
     }
 
@@ -155,13 +155,10 @@ public abstract class Ritual {
         List<PedestalBlockEntity> pedestals = this.getPedestals(world, darkAltarPos);
         for (PedestalBlockEntity pedestal : pedestals) {
             pedestal.setLocked(5);
-            pedestal.itemStackHandler.map(handler -> {
-                ItemStack stack = handler.extractItem(0, 1, true);
-                if (!stack.isEmpty()) {
-                    addItemParticles((ServerLevel) world, pedestal.getBlockPos(), darkAltarPos, stack);
-                }
-                return true;
-            });
+            ItemStack stack = pedestal.getItem();
+            if (!stack.isEmpty() && world instanceof ServerLevel level) {
+                addItemParticles(level, pedestal.getBlockPos(), darkAltarPos, stack.copyWithCount(1));
+            }
         }
 
     }
@@ -209,7 +206,7 @@ public abstract class Ritual {
                     consumedIngredients)) {
                 it.remove();
             } else {
-                player.displayClientMessage(Component.translatable("info.goety.ritual.cannotConsume.fail"), true);
+                player.sendOverlayMessage(Component.translatable("info.goety.ritual.cannotConsume.fail"));
                 return false;
             }
         }
@@ -220,30 +217,31 @@ public abstract class Ritual {
                                                List<PedestalBlockEntity> pedestals,
                                                Ingredient ingredient, List<ItemStack> consumedIngredients) {
         for (PedestalBlockEntity pedestal : pedestals) {
-            if (pedestal.itemStackHandler
-                    .map(handler -> consumeAdditionalIngredientFromPedestal(world, ingredient, pedestal, consumedIngredients, handler))
-                    .orElse(false))
+            if (consumeAdditionalIngredientFromPedestal(world, ingredient, pedestal, consumedIngredients))
                 return true;
         }
         return false;
     }
 
-    public boolean consumeAdditionalIngredientFromPedestal(Level world, Ingredient ingredient, PedestalBlockEntity pedestal, List<ItemStack> consumedIngredients, ItemStackHandler handler) {
-        ItemStack stack = handler.extractItem(0, 1, true);
+    public boolean consumeAdditionalIngredientFromPedestal(Level world, Ingredient ingredient, PedestalBlockEntity pedestal, List<ItemStack> consumedIngredients) {
+        ItemStack stack = pedestal.getItem();
         if (ingredient.test(stack)) {
-            ItemStack extracted = handler.extractItem(0, 1, false);
-
+            ItemStack extracted = pedestal.extractItem(1);
+            if (extracted.isEmpty()) {
+                return false;
+            }
             consumedIngredients.add(extracted);
 
-            if (extracted.getItem() instanceof BucketItem bucketItem && !bucketItem.getFluid().defaultFluidState().isEmpty()){
+            if (extracted.getItem() instanceof BucketItem bucketItem && !bucketItem.getContent().defaultFluidState().isEmpty()){
                 ItemHelper.addItemEntity(world, pedestal.getBlockPos().above(), new ItemStack(Items.BUCKET));
                 world.playSound(null, pedestal.getBlockPos(), SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS,
                         0.7F, 0.7F);
-            } else if (extracted.hasCraftingRemainingItem()){
-                ItemHelper.addItemEntity(world, pedestal.getBlockPos().above(), extracted.getCraftingRemainingItem());
+            } else {
+                ItemStack remainder = ItemHelper.craftingRemainder(extracted);
+                if (!remainder.isEmpty()) {
+                    ItemHelper.addItemEntity(world, pedestal.getBlockPos().above(), remainder);
+                }
             }
-
-            handler.setStackInSlot(0, ItemStack.EMPTY);
 
             world.playSound(null, pedestal.getBlockPos(), SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS,
                     0.7F, 0.7F);
@@ -256,7 +254,7 @@ public abstract class Ritual {
         double d0 = 0.1D * (darkAltarPos.getX() - pedestalPos.getX());
         double d1 = 0.3D;
         double d2 = 0.1D * (darkAltarPos.getZ() - pedestalPos.getZ());
-        world.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, stack), pedestalPos.getX() + 0.5D, pedestalPos.getY() + 1.5D, pedestalPos.getZ() + 0.5D, 0, d0, d1, d2, 1.0D);
+        world.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, ItemStackTemplate.fromNonEmptyStack(stack)), pedestalPos.getX() + 0.5D, pedestalPos.getY() + 1.5D, pedestalPos.getZ() + 0.5D, 0, d0, d1, d2, 1.0D);
     }
 
     public boolean areAdditionalIngredientsFulfilled(Level world, BlockPos darkAltarPos,
@@ -317,14 +315,13 @@ public abstract class Ritual {
 
         List<PedestalBlockEntity> pedestals = this.getPedestals(world, darkAltarPos);
         for (PedestalBlockEntity pedestalTile : pedestals) {
-            pedestalTile.itemStackHandler.ifPresent(handler -> {
-                ItemStack stack = handler.getStackInSlot(0);
-                for (Ingredient ingredient : additionalIngredients) {
-                    if (ingredient.test(stack) && !result.contains(stack)) {
-                        result.add(stack);
-                    }
+            ItemStack stack = pedestalTile.getItem();
+            for (Ingredient ingredient : additionalIngredients) {
+                if (ingredient.test(stack)) {
+                    result.add(stack);
+                    break;
                 }
-            });
+            }
         }
 
         return result;
@@ -335,12 +332,10 @@ public abstract class Ritual {
 
         List<PedestalBlockEntity> pedestals = this.getPedestals(world, darkAltarPos);
         for (PedestalBlockEntity pedestalTile : pedestals) {
-            pedestalTile.itemStackHandler.ifPresent(handler -> {
-                ItemStack stack = handler.getStackInSlot(0);
-                if (!stack.isEmpty()) {
-                    result.add(stack);
-                }
-            });
+            ItemStack stack = pedestalTile.getItem();
+            if (!stack.isEmpty()) {
+                result.add(stack);
+            }
         }
 
         return result;
@@ -369,18 +364,17 @@ public abstract class Ritual {
         }
 
         if (livingEntity instanceof Mob mob) {
-            mob.absMoveTo(darkAltarPos.getX() + 0.5F, darkAltarPos.getY() + 1.0F, darkAltarPos.getZ() + 0.5F,
-                    world.random.nextInt(360), 0);
-            mob.finalizeSpawn((ServerLevel) world, world.getCurrentDifficultyAt(darkAltarPos),
-                    MobSpawnType.MOB_SUMMONED, null,
-                    null);
+            mob.snapTo(darkAltarPos.getX() + 0.5F, darkAltarPos.getY() + 1.0F, darkAltarPos.getZ() + 0.5F,
+                    world.getRandom().nextInt(360), 0);
+            mob.finalizeSpawn((ServerLevel) world, ((ServerLevel) world).getCurrentDifficultyAt(darkAltarPos),
+                    EntitySpawnReason.MOB_SUMMONED, null);
         } else {
             livingEntity.setPos(darkAltarPos.getX() + 0.5F, darkAltarPos.getY() + 1, darkAltarPos.getZ() + 0.5F);
         }
     }
 
     public boolean isValidSacrifice(LivingEntity entity) {
-        return entity != null && this.recipe.requiresSacrifice() && entity.getType().is(this.recipe.getEntityToSacrifice());
+        return entity != null && this.recipe.requiresSacrifice() && entity.getType().builtInRegistryHolder().is(this.recipe.getEntityToSacrifice());
     }
 
     public boolean requiresSacrifice() {

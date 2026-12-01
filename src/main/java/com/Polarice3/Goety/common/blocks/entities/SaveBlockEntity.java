@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -27,7 +33,7 @@ public abstract class SaveBlockEntity extends BlockEntity {
                 if (this.level.getBlockEntity(this.getBlockPos()) != null){
                     BlockEntity blockEntity = this.level.getBlockEntity(this.getBlockPos());
                     if (blockEntity != null) {
-                        blockEntity.load(tag);
+                        blockEntity.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, this.level.registryAccess(), tag));
                     }
                 }
             }
@@ -36,36 +42,36 @@ public abstract class SaveBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
-        return this.writeNetwork(super.getUpdateTag());
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return this.writeNetwork(super.getUpdateTag(registries));
     }
 
-    public void load(CompoundTag nbt) {
-        this.readNetwork(nbt);
-        super.load(nbt);
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        this.readNetwork(EntitySaveData.read(input));
+        super.loadAdditional(input);
     }
 
-    public void saveAdditional(CompoundTag compound) {
-        this.writeNetwork(compound);
-        super.saveAdditional(compound);
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        output.store(this.writeNetwork(new CompoundTag()));
+        super.saveAdditional(output);
     }
 
     public void readNetwork(CompoundTag tag) {
         if (tag.contains("BlockState")) {
-            HolderGetter<Block> holdergetter = this.level != null ? this.level.holderLookup(Registries.BLOCK) : BuiltInRegistries.BLOCK.asLookup();
-            this.oldBlock = NbtUtils.readBlockState(holdergetter, tag.getCompound("BlockState"));
+            HolderGetter<Block> holdergetter = this.level != null ? this.level.holderLookup(Registries.BLOCK) : BuiltInRegistries.BLOCK;
+            this.oldBlock = NbtUtils.readBlockState(holdergetter, tag.getCompoundOrEmpty("BlockState"));
         }
-        if (tag.contains("BlockEntity")){
-            this.recreateBlockEntity(tag.getCompound("BlockEntity"));
-        }
+        tag.getCompound("BlockEntity").ifPresent(this::recreateBlockEntity);
     }
 
     public CompoundTag writeNetwork(CompoundTag tag) {
         if (this.oldBlock != null) {
             tag.put("BlockState", NbtUtils.writeBlockState(this.oldBlock));
         }
-        if (this.oldBlockEntity != null){
-            tag.put("BlockEntity", this.oldBlockEntity.saveWithFullMetadata());
+        if (this.oldBlockEntity != null && this.level != null) {
+            tag.put("BlockEntity", this.oldBlockEntity.saveWithFullMetadata(this.level.registryAccess()));
         }
         return tag;
     }

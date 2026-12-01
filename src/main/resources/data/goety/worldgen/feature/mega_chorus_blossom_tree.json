@@ -1,0 +1,32 @@
+{
+  "type": "goety:chorus_tree",
+  "add_first_five_chance": 1,
+  "add_second_five_chance": 1,
+  "branch_provider": {
+    "id": "goety:chorus_wood",
+    "properties": {
+      "axis": "y"
+    }
+  },
+  "check_water": false,
+  "decorators": [],
+  "has_leaves": false,
+  "leaves_provider": {
+    "id": "goety:chorus_blossom_leaves",
+    "properties": {
+      "distance": "7",
+      "persistent": "false",
+      "waterlogged": "false"
+    }
+  },
+  "minimum_size": 0,
+  "roots_provider": {
+    "id": "minecraft:air"
+  },
+  "trunk_provider": {
+    "id": "goety:chorus_wood",
+    "properties": {
+      "axis": "y"
+    }
+  }
+}

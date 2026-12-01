@@ -1,47 +1,26 @@
 package com.Polarice3.Goety.common.items.handler;
 
 import com.Polarice3.Goety.common.items.brew.BrewItem;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.ItemStackHandler;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
-import javax.annotation.Nonnull;
-
-public class WitchStaffItemHandler extends ItemStackHandler {
-    private final ItemStack itemStack;
-
-    public WitchStaffItemHandler(ItemStack itemStack) {
-        this.itemStack = itemStack;
+public final class WitchStaffItemHandler extends GoetyItemInventory {
+    public WitchStaffItemHandler(ItemStack stack) {
+        this(forMenuStack(stack));
     }
 
-    public ItemStack extractItem() {
-        return extractItem(0, 1, false);
-    }
-
-    public ItemStack insertItem(ItemStack insert) {
-        return insertItem(0, insert, false);
-    }
-
-    public ItemStack getSlot() {
-        return getStackInSlot(0);
+    public WitchStaffItemHandler(ItemAccess access) {
+        super(access, 1, Item.ABSOLUTE_MAX_STACK_SIZE);
     }
 
     @Override
-    public boolean isItemValid(int slot, @Nonnull ItemStack stack) {
-        return stack.getItem() instanceof BrewItem;
-    }
-
-    @Override
-    protected void onContentsChanged(int slot) {
-        CompoundTag nbt = itemStack.getOrCreateTag();
-        nbt.putBoolean("goety-dirty", !nbt.getBoolean("goety-dirty"));
+    public boolean isValid(int slot, ItemResource resource) {
+        return super.isValid(slot, resource) && (resource.getItem() instanceof BrewItem);
     }
 
     public static WitchStaffItemHandler get(ItemStack stack) {
-        IItemHandler handler = stack.getCapability(ForgeCapabilities.ITEM_HANDLER)
-                .orElseThrow(() -> new IllegalArgumentException("ItemStack is missing item capability"));
-        return (WitchStaffItemHandler) handler;
+        return new WitchStaffItemHandler(stack);
     }
 }

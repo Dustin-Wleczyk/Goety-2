@@ -1,17 +1,15 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.SquallGolemAnimations;
-import com.Polarice3.Goety.common.entities.ally.golem.SquallGolem;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.AnimationState;
 
-public class SquallGolemModel<T extends LivingEntity> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class SquallGolemModel extends EntityModel<SquallGolemModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart golem;
 	private final ModelPart head;
 	private final ModelPart body;
@@ -24,7 +22,7 @@ public class SquallGolemModel<T extends LivingEntity> extends HierarchicalModel<
 	private final ModelPart leftLeg;
 
 	public SquallGolemModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.golem = root.getChild("golem");
 		this.body = this.golem.getChild("body");
 		this.pelvis = this.body.getChild("pelvis");
@@ -85,40 +83,42 @@ public class SquallGolemModel<T extends LivingEntity> extends HierarchicalModel<
 		return LayerDefinition.create(meshdefinition, 128, 128);
 	}
 
+	public static final class State extends LivingEntityRenderState {
+		public final AnimationState idle = new AnimationState();
+		public final AnimationState alert = new AnimationState();
+		public final AnimationState walk = new AnimationState();
+		public final AnimationState attack = new AnimationState();
+		public final AnimationState activate = new AnimationState();
+		public final AnimationState deactivate = new AnimationState();
+		public final AnimationState off = new AnimationState();
+		public float groundSpeed;
+		public boolean lookAtTarget;
+		public boolean fansRunning;
+		public boolean aggressive;
+		public boolean friendlyTexture;
+	}
+
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (entity instanceof SquallGolem squallGolem){
-			if (squallGolem.isActivated() && !squallGolem.isDeadOrDying()){
-				this.animateHeadLookTarget(netHeadYaw, headPitch);
-			}
-			Vec3 velocity = squallGolem.getDeltaMovement();
-			float groundSpeed = Mth.sqrt((float) ((velocity.x * velocity.x) + (velocity.z * velocity.z)));
-			this.animate(squallGolem.idleAnimationState, SquallGolemAnimations.IDLE, ageInTicks);
-			this.animate(squallGolem.alertAnimationState, SquallGolemAnimations.ALERT, ageInTicks);
-			this.animate(squallGolem.walkAnimationState, SquallGolemAnimations.WALK, ageInTicks, groundSpeed * 20);
-			this.animate(squallGolem.attackAnimationState, SquallGolemAnimations.ATTACK, ageInTicks);
-			this.animate(squallGolem.activateAnimationState, SquallGolemAnimations.ACTIVATE, ageInTicks);
-			this.animate(squallGolem.deactivateAnimationState, SquallGolemAnimations.DEACTIVATE, ageInTicks);
-			this.animate(squallGolem.offAnimationState, SquallGolemAnimations.OFF, ageInTicks);
-			float speed = ageInTicks / 2.0F;
-			if (!squallGolem.isActivated() && !squallGolem.isStartingUp()){
-				speed = 0.0F;
-			} else if (squallGolem.isAggressive()){
-				speed = ageInTicks;
-			}
-			this.rightFan.yRot -= speed;
-			this.leftFan.yRot = speed;
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		if (state.lookAtTarget) {
+			this.head.yRot = state.yRot * ((float) Math.PI / 180.0F);
+			this.head.xRot = state.xRot * ((float) Math.PI / 180.0F);
 		}
-	}
 
-	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
-		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.head.xRot = headPitch * ((float)Math.PI / 180F);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
+		float age = state.ageInTicks;
+		this.keyframes.get(SquallGolemAnimations.IDLE).apply(state.idle, age);
+		this.keyframes.get(SquallGolemAnimations.ALERT).apply(state.alert, age);
+		this.keyframes.get(SquallGolemAnimations.WALK).apply(state.walk, age, state.groundSpeed * 20);
+		this.keyframes.get(SquallGolemAnimations.ATTACK).apply(state.attack, age);
+		this.keyframes.get(SquallGolemAnimations.ACTIVATE).apply(state.activate, age);
+		this.keyframes.get(SquallGolemAnimations.DEACTIVATE).apply(state.deactivate, age);
+		this.keyframes.get(SquallGolemAnimations.OFF).apply(state.off, age);
+		float speed = 0.0F;
+		if (state.fansRunning) {
+			speed = state.aggressive ? age : age / 2.0F;
+		}
+		this.rightFan.yRot -= speed;
+		this.leftFan.yRot = speed;
 	}
 }

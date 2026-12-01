@@ -1,0 +1,18 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:poison_dart_focus",
+  "craftType": "overgrown",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:overgrown_roots",
+    "goety:animation_core",
+    "#c:seeds",
+    "minecraft:bone_meal",
+    "goety:corpse_blossom"
+  ],
+  "result": {
+    "id": "goety:blossoming_focus"
+  }
+}

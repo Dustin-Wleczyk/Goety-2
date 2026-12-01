@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import net.minecraft.world.level.Explosion;
+import net.minecraft.server.level.ServerLevel;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.utils.MobUtil;
@@ -66,20 +68,20 @@ public class ZPiglinBruteServant extends ZPiglinServant {
     }
 
     @Override
-    public boolean ignoreExplosion() {
+    public boolean ignoreExplosion(Explosion explosion) {
         if (summonExplosion){
             return true;
         }
-        return super.ignoreExplosion();
+        return super.ignoreExplosion(explosion);
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         RandomSource randomSource = pLevel.getRandom();
         this.populateDefaultEquipmentSlots(randomSource, pDifficulty);
-        this.populateDefaultEquipmentEnchantments(randomSource, pDifficulty);
-        if (pReason == MobSpawnType.MOB_SUMMONED){
+        this.populateDefaultEquipmentEnchantments(pLevel, randomSource, pDifficulty);
+        if (pReason == EntitySpawnReason.MOB_SUMMONED){
             this.summonExplosion = true;
         }
         for(EquipmentSlot equipmentslottype : EquipmentSlot.values()) {
@@ -89,8 +91,8 @@ public class ZPiglinBruteServant extends ZPiglinServant {
         return pSpawnData;
     }
 
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
     }
 
     public void populateDefaultWeapons(RandomSource randomSource, DifficultyInstance pDifficulty){

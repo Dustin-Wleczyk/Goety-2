@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "bcb",
+    "sms"
+  ],
+  "key": {
+    "b": "minecraft:iron_bars",
+    "c": "#minecraft:coals",
+    "s": "minecraft:blackstone_slab",
+    "m": "#minecraft:soul_fire_base_blocks"
+  },
+  "result": {
+    "id": "goety:blackstone_soul_brazier"
+  }
+}

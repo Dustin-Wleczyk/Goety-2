@@ -93,7 +93,7 @@
     "nest",
     "emission"
   ],
-  "loader": "forge:composite",
+  "loader": "neoforge:composite",
   "textures": {
     "particle": "goety:block/spider_mother_den"
   }

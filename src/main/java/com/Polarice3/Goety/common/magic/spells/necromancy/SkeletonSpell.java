@@ -20,9 +20,10 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 
 import java.util.ArrayList;
@@ -58,10 +59,10 @@ public class SkeletonSpell extends SummonSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -102,13 +103,13 @@ public class SkeletonSpell extends SummonSpell {
         int duration = spellStat.getDuration();
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster) + 1;
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster) + 1;
         }
         int i = 1;
         if (staff.is(ModItems.NAMELESS_STAFF.get())){
             i = 7;
         } else if (rightStaff(staff)){
-            i = 2 + caster.level.random.nextInt(4);
+            i = 2 + caster.level().getRandom().nextInt(4);
         } else if (specialStaffs(staff)){
             i = 2;
         }
@@ -141,21 +142,21 @@ public class SkeletonSpell extends SummonSpell {
                     }
                     entityType = summonedentity.getVariant(player, worldIn, blockPos);
                     if (entityType != null){
-                        Entity entity = entityType.create(worldIn);
+                        Entity entity = entityType.create(worldIn, EntitySpawnReason.MOB_SUMMONED);
                         if (entity instanceof AbstractSkeletonServant summoned){
                             summonedentity = summoned;
                         }
                     }
                 }
                 summonedentity.setTrueOwner(caster);
-                summonedentity.moveTo(blockPos, 0.0F, 0.0F);
+                summonedentity.snapTo(blockPos, 0.0F, 0.0F);
                 if (summonedentity.getType() != ModEntityType.SUNKEN_SKELETON_SERVANT.get()){
                     MobUtil.moveDownToGround(summonedentity);
                 }
                 summonedentity.setPersistenceRequired();
                 summonedentity.setLimitedLife(MobUtil.getSummonLifespan(worldIn) * duration);
                 summonedentity.setArrowPower(potency);
-                summonedentity.finalizeSpawn(worldIn, caster.level.getCurrentDifficultyAt(caster.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+                summonedentity.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(caster.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
                 this.buffSummon(caster, summonedentity, potency);
                 this.SummonSap(caster, summonedentity);
                 this.setTarget(caster, summonedentity);

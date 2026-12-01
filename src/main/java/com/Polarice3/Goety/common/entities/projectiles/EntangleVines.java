@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.init.ModSounds;
 import net.minecraft.core.BlockPos;
@@ -38,8 +41,8 @@ public class EntangleVines extends TangleEntity {
     }
 
     @Override
-    protected void defineSynchedData() {
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(ANIM_STATE, 0);
     }
 
     public void setAnimationState(String input) {
@@ -81,7 +84,7 @@ public class EntangleVines extends TangleEntity {
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)) {
                     case 0 -> {
                         this.hiddenAnimationState.startIfStopped(this.tickCount);
@@ -106,17 +109,20 @@ public class EntangleVines extends TangleEntity {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("Damaging")) {
-            this.isDamaging = pCompound.getBoolean("Damaging");
+            this.isDamaging = pCompound.getBooleanOr("Damaging", false);
         }
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putBoolean("Damaging", this.isDamaging);
+        saveOutput.store(pCompound);
     }
 
     public void setDamaging(boolean damaging){

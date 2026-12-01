@@ -68,9 +68,9 @@ public class Vec3Util {
 
     public static Vec3 readVec3(CompoundTag compoundTag) {
         return new Vec3(
-                compoundTag.getDouble("X"),
-                compoundTag.getDouble("Y"),
-                compoundTag.getDouble("Z"));
+                compoundTag.getDoubleOr("X", 0.0D),
+                compoundTag.getDoubleOr("Y", 0.0D),
+                compoundTag.getDoubleOr("Z", 0.0D));
     }
 
     public static CompoundTag writeVec3(Vec3 vec3) {

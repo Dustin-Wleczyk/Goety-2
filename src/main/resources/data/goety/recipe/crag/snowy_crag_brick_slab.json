@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "goety:snowy_crag_bricks"
+  },
+  "result": {
+    "id": "goety:snowy_crag_brick_slab",
+    "count": 6
+  }
+}

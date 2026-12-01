@@ -7,6 +7,7 @@ import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.CuriosFinder;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.core.Holder;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
@@ -16,8 +17,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
@@ -63,10 +64,10 @@ public class MossySkeletonServant extends AbstractSkeletonServant {
     @Override
     public void tick() {
         super.tick();
-        if (this.level.isClientSide){
-            if (this.tickCount % 5 == 0 && this.level.random.nextBoolean()) {
+        if (this.level().isClientSide()){
+            if (this.tickCount % 5 == 0 && this.level().getRandom().nextBoolean()) {
                 double[] colors = MathHelper.rgbParticle(2735172);
-                this.level.addParticle(ModParticleTypes.BIG_CULT_SPELL.get(), this.getX(), this.getY() + 1.0D, this.getZ(),
+                this.level().addParticle(ModParticleTypes.BIG_CULT_SPELL.get(), this.getX(), this.getY() + 1.0D, this.getZ(),
                         colors[0],
                         colors[1],
                         colors[2]);
@@ -83,9 +84,9 @@ public class MossySkeletonServant extends AbstractSkeletonServant {
         AbstractArrow abstractarrowentity = super.getMobArrow(pArrowStack, pDistanceFactor);
         if (abstractarrowentity instanceof Arrow arrow) {
             int amplifier = this.isUpgraded() ? 1 : 0;
-            MobEffect mobEffect = MobEffects.POISON;
+            Holder<MobEffect> mobEffect = MobEffects.POISON;
             if (CuriosFinder.hasWildRobe(this.getTrueOwner())){
-                mobEffect = GoetyEffects.ACID_VENOM.get();
+                mobEffect = GoetyEffects.ACID_VENOM;
             }
             arrow.addEffect(new MobEffectInstance(mobEffect, MathHelper.secondsToTicks(3), amplifier));
         }

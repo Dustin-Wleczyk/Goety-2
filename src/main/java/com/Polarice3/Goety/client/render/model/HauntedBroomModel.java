@@ -1,17 +1,16 @@
 package com.Polarice3.Goety.client.render.model;
 
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import com.Polarice3.Goety.client.render.HauntedBroomRenderer;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
 
-public class HauntedBroomModel<T extends Entity> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class HauntedBroomModel extends EntityModel<HauntedBroomRenderer.State> {
 
 	public HauntedBroomModel(ModelPart root) {
-        this.root = root;
+        super(root);
 	}
 
 	public static LayerDefinition createBodyLayer() {
@@ -35,18 +34,9 @@ public class HauntedBroomModel<T extends Entity> extends HierarchicalModel<T> {
 		return LayerDefinition.create(meshdefinition, 64, 64);
 	}
 
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		float f = ageInTicks * 0.1F;
-		if (entity.getPassengers().isEmpty()) {
-			this.root.y = Mth.sin(f) * 1.8F;
-		} else {
-			this.root.y = 3.0F;
-		}
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
+    @Override
+    public void setupAnim(HauntedBroomRenderer.State state) {
+        super.setupAnim(state);
+        this.root.y = state.hasRider ? 3.0F : Mth.sin(state.ageInTicks * 0.1F) * 1.8F;
+    }
 }

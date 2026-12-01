@@ -1,0 +1,28 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "fallback": {
+      "type": "minecraft:special",
+      "base": "goety:item/tall_skull",
+      "model": {
+        "type": "goety:decorative_skull",
+        "kind": "tall_skull"
+      }
+    },
+    "cases": [
+      {
+        "when": "gui",
+        "model": {
+          "type": "minecraft:special",
+          "base": "goety:item/tall_skull",
+          "model": {
+            "type": "goety:decorative_skull",
+            "kind": "tall_skull",
+            "gui_pose": true
+          }
+        }
+      }
+    ]
+  }
+}

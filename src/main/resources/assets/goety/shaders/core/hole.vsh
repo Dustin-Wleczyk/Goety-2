@@ -1,13 +1,13 @@
-#version 150
+#version 330
+#extension GL_ARB_separate_shader_objects : require
 
-#moj_import <projection.glsl>
+#include <minecraft:dynamictransforms.glsl>
 
-in vec3 Position;
+#include <minecraft:projection.glsl>
 
-uniform mat4 ModelViewMat;
-uniform mat4 ProjMat;
+layout(location = 0) in vec3 Position;
 
-out vec4 texProj0;
+layout(location = 0) out vec4 texProj0;
 
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);

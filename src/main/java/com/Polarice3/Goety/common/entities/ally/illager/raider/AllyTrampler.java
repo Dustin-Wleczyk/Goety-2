@@ -1,5 +1,13 @@
 package com.Polarice3.Goety.common.entities.ally.illager.raider;
 
+import com.Polarice3.Goety.utils.LegacySaveData;
+import com.Polarice3.Goety.utils.ItemHelper;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.Identifier;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IAutoRideable;
 import com.Polarice3.Goety.api.entities.ICharger;
 import com.Polarice3.Goety.api.entities.INeedSaddle;
@@ -56,14 +64,14 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
 
 public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideable, INeedSaddle, PlayerRideableJumping {
-    private static final UUID ARMOR_MODIFIER_UUID = ModUUIDUtil.createUUID("entity.goety.ally_trampler.armor");
+    private static final Identifier ARMOR_MODIFIER_ID = Identifier.withDefaultNamespace(ModUUIDUtil.uuidString("entity.goety.ally_trampler.armor"));
     private static final EntityDataAccessor<Boolean> DATA_SADDLE_ID = SynchedEntityData.defineId(AllyTrampler.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_STANDING_ID = SynchedEntityData.defineId(AllyTrampler.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_CHARGING = SynchedEntityData.defineId(AllyTrampler.class, EntityDataSerializers.BOOLEAN);
@@ -103,7 +111,7 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
         return Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 20.0D)
                 .add(Attributes.ARMOR, AttributesConfig.TramplerArmor.get())
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 1.0D)
+                .add(Attributes.STEP_HEIGHT, 1.6D)
                 .add(Attributes.FOLLOW_RANGE, 32.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.35D)
                 .add(Attributes.ATTACK_DAMAGE, AttributesConfig.TramplerDamage.get());
@@ -114,41 +122,42 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.TramplerDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_SADDLE_ID, false);
-        this.entityData.define(DATA_STANDING_ID, false);
-        this.entityData.define(DATA_CHARGING, false);
-        this.entityData.define(AUTO_MODE, false);
-        this.entityData.define(DASH, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_SADDLE_ID, false);
+        builder.define(DATA_STANDING_ID, false);
+        builder.define(DATA_CHARGING, false);
+        builder.define(AUTO_MODE, false);
+        builder.define(DASH, false);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putBoolean("AutoMode", this.isAutonomous());
         pCompound.putBoolean("Saddle", this.hasSaddle());
         ItemStack itemStack = this.getItemBySlot(EquipmentSlot.CHEST);
         if(!itemStack.isEmpty()) {
-            CompoundTag compoundTag = new CompoundTag();
-            itemStack.save(compoundTag);
-            pCompound.put("ArmorItem", compoundTag);
+            saveOutput.store("ArmorItem", ItemStack.CODEC, itemStack);
         }
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("AutoMode")) {
-            this.setAutonomous(pCompound.getBoolean("AutoMode"));
+            this.setAutonomous(pCompound.getBooleanOr("AutoMode", false));
         }
         if (pCompound.contains("Saddle")) {
-            this.setSaddle(pCompound.getBoolean("Saddle"));
+            this.setSaddle(pCompound.getBooleanOr("Saddle", false));
         } else if (pCompound.contains("Health")) {
             this.setSaddle(true);
         }
         if (pCompound.contains("ArmorItem")) {
-            CompoundTag armorItem = pCompound.getCompound("ArmorItem");
+            ItemStack armorItem = LegacySaveData.readItem(saveInput, "ArmorItem");
             if (!armorItem.isEmpty()) {
-                this.setArmorEquipment(ItemStack.of(armorItem), false);
+                this.setArmorEquipment(armorItem, false);
             }
         }
     }
@@ -185,8 +194,8 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
     }
 
     @Override
-    public double getPassengersRidingOffset() {
-        return 1.6D * 0.75D;
+    protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
+        return new Vec3(0.0D, 1.6D * 0.75D, 0.0D);
     }
 
     public void positionRider(Entity rider, Entity.MoveFunction p_19958_) {
@@ -196,7 +205,7 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
             float f = Mth.cos(this.yBodyRot * ((float)Math.PI / 180F));
             float f1 = 0.7F * this.standAnimO;
             float f2 = 0.15F * this.standAnimO;
-            rider.setPos(this.getX() + (double)(f1 * f3), this.getY() + this.getPassengersRidingOffset() + rider.getMyRidingOffset() + (double)f2, this.getZ() - (double)(f1 * f));
+            rider.setPos(this.getX() + (double)(f1 * f3), this.getPassengerRidingPosition(rider).y - rider.getVehicleAttachmentPoint(this).y + (double)f2, this.getZ() - (double)(f1 * f));
         }
         if (rider instanceof LivingEntity living) {
             living.yBodyRot = this.yBodyRot;
@@ -278,13 +287,13 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
     }
 
     public void setArmorEquipment(ItemStack armor, boolean sound) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.setItemSlot(EquipmentSlot.CHEST, armor);
             float chance = MobsConfig.PlayerRavagerArmorDrop.get() ? 2.0F : 0.0F;
             this.setDropChance(EquipmentSlot.CHEST, chance);
             this.updateArmor();
             if (sound) {
-                this.playSound(SoundEvents.HORSE_ARMOR, 0.5F, 1.0F);
+                this.playSound(SoundEvents.HORSE_ARMOR.value(), 0.5F, 1.0F);
             }
         }
     }
@@ -292,11 +301,11 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
     public void updateArmor(){
         AttributeInstance attribute = this.getAttribute(Attributes.ARMOR);
         if (attribute != null) {
-            attribute.removeModifier(ARMOR_MODIFIER_UUID);
+            attribute.removeModifier(ARMOR_MODIFIER_ID);
             if (this.isArmor(this.getArmor())) {
                 int i = ((TramplerArmorItem) this.getArmor().getItem()).getProtection();
                 if (i != 0) {
-                    attribute.addTransientModifier(new AttributeModifier(ARMOR_MODIFIER_UUID, "Ravager armor bonus", (double) i, AttributeModifier.Operation.ADDITION));
+                    attribute.addTransientModifier(new AttributeModifier(ARMOR_MODIFIER_ID, (double) i, AttributeModifier.Operation.ADD_VALUE));
                 }
             }
         }
@@ -311,16 +320,16 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
         if (this.isHostile()) {
             if (MobsConfig.TramplerHostileConvert.get()) {
                 if (this.tickCount % 20 == 0) {
-                    this.convertTo(ModEntityType.TRAMPLER.get(), false);
+                    MobUtil.convertMob(this, ModEntityType.TRAMPLER.get(), false);
                 }
             }
         }
         if (this.isDashing() && this.dashCooldown < 180 && (this.onGround() || this.isInWater() || this.isPassenger())) {
             this.setDashing(false);
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 ModNetwork.sendToServer(new CTramplerPacket(this.getId(), 2));
             } else {
-                this.level.broadcastEntityEvent(this, (byte) 5);
+                this.level().broadcastEntityEvent(this, (byte) 5);
             }
         }
 
@@ -328,7 +337,7 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
             --this.dashCooldown;
         }
 
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             if (this.running > 0 && this.tickCount % 2 == 0){
                 this.running = 0;
             }
@@ -365,10 +374,10 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
                 this.running = 0;
             }
             if (this.isDashing()){
-                for (LivingEntity livingEntity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(2.0F),
+                for (LivingEntity livingEntity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(2.0F),
                         selector -> !MobUtil.areAllies(this, selector)
                                 && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(selector))){
-                    if (this.doHurtTarget(livingEntity)) {
+                    if (MobUtil.tryMeleeAttack(this, livingEntity)) {
                         break;
                     }
                 }
@@ -390,15 +399,15 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
                 this.walkAnimation.setSpeed(this.walkAnimation.speed() + 0.8F);
             }
 
-            if (this.horizontalCollision && net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(this.level, this)) {
+            if (this.horizontalCollision && MobUtil.canEntityGrief(this.level(), this)) {
                 boolean flag = false;
                 AABB aabb = this.getBoundingBox().inflate(0.2D);
 
                 for(BlockPos blockpos : BlockPos.betweenClosed(Mth.floor(aabb.minX), Mth.floor(aabb.minY), Mth.floor(aabb.minZ), Mth.floor(aabb.maxX), Mth.floor(aabb.maxY), Mth.floor(aabb.maxZ))) {
-                    BlockState blockstate = this.level.getBlockState(blockpos);
+                    BlockState blockstate = this.level().getBlockState(blockpos);
                     Block block = blockstate.getBlock();
                     if (block instanceof CropBlock) {
-                        flag = this.level.destroyBlock(blockpos, true, this) || flag;
+                        flag = this.level().destroyBlock(blockpos, true, this) || flag;
                     }
                 }
 
@@ -410,13 +419,13 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
         }
     }
 
-    public EntityDimensions getDimensions(Pose p_29531_) {
+    protected EntityDimensions getDefaultDimensions(Pose p_29531_) {
         if (this.clientSideStandAnimation > 0.0F) {
             float f = this.clientSideStandAnimation / 6.0F;
             float f1 = 1.0F + f;
-            return super.getDimensions(p_29531_).scale(1.0F, f1);
+            return super.getDefaultDimensions(p_29531_).scale(1.0F, f1);
         } else {
-            return super.getDimensions(p_29531_);
+            return super.getDefaultDimensions(p_29531_);
         }
     }
 
@@ -442,7 +451,7 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
     }
 
     @Override
-    public boolean hurt(DamageSource p_37849_, float p_37850_) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_37849_, float p_37850_) {
         if (this.isVehicle()) {
             if (p_37849_.getEntity() != null && this.getControllingPassenger() != null) {
                 if (p_37849_.getEntity() == this.getControllingPassenger()) {
@@ -450,13 +459,13 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
                 }
             }
         }
-        return super.hurt(p_37849_, p_37850_);
+        return super.hurtServer(damageLevel, p_37849_, p_37850_);
     }
 
-    protected void dropEquipment() {
-        super.dropEquipment();
+    protected void dropEquipment(ServerLevel lootLevel) {
+        super.dropEquipment(lootLevel);
         if (this.hasSaddle()) {
-            this.spawnAtLocation(Items.SADDLE);
+            this.spawnAtLocation(lootLevel, Items.SADDLE);
         }
     }
 
@@ -472,13 +481,13 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
 
     protected void blockedByShield(LivingEntity p_33361_) {
         if (this.isCharging() || this.isDashing()) {
-            this.addEffect(new MobEffectInstance(GoetyEffects.STUNNED.get(), 100, 0, false, false));
-            p_33361_.hurtMarked = true;
+            this.addEffect(new MobEffectInstance(GoetyEffects.STUNNED, 100, 0, false, false));
+            p_33361_.syncVelocity = true;
         }
     }
 
     protected void doPlayerRide(Player player) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             player.setYRot(this.getYRot());
             player.setXRot(this.getXRot());
             player.startRiding(this);
@@ -505,11 +514,11 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
                     f1 *= 0.25F;
                 }
 
-                if (this.getMobType() != MobType.UNDEAD) {
-                    if (this.isInWater() && this.getFluidTypeHeight(ForgeMod.WATER_TYPE.get()) > this.getFluidJumpThreshold() || this.isInLava() || this.isInFluidType((fluidType, height) -> this.canSwimInFluidType(fluidType) && height > this.getFluidJumpThreshold())) {
+                if (!MobUtil.isUndead(this)) {
+                    if (this.isInWater() && this.getFluidTypeHeight(NeoForgeMod.WATER_TYPE.value()) > this.getFluidJumpThreshold() || this.isInLava() || this.isInFluidType((swimmer, fluidType, height) -> swimmer.canSwimInFluidType(fluidType) && height > this.getFluidJumpThreshold())) {
                         Vec3 vector3d = this.getDeltaMovement();
                         this.setDeltaMovement(vector3d.x, 0.04F, vector3d.z);
-                        this.hasImpulse = true;
+                        this.needsSync = true;
                         if (f1 > 0.0F) {
                             float f2 = Mth.sin(this.getYRot() * ((float) Math.PI / 180F));
                             float f3 = Mth.cos(this.getYRot() * ((float) Math.PI / 180F));
@@ -520,7 +529,7 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
 
                 this.setSpeed((float) this.getAttributeValue(Attributes.MOVEMENT_SPEED));
                 super.travel(new Vec3(f, pTravelVector.y, f1));
-                this.lerpSteps = 0;
+                this.getInterpolation().cancel();
 
                 this.calculateEntityAnimation(false);
             } else {
@@ -561,7 +570,7 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
         if (p_278233_.isLocalPlayer()) {
             if (this.dashCooldown <= 0) {
                 if (p_278233_ instanceof LocalPlayer localPlayer) {
-                    if (localPlayer.input.jumping) {
+                    if (localPlayer.input.keyPresses.jump()) {
                         this.walkAnimation.setSpeed(this.walkAnimation.speed() + 0.8F);
                         ++this.running;
                         ModNetwork.sendToServer(new CTramplerPacket(this.getId(), 0));
@@ -611,14 +620,14 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
         Vec3 vec31 = this.getDeltaMovement().add(vec3);
         this.dashCooldown = 200;
         this.setDashing(true);
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             ModNetwork.sendToServer(new CTramplerPacket(this.getId(), 1));
             ModNetwork.sendToServer(new CSetDeltaMovement(this.getId(), vec31.x, vec31.y, vec31.z));
         } else {
-            this.level.broadcastEntityEvent(this, (byte) 4);
+            this.level().broadcastEntityEvent(this, (byte) 4);
             this.addDeltaMovement(vec3);
         }
-        this.hasImpulse = true;
+        this.needsSync = true;
     }
 
     public boolean isDashing() {
@@ -637,10 +646,10 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
     @Override
     public void handleStartJump(int p_21695_) {
         this.setDashing(true);
-        if (this.level.isClientSide){
+        if (this.level().isClientSide()){
             ModNetwork.sendToServer(new CTramplerPacket(this.getId(), 1));
         } else {
-            this.level.broadcastEntityEvent(this, (byte) 4);
+            this.level().broadcastEntityEvent(this, (byte) 4);
         }
     }
 
@@ -673,7 +682,7 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
-        if (!pPlayer.level.isClientSide) {
+        if (!pPlayer.level().isClientSide()) {
             if (pPlayer == this.getTrueOwner()) {
                 if (this.hasSaddle() && !pPlayer.isCrouching()) {
                     if (this.getFirstPassenger() != null && this.getFirstPassenger() != pPlayer){
@@ -691,7 +700,7 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
                     return InteractionResult.SUCCESS;
                 } else if (this.isArmor(pPlayer.getItemInHand(pHand))) {
                     if (!this.getArmor().isEmpty()) {
-                        if (this.spawnAtLocation(this.getArmor()) != null) {
+                        if (MobUtil.dropItem(this, this.getArmor()) != null) {
                             this.setArmorEquipment(pPlayer.getMainHandItem().copy(), true);
                             if (!pPlayer.getAbilities().instabuild) {
                                 pPlayer.getMainHandItem().shrink(1);
@@ -706,13 +715,13 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
                     EntityFinder.sendEntityUpdatePacket(pPlayer, this);
                     return InteractionResult.SUCCESS;
                 } else if (this.isFood(pPlayer.getItemInHand(pHand)) && this.getHealth() < this.getMaxHealth()) {
-                    FoodProperties foodProperties = pPlayer.getMainHandItem().getFoodProperties(this);
+                    FoodProperties foodProperties = pPlayer.getMainHandItem().get(DataComponents.FOOD);
                     if (foodProperties != null) {
-                        this.heal((float) foodProperties.getNutrition());
+                        this.heal((float) foodProperties.nutrition());
                         if (!pPlayer.getAbilities().instabuild) {
                             pPlayer.getMainHandItem().shrink(1);
                         }
-                        this.playSound(SoundEvents.GENERIC_EAT, this.getSoundVolume(), 0.5F);
+                        this.playSound(SoundEvents.GENERIC_EAT.value(), this.getSoundVolume(), 0.5F);
                         this.gameEvent(GameEvent.EAT, this);
                         return InteractionResult.SUCCESS;
                     } else {
@@ -725,14 +734,12 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
     }
 
     public boolean isFood(ItemStack p_30440_) {
-        Item item = p_30440_.getItem();
-        FoodProperties foodProperties = p_30440_.getFoodProperties(this);
-        return item.isEdible() && foodProperties != null && foodProperties.isMeat();
+        return ItemHelper.isMeat(p_30440_);
     }
 
     public void equipSaddle(boolean playSound) {
         if (playSound) {
-            this.level.playSound(null, this, SoundEvents.HORSE_SADDLE, SoundSource.PLAYERS, 1.0F, 1.0F);
+            this.level().playSound(null, this, SoundEvents.HORSE_SADDLE, SoundSource.PLAYERS, 1.0F, 1.0F);
         }
         AttributeInstance attributeInstance = this.getAttribute(Attributes.MAX_HEALTH);
         if (attributeInstance != null) {
@@ -762,7 +769,7 @@ public class AllyTrampler extends RaiderServant implements ICharger, IAutoRideab
             double d0 = this.getAttackReachSqr(p_29589_);
             if (p_29590_ <= d0 && this.isTimeToAttack()) {
                 this.resetAttackCooldown();
-                this.mob.doHurtTarget(p_29589_);
+                MobUtil.tryMeleeAttack(this.mob, p_29589_);
                 AllyTrampler.this.setStanding(false);
             } else if (p_29590_ <= d0 * 2.0D) {
                 if (this.isTimeToAttack()) {

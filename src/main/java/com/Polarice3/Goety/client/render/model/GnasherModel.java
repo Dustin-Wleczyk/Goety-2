@@ -1,16 +1,14 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.ally.Gnasher;
 import com.Polarice3.Goety.utils.MathHelper;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 
-public class GnasherModel<T extends LivingEntity> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class GnasherModel extends EntityModel<GnasherModel.State> {
 	private final ModelPart fish;
 	private final ModelPart neck;
 	private final ModelPart head;
@@ -27,7 +25,7 @@ public class GnasherModel<T extends LivingEntity> extends HierarchicalModel<T> {
 	private final ModelPart bone2;
 
 	public GnasherModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.fish = root.getChild("fish");
 		this.neck = this.fish.getChild("neck");
 		this.head = this.neck.getChild("head");
@@ -92,37 +90,32 @@ public class GnasherModel<T extends LivingEntity> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		this.neck.xRot = headPitch * (float) (Math.PI / 180F);
-		this.neck.yRot = netHeadYaw * (float) (Math.PI / 180F);
-		if (entity instanceof Gnasher gnasher) {
-			float f = 1.0F;
-			float f1 = 1.0F;
-			float finWaveAnimation = gnasher.getFinAnimation(ageInTicks - gnasher.tickCount);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		this.neck.xRot = state.xRot * (float) (Math.PI / 180F);
+		this.neck.yRot = state.yRot * (float) (Math.PI / 180F);
+		float swimming = Mth.sin(0.6F * state.ageInTicks);
+		this.body.yRot = -0.05F * swimming;
+		this.tail.yRot = -0.25F * swimming;
+		this.tail_fin.yRot = -0.45F * swimming;
+		this.left_fin.zRot = (float) (Mth.cos(state.finAnimation) * (float) Math.PI * 0.13);
+		this.right_fin.zRot = -this.left_fin.zRot;
 
-			this.body.yRot = -f * 0.05F * Mth.sin(f1 * 0.6F * ageInTicks);
-			this.tail.yRot = -f * 0.25F * Mth.sin(f1 * 0.6F * ageInTicks);
-			this.tail_fin.yRot = -f * 0.45F * Mth.sin(0.6F * ageInTicks);
-
-			this.right_fin.zRot = (float) (-Mth.cos(finWaveAnimation) * (float) Math.PI * 0.13);
-			this.left_fin.zRot = (float) (Mth.cos(finWaveAnimation) * (float) Math.PI * 0.13);
-
-			this.top.xRot = gnasher.isAggressive() ? MathHelper.modelDegrees(-35.0F) : 0.0F;
-			this.bottom.xRot = gnasher.isAggressive() ? MathHelper.modelDegrees(35.0F) : 0.0F;
-
-			float f2 = Mth.sin(this.attackTime * (float)Math.PI);
-			float f3 = Mth.sin((1.0F - (1.0F - this.attackTime) * (1.0F - this.attackTime)) * (float)Math.PI);
-
-			if (gnasher.isAggressive()){
-				this.top.xRot -= -(f2 * 1.2F - f3 * 0.4F);
-				this.bottom.xRot -= f2 * 1.2F - f3 * 0.4F;
-			}
+		this.top.xRot = state.aggressive ? MathHelper.modelDegrees(-35.0F) : 0.0F;
+		this.bottom.xRot = state.aggressive ? MathHelper.modelDegrees(35.0F) : 0.0F;
+		if (state.aggressive) {
+			float attack = Mth.sin(state.attackTime * (float)Math.PI);
+			float impact = Mth.sin((1.0F - (1.0F - state.attackTime) * (1.0F - state.attackTime)) * (float)Math.PI);
+			float bite = attack * 1.2F - impact * 0.4F;
+			this.top.xRot += bite;
+			this.bottom.xRot -= bite;
 		}
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public static class State extends LivingEntityRenderState {
+		public boolean aggressive;
+		public float finAnimation;
+		public float attackTime;
+		public float gnasherScale;
 	}
 }

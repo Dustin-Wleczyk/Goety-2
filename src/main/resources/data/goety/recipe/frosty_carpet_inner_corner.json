@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "g ",
+    "cg"
+  ],
+  "key": {
+    "g": "minecraft:snowball",
+    "c": "goety:frosty_carpet"
+  },
+  "result": {
+    "id": "goety:frosty_carpet_inner_corner",
+    "count": 1
+  }
+}

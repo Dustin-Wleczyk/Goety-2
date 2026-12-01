@@ -28,7 +28,7 @@ public class LaunchBrewEffect extends BrewEffect {
     }
 
     public void applyEntityEffect(LivingEntity pTarget, @Nullable Entity pSource, @Nullable Entity pIndirectSource, int pAmplifier){
-        if (!pTarget.level.isClientSide) {
+        if (!pTarget.level().isClientSide()) {
             ModNetwork.sendToALL(new SPlayWorldSoundPacket(pTarget.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, 1.0F, 1.0F));
         }
         pTarget.playSound(SoundEvents.FIREWORK_ROCKET_LAUNCH);

@@ -1,10 +1,14 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.init.ModEntityDataSerializers;
 import com.Polarice3.Goety.utils.EntityFinder;
 import com.Polarice3.Goety.utils.MobUtil;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -13,7 +17,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.network.NetworkHooks;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -22,8 +25,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public abstract class AbstractCyclone extends SpellHurtingProjectile {
-    protected static final EntityDataAccessor<Optional<UUID>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(AbstractCyclone.class, EntityDataSerializers.OPTIONAL_UUID);
-    protected static final EntityDataAccessor<Optional<UUID>> TARGET_UNIQUE_ID = SynchedEntityData.defineId(AbstractCyclone.class, EntityDataSerializers.OPTIONAL_UUID);
+    protected static final EntityDataAccessor<Optional<UUID>> OWNER_UNIQUE_ID = SynchedEntityData.defineId(AbstractCyclone.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
+    protected static final EntityDataAccessor<Optional<UUID>> TARGET_UNIQUE_ID = SynchedEntityData.defineId(AbstractCyclone.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
     private static final EntityDataAccessor<Float> DATA_RADIUS = SynchedEntityData.defineId(AbstractCyclone.class, EntityDataSerializers.FLOAT);
     public float damage = 0.0F;
     public int lifespan;
@@ -48,11 +51,11 @@ public abstract class AbstractCyclone extends SpellHurtingProjectile {
         this.lifespan = 0;
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(OWNER_UNIQUE_ID, Optional.empty());
-        this.entityData.define(TARGET_UNIQUE_ID, Optional.empty());
-        this.entityData.define(DATA_RADIUS, 1.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(OWNER_UNIQUE_ID, Optional.empty());
+        builder.define(TARGET_UNIQUE_ID, Optional.empty());
+        builder.define(DATA_RADIUS, 1.0F);
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_33134_) {
@@ -69,45 +72,48 @@ public abstract class AbstractCyclone extends SpellHurtingProjectile {
         return entitydimensions.scale(i);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
-        if (compound.hasUUID("Owner")) {
-            this.setOwnerId(compound.getUUID("Owner"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
+        if (compound.read("Owner", UUIDUtil.CODEC).isPresent()) {
+            this.setOwnerId(compound.read("Owner", UUIDUtil.CODEC).orElseThrow());
         }
-        if (compound.hasUUID("Target")) {
-            this.setTargetId(compound.getUUID("Target"));
+        if (compound.read("Target", UUIDUtil.CODEC).isPresent()) {
+            this.setTargetId(compound.read("Target", UUIDUtil.CODEC).orElseThrow());
         }
         if (compound.contains("Lifespan")) {
-            this.setLifespan(compound.getInt("Lifespan"));
+            this.setLifespan(compound.getIntOr("Lifespan", 0));
         }
         if (compound.contains("TotalLife")) {
-            this.setTotalLife(compound.getInt("TotalLife"));
+            this.setTotalLife(compound.getIntOr("TotalLife", 0));
         }
         if (compound.contains("Spun")){
-            this.setSpun(compound.getInt("Spun"));
+            this.setSpun(compound.getIntOr("Spun", 0));
         }
         if (compound.contains("Damage")) {
-            this.setDamage(compound.getFloat("Damage"));
+            this.setDamage(compound.getFloatOr("Damage", 0.0F));
         }
         if (compound.contains("Size")){
-            this.setSize(compound.getFloat("Size"));
+            this.setSize(compound.getFloatOr("Size", 0.0F));
         }
 
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         if (this.getOwnerId() != null) {
-            compound.putUUID("Owner", this.getOwnerId());
+            compound.store("Owner", UUIDUtil.CODEC, this.getOwnerId());
         }
         if (this.getTargetId() != null) {
-            compound.putUUID("Target", this.getTargetId());
+            compound.store("Target", UUIDUtil.CODEC, this.getTargetId());
         }
         compound.putInt("Lifespan", this.getLifespan());
         compound.putInt("TotalLife", this.getTotalLife());
         compound.putInt("Spun", this.getSpun());
         compound.putFloat("Damage", this.getDamage());
         compound.putFloat("Size", this.getSize());
+        saveOutput.store(compound);
     }
 
     @Override
@@ -202,7 +208,7 @@ public abstract class AbstractCyclone extends SpellHurtingProjectile {
 
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.getLifespan() < getTotalLife()) {
                 ++this.lifespan;
             } else {
@@ -224,7 +230,7 @@ public abstract class AbstractCyclone extends SpellHurtingProjectile {
                 this.trueRemove();
             }
             List<LivingEntity> targets = new ArrayList<>();
-            for (Entity entity : this.level.getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(this.getSize()))) {
+            for (Entity entity : this.level().getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(this.getSize()))) {
                 LivingEntity livingEntity = MobUtil.getLivingTarget(entity);
                 if (livingEntity != null) {
                     if (this.getOwner() != null) {
@@ -267,7 +273,7 @@ public abstract class AbstractCyclone extends SpellHurtingProjectile {
         double f1 = this.getZ() + radius * Mth.cos(angle);
         double d0 = (f0 - livingEntity.getX()) * knockBack;
         double d1 = (f1 - livingEntity.getZ()) * knockBack;
-        if (this.xPower != 0 || this.yPower != 0 || this.zPower != 0){
+        if (this.getFlightAcceleration().lengthSqr() > 0.0){
             if (this.getTrueOwner() != null) {
                 this.fakeRemove(0, 0, 0);
             }
@@ -298,16 +304,11 @@ public abstract class AbstractCyclone extends SpellHurtingProjectile {
         return false;
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         return false;
     }
 
     protected boolean canHitEntity(Entity p_36842_) {
         return super.canHitEntity(p_36842_) && !p_36842_.noPhysics;
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

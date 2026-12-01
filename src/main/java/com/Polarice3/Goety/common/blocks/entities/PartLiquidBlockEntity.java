@@ -25,7 +25,7 @@ public class PartLiquidBlockEntity extends SaveBlockEntity{
         if (this.level == null){
             return;
         }
-        if (!this.level.isClientSide) {
+        if (!this.level.isClientSide()) {
             ++this.life;
             if (this.life % 20 == 0) {
                 this.setChanged();
@@ -43,10 +43,10 @@ public class PartLiquidBlockEntity extends SaveBlockEntity{
     public void readNetwork(CompoundTag compoundTag) {
         super.readNetwork(compoundTag);
         if (compoundTag.contains("Life")) {
-            this.life = compoundTag.getInt("Life");
+            this.life = compoundTag.getIntOr("Life", 0);
         }
         if (compoundTag.contains("Lifespan")) {
-            this.lifespan = compoundTag.getInt("Lifespan");
+            this.lifespan = compoundTag.getIntOr("Lifespan", 0);
         }
     }
 

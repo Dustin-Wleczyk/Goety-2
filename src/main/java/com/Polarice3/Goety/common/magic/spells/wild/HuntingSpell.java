@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.magic.spells.wild;
 
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import com.Polarice3.Goety.api.magic.SpellType;
 import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -16,10 +17,11 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -59,10 +61,10 @@ public class HuntingSpell extends SummonSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -110,7 +112,7 @@ public class HuntingSpell extends SummonSpell {
         int duration = spellStat.getDuration();
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster) + 1;
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster) + 1;
         }
         if (!isShifting(caster)) {
             int i = 1;
@@ -133,19 +135,19 @@ public class HuntingSpell extends SummonSpell {
                     summonedentity = new TwilightGoat(ModEntityType.TWILIGHT_GOAT.get(), worldIn);
                 } else if (worldIn.isWaterAt(blockPos) || this.typeStaff(staff, SpellType.ABYSS)) {
                     summonedentity = new Snapper(ModEntityType.SNAPPER.get(), worldIn);
-                } else if (worldIn.getBiome(blockPos).get().coldEnoughToSnow(blockPos) || this.typeStaff(staff, SpellType.FROST)) {
+                } else if (worldIn.getBiome(blockPos).value().coldEnoughToSnow(blockPos, worldIn.getSeaLevel()) || this.typeStaff(staff, SpellType.FROST)) {
                     summonedentity = new WinterWolf(ModEntityType.WINTER_WOLF.get(), worldIn);
-                } else if (worldIn.dimensionType().ultraWarm() || worldIn.getBiome(blockPos).is(BiomeTags.IS_NETHER) || this.typeStaff(staff, SpellType.NETHER)){
+                } else if (worldIn.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, blockPos) || worldIn.getBiome(blockPos).is(BiomeTags.IS_NETHER) || this.typeStaff(staff, SpellType.NETHER)){
                     summonedentity = new Hellhound(ModEntityType.HELLHOUND.get(), worldIn);
                 }
                 summonedentity.setTrueOwner(caster);
-                summonedentity.moveTo(blockPos, 0.0F, 0.0F);
+                summonedentity.snapTo(blockPos, 0.0F, 0.0F);
                 if (summonedentity.getType() != ModEntityType.SNAPPER.get()){
                     MobUtil.moveDownToGround(summonedentity);
                 }
                 summonedentity.setLimitedLife(MobUtil.getSummonLifespan(worldIn) * duration);
                 summonedentity.setPersistenceRequired();
-                summonedentity.finalizeSpawn(worldIn, caster.level.getCurrentDifficultyAt(caster.blockPosition()), MobSpawnType.MOB_SUMMONED,null,null);
+                summonedentity.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(caster.blockPosition()), EntitySpawnReason.MOB_SUMMONED,null);
                 this.buffSummon(caster, summonedentity, potency);
                 this.SummonSap(caster, summonedentity);
                 this.setTarget(caster, summonedentity);

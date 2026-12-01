@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import net.minecraft.world.attribute.EnvironmentAttributes;
+
 import com.Polarice3.Goety.common.entities.projectiles.IceChunk;
 import com.Polarice3.Goety.common.entities.util.AlliedEffectCloud;
 import com.Polarice3.Goety.init.ModSounds;
@@ -7,6 +9,8 @@ import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.Polarice3.Goety.utils.ModDamageSource;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
+import com.Polarice3.Goety.common.enchantments.ModEnchantments;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -45,13 +49,13 @@ public class GlacialWall extends AbstractMonolith{
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         if (this.canSpawn(pLevel.getLevel())){
             this.playSound(ModSounds.WALL_SPAWN.get(), 1.0F, 2.0F);
             this.playSound(ModSounds.WALL_ERUPT.get(), 1.0F, 2.0F);
             ServerLevel serverLevel = pLevel.getLevel();
-            for (int i = 0; i < serverLevel.random.nextInt(35) + 10; ++i) {
+            for (int i = 0; i < serverLevel.getRandom().nextInt(35) + 10; ++i) {
                 ServerParticleUtil.smokeParticles(ParticleTypes.POOF, this.getX(), this.getY(), this.getZ(), serverLevel);
             }
         }
@@ -63,16 +67,16 @@ public class GlacialWall extends AbstractMonolith{
         return Blocks.BLUE_ICE.defaultBlockState();
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         int particles = 5;
         int efficiency = 0;
         boolean damage = false;
-        if (!this.level.isClientSide && !this.isEmerging()) {
+        if (!this.level().isClientSide() && !this.isEmerging()) {
             if (ModDamageSource.physicalAttacks(pSource)) {
                 if (pSource.getDirectEntity() instanceof LivingEntity living) {
                     if (living.getMainHandItem().isCorrectToolForDrops(this.getState())){
                         damage = true;
-                        efficiency += EnchantmentHelper.getBlockEfficiency(living);
+                        efficiency += ModEnchantments.level(living.getMainHandItem(), Enchantments.EFFICIENCY);
                     }
                 }
             }
@@ -84,14 +88,14 @@ public class GlacialWall extends AbstractMonolith{
                 pAmount *= 2.0F;
             }
             if (!pSource.is(DamageTypes.STARVE)) {
-                if (this.level instanceof ServerLevel serverLevel) {
+                if (this.level() instanceof ServerLevel serverLevel) {
                     for (int i = 0; i < particles; ++i) {
                         ServerParticleUtil.addParticlesAroundSelf(serverLevel, this.getParticles(), this);
                     }
                 }
             }
         }
-        return super.hurt(pSource, pAmount);
+        return super.hurtServer(damageLevel, pSource, pAmount);
     }
 
     protected SoundEvent getHurtSound(DamageSource p_34154_) {
@@ -108,15 +112,15 @@ public class GlacialWall extends AbstractMonolith{
     }
 
     public void die(DamageSource cause) {
-        if (this.level instanceof ServerLevel serverLevel){
+        if (this.level() instanceof ServerLevel serverLevel){
             ServerParticleUtil.blockBreakParticles(this.getParticles(), BlockPos.containing(this.position()), Blocks.SNOW_BLOCK.defaultBlockState(), serverLevel);
             ServerParticleUtil.blockBreakParticles(this.getParticles(), BlockPos.containing(this.position()).above(), this.getState(), serverLevel);
             ServerParticleUtil.blockBreakParticles(this.getParticles(), BlockPos.containing(this.position()).above().above(), Blocks.SNOW_BLOCK.defaultBlockState(), serverLevel);
         }
         this.playSound(ModSounds.ICE_SPIKE_HIT.get(), 1.0F, (this.random.nextFloat() - this.random.nextFloat()) * 0.2F + 0.5F);
         if (cause.is(DamageTypes.STARVE)){
-            if (this.level.random.nextFloat() <= 0.15F) {
-                AlliedEffectCloud areaeffectcloud = new AlliedEffectCloud(this.level, this.getX(), this.getY(), this.getZ());
+            if (this.level().getRandom().nextFloat() <= 0.15F) {
+                AlliedEffectCloud areaeffectcloud = new AlliedEffectCloud(this.level(), this.getX(), this.getY(), this.getZ());
                 areaeffectcloud.setParticle(ParticleTypes.POOF);
                 areaeffectcloud.setRadius(2.0F);
                 areaeffectcloud.setDuration(200);
@@ -124,9 +128,9 @@ public class GlacialWall extends AbstractMonolith{
                 if (this.getTrueOwner() != null) {
                     areaeffectcloud.setOwner(this.getTrueOwner());
                 }
-                areaeffectcloud.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 600));
+                areaeffectcloud.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 600));
 
-                this.level.addFreshEntity(areaeffectcloud);
+                this.level().addFreshEntity(areaeffectcloud);
             }
         }
         this.remove(RemovalReason.KILLED);
@@ -152,12 +156,12 @@ public class GlacialWall extends AbstractMonolith{
                 this.setActivate(true);
             } else if (this.random.nextFloat() <= 0.25F){
                 float damage = 2.0F;
-                if (this.level().getBiome(this.blockPosition()).is(BiomeTags.SNOW_GOLEM_MELTS)){
+                if (this.level().environmentAttributes().getValue(EnvironmentAttributes.SNOW_GOLEM_MELTS, this.position())){
                     damage *= 2.0F;
                 }
-                this.hurt(this.damageSources().starve(), this.level.random.nextInt((int) damage));
+                this.hurt(this.damageSources().starve(), this.level().getRandom().nextInt((int) damage));
             }
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 if (this.tickCount >= MathHelper.secondsToTicks(this.getLifeSpan())){
                     if (this.random.nextFloat() <= 0.25F) {
                         this.die(this.damageSources().starve());

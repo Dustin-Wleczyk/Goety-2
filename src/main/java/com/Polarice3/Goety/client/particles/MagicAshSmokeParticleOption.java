@@ -1,35 +1,29 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 
 import java.util.Locale;
 
 public class MagicAshSmokeParticleOption implements ParticleOptions {
-    public static final Codec<MagicAshSmokeParticleOption> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final MapCodec<MagicAshSmokeParticleOption> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.INT.fieldOf("colorFrom").forGetter(MagicAshSmokeParticleOption::getColorFrom),
             Codec.INT.fieldOf("colorTo").forGetter(MagicAshSmokeParticleOption::getColorTo)
     ).apply(instance, MagicAshSmokeParticleOption::new));
 
-    public static final Deserializer<MagicAshSmokeParticleOption> DESERIALIZER = new Deserializer<>() {
-        public MagicAshSmokeParticleOption fromCommand(ParticleType<MagicAshSmokeParticleOption> p_235961_, StringReader p_235962_) throws CommandSyntaxException {
-            p_235962_.expect(' ');
-            int colorFrom = p_235962_.readInt();
-            p_235962_.expect(' ');
-            int colorTo = p_235962_.readInt();
-            return new MagicAshSmokeParticleOption(colorFrom, colorTo);
-        }
 
-        public MagicAshSmokeParticleOption fromNetwork(ParticleType<MagicAshSmokeParticleOption> p_235964_, FriendlyByteBuf p_235965_) {
-            return new MagicAshSmokeParticleOption(p_235965_.readInt(), p_235965_.readInt());
-        }
-    };
+    static final StreamCodec<RegistryFriendlyByteBuf, MagicAshSmokeParticleOption> STREAM_CODEC =
+            StreamCodec.ofMember(MagicAshSmokeParticleOption::writeToNetwork, MagicAshSmokeParticleOption::readFromNetwork);
+
+    private static MagicAshSmokeParticleOption readFromNetwork(RegistryFriendlyByteBuf p_235965_) {
+        return new MagicAshSmokeParticleOption(p_235965_.readInt(), p_235965_.readInt());
+    }
     public int colorFrom;
     public int colorTo;
 
@@ -47,13 +41,11 @@ public class MagicAshSmokeParticleOption implements ParticleOptions {
         return ModParticleTypes.MAGIC_ASH_SMOKE.get();
     }
 
-    @Override
-    public void writeToNetwork(FriendlyByteBuf p_123732_) {
+    public void writeToNetwork(RegistryFriendlyByteBuf p_123732_) {
         p_123732_.writeInt(this.getColorFrom());
         p_123732_.writeInt(this.getColorTo());
     }
 
-    @Override
     public String writeToString() {
         return String.format(Locale.ROOT, "%s %s %s",
                 BuiltInRegistries.PARTICLE_TYPE.getKey(this.getType()), this.colorFrom, this.colorTo);

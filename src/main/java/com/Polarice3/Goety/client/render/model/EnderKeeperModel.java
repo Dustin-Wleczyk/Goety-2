@@ -1,29 +1,36 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.EnderKeeperAnimations;
-import com.Polarice3.Goety.common.entities.boss.EnderKeeper;
+import com.Polarice3.Goety.client.render.ChargeAuraRenderer;
+import com.Polarice3.Goety.utils.ModelPartPose;
+import com.Polarice3.Goety.utils.ModelSnapshot;
+import com.mojang.datafixers.util.Pair;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.AnimationState;
+import net.minecraft.world.phys.Vec3;
 import com.Polarice3.Goety.utils.ModelUtil;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
-public class EnderKeeperModel<T extends EnderKeeper> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class EnderKeeperModel extends EntityModel<EnderKeeperModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart head;
 	private final ModelPart sword;
     public final List<String> allPartNames;
 
 	public EnderKeeperModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		ModelPart keeper = root.getChild("keeper");
 		ModelPart main = keeper.getChild("main");
 		this.head = main.getChild("head");
 		this.sword = keeper.getChild("sword");
-        this.allPartNames = Stream.concat(Stream.of("root"), ModelUtil.getAllPartNames(this.root)).toList();
+        this.allPartNames = Stream.concat(Stream.of("root"), ModelUtil.getAllPartNames(root)).toList();
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -203,45 +210,68 @@ public class EnderKeeperModel<T extends EnderKeeper> extends HierarchicalModel<T
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying() && !entity.isAttacking()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+        if (state.snapshot != null) {
+            ModelUtil.loadPoseFromSnapshot(state.snapshot, name -> ModelUtil.findPart(this.root(), name));
+            return;
+        }
+		if (!state.dying && !state.attacking){
+			this.animateHeadLookTarget(state.yRot, state.xRot);
 		}
-		if (!entity.isAttacking()){
-			this.animateWalk(EnderKeeperAnimations.MOVE, limbSwing, limbSwingAmount, 2.5F, 20.0F);
+		if (!state.attacking){
+			this.keyframes.get(EnderKeeperAnimations.MOVE).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.5F, 20.0F);
 		}
-		this.animate(entity.introAnimationState, EnderKeeperAnimations.INTRO, ageInTicks);
-		this.animate(entity.idleAnimationState, EnderKeeperAnimations.IDLE, ageInTicks);
-		this.animate(entity.swingAnimationState, EnderKeeperAnimations.SWING, ageInTicks);
-		this.animate(entity.swingComboAnimationState, EnderKeeperAnimations.SWING_COMBO, ageInTicks);
-		this.animate(entity.swingComboTripleAnimationState, EnderKeeperAnimations.SWING_COMBO_TRIPLE, ageInTicks);
-		this.animate(entity.rapidSwingAnimationState, EnderKeeperAnimations.RAPID_SWING, ageInTicks);
-		this.animate(entity.chargeAnimationState, EnderKeeperAnimations.CHARGE, ageInTicks);
-		this.animate(entity.spell1AnimationState, EnderKeeperAnimations.SPELL, ageInTicks);
-		this.animate(entity.spell2AnimationState, EnderKeeperAnimations.SPELL2, ageInTicks);
-		this.animate(entity.spell3AnimationState, EnderKeeperAnimations.SPELL3, ageInTicks);
-		this.animate(entity.lifeStealAnimationState, EnderKeeperAnimations.LIFE_STEAL, ageInTicks);
-		this.animate(entity.groundPoundAnimationState, EnderKeeperAnimations.GROUND_POUND, ageInTicks);
-		this.animate(entity.groundPoundSpinAnimationState, EnderKeeperAnimations.GROUND_POUND_SP, ageInTicks);
-		this.animate(entity.backAwayAnimationState, EnderKeeperAnimations.BACK_AWAY, ageInTicks);
-		this.animate(entity.slice1AnimationState, EnderKeeperAnimations.SLICE, ageInTicks);
-		this.animate(entity.slice2AnimationState, EnderKeeperAnimations.SLICE2, ageInTicks);
-		this.animate(entity.deathAnimationState, EnderKeeperAnimations.DEATH, ageInTicks);
-		if (entity.shakeSword > 0) {
-			this.sword.xRot += (-0.5F + entity.getRandom().nextFloat()) / 2.0F * 5.0F * 0.017453292F;
-			this.sword.yRot += (-0.5F + entity.getRandom().nextFloat()) / 2.0F * 5.0F * 0.017453292F;
-			this.sword.zRot += (-0.5F + entity.getRandom().nextFloat()) / 2.0F * 5.0F * 0.017453292F;
-		}
-	}
+		this.keyframes.get(EnderKeeperAnimations.INTRO).apply(state.intro, state.ageInTicks);
+		this.keyframes.get(EnderKeeperAnimations.IDLE).apply(state.idle, state.ageInTicks);
+		this.keyframes.get(EnderKeeperAnimations.SWING).apply(state.swing, state.ageInTicks);
+		this.keyframes.get(EnderKeeperAnimations.SWING_COMBO).apply(state.swingCombo, state.ageInTicks);
+		this.keyframes.get(EnderKeeperAnimations.SWING_COMBO_TRIPLE).apply(state.swingComboTriple, state.ageInTicks);
+		this.keyframes.get(EnderKeeperAnimations.RAPID_SWING).apply(state.rapidSwing, state.ageInTicks);
+		this.keyframes.get(EnderKeeperAnimations.CHARGE).apply(state.charge, state.ageInTicks);
+		this.keyframes.get(EnderKeeperAnimations.SPELL).apply(state.spell1, state.ageInTicks);
+		this.keyframes.get(EnderKeeperAnimations.SPELL2).apply(state.spell2, state.ageInTicks);
+		this.keyframes.get(EnderKeeperAnimations.SPELL3).apply(state.spell3, state.ageInTicks);
+		this.keyframes.get(EnderKeeperAnimations.LIFE_STEAL).apply(state.lifeSteal, state.ageInTicks);
+		this.keyframes.get(EnderKeeperAnimations.GROUND_POUND).apply(state.groundPound, state.ageInTicks);
+		this.keyframes.get(EnderKeeperAnimations.GROUND_POUND_SP).apply(state.groundPoundSpin, state.ageInTicks);
+		this.keyframes.get(EnderKeeperAnimations.BACK_AWAY).apply(state.backAway, state.ageInTicks);
+		this.keyframes.get(EnderKeeperAnimations.SLICE).apply(state.slice1, state.ageInTicks);
+		this.keyframes.get(EnderKeeperAnimations.SLICE2).apply(state.slice2, state.ageInTicks);
+		this.keyframes.get(EnderKeeperAnimations.DEATH).apply(state.death, state.ageInTicks);
+        this.sword.xRot += state.swordX;
+        this.sword.yRot += state.swordY;
+        this.sword.zRot += state.swordZ;
+    }
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
 		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
+    public static final class State extends LivingEntityRenderState {
+        public final AnimationState intro = new AnimationState();
+        public final AnimationState idle = new AnimationState();
+        public final AnimationState swing = new AnimationState();
+        public final AnimationState swingCombo = new AnimationState();
+        public final AnimationState swingComboTriple = new AnimationState();
+        public final AnimationState rapidSwing = new AnimationState();
+        public final AnimationState charge = new AnimationState();
+        public final AnimationState spell1 = new AnimationState();
+        public final AnimationState spell2 = new AnimationState();
+        public final AnimationState spell3 = new AnimationState();
+        public final AnimationState lifeSteal = new AnimationState();
+        public final AnimationState groundPound = new AnimationState();
+        public final AnimationState groundPoundSpin = new AnimationState();
+        public final AnimationState backAway = new AnimationState();
+        public final AnimationState slice1 = new AnimationState();
+        public final AnimationState slice2 = new AnimationState();
+        public final AnimationState death = new AnimationState();
+        public boolean hidden, dying, attacking;
+        public float swordX, swordY, swordZ;
+        public int deathTicks;
+        public ChargeAuraRenderer.Snapshot aura;
+        public List<Pair<Vec3, ModelSnapshot>> afterimages = List.of();
+        public Map<String, ModelPartPose> snapshot;
+    }
 }

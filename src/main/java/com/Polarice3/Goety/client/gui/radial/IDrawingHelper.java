@@ -1,10 +1,10 @@
 package com.Polarice3.Goety.client.gui.radial;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.ItemStack;
 
 public interface IDrawingHelper {
-    void renderTooltip(GuiGraphics matrixStack, ItemStack stack, int mouseX, int mouseY);
+    void renderTooltip(GuiGraphicsExtractor matrixStack, ItemStack stack, int mouseX, int mouseY);
 }
 /*
  * Copyright (c) 2015, David Quintana <gigaherz@gmail.com>

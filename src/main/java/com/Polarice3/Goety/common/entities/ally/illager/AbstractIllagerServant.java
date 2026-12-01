@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.ally.illager;
 
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.ITrainable;
 import com.Polarice3.Goety.api.entities.ally.illager.ICharmUser;
 import com.Polarice3.Goety.api.entities.ally.illager.ILooter;
@@ -20,7 +26,6 @@ import com.Polarice3.Goety.common.items.WaystoneItem;
 import com.Polarice3.Goety.config.MobsConfig;
 import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.*;
-import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
@@ -49,17 +54,15 @@ import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.ai.util.GoalUtils;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
-import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.npc.InventoryCarrier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -67,7 +70,7 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.Team;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -88,10 +91,10 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
     public int cantDo;
     @Nullable
     public BlockPos chestPos;
-    public String chestDim = Level.OVERWORLD.location().toString();
+    public String chestDim = Level.OVERWORLD.identifier().toString();
     @Nullable
     public BlockPos dumpChestPos;
-    public String dumpChestDim = Level.OVERWORLD.location().toString();
+    public String dumpChestDim = Level.OVERWORLD.identifier().toString();
     public ItemStack charmItem = ItemStack.EMPTY;
     private final SimpleContainer inventory = new SimpleContainer(this.getBaseInvSize());
 
@@ -116,8 +119,8 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
                 return super.canUse() && (AbstractIllagerServant.this.isHostile() || AbstractIllagerServant.this.isNatural());
             }
         }).setAlertOthers());
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, AbstractVillager.class, false, livingEntity -> this.isHostile() && !livingEntity.isBaby()).setUnseenMemoryTicks(300));
-        this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, IronGolem.class, false, livingEntity -> this.isHostile()));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, AbstractVillager.class, false, (livingEntity, level) -> this.isHostile() && !livingEntity.isBaby()).setUnseenMemoryTicks(300));
+        this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, IronGolem.class, false, (livingEntity, level) -> this.isHostile()));
     }
 
     public void throwGoal() {
@@ -134,39 +137,42 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
         this.goalSelector.addGoal(8, new IllagerLootItemsChestGoal<>(this));
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(CURRENT_TRAIN, "None");
-        this.entityData.define(TRAIN_POS, Optional.empty());
-        this.entityData.define(STORED_TRAIN_POS, Optional.empty());
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(CURRENT_TRAIN, "None");
+        builder.define(TRAIN_POS, Optional.empty());
+        builder.define(STORED_TRAIN_POS, Optional.empty());
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putInt("BreedCool", this.breedCool);
         compound.putInt("EatCool", this.eatCool);
         compound.putInt("EatenFoodLevel", this.eatenFoodLevel);
         this.saveLooterData(compound);
         this.saveTrainableData(compound);
-        this.saveCharmData(compound);
-        this.writeInventoryToTag(compound);
+        this.saveCharmData(saveOutput);
+        this.writeInventoryToTag(saveOutput);
+        saveOutput.store(compound);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("BreedCool")) {
-            this.breedCool = compound.getInt("BreedCool");
+            this.breedCool = compound.getIntOr("BreedCool", 0);
         }
         if (compound.contains("EatCool")) {
-            this.eatCool = compound.getInt("EatCool");
+            this.eatCool = compound.getIntOr("EatCool", 0);
         }
         if (compound.contains("EatenFoodLevel")) {
-            this.eatenFoodLevel = compound.getInt("EatenFoodLevel");
+            this.eatenFoodLevel = compound.getIntOr("EatenFoodLevel", 0);
         }
         this.readLooterData(compound);
         this.readTrainableData(compound);
-        this.readCharmData(compound);
-        this.readInventoryFromTag(compound);
+        this.readCharmData(saveInput);
+        this.readInventoryFromTag(saveInput);
     }
 
     public int getBaseInvSize() {
@@ -179,12 +185,9 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
 
     public SlotAccess getSlot(int p_149995_) {
         int i = p_149995_ - 300;
-        return i >= 0 && i < this.inventory.getContainerSize() ? SlotAccess.forContainer(this.inventory, i) : super.getSlot(p_149995_);
+        return i >= 0 && i < this.inventory.getContainerSize() ? SlotAccess.of(() -> this.inventory.getItem(i), stack -> this.inventory.setItem(i, stack)) : super.getSlot(p_149995_);
     }
 
-    public MobType getMobType() {
-        return MobType.ILLAGER;
-    }
 
     @Override
     public ItemStack getCharm() {
@@ -198,7 +201,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
 
     @Nullable
     @Override
-    public Team getTeam() {
+    public PlayerTeam getTeam() {
         if (super.getTeam() != null){
             return super.getTeam();
         } else {
@@ -236,11 +239,11 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
     public void setCommandPos(BlockPos blockPos) {
         super.setCommandPos(blockPos);
         if (blockPos != null) {
-            if (this.level.getBlockEntity(blockPos) instanceof OminousPyreBlockEntity pyre) {
-                EntityType<? extends Mob> entityType = pyre.getTrainedMob(this.level, blockPos);
-                if (pyre.capacityAvailable(this.level, blockPos)
+            if (this.level().getBlockEntity(blockPos) instanceof OminousPyreBlockEntity pyre) {
+                EntityType<? extends Mob> entityType = pyre.getTrainedMob(this.level(), blockPos);
+                if (pyre.capacityAvailable(this.level(), blockPos)
                         && entityType != null
-                        && pyre.trainingRequirements(this.level, blockPos).test(this)
+                        && pyre.trainingRequirements(this.level(), blockPos).test(this)
                         && pyre.getTrueOwner() == this.getTrueOwner()) {
                     this.setStoredTrainPos(blockPos);
                 }
@@ -322,7 +325,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
         return true;
     }
 
-    protected void customServerAiStep() {
+    protected void customServerAiStep(ServerLevel aiLevel) {
         if (this.canOpenDoors()) {
             if (!this.isNoAi() && GoalUtils.hasGroundPathNavigation(this)) {
                 boolean flag = this.isRaiding();
@@ -330,7 +333,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
             }
         }
 
-        super.customServerAiStep();
+        super.customServerAiStep(aiLevel);
     }
 
     @Override
@@ -353,7 +356,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
         if (this.cantDo > 0){
             --this.cantDo;
         }
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.breedCool > 0) {
                 --this.breedCool;
             }
@@ -377,7 +380,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
     @Override
     public void healServant() {
         super.healServant();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.eatenFoodLevel <= 0 && this.getHealth() < this.getMaxHealth()) {
                 if (this.countFoodPointsInInventory() != 0) {
                     for (int i = 0; i < this.getInventory().getContainerSize(); ++i) {
@@ -385,21 +388,15 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
                         if (!itemstack.isEmpty()) {
                             Integer integer = this.getFoodPoints().get(itemstack.getItem());
                             if (integer != null) {
-                                FoodProperties foodProperties = itemstack.getFoodProperties(this);
+                                FoodProperties foodProperties = itemstack.get(DataComponents.FOOD);
                                 if (foodProperties != null) {
-                                    if (!foodProperties.getEffects().isEmpty()) {
-                                        for(Pair<MobEffectInstance, Float> pair : foodProperties.getEffects()) {
-                                            if (pair.getFirst() != null && this.getRandom().nextFloat() < pair.getSecond()) {
-                                                this.addEffect(new MobEffectInstance(pair.getFirst()));
-                                            }
-                                        }
-                                    }
+                                    ItemHelper.applyFoodEffects(itemstack, this);
                                 }
                                 if (!BrewUtils.isEmpty(itemstack)){
-                                    if (!PotionUtils.getMobEffects(itemstack).isEmpty()) {
-                                        for (MobEffectInstance instance : PotionUtils.getMobEffects(itemstack)) {
-                                            if (instance.getEffect().isInstantenous()) {
-                                                instance.getEffect().applyInstantenousEffect(this, this, this, instance.getAmplifier(), 1.0D);
+                                    if (!BrewPotionData.effects(itemstack).isEmpty()) {
+                                        for (MobEffectInstance instance : BrewPotionData.effects(itemstack)) {
+                                            if (instance.getEffect().value().isInstantaneous()) {
+                                                BrewPotionData.applyInstant(instance, this, this, this, 1.0D);
                                             } else {
                                                 this.addEffect(new MobEffectInstance(instance));
                                             }
@@ -412,9 +409,9 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
                                     }
                                 }
                                 this.eatenFoodLevel = integer;
-                                this.playSound(SoundEvents.GENERIC_EAT);
-                                if (this.level instanceof ServerLevel serverLevel) {
-                                    ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, new ItemParticleOption(ParticleTypes.ITEM, itemstack), this);
+                                this.playSound(SoundEvents.GENERIC_EAT.value());
+                                if (this.level() instanceof ServerLevel serverLevel) {
+                                    ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, new ItemParticleOption(ParticleTypes.ITEM, ItemStackTemplate.fromNonEmptyStack(itemstack)), this);
                                 }
                                 this.getInventory().removeItem(i, 1);
                                 break;
@@ -555,13 +552,13 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
     }
 
     public boolean validFood(ItemStack itemStack) {
-        FoodProperties foodProperties = itemStack.getFoodProperties(this);
+        FoodProperties foodProperties = itemStack.get(DataComponents.FOOD);
         if (foodProperties == null) {
             return false;
-        } else if (foodProperties.isMeat() && foodProperties.getNutrition() <= 3) {
+        } else if (ItemHelper.isMeat(itemStack) && foodProperties.nutrition() <= 3) {
             return false;
         } else {
-            return foodProperties.getEffects().isEmpty() || itemStack.is(Items.ROTTEN_FLESH);
+            return !ItemHelper.hasFoodEffects(itemStack) || itemStack.is(Items.ROTTEN_FLESH);
         }
     }
 
@@ -583,10 +580,10 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
         Map<Item, Integer> foodPoints = new HashMap<>();
         for (int j = 0; j < i; ++j) {
             ItemStack itemStack = simplecontainer.getItem(j);
-            if (itemStack.getFoodProperties(this) != null){
-                FoodProperties foodProperties = itemStack.getFoodProperties(this);
+            if (itemStack.get(DataComponents.FOOD) != null){
+                FoodProperties foodProperties = itemStack.get(DataComponents.FOOD);
                 if (foodProperties != null && this.validFood(itemStack) && this.canEat(itemStack)){
-                    foodPoints.put(itemStack.getItem(), foodProperties.getNutrition());
+                    foodPoints.put(itemStack.getItem(), foodProperties.nutrition());
                 }
             }
         }
@@ -610,7 +607,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
             double d0 = this.random.nextGaussian() * 0.02D;
             double d1 = this.random.nextGaussian() * 0.02D;
             double d2 = this.random.nextGaussian() * 0.02D;
-            this.level.addParticle(p_35288_, this.getRandomX(1.0D), this.getRandomY() + 1.0D, this.getRandomZ(1.0D), d0, d1, d2);
+            this.level().addParticle(p_35288_, this.getRandomX(1.0D), this.getRandomY() + 1.0D, this.getRandomZ(1.0D), d0, d1, d2);
         }
 
     }
@@ -625,14 +622,14 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
         return this.getPosition(p_35318_).add(vec3.yRot(-f));
     }
 
-    protected void pickUpItem(ItemEntity itemEntity) {
+    protected void pickUpItem(ServerLevel pickupLevel, ItemEntity itemEntity) {
         ItemStack itemstack = itemEntity.getItem();
         boolean flag = (this.getMarked() != null || this.isRaiding()) && !this.isLeader();
         if (flag && this.getLeader() == null && !this.getLeaderBannerInstance().isEmpty() && ItemHelper.sameBanner(itemstack, this.getBannerPatternInstance())) {
             ItemStack itemstack1 = this.getItemBySlot(EquipmentSlot.HEAD);
-            double d0 = this.getEquipmentDropChance(EquipmentSlot.HEAD);
+            double d0 = this.getDropChances().byEquipment(EquipmentSlot.HEAD);
             if (!itemstack1.isEmpty() && (double)Math.max(this.random.nextFloat() - 0.1F, 0.0F) < d0) {
-                this.spawnAtLocation(itemstack1);
+                MobUtil.dropItem(this, itemstack1);
             }
 
             this.onItemPickup(itemEntity);
@@ -650,7 +647,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
                 itemEntity.setItem(itemstack);
             }
         } else {
-            InventoryCarrier.pickUpItem(this, this, itemEntity);
+            InventoryCarrier.pickUpItem(pickupLevel, this, this, itemEntity);
         }
     }
 
@@ -659,7 +656,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
         return MobsConfig.IllagerServantPickUpDrops.get();
     }
 
-    public boolean wantsToPickUp(ItemStack itemStack) {
+    public boolean wantsToPickUp(ServerLevel pickupLevel, ItemStack itemStack) {
         if (!MobsConfig.IllagerServantPickUpDrops.get()) {
             return false;
         }
@@ -680,7 +677,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
         }
         Neollager neollager = new Neollager(ModEntityType.NEOLLAGER.get(), serverLevel);
         neollager.copyTrueOwner(this);
-        ForgeEventFactory.onFinalizeSpawn(neollager, serverLevel, serverLevel.getCurrentDifficultyAt(this.blockPosition()), MobSpawnType.BREEDING, null, null);
+        EventHooks.finalizeMobSpawn(neollager, serverLevel, serverLevel.getCurrentDifficultyAt(this.blockPosition()), EntitySpawnReason.BREEDING, null);
         if (illager.isGuardingArea()) {
             neollager.setBoundPos(illager.getBoundPos());
             neollager.setBoundDim(illager.getBoundLevel());
@@ -697,21 +694,24 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
     @Override
     public int trainSpeed(EntityType<? extends Mob> entityType) {
         int i = this.isBaby() ? 2 : 1;
-        Mob mob = entityType.create(this.level);
+        Mob mob = entityType.create(this.level(), EntitySpawnReason.LOAD);
         if (this.trainFaster(mob)){
             i *= 2;
         }
-        if (this.hasEffect(GoetyEffects.INSIGHT.get())) {
-            MobEffectInstance instance = this.getEffect(GoetyEffects.INSIGHT.get());
+        if (this.hasEffect(GoetyEffects.INSIGHT)) {
+            MobEffectInstance instance = this.getEffect(GoetyEffects.INSIGHT);
             if (instance != null) {
                 i *= instance.getAmplifier() + 2;
             }
         }
-        List<AbstractIllagerServant> list = this.level.getNearbyEntities(AbstractIllagerServant.class,
+        if (!(this.level() instanceof ServerLevel level)) {
+            return i;
+        }
+        List<AbstractIllagerServant> list = level.getNearbyEntities(AbstractIllagerServant.class,
                 TargetingConditions.forNonCombat().range(8.0D)
                         .ignoreLineOfSight()
                         .ignoreInvisibilityTesting()
-                        .selector(livingEntity ->
+                        .selector((livingEntity, targetLevel) ->
                                 livingEntity instanceof AbstractIllagerServant illager
                                         && illager.getTrueOwner() == this.getTrueOwner()
                                         && illager.getType() == entityType),
@@ -725,7 +725,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
         if (Objects.equals(this.getCurrentTrain(), entityType.getDescriptionId())) {
             if (this.getTrainTime() < this.getTotalTrainTime()) {
                 if (this.getTrainTime() % 1000 == 0) {
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, ParticleTypes.HAPPY_VILLAGER, this);
                     }
                 }
@@ -736,7 +736,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
         } else {
             this.setTrainTime(0);
             this.setCurrentTrain(entityType.getDescriptionId());
-            if (this.level instanceof ServerLevel serverLevel) {
+            if (this.level() instanceof ServerLevel serverLevel) {
                 ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, ParticleTypes.HAPPY_VILLAGER, this);
             }
         }
@@ -751,7 +751,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
     @Override
     public void completeTraining(EntityType<? extends Mob> entityType) {
         if (!this.isTrained()) {
-            if (this.level instanceof ServerLevel serverLevel) {
+            if (this.level() instanceof ServerLevel serverLevel) {
                 ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, ParticleTypes.FLAME, this);
             }
             ITrainable.super.completeTraining(entityType);
@@ -773,7 +773,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
         return IllagerServantArmPose.CROSSED;
     }
 
-    protected void dropEquipment() {
+    protected void dropEquipment(ServerLevel lootLevel) {
         this.dropAllInventory();
     }
 
@@ -781,15 +781,15 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
         for(int i = 0; i < this.getInventory().getContainerSize(); ++i) {
             ItemStack itemstack = this.getInventory().getItem(i);
             if (!itemstack.isEmpty()) {
-                if (EnchantmentHelper.hasVanishingCurse(itemstack)) {
+                if (EnchantmentHelper.has(itemstack, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) {
                     this.getInventory().removeItemNoUpdate(i);
                 } else {
-                    this.spawnAtLocation(itemstack);
+                    MobUtil.dropItem(this, itemstack);
                 }
             }
         }
         if (!this.getCharm().isEmpty()) {
-            this.spawnAtLocation(this.getCharm());
+            MobUtil.dropItem(this, this.getCharm());
         }
     }
 
@@ -816,7 +816,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
             if (this.getInventory().canAddItem(itemStack)) {
                 this.getInventory().addItem(itemStack);
             } else {
-                this.spawnAtLocation(itemStack);
+                MobUtil.dropItem(this, itemStack);
             }
         }
     }
@@ -832,7 +832,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
                         itemstack.shrink(1);
                     }
                     this.playSound(SoundEvents.ITEM_PICKUP, 1.0F, 1.0F);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -842,16 +842,16 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
                     }
                     return InteractionResult.SUCCESS;
                 }
-            } else if (item instanceof ArmorItem && this.canWearArmor()) {
+            } else if (ItemHelper.isArmor(itemstack) && this.canWearArmor()) {
                 return ServantUtil.equipServantArmor(pPlayer, this, itemstack, super.mobInteract(pPlayer, pHand));
             } else if (pPlayer.getMainHandItem().is(ModItems.WAYSTONE.get())) {
                 if (WaystoneItem.isSameDimension(this, pPlayer.getMainHandItem())) {
-                    if (WaystoneItem.getBlockEntity(pPlayer.getMainHandItem(), this.level) instanceof ChestBlockEntity chestBlock && chestBlock.canOpen(pPlayer)) {
-                        if (!this.level.isClientSide) {
+                    if (WaystoneItem.getBlockEntity(pPlayer.getMainHandItem(), this.level()) instanceof ChestBlockEntity chestBlock && chestBlock.canOpen(pPlayer)) {
+                        if (!this.level().isClientSide()) {
                             BlockPos blockPos = WaystoneItem.getBlockPos(pPlayer.getMainHandItem());
                             if (blockPos != null) {
                                 this.playSound(SoundEvents.ARROW_HIT_PLAYER, 1.0F, 0.45F);
-                                if (this.level instanceof ServerLevel serverLevel) {
+                                if (this.level() instanceof ServerLevel serverLevel) {
                                     for (int i = 0; i < 7; ++i) {
                                         double d0 = this.random.nextGaussian() * 0.02D;
                                         double d1 = this.random.nextGaussian() * 0.02D;
@@ -861,20 +861,20 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
                                 }
                                 if (chestBlock.getBlockState().is(ModTags.Blocks.RAIDING_CHESTS)) {
                                     this.setDumpChestPos(blockPos);
-                                    this.setDumpChestDim(this.level.dimension());
+                                    this.setDumpChestDim(this.level().dimension());
                                 } else {
                                     this.setChestPos(blockPos);
-                                    this.setChestDim(this.level.dimension());
+                                    this.setChestDim(this.level().dimension());
                                 }
                                 if (this.isLeader()) {
                                     for (RaiderServant servant : this.getNearbyCompanions()) {
                                         if (servant instanceof AbstractIllagerServant servant1) {
                                             if (chestBlock.getBlockState().is(ModTags.Blocks.RAIDING_CHESTS)) {
                                                 servant1.setDumpChestPos(blockPos);
-                                                servant1.setDumpChestDim(this.level.dimension());
+                                                servant1.setDumpChestDim(this.level().dimension());
                                             } else {
                                                 servant1.setChestPos(blockPos);
-                                                servant1.setChestDim(this.level.dimension());
+                                                servant1.setChestDim(this.level().dimension());
                                             }
                                         }
                                     }
@@ -894,7 +894,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
                     this.playSound(this.getCelebrateSound(), 1.0F, 1.0F);
                 }
                 this.playSound(SoundEvents.ITEM_PICKUP, 1.0F, 1.0F);
-                if (this.level instanceof ServerLevel serverLevel) {
+                if (this.level() instanceof ServerLevel serverLevel) {
                     for (int i = 0; i < 7; ++i) {
                         double d0 = this.random.nextGaussian() * 0.02D;
                         double d1 = this.random.nextGaussian() * 0.02D;
@@ -911,7 +911,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
                     this.playSound(SoundEvents.BUNDLE_DROP_CONTENTS, 1.0F, 1.0F);
                     return InteractionResult.SUCCESS;
                 } else if (!this.getCharm().isEmpty()) {
-                    this.spawnAtLocation(this.getCharm());
+                    MobUtil.dropItem(this, this.getCharm());
                     this.setCharm(ItemStack.EMPTY);
                     this.playSound(SoundEvents.BUNDLE_DROP_CONTENTS, 1.0F, 1.0F);
                     return InteractionResult.SUCCESS;
@@ -919,11 +919,11 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
             } else if (itemstack.getItem() instanceof IMobCharm) {
                 ItemStack charm = this.getCharm();
                 if (!charm.isEmpty()) {
-                    this.spawnAtLocation(charm);
+                    MobUtil.dropItem(this, charm);
                 }
                 this.setCharm(itemstack.split(1));
-                this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC, 1.0F, 1.0F);
-                if (this.level instanceof ServerLevel serverLevel) {
+                this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), 1.0F, 1.0F);
+                if (this.level() instanceof ServerLevel serverLevel) {
                     for (int i = 0; i < 7; ++i) {
                         double d0 = this.random.nextGaussian() * 0.02D;
                         double d1 = this.random.nextGaussian() * 0.02D;
@@ -1017,7 +1017,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
 
         @Nullable
         public LivingEntity getThrowTarget() {
-            List<LivingEntity> list = this.illager.level.getEntitiesOfClass(LivingEntity.class, this.illager.getBoundingBox().inflate(16.0D));
+            List<LivingEntity> list = this.illager.level().getEntitiesOfClass(LivingEntity.class, this.illager.getBoundingBox().inflate(16.0D));
             list.sort(Comparator.comparingDouble(this.illager::distanceToSqr));
             LivingEntity illagerServant = null;
 
@@ -1062,7 +1062,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
 
         public GiveExcessFoodGoal(AbstractIllagerServant illager){
             super(illager);
-            this.predicate = ItemStack::isEdible;
+            this.predicate = stack -> stack.has(DataComponents.FOOD);
             this.targetPredicate = living ->
                     (living instanceof AbstractIllagerServant servant1
                             && servant1.getTrueOwner() == illager.getTrueOwner()
@@ -1098,9 +1098,8 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
             List<ItemStack> list = new ArrayList<>();
             for (int i = 0; i < simpleContainer.getContainerSize(); ++i){
                 ItemStack itemstack1 = simpleContainer.getItem(i);
-                Item item = itemstack1.getItem();
                 if (!itemstack1.isEmpty()) {
-                    if (item.isEdible()) {
+                    if (itemstack1.has(DataComponents.FOOD)) {
                         int j = 0;
                         if (itemstack1.getCount() > itemstack1.getMaxStackSize() / 2) {
                             j = itemstack1.getCount() / 2;
@@ -1180,7 +1179,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
                 if (optional.isPresent()) {
                     ItemStack itemStack = optional.get();
                     if (!itemStack.isEmpty()){
-                        FoodProperties foodProperties = itemStack.getFoodProperties(this.target);
+                        FoodProperties foodProperties = itemStack.get(DataComponents.FOOD);
                         if (foodProperties != null) {
                             if (!(this.illager instanceof PillagerServant)) {
                                 if (this.illager.getMainHandItem().isEmpty()) {
@@ -1193,12 +1192,12 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
                                 this.illager.getNavigation().stop();
                                 ++this.throwTime;
                                 if (this.throwTime > 20){
-                                    this.target.heal(foodProperties.getNutrition());
-                                    this.target.playSound(SoundEvents.GENERIC_EAT, 1.0F, 0.5F);
+                                    this.target.heal(foodProperties.nutrition());
+                                    this.target.playSound(SoundEvents.GENERIC_EAT.value(), 1.0F, 0.5F);
                                     this.target.gameEvent(GameEvent.EAT, this.target);
                                     this.throwTime = 0;
                                     itemStack.shrink(1);
-                                    if (this.target.level instanceof ServerLevel serverLevel) {
+                                    if (this.target.level() instanceof ServerLevel serverLevel) {
                                         for (int i = 0; i < 7; ++i) {
                                             double d0 = this.target.getRandom().nextGaussian() * 0.02D;
                                             double d1 = this.target.getRandom().nextGaussian() * 0.02D;
@@ -1260,7 +1259,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
             return this.partner != null
                     && this.partner.isAlive()
                     && this.hasVacantBed()
-                    && this.illager.level.getGameTime() <= this.loveTime
+                    && this.illager.level().getGameTime() <= this.loveTime
                     && this.illager.canBreed()
                     && this.partner.canBreed();
         }
@@ -1268,8 +1267,8 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
         @Override
         public void start() {
             this.hasBred = false;
-            int i = 275 + this.illager.level.getRandom().nextInt(50);
-            this.loveTime = this.illager.level.getGameTime() + i;
+            int i = 275 + this.illager.level().getRandom().nextInt(50);
+            this.loveTime = this.illager.level().getGameTime() + i;
         }
 
         @Override
@@ -1284,15 +1283,15 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
             }
             this.illager.getLookControl().setLookAt(this.partner, 10.0F, (float)this.illager.getMaxHeadXRot());
             this.illager.getNavigation().moveTo(this.partner, 0.5F);
-            if (this.illager.level.getGameTime() >= this.loveTime && this.illager.distanceToSqr(this.partner) <= 5.0D) {
+            if (this.illager.level().getGameTime() >= this.loveTime && this.illager.distanceToSqr(this.partner) <= 5.0D) {
                 if (!this.hasBred) {
                     this.partner.eatAndDigestFood();
                     this.illager.eatAndDigestFood();
                 }
                 this.breed();
-            } else if (this.illager.level.getRandom().nextInt(35) == 0) {
-                this.illager.level.broadcastEntityEvent(this.illager, (byte)12);
-                this.illager.level.broadcastEntityEvent(this.partner, (byte)12);
+            } else if (this.illager.level().getRandom().nextInt(35) == 0) {
+                this.illager.level().broadcastEntityEvent(this.illager, (byte)12);
+                this.illager.level().broadcastEntityEvent(this.partner, (byte)12);
             }
         }
 
@@ -1302,15 +1301,15 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
                 return;
             }
             this.partner.breedCool = 6000;
-            if (this.illager.level instanceof ServerLevel serverLevel) {
+            if (this.illager.level() instanceof ServerLevel serverLevel) {
                 AbstractIllagerServant baby = this.illager.getBreedOffspring(serverLevel, this.partner);
                 if (baby != null) {
-                    baby.moveTo(this.illager.getX(), this.illager.getY(), this.illager.getZ(), 0.0F, 0.0F);
+                    baby.snapTo(this.illager.getX(), this.illager.getY(), this.illager.getZ(), 0.0F, 0.0F);
                     baby.setBaby(true);
                     this.hasBred = true;
-                    if (this.illager.level.addFreshEntity(baby)) {
+                    if (this.illager.level().addFreshEntity(baby)) {
                         serverLevel.gameEvent(baby, GameEvent.ENTITY_PLACE, this.illager.position());
-                        this.illager.level.broadcastEntityEvent(baby, (byte) 12);
+                        this.illager.level().broadcastEntityEvent(baby, (byte) 12);
                     }
                 }
             }
@@ -1318,7 +1317,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
 
         @Nullable
         private AbstractIllagerServant getFreePartner() {
-            List<AbstractIllagerServant> list = this.illager.level.getEntitiesOfClass(AbstractIllagerServant.class, this.illager.getBoundingBox().inflate(16.0D));
+            List<AbstractIllagerServant> list = this.illager.level().getEntitiesOfClass(AbstractIllagerServant.class, this.illager.getBoundingBox().inflate(16.0D));
             list.sort(Comparator.comparingDouble(this.illager::distanceToSqr));
             AbstractIllagerServant illagerServant = null;
 
@@ -1332,7 +1331,7 @@ public abstract class AbstractIllagerServant extends RaiderServant implements IT
         }
 
         public boolean hasVacantBed(){
-            if (this.illager.level instanceof ServerLevel serverLevel) {
+            if (this.illager.level() instanceof ServerLevel serverLevel) {
                 Optional<BlockPos> optional = this.getVacantBed(serverLevel);
                 return optional.isPresent() && this.canReach(optional.get());
             } else {

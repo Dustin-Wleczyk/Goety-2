@@ -1,0 +1,18 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:empty_focus",
+  "craftType": "animation",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:minecart",
+    "#goety:boats",
+    "#c:leathers",
+    "#c:feathers"
+  ],
+  "result": {
+    "id": "goety:animation_core",
+    "count": 2
+  }
+}

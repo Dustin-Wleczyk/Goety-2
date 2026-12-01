@@ -1,0 +1,18 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:dark_wand",
+  "craftType": "sky",
+  "soulCost": 25,
+  "duration": 10,
+  "ingredients": [
+    "goety:flying_ointment",
+    "minecraft:hay_block",
+    "goety:occult_fabric",
+    "#goety:haunted_logs",
+    "goety:telekinesis_focus"
+  ],
+  "result": {
+    "id": "goety:haunted_broom"
+  }
+}

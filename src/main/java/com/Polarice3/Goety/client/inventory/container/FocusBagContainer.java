@@ -7,7 +7,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.items.SlotItemHandler;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 
 public class FocusBagContainer extends AbstractContainerMenu {
     private final ItemStack stack;
@@ -20,10 +20,10 @@ public class FocusBagContainer extends AbstractContainerMenu {
         super(ModContainerType.FOCUS_BAG.get(), id);
         this.stack = stack;
         for (int i = 0; i < 5; i++) {
-            addSlot(new SlotItemHandler(handler, i + 1, 62 - 18 + i * 18, 25));
+            addSlot(new ResourceHandlerSlot(handler, handler::setSlotContents, i + 1, 62 - 18 + i * 18, 25));
         }
         for (int i = 0; i < 5; i++) {
-            addSlot(new SlotItemHandler(handler,6 + i, 62 - 18 + i * 18, 43));
+            addSlot(new ResourceHandlerSlot(handler, handler::setSlotContents,6 + i, 62 - 18 + i * 18, 43));
         }
 
         for(int i = 0; i < 3; ++i) {

@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.ally.undead.zombie;
 
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.resources.Identifier;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.items.magic.IWand;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -40,15 +46,15 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.animal.Chicken;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.animal.chicken.Chicken;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 
 import javax.annotation.Nullable;
 import java.time.LocalDate;
@@ -57,8 +63,8 @@ import java.util.UUID;
 import java.util.function.Predicate;
 
 public class ZombieServant extends Summoned {
-    private static final UUID SPEED_MODIFIER_BABY_UUID = UUID.fromString("B9766B59-9566-4402-BC1F-2EE2A276D836");
-    private static final AttributeModifier SPEED_MODIFIER_BABY = new AttributeModifier(SPEED_MODIFIER_BABY_UUID, "Baby speed boost", 0.5D, AttributeModifier.Operation.MULTIPLY_BASE);
+    private static final Identifier SPEED_MODIFIER_BABY_ID = Identifier.withDefaultNamespace("baby");
+    private static final AttributeModifier SPEED_MODIFIER_BABY = new AttributeModifier(SPEED_MODIFIER_BABY_ID, 0.5D, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
     private static final EntityDataAccessor<Boolean> DATA_BABY_ID = SynchedEntityData.defineId(ZombieServant.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_DROWNED_CONVERSION_ID = SynchedEntityData.defineId(ZombieServant.class, EntityDataSerializers.BOOLEAN);
     private int inWaterTime;
@@ -104,10 +110,10 @@ public class ZombieServant extends Summoned {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.ZombieServantDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.getEntityData().define(DATA_BABY_ID, false);
-        this.getEntityData().define(DATA_DROWNED_CONVERSION_ID, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_BABY_ID, false);
+        builder.define(DATA_DROWNED_CONVERSION_ID, false);
     }
 
     public boolean isUnderWaterConverting() {
@@ -120,7 +126,7 @@ public class ZombieServant extends Summoned {
 
     public void setBaby(boolean pChildZombie) {
         this.getEntityData().set(DATA_BABY_ID, pChildZombie);
-        if (this.level != null && !this.level.isClientSide) {
+        if (this.level() != null && !this.level().isClientSide()) {
             AttributeInstance modifiableattributeinstance = this.getAttribute(Attributes.MOVEMENT_SPEED);
             modifiableattributeinstance.removeModifier(SPEED_MODIFIER_BABY);
             if (pChildZombie) {
@@ -138,19 +144,22 @@ public class ZombieServant extends Summoned {
         super.onSyncedDataUpdated(pKey);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putBoolean("IsBaby", this.isBaby());
         pCompound.putInt("InWaterTime", this.isInWater() ? this.inWaterTime : -1);
         pCompound.putInt("DrownedConversionTime", this.isUnderWaterConverting() ? this.conversionTime : -1);
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        this.setBaby(pCompound.getBoolean("IsBaby"));
-        this.inWaterTime = pCompound.getInt("InWaterTime");
-        if (pCompound.contains("DrownedConversionTime", 99) && pCompound.getInt("DrownedConversionTime") > -1) {
-            this.startUnderWaterConversion(pCompound.getInt("DrownedConversionTime"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        this.setBaby(pCompound.getBooleanOr("IsBaby", false));
+        this.inWaterTime = pCompound.getIntOr("InWaterTime", 0);
+        if (EntitySaveData.contains(pCompound, "DrownedConversionTime", 99) && pCompound.getIntOr("DrownedConversionTime", 0) > -1) {
+            this.startUnderWaterConversion(pCompound.getIntOr("DrownedConversionTime", 0));
         }
     }
 
@@ -174,7 +183,7 @@ public class ZombieServant extends Summoned {
         return super.isAbleToRide(livingEntity);
     }
 
-    public boolean startRiding(Entity p_19966_, boolean p_19967_) {
+    public boolean startRiding(Entity p_19966_, boolean p_19967_, boolean sendEventAndTriggers) {
         if (this.isBaby()) {
             if (p_19966_ instanceof Chicken) {
                 if (this.getRandom().nextFloat() <= 0.25F) {
@@ -182,15 +191,17 @@ public class ZombieServant extends Summoned {
                 }
             }
         }
-        return super.startRiding(p_19966_, p_19967_);
+        return super.startRiding(p_19966_, p_19967_, sendEventAndTriggers);
     }
 
-    protected float getStandingEyeHeight(Pose pPose, EntityDimensions pSize) {
-        return this.isBaby() ? 0.93F : 1.74F;
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        return super.getDefaultDimensions(pose).withEyeHeight(this.isBaby() ? 0.93F : 1.74F);
     }
 
-    public double getMyRidingOffset() {
-        return this.isBaby() ? 0.0D : -0.45D;
+    @Override
+    public Vec3 getVehicleAttachmentPoint(Entity vehicle) {
+        return new Vec3(0.0D, -(this.isBaby() ? 0.0D : -0.45D), 0.0D);
     }
 
     protected SoundEvent getAmbientSound() {
@@ -213,9 +224,6 @@ public class ZombieServant extends Summoned {
         this.playSound(this.getStepSound(), 0.15F, 1.0F);
     }
 
-    public MobType getMobType() {
-        return MobType.UNDEAD;
-    }
 
     protected boolean convertsInWater() {
         return true;
@@ -232,11 +240,11 @@ public class ZombieServant extends Summoned {
     }
 
     public void tick() {
-        if (!this.level.isClientSide && this.isAlive() && !this.isNoAi()) {
+        if (!this.level().isClientSide() && this.isAlive() && !this.isNoAi()) {
             if (this.isUnderWaterConverting()) {
                 --this.conversionTime;
 
-                if (this.conversionTime < 0 && net.minecraftforge.event.ForgeEventFactory.canLivingConvert(this, ModEntityType.ZOMBIE_SERVANT.get(), (timer) -> this.conversionTime = timer)) {
+                if (this.conversionTime < 0 && net.neoforged.neoforge.event.EventHooks.canLivingConvert(this, ModEntityType.ZOMBIE_SERVANT.get(), (timer) -> this.conversionTime = timer)) {
                     this.doUnderWaterConversion();
                 }
             } else if (this.convertsInWater()) {
@@ -275,15 +283,15 @@ public class ZombieServant extends Summoned {
                 entityType = ModEntityType.HUSK_SERVANT.get();
             } else if (level.dimension() == Level.NETHER) {
                 EntityType<?> entityType1 = ModEntityType.ZPIGLIN_SERVANT.get();
-                if (level.random.nextFloat() <= 0.25F && BlockFinder.findStructure(serverLevel, blockPos, ModTags.Structures.CAN_SUMMON_BRUTES)) {
+                if (level.getRandom().nextFloat() <= 0.25F && BlockFinder.findStructure(serverLevel, blockPos, ModTags.Structures.CAN_SUMMON_BRUTES)) {
                     entityType1 = ModEntityType.ZPIGLIN_BRUTE_SERVANT.get();
                 }
                 entityType = entityType1;
-            } else if (BlockFinder.findStructure(serverLevel, blockPos, StructureTags.ON_WOODLAND_EXPLORER_MAPS)) {
+            } else if (BlockFinder.findStructure(serverLevel, blockPos, StructureTags.ON_WOODLAND_MANSION_MAPS)) {
                 entityType = ModEntityType.ZOMBIE_VINDICATOR_SERVANT.get();
             } else if (BlockFinder.findStructure(serverLevel, blockPos, StructureTags.VILLAGE) || BlockFinder.findVillageSize(serverLevel, blockPos, 3)) {
                 entityType = ModEntityType.ZOMBIE_VILLAGER_SERVANT.get();
-            } else if (level.getBiome(blockPos).get().coldEnoughToSnow(blockPos)) {
+            } else if (level.getBiome(blockPos).value().coldEnoughToSnow(blockPos, level.getSeaLevel())) {
                 entityType = ModEntityType.FROZEN_ZOMBIE_SERVANT.get();
             } else if (level.getBiome(blockPos).is(BiomeTags.IS_JUNGLE) && level.getRandom().nextBoolean()) {
                 entityType = ModEntityType.JUNGLE_ZOMBIE_SERVANT.get();
@@ -299,8 +307,8 @@ public class ZombieServant extends Summoned {
         return entityType;
     }
 
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, MobSpawnType reason, @Nullable SpawnGroupData spawnDataIn, @Nullable CompoundTag dataTag) {
-        spawnDataIn = super.finalizeSpawn(worldIn, difficultyIn, reason, spawnDataIn, dataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, EntitySpawnReason reason, @Nullable SpawnGroupData spawnDataIn) {
+        spawnDataIn = super.finalizeSpawn(worldIn, difficultyIn, reason, spawnDataIn);
         float f = difficultyIn.getSpecialMultiplier();
         if (this.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) {
             LocalDate localdate = LocalDate.now();
@@ -308,19 +316,19 @@ public class ZombieServant extends Summoned {
             int j = localdate.getMonthValue();
             if (j == 10 && i == 31 && this.random.nextFloat() < 0.25F) {
                 this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(this.random.nextFloat() < 0.1F ? Blocks.JACK_O_LANTERN : Blocks.CARVED_PUMPKIN));
-                this.armorDropChances[EquipmentSlot.HEAD.getIndex()] = 0.0F;
+                this.setDropChance(EquipmentSlot.HEAD, 0.0F);
             }
         }
         this.populateDefaultEquipmentSlots(worldIn.getRandom(), difficultyIn);
-        this.populateDefaultEquipmentEnchantments(worldIn.getRandom(), difficultyIn);
+        this.populateDefaultEquipmentEnchantments(worldIn, worldIn.getRandom(), difficultyIn);
         this.handleAttributes(f);
         if (getSpawnAsBabyOdds(worldIn.getRandom()) && !(this.getTrueOwner() instanceof AbstractNecromancer)) {
             this.setBaby(true);
             if ((double) worldIn.getRandom().nextFloat() < MobsConfig.ZombieServantChickenJockeyChance.get()) {
-                Chicken chicken1 = EntityType.CHICKEN.create(this.level());
+                Chicken chicken1 = EntityTypes.CHICKEN.create(this.level(), EntitySpawnReason.JOCKEY);
                 if (chicken1 != null) {
-                    chicken1.moveTo(this.getX(), this.getY(), this.getZ(), this.getYRot(), 0.0F);
-                    chicken1.finalizeSpawn(worldIn, difficultyIn, MobSpawnType.JOCKEY, (SpawnGroupData) null, (CompoundTag) null);
+                    chicken1.snapTo(this.getX(), this.getY(), this.getZ(), this.getYRot(), 0.0F);
+                    chicken1.finalizeSpawn(worldIn, difficultyIn, EntitySpawnReason.JOCKEY, (SpawnGroupData) null);
                     chicken1.setChickenJockey(true);
                     this.startRiding(chicken1);
                     worldIn.addFreshEntity(chicken1);
@@ -338,17 +346,18 @@ public class ZombieServant extends Summoned {
     }
 
     protected void handleAttributes(float difficulty) {
-        Objects.requireNonNull(this.getAttribute(Attributes.KNOCKBACK_RESISTANCE)).addPermanentModifier(new AttributeModifier("random spawn bonus", this.random.nextDouble() * (double)0.05F, AttributeModifier.Operation.ADDITION));
+        Objects.requireNonNull(this.getAttribute(Attributes.KNOCKBACK_RESISTANCE)).addPermanentModifier(new AttributeModifier(Identifier.withDefaultNamespace(UUID.randomUUID().toString()), this.random.nextDouble() * (double)0.05F, AttributeModifier.Operation.ADD_VALUE));
         double d0 = this.random.nextDouble() * 1.5D * (double)difficulty;
         if (d0 > 1.0D) {
-            Objects.requireNonNull(this.getAttribute(Attributes.FOLLOW_RANGE)).addPermanentModifier(new AttributeModifier("random zombie-spawn bonus", d0, AttributeModifier.Operation.MULTIPLY_TOTAL));
+            Objects.requireNonNull(this.getAttribute(Attributes.FOLLOW_RANGE)).addPermanentModifier(new AttributeModifier(Identifier.withDefaultNamespace(UUID.randomUUID().toString()), d0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         }
 
     }
 
-    public boolean killedEntity(ServerLevel world, LivingEntity killedEntity) {
-        boolean flag = super.killedEntity(world, killedEntity);
-        float random = this.level.random.nextFloat();
+    @Override
+    public boolean killedEntity(ServerLevel world, LivingEntity killedEntity, DamageSource source) {
+        boolean flag = super.killedEntity(world, killedEntity, source);
+        float random = this.level().getRandom().nextFloat();
         if (this.isUpgraded()){
             if (random <= 0.5F) {
                 ServantUtil.convertZombies(killedEntity, this.getTrueOwner(), false);
@@ -368,22 +377,22 @@ public class ZombieServant extends Summoned {
     protected void doUnderWaterConversion() {
         this.convertToZombieType(ModEntityType.DROWNED_SERVANT.get());
         if (!this.isSilent()) {
-            this.level.levelEvent((Player) null, 1040, this.blockPosition(), 0);
+            this.level().levelEvent((Player) null, 1040, this.blockPosition(), 0);
         }
 
     }
 
     protected void convertToZombieType(EntityType<? extends ZombieServant> p_234341_1_) {
-        ZombieServant zombieentity = this.convertTo(p_234341_1_, true);
+        ZombieServant zombieentity = MobUtil.convertMob(this, p_234341_1_, true);
         if (zombieentity != null) {
-            zombieentity.handleAttributes(zombieentity.level.getCurrentDifficultyAt(zombieentity.blockPosition()).getSpecialMultiplier());
+            zombieentity.handleAttributes(MobUtil.localDifficulty(zombieentity.level(), zombieentity.blockPosition()).getSpecialMultiplier());
             if (this.getTrueOwner() != null) {
                 zombieentity.setTrueOwner(this.getTrueOwner());
             }
             if (this.limitedLifeTicks > 0){
                 zombieentity.setLimitedLife(this.limitedLifeTicks);
             }
-            net.minecraftforge.event.ForgeEventFactory.onLivingConvert(this, zombieentity);
+            net.neoforged.neoforge.event.EventHooks.onLivingConvert(this, zombieentity);
         }
 
     }
@@ -397,9 +406,9 @@ public class ZombieServant extends Summoned {
                 if (!pPlayer.getAbilities().instabuild) {
                     itemstack.shrink(1);
                 }
-                this.playSound(SoundEvents.GENERIC_EAT, 1.0F, 1.0F);
+                this.playSound(SoundEvents.GENERIC_EAT.value(), 1.0F, 1.0F);
                 this.heal(2.0F);
-                if (this.level instanceof ServerLevel serverLevel) {
+                if (this.level() instanceof ServerLevel serverLevel) {
                     for (int i = 0; i < 7; ++i) {
                         double d0 = this.random.nextGaussian() * 0.02D;
                         double d1 = this.random.nextGaussian() * 0.02D;
@@ -411,8 +420,8 @@ public class ZombieServant extends Summoned {
             }
             if (!(pPlayer.getOffhandItem().getItem() instanceof IWand)) {
                 if (this.canHaveWeapon()) {
-                    if (item instanceof SwordItem || item instanceof AxeItem) {
-                        this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC, 1.0F, 1.0F);
+                    if (itemstack.is(ItemTags.SWORDS) || itemstack.is(ItemTags.AXES)) {
+                        this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), 1.0F, 1.0F);
                         this.setItemSlot(EquipmentSlot.MAINHAND, itemstack.copyWithCount(1));
                         this.dropEquipment(EquipmentSlot.MAINHAND, itemstack2);
                         this.setGuaranteedDrop(EquipmentSlot.MAINHAND);
@@ -420,7 +429,7 @@ public class ZombieServant extends Summoned {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
                             double d2 = this.random.nextGaussian() * 0.02D;
-                            this.level.addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), d0, d1, d2);
+                            this.level().addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), d0, d1, d2);
                         }
                         if (!pPlayer.getAbilities().instabuild) {
                             itemstack.shrink(1);
@@ -428,7 +437,7 @@ public class ZombieServant extends Summoned {
                         return InteractionResult.SUCCESS;
                     }
                     if (item instanceof TridentItem && this instanceof DrownedServant) {
-                        this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC, 1.0F, 1.0F);
+                        this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), 1.0F, 1.0F);
                         this.setItemSlot(EquipmentSlot.MAINHAND, itemstack.copyWithCount(1));
                         this.dropEquipment(EquipmentSlot.MAINHAND, itemstack2);
                         this.setGuaranteedDrop(EquipmentSlot.MAINHAND);
@@ -436,7 +445,7 @@ public class ZombieServant extends Summoned {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
                             double d2 = this.random.nextGaussian() * 0.02D;
-                            this.level.addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), d0, d1, d2);
+                            this.level().addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), d0, d1, d2);
                         }
                         if (!pPlayer.getAbilities().instabuild) {
                             itemstack.shrink(1);

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " p ",
+    "pep",
+    " p "
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "p": "#minecraft:planks"
+  },
+  "result": {
+    "id": "goety:crafting_focus",
+    "count": 1
+  }
+}

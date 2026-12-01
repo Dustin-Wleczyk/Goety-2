@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " f ",
+    "ses",
+    "fff"
+  ],
+  "key": {
+    "f": "goety:dark_fabric",
+    "s": "minecraft:string",
+    "e": "goety:soul_emerald"
+  },
+  "result": {
+    "id": "goety:witch_hat",
+    "count": 1
+  }
+}

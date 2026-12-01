@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "R",
+    "G",
+    "R"
+  ],
+  "key": {
+    "G": "goety:end_rod_block",
+    "R": "minecraft:purpur_slab"
+  },
+  "result": {
+    "id": "goety:purpur_lamp",
+    "count": 1
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "type": "modonomicon:dense",
+  "pattern": [
+    [
+      "___LLL___",
+      "__LSDSL__",
+      "_LDRRRDL_",
+      "LSRRRRRSL",
+      "LDRRRRRDL",
+      "LSRRRRRSL",
+      "_LDRRRDL_",
+      "__LSDSL__",
+      "___LLL___"
+    ],
+    [
+      "_________",
+      "___LLL___",
+      "__LSDSL__",
+      "_LSSSSSL_",
+      "_LDS0SDL_",
+      "_LSSSSSL_",
+      "__LSDSL__",
+      "___LLL___",
+      "_________"
+    ]
+  ],
+  "mapping": {
+    "L": {
+      "type": "modonomicon:block",
+      "block": "minecraft:lava"
+    },
+    "D": {
+      "type": "modonomicon:block",
+      "block": "goety:diamond_mold_block"
+    },
+    "R": {
+      "type": "modonomicon:tag",
+      "tag": "c:storage_blocks/redstone",
+      "display": "minecraft:redstone_block"
+    },
+    "S": {
+      "type": "modonomicon:predicate",
+      "predicate": "goety:bricks",
+      "display": "minecraft:stone_bricks",
+      "counts_towards_total_blocks": true
+    },
+    "0": {
+      "type": "modonomicon:predicate",
+      "predicate": "goety:bricks",
+      "display": "minecraft:stone_bricks",
+      "counts_towards_total_blocks": true
+    },
+    "_": {
+      "type": "modonomicon:any"
+    }
+  }
+}

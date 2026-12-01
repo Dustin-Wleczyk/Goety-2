@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.util;
 
+import net.minecraft.core.particles.PowerParticleOption;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.particles.ShockwaveParticleOption;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
@@ -10,14 +13,14 @@ import com.Polarice3.Goety.config.SpellConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.*;
 import com.google.common.collect.Maps;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
@@ -40,7 +43,7 @@ import java.util.Map;
 public class VoidRift extends CastSpellTrap {
     private static final EntityDataAccessor<Integer> DATA_TYPE_ID = SynchedEntityData.defineId(VoidRift.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> ID_SIZE = SynchedEntityData.defineId(VoidRift.class, EntityDataSerializers.FLOAT);
-    public static final Map<Integer, ResourceLocation> TEXTURE_BY_TYPE = Util.make(Maps.newHashMap(), (map) -> {
+    public static final Map<Integer, Identifier> TEXTURE_BY_TYPE = Util.make(Maps.newHashMap(), (map) -> {
         map.put(0, Goety.location("textures/entity/projectiles/void_rift/open_1.png"));
         map.put(1, Goety.location("textures/entity/projectiles/void_rift/open_2.png"));
         map.put(2, Goety.location("textures/entity/projectiles/void_rift/open_3.png"));
@@ -66,10 +69,10 @@ public class VoidRift extends CastSpellTrap {
         this.playSound(ModSounds.RUMBLE.get(), 2.0F, this.random.nextFloat() + 0.75F);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_TYPE_ID, 0);
-        this.entityData.define(ID_SIZE, 0.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_TYPE_ID, 0);
+        builder.define(ID_SIZE, 0.0F);
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_33134_) {
@@ -80,36 +83,39 @@ public class VoidRift extends CastSpellTrap {
         super.onSyncedDataUpdated(p_33134_);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("Size")) {
-            this.setSize(compound.getFloat("Size"));
+            this.setSize(compound.getFloatOr("Size", 0.0F));
         }
         if (compound.contains("TickTime")) {
-            this.tickCount = compound.getInt("TickTime");
+            this.tickCount = compound.getIntOr("TickTime", 0);
         }
         if (compound.contains("WarmUp")) {
-            this.warmUp = compound.getInt("WarmUp");
+            this.warmUp = compound.getIntOr("WarmUp", 0);
         }
         if (compound.contains("WarmUpTotal")) {
-            this.warmUpTotal = compound.getInt("WarmUpTotal");
+            this.warmUpTotal = compound.getIntOr("WarmUpTotal", 0);
         }
         if (compound.contains("PlayEvent")) {
-            this.playEvent = compound.getBoolean("PlayEvent");
+            this.playEvent = compound.getBooleanOr("PlayEvent", false);
         }
         if (compound.contains("IsClosing")) {
-            this.isClosing = compound.getBoolean("IsClosing");
+            this.isClosing = compound.getBooleanOr("IsClosing", false);
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putFloat("Size", this.getSize());
         compound.putInt("TickTime", this.tickCount);
         compound.putInt("WarmUp", this.warmUp);
         compound.putInt("WarmUpTotal", this.warmUpTotal);
         compound.putBoolean("PlayEvent", this.playEvent);
         compound.putBoolean("IsClosing", this.isClosing);
+        saveOutput.store(compound);
     }
 
     public EntityDimensions getDimensions(Pose p_33113_) {
@@ -118,7 +124,7 @@ public class VoidRift extends CastSpellTrap {
         return entitydimensions.scale(i);
     }
 
-    public ResourceLocation getResourceLocation() {
+    public Identifier getResourceLocation() {
         return TEXTURE_BY_TYPE.getOrDefault(this.getAnimation(), TEXTURE_BY_TYPE.get(0));
     }
 
@@ -146,13 +152,13 @@ public class VoidRift extends CastSpellTrap {
 
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.updateAnimation();
             if (this.warmUp <= 0) {
                 if (!this.isActivated()) {
                     this.setActivated(true);
                     this.setAnimation(3);
-                    this.level.broadcastEntityEvent(this, (byte) 100);
+                    this.level().broadcastEntityEvent(this, (byte) 100);
                 }
                 if (!this.playEvent) {
                     this.playSound(ModSounds.VOID_RIFT_OPEN.get(), 5.0F, 1.0F);
@@ -168,10 +174,10 @@ public class VoidRift extends CastSpellTrap {
                     int rangeInt = Mth.floor(range);
                     this.suckBlocks(rangeInt, rangeInt, rangeInt);
                 }*/
-                if (this.level instanceof ServerLevel serverWorld) {
+                if (this.level() instanceof ServerLevel serverWorld) {
                     ServerParticleUtil.gatheringParticles(ParticleTypes.PORTAL, this, serverWorld, (int)range);
                 }
-                for (Entity entity : this.level.getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(range))) {
+                for (Entity entity : this.level().getEntitiesOfClass(Entity.class, this.getBoundingBox().inflate(range))) {
                     if (!(entity instanceof Endermite)) {
                         if (entity instanceof ModFallingBlock modFallingBlock && modFallingBlock.getMode() == ModFallingBlock.FallingBlockMode.DEBRIS){
                             targets.add(entity);
@@ -210,7 +216,7 @@ public class VoidRift extends CastSpellTrap {
                     }
                 }
             } else {
-                if (this.level instanceof ServerLevel serverWorld) {
+                if (this.level() instanceof ServerLevel serverWorld) {
                     double d1 = this.getX() + (this.random.nextDouble() - 0.5D) * (double) this.getBbWidth();
                     double d2 = this.getY() + 0.5F;
                     double d3 = this.getZ() + (this.random.nextDouble() - 0.5D) * (double) this.getBbWidth();
@@ -225,24 +231,24 @@ public class VoidRift extends CastSpellTrap {
                 if (!this.isClosing){
                     this.isClosing = true;
                     this.setAnimation(2);
-                    this.level.broadcastEntityEvent(this, (byte) 101);
+                    this.level().broadcastEntityEvent(this, (byte) 101);
                 }
                 if (this.tickCount >= this.getDuration() + 20) {
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         ColorUtil colorUtil = new ColorUtil(0x7317d2);
                         float range = 8.0F * (this.getSize() + 1.0F);
                         serverLevel.sendParticles(new ShockwaveParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, range, 0, true), this.getX(), this.getY() + 0.5D, this.getZ(), 0, 0, 0, 0, 0);
-                        ServerParticleUtil.createParticleBall(ParticleTypes.DRAGON_BREATH, this.getX(), this.getY() + 0.5D, this.getZ(), serverLevel,  8 + (int) this.getSize());
-                        this.playSound(SoundEvents.RESPAWN_ANCHOR_DEPLETE.get(), 5.0F, 0.5F);
-                        this.playSound(SoundEvents.GENERIC_EXPLODE, 5.0F, 0.5F);
-                        new SpellExplosion(this.level, this.getOwner() != null ? this.getOwner() : this, this.damageSources().indirectMagic(this, this.getOwner()), this.blockPosition(), range / 4, 0.0F) {
+                        ServerParticleUtil.createParticleBall(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F), this.getX(), this.getY() + 0.5D, this.getZ(), serverLevel,  8 + (int) this.getSize());
+                        this.playSound(SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), 5.0F, 0.5F);
+                        this.playSound(SoundEvents.GENERIC_EXPLODE.value(), 5.0F, 0.5F);
+                        new SpellExplosion(this.level(), this.getOwner() != null ? this.getOwner() : this, this.damageSources().indirectMagic(this, this.getOwner()), this.blockPosition(), range / 4, 0.0F) {
                             @Override
                             public void explodeHurt(Entity target, DamageSource damageSource, double x, double y, double z, double seen, float actualDamage) {
                                 super.explodeHurt(target, damageSource, x, y, z, seen, actualDamage);
                                 if (VoidRift.this.isStaff()) {
                                     if (EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(target)) {
                                         if (target instanceof LivingEntity livingEntity) {
-                                            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.VOID_TOUCHED.get(), MathHelper.secondsToTicks(5), 2, false, true));
+                                            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.VOID_TOUCHED, MathHelper.secondsToTicks(5), 2, false, true));
                                         }
                                     }
                                 }
@@ -279,8 +285,8 @@ public class VoidRift extends CastSpellTrap {
         int MthX = Mth.floor(this.getX());
         int MthY = Mth.floor(this.getY());
         int MthZ = Mth.floor(this.getZ());
-        if (!this.level.isClientSide) {
-            if (net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(this.level, this)) {
+        if (!this.level().isClientSide()) {
+            if (MobUtil.canEntityGrief(this.level(), this)) {
                 for (int i = -x; i <= x; ++i) {
                     for (int j = -y; j <= y; ++j) {
                         for (int k = -z; k <= z; ++k) {
@@ -289,15 +295,15 @@ public class VoidRift extends CastSpellTrap {
                             int n = MthZ + k;
                             BlockPos blockpos = new BlockPos(l, m, n);
 
-                            BlockState blockState = this.level.getBlockState(blockpos);
-                            BlockState above = this.level.getBlockState(blockpos.above());
-                            BlockEntity tileEntity = this.level.getBlockEntity(blockpos);
+                            BlockState blockState = this.level().getBlockState(blockpos);
+                            BlockState above = this.level().getBlockState(blockpos.above());
+                            BlockEntity tileEntity = this.level().getBlockEntity(blockpos);
                             if ((above == Blocks.AIR.defaultBlockState() || above == Blocks.WATER.defaultBlockState()) && blockState != Blocks.AIR.defaultBlockState() && !blockState.is(BlockTags.WITHER_IMMUNE) && !blockState.is(BlockTags.DRAGON_IMMUNE)) {
                                 if (tileEntity == null && random.nextInt(2000) == 0) {
-                                    this.level.removeBlock(blockpos, true);
-                                    ModFallingBlock fallingBlockEntity = new ModFallingBlock(this.level, l + 0.5D, m + 0.5D, n + 0.5D, blockState, 5);
-                                    this.level.setBlock(blockpos, blockState.getFluidState().createLegacyBlock(), 3);
-                                    this.level.addFreshEntity(fallingBlockEntity);
+                                    this.level().removeBlock(blockpos, true);
+                                    ModFallingBlock fallingBlockEntity = new ModFallingBlock(this.level(), l + 0.5D, m + 0.5D, n + 0.5D, blockState, 5);
+                                    this.level().setBlock(blockpos, blockState.getFluidState().createLegacyBlock(), 3);
+                                    this.level().addFreshEntity(fallingBlockEntity);
                                 }
                             }
                         }

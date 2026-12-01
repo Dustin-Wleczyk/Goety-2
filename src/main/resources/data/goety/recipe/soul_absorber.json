@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:cursed_infuser",
+  "craftType": "forge",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:shade_bricks",
+    "goety:cursed_ingot",
+    "minecraft:hopper",
+    "goety:hunger_core"
+  ],
+  "result": {
+    "id": "goety:soul_absorber"
+  }
+}

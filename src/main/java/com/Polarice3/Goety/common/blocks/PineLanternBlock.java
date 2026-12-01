@@ -2,16 +2,17 @@ package com.Polarice3.Goety.common.blocks;
 
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Maps;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -22,7 +23,7 @@ import javax.annotation.Nullable;
 import java.util.Map;
 
 public class PineLanternBlock extends Block {
-    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     protected static final VoxelShape NORTH_AABB = Shapes.or(
             Block.box(3.5D, 2.0D, 13.0D,
                     12.5D, 16.0D, 16.0D),
@@ -66,7 +67,7 @@ public class PineLanternBlock extends Block {
             Direction.WEST, WEST_AABB));
 
     public PineLanternBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.COLOR_BROWN)
                 .instrument(NoteBlockInstrument.BASS)
                 .sound(SoundType.WOOD)
@@ -111,7 +112,8 @@ public class PineLanternBlock extends Block {
         return null;
     }
 
-    public BlockState updateShape(BlockState p_58143_, Direction p_58144_, BlockState p_58145_, LevelAccessor p_58146_, BlockPos p_58147_, BlockPos p_58148_) {
+    public BlockState updateShape(BlockState p_58143_, LevelReader p_58146_, ScheduledTickAccess scheduledTicks, BlockPos p_58147_,
+            Direction p_58144_, BlockPos p_58148_, BlockState p_58145_, RandomSource shapeRandom) {
         return p_58144_.getOpposite() == p_58143_.getValue(FACING) && !p_58143_.canSurvive(p_58146_, p_58147_) ? Blocks.AIR.defaultBlockState() : p_58143_;
     }
 

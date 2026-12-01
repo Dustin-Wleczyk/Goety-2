@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sfs",
+    "fef",
+    "sfs"
+  ],
+  "key": {
+    "e": "goety:swarm_focus",
+    "s": "goety:venomous_fang",
+    "f": "minecraft:arrow"
+  },
+  "result": {
+    "id": "goety:poison_dart_focus",
+    "count": 1
+  }
+}

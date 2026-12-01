@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ally.spider.SpiderServant;
 import com.Polarice3.Goety.init.ModSounds;
@@ -17,7 +20,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
@@ -46,25 +49,28 @@ public class SpiderEgg extends Owned {
                 .add(Attributes.FOLLOW_RANGE, 32.0D);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_SWELL_DIR, -1);
-        this.entityData.define(DATA_IS_HATCHING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_SWELL_DIR, -1);
+        builder.define(DATA_IS_HATCHING, false);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_32304_) {
-        super.addAdditionalSaveData(p_32304_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_32304_ = new CompoundTag();
         p_32304_.putShort("Fuse", (short)this.maxSwell);
         p_32304_.putBoolean("hatch", this.isHatching());
+        saveOutput.store(p_32304_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_32296_) {
-        super.readAdditionalSaveData(p_32296_);
-        if (p_32296_.contains("Fuse", 99)) {
-            this.maxSwell = p_32296_.getShort("Fuse");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_32296_ = EntitySaveData.read(saveInput);
+        if (EntitySaveData.contains(p_32296_, "Fuse", 99)) {
+            this.maxSwell = p_32296_.getShortOr("Fuse", (short) 0);
         }
 
-        if (p_32296_.getBoolean("hatch")) {
+        if (p_32296_.getBooleanOr("hatch", false)) {
             this.hatch();
         }
 
@@ -97,7 +103,7 @@ public class SpiderEgg extends Owned {
 
     @Override
     public void die(DamageSource p_21014_) {
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             for (int i = 0; i < 8; ++i) {
                 ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.COBWEB.defaultBlockState()), this);
             }
@@ -142,8 +148,8 @@ public class SpiderEgg extends Owned {
             this.swell = this.maxSwell;
             this.hatchEgg();
         }
-        if (this.level instanceof ServerLevel serverLevel) {
-            if (serverLevel.random.nextInt(10) == 0) {
+        if (this.level() instanceof ServerLevel serverLevel) {
+            if (serverLevel.getRandom().nextInt(10) == 0) {
                 ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.COBWEB.defaultBlockState()), this);
             }
         }
@@ -154,12 +160,12 @@ public class SpiderEgg extends Owned {
     }
 
     private void hatchEgg() {
-        if (this.level instanceof ServerLevel serverLevel) {
-            SpiderServant spiderServant = ModEntityType.SPIDER_SERVANT.get().create(serverLevel);
+        if (this.level() instanceof ServerLevel serverLevel) {
+            SpiderServant spiderServant = ModEntityType.SPIDER_SERVANT.get().create(serverLevel, EntitySpawnReason.TRIGGERED);
             if (spiderServant != null) {
                 EntityType<?> entityType = spiderServant.getVariant(this.getOwner() instanceof Player player ? player : null, serverLevel, this.blockPosition());
                 if (entityType != null) {
-                    spiderServant = (SpiderServant) entityType.create(serverLevel);
+                    spiderServant = (SpiderServant) entityType.create(serverLevel, EntitySpawnReason.TRIGGERED);
                 }
                 if (spiderServant != null) {
                     spiderServant.setPos(this.position());
@@ -168,7 +174,7 @@ public class SpiderEgg extends Owned {
                     }
                     spiderServant.setHostile(this.isHostile());
                     spiderServant.setPersistenceRequired();
-                    spiderServant.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(this.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+                    spiderServant.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(this.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
                     if (serverLevel.addFreshEntity(spiderServant)) {
                         this.playSound(ModSounds.SPIDER_NEST_SPAWN.get());
                         this.die(this.damageSources().starve());

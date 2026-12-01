@@ -26,7 +26,7 @@ public class FertilityBrewEffect extends BrewEffect {
     }
 
     public void applyEntityEffect(LivingEntity pTarget, @Nullable Entity pSource, @Nullable Entity pIndirectSource, int pAmplifier){
-        if (!pTarget.level.isClientSide) {
+        if (!pTarget.level().isClientSide()) {
             if (pTarget instanceof Animal animal){
                 if (animal.getAge() > 0){
                     animal.setAge(0);

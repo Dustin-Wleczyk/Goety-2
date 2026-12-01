@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "lm",
+    "ml"
+  ],
+  "key": {
+    "m": "minecraft:purpur_block",
+    "l": "goety:end_soil_debris"
+  },
+  "result": {
+    "id": "goety:soiled_purpur_block",
+    "count": 2
+  }
+}

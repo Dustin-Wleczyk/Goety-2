@@ -10,13 +10,13 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 import javax.annotation.Nullable;
 
-public class ReplaceProcessor extends StructureProcessor {
-    public static final Codec<ReplaceProcessor> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+public class ReplaceProcessor implements StructureProcessor {
+    public static final MapCodec<ReplaceProcessor> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.FLOAT.fieldOf("chance").orElse(1.0F).forGetter((processor) -> processor.chance),
             BuiltInRegistries.BLOCK.byNameCodec().fieldOf("to_replace").forGetter((processor) -> processor.toReplace),
             BuiltInRegistries.BLOCK.byNameCodec().fieldOf("replace_to").forGetter((processor) -> processor.replaceTo)
@@ -32,7 +32,8 @@ public class ReplaceProcessor extends StructureProcessor {
     }
 
     @Nullable
-    public StructureTemplate.StructureBlockInfo processBlock(LevelReader p_74016_, BlockPos p_74017_, BlockPos p_74018_, StructureTemplate.StructureBlockInfo p_74019_, StructureTemplate.StructureBlockInfo p_74020_, StructurePlaceSettings p_74021_) {
+    @Override
+    public StructureTemplate.StructureBlockInfo process(LevelReader p_74016_, BlockPos p_74017_, BlockPos p_74018_, StructureTemplate.StructureBlockInfo p_74019_, StructureTemplate.StructureBlockInfo p_74020_, StructurePlaceSettings p_74021_, StructureTemplate template) {
         RandomSource random = p_74021_.getRandom(p_74020_.pos());
         BlockState oldState = p_74020_.state();
         BlockPos blockPos = p_74020_.pos();
@@ -52,7 +53,7 @@ public class ReplaceProcessor extends StructureProcessor {
         return this.replaceTo.withPropertiesOf(oldState);
     }
 
-    protected StructureProcessorType<?> getType() {
-        return ModProcessors.REPLACE_PROCESSOR.get();
+    public MapCodec<ReplaceProcessor> codec() {
+        return CODEC;
     }
 }

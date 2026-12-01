@@ -1,9 +1,10 @@
 package com.Polarice3.Goety.client.render.block;
 
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.blocks.entities.HookBellBlockEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -11,21 +12,32 @@ import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
-public class HookBellRenderer implements BlockEntityRenderer<HookBellBlockEntity> {
-    public static ResourceLocation TEXTURE = Goety.location("textures/entity/hook_bell/bell_body.png");
-    private final ModelPart bellBody;
+public class HookBellRenderer implements BlockEntityRenderer<HookBellBlockEntity, HookBellRenderer.State> {
+    public static Identifier TEXTURE = Goety.location("textures/entity/hook_bell/bell_body.png");
+    private final Model<State> bell;
 
     public HookBellRenderer(BlockEntityRendererProvider.Context p_173554_) {
         ModelPart modelpart = p_173554_.bakeLayer(ModelLayers.BELL);
-        this.bellBody = modelpart.getChild("bell_body");
+        ModelPart body = modelpart.getChild("bell_body");
+        this.bell = new Model<>(body, RenderTypes::entitySolid) {
+            @Override
+            public void setupAnim(State state) {
+                body.xRot = state.xRotation;
+                body.zRot = state.zRotation;
+            }
+        };
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -36,26 +48,35 @@ public class HookBellRenderer implements BlockEntityRenderer<HookBellBlockEntity
         return LayerDefinition.create(meshdefinition, 32, 32);
     }
 
-    public void render(HookBellBlockEntity p_112233_, float p_112234_, PoseStack p_112235_, MultiBufferSource p_112236_, int p_112237_, int p_112238_) {
-        float f = (float)p_112233_.ticks + p_112234_;
-        float f1 = 0.0F;
-        float f2 = 0.0F;
-        if (p_112233_.shaking) {
-            float f3 = Mth.sin(f / (float)Math.PI) / (4.0F + f / 3.0F);
-            if (p_112233_.clickDirection == Direction.NORTH) {
-                f1 = -f3;
-            } else if (p_112233_.clickDirection == Direction.SOUTH) {
-                f1 = f3;
-            } else if (p_112233_.clickDirection == Direction.EAST) {
-                f2 = -f3;
-            } else if (p_112233_.clickDirection == Direction.WEST) {
-                f2 = f3;
+    public static final class State extends BlockEntityRenderState {
+        float xRotation;
+        float zRotation;
+    }
+
+    @Override
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void extractRenderState(HookBellBlockEntity block, State state, float partialTick, Vec3 camera,
+                                   ModelFeatureRenderer.CrumblingOverlay crumbling) {
+        BlockEntityRenderer.super.extractRenderState(block, state, partialTick, camera, crumbling);
+        state.xRotation = 0.0F;
+        state.zRotation = 0.0F;
+        if (block.shaking) {
+            float tick = block.ticks + partialTick;
+            float swing = Mth.sin(tick / Mth.PI) / (4.0F + tick / 3.0F);
+            Direction direction = block.clickDirection;
+            if (direction != null) {
+                state.xRotation = direction.getStepZ() * swing;
+                state.zRotation = -direction.getStepX() * swing;
             }
         }
+    }
 
-        this.bellBody.xRot = f1;
-        this.bellBody.zRot = f2;
-        VertexConsumer vertexconsumer = p_112236_.getBuffer(RenderType.entitySolid(TEXTURE));
-        this.bellBody.render(p_112235_, vertexconsumer, p_112237_, p_112238_);
+    @Override
+    public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        collector.submitModel(this.bell, state, pose, TEXTURE, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
     }
 }

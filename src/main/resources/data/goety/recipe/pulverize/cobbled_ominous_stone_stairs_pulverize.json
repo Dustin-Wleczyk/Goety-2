@@ -1,0 +1,13 @@
+{
+  "type": "goety:pulverize",
+  "ingredient": {
+    "neoforge:ingredient_type": "neoforge:compound",
+    "children": [
+      "goety:ominous_stone_stairs",
+      "goety:polished_ominous_stone_stairs",
+      "goety:ominous_stone_brick_stairs",
+      "goety:ominous_stone_tile_stairs"
+    ]
+  },
+  "block_result": "goety:cobbled_ominous_stone_stairs"
+}

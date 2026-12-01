@@ -15,8 +15,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
 
@@ -44,7 +45,7 @@ public class BombardmentSpell extends EverChargeSpell {
     public int shotsNumber(LivingEntity caster, ItemStack staff) {
         int i = WandUtil.getStats(caster, this).getDuration();
         if (WandUtil.enchantedFocus(caster)) {
-            i += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            i += WandUtil.getLevels(ModEnchantments.DURATION, caster);
         }
         return SpellConfig.BombardmentShots.get() + (i * 3);
     }
@@ -65,11 +66,11 @@ public class BombardmentSpell extends EverChargeSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.BURNING.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.BURNING);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -86,7 +87,7 @@ public class BombardmentSpell extends EverChargeSpell {
         int burning = spellStat.getBurning();
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            burning += WandUtil.getLevels(ModEnchantments.BURNING.get(), caster);
+            burning += WandUtil.getLevels(ModEnchantments.BURNING, caster);
         }
         Vec3 vector3d = caster.getViewVector( 1.0F);
         AbstractHurtingProjectile smallFireballEntity = new ModFireball(worldIn,
@@ -119,16 +120,16 @@ public class BombardmentSpell extends EverChargeSpell {
         if (rightStaff(staff)) {
             for (int i = 0; i < 2; ++i) {
                 AbstractHurtingProjectile smallFireballEntity2 = new ModFireball(worldIn,
-                        caster.getX() + vector3d.x / 2 + worldIn.random.nextGaussian(),
+                        caster.getX() + vector3d.x / 2 + worldIn.getRandom().nextGaussian(),
                         caster.getEyeY() - 0.5F,
-                        caster.getZ() + vector3d.z / 2 + worldIn.random.nextGaussian(),
+                        caster.getZ() + vector3d.z / 2 + worldIn.getRandom().nextGaussian(),
                         vector3d.x,
                         vector3d.y,
                         vector3d.z);
                 if (CuriosFinder.hasUnholySet(caster)){
-                    smallFireballEntity2 = new HellBolt(caster.getX() + vector3d.x / 2 + worldIn.random.nextGaussian(),
+                    smallFireballEntity2 = new HellBolt(caster.getX() + vector3d.x / 2 + worldIn.getRandom().nextGaussian(),
                             caster.getEyeY() - 0.5F,
-                            caster.getZ() + vector3d.z / 2 + worldIn.random.nextGaussian(),
+                            caster.getZ() + vector3d.z / 2 + worldIn.getRandom().nextGaussian(),
                             vector3d.x,
                             vector3d.y,
                             vector3d.z, worldIn);

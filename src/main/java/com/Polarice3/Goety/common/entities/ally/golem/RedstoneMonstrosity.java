@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.ally.golem;
 
+import net.minecraft.server.level.ServerEntity;
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
+import com.Polarice3.Goety.utils.MobUtil;
+import com.Polarice3.Goety.mixin.LivingEntityAccessor;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IAutoRideable;
 import com.Polarice3.Goety.api.entities.IMonstrosity;
 import com.Polarice3.Goety.api.entities.IRM;
@@ -59,11 +65,10 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -73,7 +78,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
 
-public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRideable, IAutoRideable, IRM {
+public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRideable, IAutoRideable, IRM , MagicDamageModifier {
     private static final EntityDataAccessor<Integer> ANIM_STATE = SynchedEntityData.defineId(RedstoneMonstrosity.class, EntityDataSerializers.INT);
     protected static final EntityDataAccessor<Byte> DATA_FLAGS_ID = SynchedEntityData.defineId(RedstoneMonstrosity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Boolean> AUTO_MODE = SynchedEntityData.defineId(RedstoneMonstrosity.class, EntityDataSerializers.BOOLEAN);
@@ -117,10 +122,10 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
 
     public RedstoneMonstrosity(EntityType<? extends Owned> type, Level worldIn) {
         super(type, worldIn);
-        this.setPathfindingMalus(BlockPathTypes.DANGER_FIRE, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.UNPASSABLE_RAIL, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.DAMAGE_FIRE, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.LEAVES, 0.0F);
+        this.setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, 0.0F);
+        this.setPathfindingMalus(PathType.UNPASSABLE_RAIL, 0.0F);
+        this.setPathfindingMalus(PathType.FIRE, 0.0F);
+        this.setPathfindingMalus(PathType.LEAVES, 0.0F);
         this.moveControl = new MobUtil.noSpinControl(this);
     }
 
@@ -145,7 +150,7 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
                 .add(Attributes.MOVEMENT_SPEED, 0.23D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D)
                 .add(Attributes.ATTACK_KNOCKBACK, 6.0D)
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 2.0D)
+                .add(Attributes.STEP_HEIGHT, 2.6D)
                 .add(Attributes.ATTACK_DAMAGE, AttributesConfig.RedstoneMonstrosityDamage.get())
                 .add(Attributes.FOLLOW_RANGE, AttributesConfig.RedstoneMonstrosityFollowRange.get());
     }
@@ -157,11 +162,11 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.FOLLOW_RANGE), AttributesConfig.RedstoneMonstrosityFollowRange.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
-        this.entityData.define(ANIM_STATE, 0);
-        this.entityData.define(AUTO_MODE, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
+        builder.define(ANIM_STATE, 0);
+        builder.define(AUTO_MODE, false);
     }
 
     @Override
@@ -212,12 +217,12 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
     }
 
     @Override
-    public double getPassengersRidingOffset() {
-        return this.dimensions.height;
+    protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
+        return new Vec3(0.0D, this.getBbHeight(), 0.0D);
     }
 
     protected void doPlayerRide(Player player) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             player.setYRot(this.getYRot());
             player.setXRot(this.getXRot());
             player.startRiding(this);
@@ -246,7 +251,7 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
 
                 this.setSpeed((float) this.getAttributeValue(Attributes.MOVEMENT_SPEED));
                 super.travel(new Vec3(f, pTravelVector.y, f1));
-                this.lerpSteps = 0;
+                this.getInterpolation().cancel();
 
                 this.calculateEntityAnimation(false);
             } else {
@@ -259,7 +264,7 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
     }
 
     public boolean clientStopMoving(){
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             return this.clientStop;
         } else {
             return this.isMeleeAttacking() || this.isBelching() || this.isSummoning();
@@ -305,7 +310,7 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
         } else {
             this.playSound(ModSounds.REDSTONE_MONSTROSITY_STEP.get(), 2.0F, 1.0F);
         }
-        CameraShake.cameraShake(this.level, this.position(), 20.0F, 0.03F, 0, 20);
+        CameraShake.cameraShake(this.level(), this.position(), 20.0F, 0.03F, 0, 20);
     }
 
     @Override
@@ -313,8 +318,9 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
         return 3.0F;
     }
 
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return new ClientboundAddEntityPacket(this, this.hasPose(Pose.EMERGING) ? 1 : 0);
+    @Override
+    public Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity tracker) {
+        return new ClientboundAddEntityPacket(this, tracker, this.hasPose(Pose.EMERGING) ? 1 : 0);
     }
 
     public void recreateFromPacket(ClientboundAddEntityPacket p_219420_) {
@@ -385,7 +391,7 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
     }
 
     public void handleDamageEvent(DamageSource p_270229_) {
-        this.invulnerableTime = 20;
+        this.setInvulnerableTime(20);
         this.hurtDuration = 10;
         this.hurtTime = this.hurtDuration;
         SoundEvent soundevent = this.getHurtSound(p_270229_);
@@ -394,8 +400,9 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
         }
 
         this.hurt(this.damageSources().generic(), 0.0F);
-        this.lastDamageSource = p_270229_;
-        this.lastDamageStamp = this.level().getGameTime();
+        LivingEntityAccessor damageState = (LivingEntityAccessor) this;
+        damageState.goety$setLastDamageSource(p_270229_);
+        damageState.goety$setLastDamageStamp(this.level().getGameTime());
     }
 
     public int getCurrentAnimation(){
@@ -408,7 +415,7 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         break;
@@ -467,46 +474,49 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
         this.entityData.set(DATA_FLAGS_ID, (byte)(i & 255));
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("ActivateTick", this.activateTick);
         pCompound.putInt("SummonTick", this.summonTick);
         pCompound.putInt("PostAttackCool", this.postAttackCool);
         pCompound.putInt("CoolDown", this.summonCool);
         pCompound.putInt("BelchCool", this.belchCool);
         pCompound.putBoolean("AutoMode", this.isAutonomous());
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("ActivateTick")) {
-            this.activateTick = pCompound.getInt("ActivateTick");
+            this.activateTick = pCompound.getIntOr("ActivateTick", 0);
         }
         if (pCompound.contains("SummonTick")) {
-            this.summonTick = pCompound.getInt("SummonTick");
+            this.summonTick = pCompound.getIntOr("SummonTick", 0);
         }
         if (pCompound.contains("PostAttackCool")) {
-            this.postAttackCool = pCompound.getInt("PostAttackCool");
+            this.postAttackCool = pCompound.getIntOr("PostAttackCool", 0);
         }
         if (pCompound.contains("CoolDown")){
-            this.summonCool = pCompound.getInt("CoolDown");
+            this.summonCool = pCompound.getIntOr("CoolDown", 0);
         }
         if (pCompound.contains("BelchCool")) {
-            this.belchCool = pCompound.getInt("BelchCool");
+            this.belchCool = pCompound.getIntOr("BelchCool", 0);
         }
         if (pCompound.contains("AutoMode")) {
-            this.setAutonomous(pCompound.getBoolean("AutoMode"));
+            this.setAutonomous(pCompound.getBooleanOr("AutoMode", false));
         }
     }
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        if (pReason == MobSpawnType.MOB_SUMMONED || pReason == MobSpawnType.COMMAND){
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        if (pReason == EntitySpawnReason.MOB_SUMMONED || pReason == EntitySpawnReason.COMMAND){
             this.setPose(Pose.EMERGING);
         }
         this.isStandingUp = 0;
-        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
     }
 
     @Override
@@ -560,7 +570,7 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
     }
 
     @Override
-    protected boolean isAffectedByFluids() {
+    public boolean isAffectedByFluids() {
         return false;
     }
 
@@ -575,34 +585,33 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
         return -1.0D;
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         if (this.canHurtRange(pSource) > AttributesConfig.RedstoneMonstrosityHurtRange.get()
                 && !pSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return false;
         }
-        return super.hurt(pSource, pAmount);
+        return super.hurtServer(damageLevel, pSource, pAmount);
     }
 
-    protected void actuallyHurt(DamageSource source, float amount) {
-        MobUtil.bossHurt(this, source, amount, AttributesConfig.RedstoneMonstrosityDamageCap.get().floatValue());
+    protected void actuallyHurt(ServerLevel damageLevel, DamageSource source, float amount) {
+        super.actuallyHurt(damageLevel, source, amount);
     }
 
     @Override
-    protected float getDamageAfterMagicAbsorb(DamageSource damageSource, float damage) {
-        damage = super.getDamageAfterMagicAbsorb(damageSource, damage);
-        if (damageSource.getEntity() == this) {
+    public float adjustMagicDamage(DamageSource source, float damage, boolean applyEffects) {
+        if (source.getEntity() == this) {
             damage = 0.0F;
         }
 
-        if (damageSource.is(DamageTypeTags.IS_EXPLOSION)) {
+        if (source.is(DamageTypeTags.IS_EXPLOSION)) {
             damage *= 0.75F;
         }
 
-        if (damageSource.is(DamageTypeTags.IS_FIRE) || damageSource.is(ModTags.DamageTypes.FIRE_ATTACKS)) {
+        if (source.is(DamageTypeTags.IS_FIRE) || source.is(ModTags.DamageTypes.FIRE_ATTACKS)) {
             damage *= 0.65F;
         }
 
-        if (damageSource.is(DamageTypeTags.IS_FREEZING) || damageSource.is(ModTags.DamageTypes.FROST_ATTACKS)) {
+        if (source.is(DamageTypeTags.IS_FREEZING) || source.is(ModTags.DamageTypes.FROST_ATTACKS)) {
             damage *= 1.5F;
         }
 
@@ -623,7 +632,7 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
                 if (this.getCustomName() != null){
                     RedstoneMonstrosityHeadItem.setCustomName(this.getCustomName().getString(), itemStack);
                 }
-                ItemEntity itemEntity = this.spawnAtLocation(itemStack);
+                ItemEntity itemEntity = MobUtil.dropItem(this, itemStack);
                 if (itemEntity != null){
                     itemEntity.setExtendedLifetime();
                 }
@@ -666,7 +675,7 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
         if (this.isHostile()) {
             if (MobsConfig.RedstoneMonstrosityHostileConvert.get()) {
                 if (this.tickCount % 10 == 0) {
-                    Mob mob = this.convertTo(ModEntityType.HOSTILE_REDSTONE_MONSTROSITY.get(), false);
+                    Mob mob = MobUtil.convertMob(this, ModEntityType.HOSTILE_REDSTONE_MONSTROSITY.get(), false);
                     if (mob != null) {
                         mob.setXRot(this.getXRot());
                         mob.setYRot(this.getYRot());
@@ -689,34 +698,34 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
                 this.playSound(ModSounds.REDSTONE_MONSTROSITY_AWAKEN.get(), 10.0F, 1.0F);
             }
             if (this.activateTick == 40){
-                CameraShake.cameraShake(this.level, this.position(), 40.0F, 0.5F, 0, 20);
+                CameraShake.cameraShake(this.level(), this.position(), 40.0F, 0.5F, 0, 20);
             }
             if (this.activateTick > MathHelper.secondsToTicks(3.25F)){
                 this.setPose(Pose.STANDING);
             }
         }
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             this.idleAnimationState.animateWhen(this.isCurrentAnimation(IDLE) && !this.walkAnimation.isMoving(), this.tickCount);
             this.sitAnimationState.animateWhen(this.isCurrentAnimation(SIT) && !this.walkAnimation.isMoving(), this.tickCount);
         }
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             if (this.isAlive() && !this.isActivating()) {
                 if (MobsConfig.MonstrosityLeafBreak.get()) {
-                    if (net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(this.level, this)) {
+                    if (MobUtil.canEntityGrief(this.level(), this)) {
                         boolean flag = false;
                         AABB aabb = this.getBoundingBox().inflate(0.2D);
 
                         for (BlockPos blockpos : BlockPos.betweenClosed(Mth.floor(aabb.minX), Mth.floor(aabb.minY), Mth.floor(aabb.minZ), Mth.floor(aabb.maxX), Mth.floor(aabb.maxY), Mth.floor(aabb.maxZ))) {
-                            BlockState blockstate = this.level.getBlockState(blockpos);
+                            BlockState blockstate = this.level().getBlockState(blockpos);
                             Block block = blockstate.getBlock();
                             if (block instanceof LeavesBlock || blockstate.is(ModTags.Blocks.MONSTROSITY_BREAKS)) {
-                                flag = this.level.destroyBlock(blockpos, true, this) || flag;
+                                flag = this.level().destroyBlock(blockpos, true, this) || flag;
                             }
                         }
                     }
                 }
                 if (!this.isMeleeAttacking() && !this.isBelching() && !this.isSummoning()) {
-                    this.level.broadcastEntityEvent(this, (byte) 7);
+                    this.level().broadcastEntityEvent(this, (byte) 7);
                     if (this.isStaying()) {
                         if (this.isSittingDown > 0){
                             --this.isSittingDown;
@@ -733,7 +742,7 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
                         }
                     }
                 } else {
-                    this.level.broadcastEntityEvent(this, (byte) 6);
+                    this.level().broadcastEntityEvent(this, (byte) 6);
                     if (this.isStaying()){
                         this.isSittingDown = MathHelper.secondsToTicks(1);
                     } else {
@@ -750,16 +759,16 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
                 if (this.isSummoning()) {
                     this.makeBigGlow();
                     --this.summonTick;
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 5; ++i) {
-                            double d0 = serverLevel.random.nextGaussian() * 0.02D;
-                            double d1 = serverLevel.random.nextGaussian() * 0.02D;
-                            double d2 = serverLevel.random.nextGaussian() * 0.02D;
-                            serverLevel.sendParticles(ModParticleTypes.ELECTRIC.get(), this.getRandomX(0.5D), this.getEyeY() - serverLevel.random.nextInt(2), this.getRandomZ(0.5D), 0, d0, d1, d2, 0.5F);
+                            double d0 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                            double d1 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                            double d2 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                            serverLevel.sendParticles(ModParticleTypes.ELECTRIC.get(), this.getRandomX(0.5D), this.getEyeY() - serverLevel.getRandom().nextInt(2), this.getRandomZ(0.5D), 0, d0, d1, d2, 0.5F);
                         }
                         if (this.summonTick < MathHelper.secondsToTicks(SUMMON_SECONDS_TIME - 1)
                             && this.summonTick >= MathHelper.secondsToTicks(SUMMON_SECONDS_TIME - 2)) {
-                            if (!this.level.getBlockState(this.blockPosition().below()).isAir()) {
+                            if (!this.level().getBlockState(this.blockPosition().below()).isAir()) {
                                 for (int j = 0; j < 4; ++j) {
                                     double d1 = this.getX() + (this.random.nextDouble() - 0.5D) * (double) this.getBbWidth() * 2.0D;
                                     double d2 = this.blockPosition().getY() + 0.5F;
@@ -783,12 +792,12 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
                                 ServerParticleUtil.eruption(serverLevel, right, this.getRandom());
                             }
                             AABB aabb = new AABB(this.blockPosition());
-                            for (LivingEntity target : this.level.getEntitiesOfClass(LivingEntity.class, aabb.inflate(MELEE_RANGE / 2.0F))) {
+                            for (LivingEntity target : this.level().getEntitiesOfClass(LivingEntity.class, aabb.inflate(MELEE_RANGE / 2.0F))) {
                                 if (target != this && !MobUtil.areAllies(this, target)) {
-                                    if (target.hurt(this.getServantAttack(), 2.0F)){
+                                    if (target.hurtOrSimulate(this.getServantAttack(), 2.0F)){
                                         float f1 = 2.0F;
                                         if (target.getBoundingBox().getSize() > this.getBoundingBox().getSize()){
-                                            target.knockback((double)(f1 * 0.5F), (double) Mth.sin(this.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(this.getYRot() * ((float)Math.PI / 180F))));
+                                            target.knockback((double)(f1 * 0.5F), (double) Mth.sin(this.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(this.getYRot() * ((float)Math.PI / 180F))), target.damageSources().generic(), 0.0F);
                                         } else {
                                             MobUtil.forcefulKnockBack(target, (double)(f1 * 0.5F), (double)Mth.sin(this.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(this.getYRot() * ((float)Math.PI / 180F))), 0.5D);
                                         }
@@ -797,18 +806,18 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
                             }
                         }
                         if (this.summonTick == MathHelper.secondsToTicks(SUMMON_SECONDS_TIME - 1.2F)) {
-                            CameraShake.cameraShake(this.level, this.position(), 25.0F, 0.3F, 0, 20);
+                            CameraShake.cameraShake(this.level(), this.position(), 25.0F, 0.3F, 0, 20);
                         }
                         if (this.summonTick <= (MathHelper.secondsToTicks(SUMMON_SECONDS_TIME - 2)) && this.summonCount != 0) {
                             for (int i = 0; i < 16; ++i){
                                 BlockPos blockPos = this.blockPosition();
-                                blockPos = blockPos.offset(-16 + this.level.random.nextInt(32), 0, -16 + this.level.random.nextInt(32));
+                                blockPos = blockPos.offset(-16 + this.level().getRandom().nextInt(32), 0, -16 + this.level().getRandom().nextInt(32));
                                 Vec3 vec3 = Vec3.atBottomCenterOf(blockPos);
-                                Summoned summoned = new RedstoneCube(ModEntityType.REDSTONE_CUBE.get(), this.level);
-                                if (this.level.noCollision(summoned, summoned.getBoundingBox().move(vec3)) && BlockFinder.canSeeBlock(this, vec3)){
-                                    SummonCircleVariant summonCircle = new SummonCircleVariant(this.level, vec3, summoned, this);
+                                Summoned summoned = new RedstoneCube(ModEntityType.REDSTONE_CUBE.get(), this.level());
+                                if (this.level().noCollision(summoned, summoned.getBoundingBox().move(vec3)) && BlockFinder.canSeeBlock(this, vec3)){
+                                    SummonCircleVariant summonCircle = new SummonCircleVariant(this.level(), vec3, summoned, this);
                                     summonCircle.playSound(ModSounds.DIRT_DEBRIS.get(), 3.0F, 0.4F);
-                                    this.level.addFreshEntity(summonCircle);
+                                    this.level().addFreshEntity(summonCircle);
                                 }
                             }
                             this.summonCount = 0;
@@ -856,7 +865,7 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
     }
 
     public void makeBigGlow(){
-        this.level.broadcastEntityEvent(this, (byte) 5);
+        this.level().broadcastEntityEvent(this, (byte) 5);
     }
 
     @Override
@@ -904,8 +913,8 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
         return this.getZ() + (this.getHorizontalLookAngle().z * 2) + (MobUtil.getHorizontalRightLookAngle(this).z * 2);
     }
 
-    public boolean doHurtTarget(Entity entityIn) {
-        if (!this.level.isClientSide && !this.isMeleeAttacking()) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
+        if (!this.level().isClientSide() && !this.isMeleeAttacking()) {
             this.setMeleeAttacking(true);
         }
         return true;
@@ -925,7 +934,7 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             ItemStack itemstack = pPlayer.getItemInHand(pHand);
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
                 if ((itemstack.is(Tags.Items.STORAGE_BLOCKS_REDSTONE)
@@ -941,11 +950,11 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
                         this.heal((this.getMaxHealth() / 4.0F) / 8.0F);
                         this.playSound(SoundEvents.IRON_GOLEM_REPAIR, 0.25F, 0.75F);
                     }
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
-                            double d0 = serverLevel.random.nextGaussian() * 0.02D;
-                            double d1 = serverLevel.random.nextGaussian() * 0.02D;
-                            double d2 = serverLevel.random.nextGaussian() * 0.02D;
+                            double d0 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                            double d1 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                            double d2 = serverLevel.getRandom().nextGaussian() * 0.02D;
                             serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY(), this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                         }
                     }
@@ -1018,13 +1027,14 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
                 this.mob.getNavigation().moveTo(livingentity, this.moveSpeed);
             }
 
-            this.checkAndPerformAttack(livingentity, this.mob.distanceToSqr(livingentity.getX(), livingentity.getY(), livingentity.getZ()));
+            this.checkAndPerformAttack(livingentity);
         }
 
         @Override
-        protected void checkAndPerformAttack(LivingEntity enemy, double distToEnemySqr) {
+        protected void checkAndPerformAttack(LivingEntity enemy) {
+            double distToEnemySqr = this.mob.distanceToSqr(enemy);
             if (this.mob.targetClose(enemy, distToEnemySqr)) {
-                this.mob.doHurtTarget(enemy);
+                MobUtil.tryMeleeAttack(this.mob, enemy);
             }
         }
 
@@ -1083,16 +1093,16 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
             if (this.mob.attackTick == 34) {
                 this.mob.makeBigGlow();
                 this.mob.playSound(ModSounds.REDSTONE_MONSTROSITY_SMASH.get(), this.mob.getSoundVolume() * 2.0F, 0.2F);
-                this.mob.playSound(SoundEvents.GENERIC_EXPLODE, this.mob.getSoundVolume() / 2.0F, 0.9F);
+                this.mob.playSound(SoundEvents.GENERIC_EXPLODE.value(), this.mob.getSoundVolume() / 2.0F, 0.9F);
                 Vec3 vec3 = this.mob.getHorizontalLookAngle();
                 AABB aabb = new AABB(this.mob.blockPosition());
-                for (LivingEntity target : this.mob.level.getEntitiesOfClass(LivingEntity.class, aabb.move(vec3.scale(5.0D)).inflate(MELEE_RANGE))) {
+                for (LivingEntity target : this.mob.level().getEntitiesOfClass(LivingEntity.class, aabb.move(vec3.scale(5.0D)).inflate(MELEE_RANGE))) {
                     if (!MobUtil.areAllies(this.mob, target)) {
                         this.hurtTarget(target);
                     }
                 }
-                CameraShake.cameraShake(this.mob.level, this.mob.position(), 25.0F, 0.3F, 0, 20);
-                if (this.mob.level instanceof ServerLevel serverLevel){
+                CameraShake.cameraShake(this.mob.level(), this.mob.position(), 25.0F, 0.3F, 0, 20);
+                if (this.mob.level() instanceof ServerLevel serverLevel){
                     ColorUtil colorUtil = SMASH_COLOR;
                     Vec3 vec31 = this.mob.position().add(vec3.scale(5.0D));
                     serverLevel.sendParticles(new SlamParticleOption(colorUtil, mob.getBbWidth() * 2.0F, 20), vec31.x(), vec31.y(), vec31.z(), 1, 0.0D, 0.0D, 0.0D, 0.0F);
@@ -1107,22 +1117,22 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
                 f += (livingEntity.getMaxHealth() * AttributesConfig.RedstoneMonstrosityHPPercentDamage.get().floatValue());
             }
 
-            boolean flag = target.hurt(this.mob.getServantAttack(), f);
+            boolean flag = target.hurtOrSimulate(this.mob.getServantAttack(), f);
             if (flag) {
                 if (f1 > 0.0F && target instanceof LivingEntity livingEntity) {
                     if (livingEntity.getBoundingBox().getSize() > this.mob.getBoundingBox().getSize()){
-                        livingEntity.knockback((double)(f1 * 0.5F), (double) Mth.sin(this.mob.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(this.mob.getYRot() * ((float)Math.PI / 180F))));
+                        livingEntity.knockback((double)(f1 * 0.5F), (double) Mth.sin(this.mob.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(this.mob.getYRot() * ((float)Math.PI / 180F))), livingEntity.damageSources().generic(), 0.0F);
                     } else {
                         MobUtil.forcefulKnockBack(livingEntity, (double)(f1 * 0.5F), (double)Mth.sin(this.mob.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(this.mob.getYRot() * ((float)Math.PI / 180F))), 0.5D);
                     }
                     this.mob.setDeltaMovement(this.mob.getDeltaMovement().multiply(0.6D, 1.0D, 0.6D));
                 }
 
-                this.mob.doEnchantDamageEffects(this.mob, target);
+                MobUtil.applyPostAttackEnchantments(this.mob.level(), target, this.mob.getServantAttack());
                 this.mob.setLastHurtMob(target);
             }
             if (target instanceof Player player && player.isBlocking()) {
-                player.disableShield(true);
+                MobUtil.disableShield(player, 100);
             } else {
                 MobUtil.disableShield(target);
             }
@@ -1203,7 +1213,7 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
                     Vec3 vec3 = this.mob.position().add(this.mob.getLookAngle().scale(10));
                     for (int i = 0; i < 8; i++) {
                         ScatterBomb bomb = this.getScatterBomb(vec3);
-                        this.mob.level.addFreshEntity(bomb);
+                        this.mob.level().addFreshEntity(bomb);
                     }
                     this.mob.playSound(ModSounds.REDSTONE_MONSTROSITY_BELCH.get(), this.mob.getSoundVolume(), 0.7F);
                     this.mob.playSound(ModSounds.REDSTONE_MONSTROSITY_GROWL.get(), this.mob.getSoundVolume() - 1.5F, 0.9F);
@@ -1218,13 +1228,13 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
 
         @NotNull
         private ScatterBomb getScatterBomb(Vec3 vec3) {
-            ScatterBomb bomb = new ScatterBomb(this.mob, this.mob.level);
+            ScatterBomb bomb = new ScatterBomb(this.mob, this.mob.level());
             double d1 = vec3.x - this.mob.getX();
             double d2 = vec3.y - bomb.getY();
             double d3 = vec3.z - this.mob.getZ();
             double d4 = Math.sqrt(d1 * d1 + d3 * d3);
             bomb.setXRot(bomb.getXRot() - -20.0F);
-            bomb.moveTo(this.mob.getX(), this.mob.getY() + 4.5D, this.mob.getZ());
+            bomb.snapTo(this.mob.getX(), this.mob.getY() + 4.5D, this.mob.getZ());
             float velocity = 1.0F;
             if (this.mob.getTarget() != null){
                 LivingEntity livingEntity = this.mob.getTarget();
@@ -1261,7 +1271,7 @@ public class RedstoneMonstrosity extends RaiderGolemServant implements PlayerRid
         @Override
         public boolean canUse() {
             LivingEntity livingentity = this.mob.getTarget();
-            int i = this.mob.level.getEntitiesOfClass(RedstoneCube.class, this.mob.getBoundingBox().inflate(32)).size();
+            int i = this.mob.level().getEntitiesOfClass(RedstoneCube.class, this.mob.getBoundingBox().inflate(32)).size();
             if (livingentity != null && livingentity.isAlive()) {
                 return this.mob.summonCool <= 0
                         && i < 3

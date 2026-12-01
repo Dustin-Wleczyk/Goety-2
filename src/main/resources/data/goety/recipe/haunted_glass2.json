@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "goety:haunted_glass_mob"
+  ],
+  "result": {
+    "id": "goety:haunted_glass"
+  }
+}

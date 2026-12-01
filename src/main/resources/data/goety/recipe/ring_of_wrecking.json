@@ -1,0 +1,18 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "minecraft:iron_chain",
+  "craftType": "geoturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:storage_blocks/iron",
+    "minecraft:cactus",
+    "minecraft:fire_charge",
+    "minecraft:lava_bucket",
+    "goety:soul_emerald"
+  ],
+  "result": {
+    "id": "goety:ring_of_wrecking"
+  }
+}

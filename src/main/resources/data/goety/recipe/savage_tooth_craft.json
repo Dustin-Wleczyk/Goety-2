@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "bb ",
+    "btb",
+    "  b"
+  ],
+  "key": {
+    "b": "minecraft:bone_block",
+    "t": "#goety:totems"
+  },
+  "result": {
+    "id": "goety:savage_tooth",
+    "count": 1
+  }
+}

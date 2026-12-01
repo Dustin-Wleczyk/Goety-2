@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:knuckles",
+  "width": 1,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.knuckles.title"
+  },
+  "author": {
+    "translate": "painting.goety.knuckles.author"
+  }
+}

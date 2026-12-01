@@ -1,47 +1,40 @@
 package com.Polarice3.Goety.common.capabilities.witchbarter;
 
-import net.minecraft.core.Direction;
+import com.Polarice3.Goety.common.entities.hostile.cultists.Cultist;
+import com.Polarice3.Goety.init.ModAttachments;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraftforge.common.capabilities.*;
-import net.minecraftforge.common.util.LazyOptional;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Witch;
+import net.minecraft.world.level.storage.ValueInput;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.DeferredHolder;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+public final class WitchBarterProvider {
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<IWitchBarter>> WITCH_BARTER =
+            ModAttachments.WITCH_BARTER;
 
-public class WitchBarterProvider implements ICapabilityProvider, ICapabilitySerializable<CompoundTag> {
-    public static Capability<IWitchBarter> CAPABILITY = CapabilityManager.get(new CapabilityToken<>() {});
-
-    IWitchBarter instance = new WitchBarterImp();
-
-    @Nonnull
-    @Override
-    public <T> LazyOptional<T> getCapability(@Nonnull Capability<T> cap, @Nullable Direction side) {
-        return cap == CAPABILITY ? LazyOptional.of(() -> (T) instance) : LazyOptional.empty();
+    public static boolean supports(LivingEntity entity) {
+        return entity instanceof Witch || entity instanceof Cultist;
     }
 
-    @Override
-    public CompoundTag serializeNBT() {
-        return save(new CompoundTag(), instance);
+    public static void loadLegacy(LivingEntity entity, ValueInput input) {
+        if (supports(entity)) {
+            ModAttachments.loadLegacy(entity, input, WITCH_BARTER, WitchBarterProvider::load);
+        }
     }
 
-    @Override
-    public void deserializeNBT(CompoundTag nbt) {
-        load(nbt, instance);
-    }
-
-    public static CompoundTag save(CompoundTag tag, IWitchBarter witchBarter) {
-        tag.putInt("barterTimer", witchBarter.getTimer());
-        tag.putInt("barterTraderID", witchBarter.getTraderID());
+    public static CompoundTag save(CompoundTag tag, IWitchBarter barter) {
+        tag.putInt("barterTimer", barter.getTimer());
+        tag.putInt("barterTraderID", barter.getTraderID());
         return tag;
     }
 
-    public static IWitchBarter load(CompoundTag tag, IWitchBarter witchBarter) {
-        if (tag.contains("barterTimer")) {
-            witchBarter.setTimer(tag.getInt("barterTimer"));
-        }
-        if (tag.contains("barterTraderID")) {
-            witchBarter.setTraderID(tag.getInt("barterTraderID"));
-        }
-        return witchBarter;
+    public static IWitchBarter load(CompoundTag tag, IWitchBarter barter) {
+        tag.getInt("barterTimer").ifPresent(barter::setTimer);
+        tag.getInt("barterTraderID").ifPresent(barter::setTraderID);
+        return barter;
+    }
+
+    private WitchBarterProvider() {
     }
 }

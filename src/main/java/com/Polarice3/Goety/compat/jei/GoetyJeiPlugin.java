@@ -1,6 +1,7 @@
 package com.Polarice3.Goety.compat.jei;
 
 import com.Polarice3.Goety.Goety;
+import com.Polarice3.Goety.client.ClientGoetyRecipes;
 import com.Polarice3.Goety.api.ritual.IRitualType;
 import com.Polarice3.Goety.api.ritual.RitualType;
 import com.Polarice3.Goety.common.blocks.ModBlocks;
@@ -9,19 +10,16 @@ import com.Polarice3.Goety.common.items.ModItems;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.helpers.IJeiHelpers;
-import mezz.jei.api.recipe.vanilla.IVanillaRecipeFactory;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.runtime.IIngredientManager;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeMap;
 
 import java.util.List;
-import java.util.Objects;
 
 @JeiPlugin
 public class GoetyJeiPlugin implements IModPlugin {
@@ -58,42 +56,30 @@ public class GoetyJeiPlugin implements IModPlugin {
     }
 
     public void registerRecipes(IRecipeRegistration registration) {
-        ClientLevel world = Objects.requireNonNull(Minecraft.getInstance().level);
-        RecipeManager recipeManager = world.getRecipeManager();
+        RecipeMap recipes = ClientGoetyRecipes.get();
         IIngredientManager ingredientManager = registration.getIngredientManager();
-        IVanillaRecipeFactory vanillaRecipeFactory = registration.getVanillaRecipeFactory();
-        List<CursedInfuserRecipes> cursedRecipes = recipeManager.getAllRecipesFor(ModRecipeSerializer.CURSED_INFUSER.get());
+        List<CursedInfuserRecipes> cursedRecipes = recipes.byType(ModRecipeSerializer.CURSED_INFUSER.get()).stream().map(RecipeHolder::value).toList();
         registration.addRecipes(JeiRecipeTypes.CURSED_INFUSER, cursedRecipes);
-        List<RitualRecipe> ritualRecipes = recipeManager.getAllRecipesFor(ModRecipeSerializer.RITUAL_TYPE.get());
+        List<RitualRecipe> ritualRecipes = recipes.byType(ModRecipeSerializer.RITUAL_TYPE.get()).stream().map(RecipeHolder::value).toList();
         registration.addRecipes(JeiRecipeTypes.RITUAL, ritualRecipes);
         for (IRitualType ritualType : RitualType.getAllRitualType()) {
-            this.registerRitualType(registration, recipeManager, ritualType.getName());
+            String type = ritualType.getName();
+            registration.addRecipes(JeiRecipeTypes.getRitual(type),
+                    ritualRecipes.stream().filter(recipe -> recipe.getCraftType().contains(type)).toList());
         }
-        List<BrazierRecipe> brazierRecipes = recipeManager.getAllRecipesFor(ModRecipeSerializer.BRAZIER_TYPE.get());
+        List<BrazierRecipe> brazierRecipes = recipes.byType(ModRecipeSerializer.BRAZIER_TYPE.get()).stream().map(RecipeHolder::value).toList();
         registration.addRecipes(JeiRecipeTypes.BRAZIER, brazierRecipes);
-        List<CauldronRecipe> cauldronRecipes = recipeManager.getAllRecipesFor(ModRecipeSerializer.CAULDRON_TYPE.get());
+        List<CauldronRecipe> cauldronRecipes = recipes.byType(ModRecipeSerializer.CAULDRON_TYPE.get()).stream().map(RecipeHolder::value).toList();
         registration.addRecipes(JeiRecipeTypes.CAULDRON, cauldronRecipes);
-        List<PulverizeRecipe> pulverizeRecipes = recipeManager.getAllRecipesFor(ModRecipeSerializer.PULVERIZE_TYPE.get());
+        List<PulverizeRecipe> pulverizeRecipes = recipes.byType(ModRecipeSerializer.PULVERIZE_TYPE.get()).stream().map(RecipeHolder::value).toList();
         registration.addRecipes(JeiRecipeTypes.PULVERIZE, pulverizeRecipes);
-        List<SoulAbsorberRecipes> soulAbsorberRecipes = recipeManager.getAllRecipesFor(ModRecipeSerializer.SOUL_ABSORBER.get());
+        List<SoulAbsorberRecipes> soulAbsorberRecipes = recipes.byType(ModRecipeSerializer.SOUL_ABSORBER.get()).stream().map(RecipeHolder::value).toList();
         registration.addRecipes(JeiRecipeTypes.SOUL_ABSORBER, soulAbsorberRecipes);
-        registration.addRecipes(JeiRecipeTypes.BREWING, WitchBrewMaker.getRecipes(recipeManager, vanillaRecipeFactory, ingredientManager));
-    }
-
-    public void registerRitualType(IRecipeRegistration registration, RecipeManager recipeManager, String type){
-        this.registerRitualType(registration, recipeManager, type, type);
-    }
-
-    public void registerRitualType(IRecipeRegistration registration, RecipeManager recipeManager, String type, String type2){
-        registration.addRecipes(JeiRecipeTypes.getRitual(type), this.ritualTypeRecipe(recipeManager, type2));
-    }
-
-    public List<RitualRecipe> ritualTypeRecipe(RecipeManager recipeManager, String type){
-        return recipeManager.getAllRecipesFor(ModRecipeSerializer.RITUAL_TYPE.get()).stream().filter(ritualRecipe -> ritualRecipe.getCraftType().contains(type)).toList();
+        registration.addRecipes(JeiRecipeTypes.BREWING, WitchBrewMaker.getRecipes(recipes, ingredientManager));
     }
 
     @Override
-    public ResourceLocation getPluginUid() {
-        return new ResourceLocation(Goety.MOD_ID, "jei_plugin");
+    public Identifier getPluginUid() {
+        return Identifier.fromNamespaceAndPath(Goety.MOD_ID, "jei_plugin");
     }
 }

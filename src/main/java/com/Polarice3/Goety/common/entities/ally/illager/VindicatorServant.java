@@ -1,5 +1,12 @@
 package com.Polarice3.Goety.common.entities.ally.illager;
 
+import java.util.Optional;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.api.entities.GoetyMobLoot;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.items.magic.IWand;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ai.ModMeleeAttackGoal;
@@ -10,7 +17,7 @@ import com.Polarice3.Goety.utils.MobUtil;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.ItemTags;
@@ -28,7 +35,6 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -40,7 +46,7 @@ import javax.annotation.Nullable;
 import java.util.EnumSet;
 import java.util.function.Predicate;
 
-public class VindicatorServant extends AbstractIllagerServant {
+public class VindicatorServant extends AbstractIllagerServant implements GoetyMobLoot {
     private static final String TAG_JOHNNY = "Johnny";
     static final Predicate<Difficulty> DOOR_BREAKING_PREDICATE = (p_34082_) -> p_34082_ == Difficulty.NORMAL || p_34082_ == Difficulty.HARD;
     boolean isJohnny;
@@ -77,18 +83,21 @@ public class VindicatorServant extends AbstractIllagerServant {
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
-        if (compound.contains(TAG_JOHNNY, 99)) {
-            this.isJohnny = compound.getBoolean(TAG_JOHNNY);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
+        if (EntitySaveData.contains(compound, TAG_JOHNNY, 99)) {
+            this.isJohnny = compound.getBooleanOr(TAG_JOHNNY, false);
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         if (this.isJohnny) {
             compound.putBoolean(TAG_JOHNNY, true);
         }
+        saveOutput.store(compound);
     }
 
     @Override
@@ -109,11 +118,11 @@ public class VindicatorServant extends AbstractIllagerServant {
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_34088_, DifficultyInstance p_34089_, MobSpawnType p_34090_, @Nullable SpawnGroupData p_34091_, @Nullable CompoundTag p_34092_) {
-        SpawnGroupData spawngroupdata = super.finalizeSpawn(p_34088_, p_34089_, p_34090_, p_34091_, p_34092_);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_34088_, DifficultyInstance p_34089_, EntitySpawnReason p_34090_, @Nullable SpawnGroupData p_34091_) {
+        SpawnGroupData spawngroupdata = super.finalizeSpawn(p_34088_, p_34089_, p_34090_, p_34091_);
         RandomSource randomsource = p_34088_.getRandom();
         this.populateDefaultEquipmentSlots(randomsource, p_34089_);
-        this.populateDefaultEquipmentEnchantments(randomsource, p_34089_);
+        this.populateDefaultEquipmentEnchantments(p_34088_, randomsource, p_34089_);
         return spawngroupdata;
     }
 
@@ -158,17 +167,17 @@ public class VindicatorServant extends AbstractIllagerServant {
     }
 
     @Override
-    protected ResourceLocation getDefaultLootTable() {
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
         if (this.isNatural()){
-            return EntityType.VINDICATOR.getDefaultLootTable();
+            return EntityTypes.VINDICATOR.getDefaultLootTable();
         } else {
-            return super.getDefaultLootTable();
+            return this.getType().getDefaultLootTable();
         }
     }
 
     @Override
     public boolean isMainWeapon(ItemStack itemStack) {
-        return itemStack.getItem() instanceof AxeItem || itemStack.is(ItemTags.AXES) || itemStack.is(ModTags.Items.VINDICATOR_WEAPONS);
+        return itemStack.is(ItemTags.AXES) || itemStack.is(ModTags.Items.VINDICATOR_WEAPONS);
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
@@ -178,7 +187,7 @@ public class VindicatorServant extends AbstractIllagerServant {
         if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
             if (!(pPlayer.getOffhandItem().getItem() instanceof IWand)) {
                 if (this.isMainWeapon(itemstack)) {
-                    this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC, 1.0F, 1.0F);
+                    this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), 1.0F, 1.0F);
                     this.setItemSlot(EquipmentSlot.MAINHAND, itemstack.copy());
                     this.dropEquipment(EquipmentSlot.MAINHAND, itemstack2);
                     this.setGuaranteedDrop(EquipmentSlot.MAINHAND);
@@ -186,7 +195,7 @@ public class VindicatorServant extends AbstractIllagerServant {
                         double d0 = this.random.nextGaussian() * 0.02D;
                         double d1 = this.random.nextGaussian() * 0.02D;
                         double d2 = this.random.nextGaussian() * 0.02D;
-                        this.level.addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), d0, d1, d2);
+                        this.level().addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), d0, d1, d2);
                     }
                     if (!pPlayer.getAbilities().instabuild) {
                         itemstack.shrink(1);
@@ -222,7 +231,7 @@ public class VindicatorServant extends AbstractIllagerServant {
 
     static class VindicatorJohnnyAttackGoal extends NearestAttackableTargetGoal<LivingEntity> {
         public VindicatorJohnnyAttackGoal(VindicatorServant p_34117_) {
-            super(p_34117_, LivingEntity.class, 0, true, true, LivingEntity::attackable);
+            super(p_34117_, LivingEntity.class, 0, true, true, (entity, level) -> entity.attackable());
         }
 
         public boolean canUse() {

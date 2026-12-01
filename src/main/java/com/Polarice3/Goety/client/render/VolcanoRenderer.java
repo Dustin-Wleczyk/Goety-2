@@ -4,54 +4,55 @@ import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.model.VolcanoModel;
 import com.Polarice3.Goety.common.entities.neutral.AbstractMonolith;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
-import javax.annotation.Nullable;
+public class VolcanoRenderer extends EntityRenderer<AbstractMonolith, VolcanoRenderer.State> {
+    private static final Identifier TEXTURE = Goety.location("textures/entity/monolith/volcano.png");
+    private static final RenderType ACTIVE = RenderTypes.eyes(Goety.location("textures/entity/monolith/volcano_active.png"));
+    private final VolcanoModel model;
 
-public class VolcanoRenderer extends EntityRenderer<AbstractMonolith> {
-    private static final ResourceLocation TEXTURE_LOCATION = Goety.location("textures/entity/monolith/volcano.png");
-    private static final RenderType RENDER_TYPE = RenderType.eyes(Goety.location("textures/entity/monolith/volcano_active.png"));
-    private final VolcanoModel<AbstractMonolith> model;
-
-    public VolcanoRenderer(EntityRendererProvider.Context p_i47208_1_) {
-        super(p_i47208_1_);
-        this.model = new VolcanoModel<>(p_i47208_1_.bakeLayer(ModModelLayer.VOLCANO));
+    public VolcanoRenderer(EntityRendererProvider.Context context) {
+        super(context);
+        this.model = new VolcanoModel(context.bakeLayer(ModModelLayer.VOLCANO));
     }
 
-    public void render(AbstractMonolith pEntity, float pEntityYaw, float pPartialTicks, PoseStack pMatrixStack, MultiBufferSource pBuffer, int pPackedLight) {
-        float f = Math.min(pEntity.localEmergingTime(), pEntity.getAge());
-        pMatrixStack.pushPose();
-        pMatrixStack.mulPose(Axis.YP.rotationDegrees(pEntity.getYRot()));
-        pMatrixStack.scale(-1.0F, -1.0F, 1.0F);
-        pMatrixStack.translate(0.0D, 0.0D, 0.0D);
-        pMatrixStack.scale(1.0F, 1.0F, 1.0F);
-        this.model.setupAnim(pEntity, f, 0.0F, pPartialTicks, pEntity.getYRot(), pEntity.getXRot());
-        VertexConsumer ivertexbuilder = pBuffer.getBuffer(this.model.renderType(getTextureLocation(pEntity)));
-        this.model.renderToBuffer(pMatrixStack, ivertexbuilder, pPackedLight, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
-        if (!pEntity.isEmerging() && !pEntity.isInvisible()) {
-            RenderType renderType = getActivatedTextureLocation(pEntity);
-            if (renderType != null) {
-                VertexConsumer vertexconsumer = pBuffer.getBuffer(renderType);
-                this.model.renderToBuffer(pMatrixStack, vertexconsumer, pPackedLight, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
-            }
+    @Override
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void extractRenderState(AbstractMonolith entity, State state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        state.yaw = entity.getYRot();
+        state.glow = !entity.isEmerging() && !entity.isInvisible();
+        state.heightOffset = entity.isEmerging() || entity.isDescending()
+                ? entity.localEmergingTime() - Math.min(entity.localEmergingTime(), entity.getAge()) : 0.0F;
+    }
+
+    @Override
+    public void submit(State state, PoseStack poses, SubmitNodeCollector queue, CameraRenderState camera) {
+        poses.pushPose();
+        poses.rotateDegrees(Axis.YP, state.yaw);
+        poses.scale(-1.0F, -1.0F, 1.0F);
+        queue.submitModel(this.model, state, poses, this.model.renderType(TEXTURE), state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
+        if (state.glow) {
+            queue.order(1).submitModel(this.model, state, poses, ACTIVE, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
         }
-        pMatrixStack.popPose();
-        super.render(pEntity, pEntityYaw, pPartialTicks, pMatrixStack, pBuffer, pPackedLight);
+        poses.popPose();
+        super.submit(state, poses, queue, camera);
     }
 
-    @Nullable
-    public RenderType getActivatedTextureLocation(AbstractMonolith monolith) {
-        return RENDER_TYPE;
-    }
-
-    public ResourceLocation getTextureLocation(AbstractMonolith pEntity) {
-        return TEXTURE_LOCATION;
+    public static final class State extends ProjectileRotationState {
+        public float heightOffset;
+        private boolean glow;
     }
 }

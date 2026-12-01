@@ -15,6 +15,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -63,11 +64,11 @@ public class ScatterSpell extends Spell {
         return SpellConfig.ScatterCoolDown.get();
     }
 
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
-        list.add(ModEnchantments.RADIUS.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
+        list.add(ModEnchantments.RADIUS);
         return list;
     }
 
@@ -75,11 +76,11 @@ public class ScatterSpell extends Spell {
     public void useParticle(Level worldIn, LivingEntity caster, ItemStack stack) {
         if (rightStaff(stack)) {
             for (int i = 0; i < 5; ++i) {
-                double d0 = worldIn.random.nextGaussian() * 0.02D;
-                double d1 = worldIn.random.nextGaussian() * 0.02D;
-                double d2 = worldIn.random.nextGaussian() * 0.02D;
+                double d0 = worldIn.getRandom().nextGaussian() * 0.02D;
+                double d1 = worldIn.getRandom().nextGaussian() * 0.02D;
+                double d2 = worldIn.getRandom().nextGaussian() * 0.02D;
                 if (worldIn instanceof ServerLevel serverLevel) {
-                    serverLevel.sendParticles(ModParticleTypes.BIG_ELECTRIC.get(), caster.getRandomX(0.5D), caster.getEyeY() - serverLevel.random.nextInt(5), caster.getRandomZ(0.5D), 0, d0, d1, d2, 0.5F);
+                    serverLevel.sendParticles(ModParticleTypes.BIG_ELECTRIC.get(), caster.getRandomX(0.5D), caster.getEyeY() - serverLevel.getRandom().nextInt(5), caster.getRandomZ(0.5D), 0, d0, d1, d2, 0.5F);
                 }
             }
         }
@@ -93,14 +94,14 @@ public class ScatterSpell extends Spell {
             int duration = spellStat.getDuration();
             if (WandUtil.enchantedFocus(caster)){
                 potency += WandUtil.getPotencyLevel(caster);
-                radius += WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster) / 2.0F;
-                duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+                radius += WandUtil.getLevels(ModEnchantments.RADIUS, caster) / 2.0F;
+                duration += WandUtil.getLevels(ModEnchantments.DURATION, caster);
             }
             int time = MathHelper.secondsToTicks(5.15F - 1) / 14;
             if (castTime % time == 0) {
                 BlockPos blockPos = caster.blockPosition();
-                blockPos = blockPos.offset(-8 + worldIn.random.nextInt(16), 0, -8 + worldIn.random.nextInt(16));
-                BlockPos blockPos2 = caster.blockPosition().offset(-8 + worldIn.random.nextInt(16), 0, -8 + worldIn.random.nextInt(16));
+                blockPos = blockPos.offset(-8 + worldIn.getRandom().nextInt(16), 0, -8 + worldIn.getRandom().nextInt(16));
+                BlockPos blockPos2 = caster.blockPosition().offset(-8 + worldIn.getRandom().nextInt(16), 0, -8 + worldIn.getRandom().nextInt(16));
                 Vec3 vec3 = Vec3.atBottomCenterOf(blockPos);
                 Vec3 vec32 = Vec3.atBottomCenterOf(blockPos2);
                 ScatterMine scatterMine = new ScatterMine(worldIn, caster, vec3);
@@ -111,7 +112,7 @@ public class ScatterSpell extends Spell {
                     scatterMine.setPos(vec32.x(), vec32.y(), vec32.z());
                 }
                 if (worldIn.addFreshEntity(scatterMine)) {
-                    if (worldIn.random.nextBoolean()) {
+                    if (worldIn.getRandom().nextBoolean()) {
                         SoundUtil.playRedstoneMineLoad(scatterMine);
                     }
                 }
@@ -140,8 +141,8 @@ public class ScatterSpell extends Spell {
         int duration = spellStat.getDuration();
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            radius += WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster) / 2.0F;
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            radius += WandUtil.getLevels(ModEnchantments.RADIUS, caster) / 2.0F;
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster);
         }
         int amount = 3;
         for (int i = 0; i < amount; ++i) {

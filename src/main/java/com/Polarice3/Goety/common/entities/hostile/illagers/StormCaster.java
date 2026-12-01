@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.hostile.illagers;
 
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ai.AvoidTargetGoal;
 import com.Polarice3.Goety.common.items.ModItems;
@@ -36,14 +40,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-public class StormCaster extends HuntingIllagerEntity{
+public class StormCaster extends HuntingIllagerEntity implements MagicDamageModifier {
     private static final EntityDataAccessor<Byte> IS_CASTING_SPELL = SynchedEntityData.defineId(StormCaster.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Integer> ANIM_STATE = SynchedEntityData.defineId(StormCaster.class, EntityDataSerializers.INT);
     public static String IDLE = "idle";
@@ -51,7 +54,6 @@ public class StormCaster extends HuntingIllagerEntity{
     public static String CLOUD = "cloud";
     public static String DISCHARGE = "discharge";
     protected int castingTime;
-    public static ItemStack STAFF = new ItemStack(ModItems.STORM_STAFF.get());
     public AnimationState idleAnimationState = new AnimationState();
     public AnimationState shockAnimationState = new AnimationState();
     public AnimationState cloudAnimationState = new AnimationState();
@@ -82,7 +84,7 @@ public class StormCaster extends HuntingIllagerEntity{
     public static AttributeSupplier.Builder setCustomAttributes(){
         return Mob.createMobAttributes()
                 .add(Attributes.FOLLOW_RANGE, 16.0D)
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 1.0D)
+                .add(Attributes.STEP_HEIGHT, 1.6D)
                 .add(Attributes.MAX_HEALTH, AttributesConfig.StormCasterHealth.get())
                 .add(Attributes.ARMOR, AttributesConfig.StormCasterArmor.get())
                 .add(Attributes.MOVEMENT_SPEED, 0.35D)
@@ -95,20 +97,23 @@ public class StormCaster extends HuntingIllagerEntity{
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.StormCasterDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(IS_CASTING_SPELL, (byte)0);
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(IS_CASTING_SPELL, (byte)0);
+        builder.define(ANIM_STATE, 0);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_33732_) {
-        super.readAdditionalSaveData(p_33732_);
-        this.castingTime = p_33732_.getInt("StormSpellTicks");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_33732_ = EntitySaveData.read(saveInput);
+        this.castingTime = p_33732_.getIntOr("StormSpellTicks", 0);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_33734_) {
-        super.addAdditionalSaveData(p_33734_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_33734_ = new CompoundTag();
         p_33734_.putInt("StormSpellTicks", this.castingTime);
+        saveOutput.store(p_33734_);
     }
 
     public void setAnimationState(String input) {
@@ -156,7 +161,7 @@ public class StormCaster extends HuntingIllagerEntity{
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         break;
@@ -182,7 +187,7 @@ public class StormCaster extends HuntingIllagerEntity{
     }
 
     public boolean isCastingSpell() {
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             return this.entityData.get(IS_CASTING_SPELL) > 0;
         } else {
             return this.castingTime > 0;
@@ -193,8 +198,8 @@ public class StormCaster extends HuntingIllagerEntity{
         this.entityData.set(IS_CASTING_SPELL, (byte)id);
     }
 
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if (this.castingTime > 0) {
             --this.castingTime;
         }
@@ -225,25 +230,24 @@ public class StormCaster extends HuntingIllagerEntity{
     protected void playStepSound(BlockPos p_20135_, BlockState p_20136_) {
     }
 
-    protected float getDamageAfterMagicAbsorb(DamageSource p_34149_, float p_34150_) {
-        p_34150_ = super.getDamageAfterMagicAbsorb(p_34149_, p_34150_);
-        if (p_34149_.getEntity() == this) {
-            p_34150_ = 0.0F;
+    public float adjustMagicDamage(DamageSource source, float damage, boolean applyEffects) {
+        if (source.getEntity() == this) {
+            damage = 0.0F;
         }
 
-        if (ModDamageSource.shockAttacks(p_34149_) || p_34149_.is(DamageTypeTags.IS_LIGHTNING)) {
-            p_34150_ *= 0.15F;
+        if (ModDamageSource.shockAttacks(source) || source.is(DamageTypeTags.IS_LIGHTNING)) {
+            damage *= 0.15F;
         }
 
-        if (p_34149_.is(DamageTypeTags.IS_LIGHTNING)){
-            this.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 300));
+        if (applyEffects && source.is(DamageTypeTags.IS_LIGHTNING)){
+            this.addEffect(new MobEffectInstance(MobEffects.SPEED, 300));
         }
 
-        return p_34150_;
+        return damage;
     }
 
     @Override
-    public boolean causeFallDamage(float p_147187_, float p_147188_, DamageSource p_147189_) {
+    public boolean causeFallDamage(double p_147187_, float p_147188_, DamageSource p_147189_) {
         return false;
     }
 
@@ -257,14 +261,14 @@ public class StormCaster extends HuntingIllagerEntity{
     @Override
     public void tick() {
         super.tick();
-        if (this.level.isClientSide){
+        if (this.level().isClientSide()){
             this.idleAnimationState.animateWhen(!this.isAttacking() && !this.walkAnimation.isMoving(), this.tickCount);
             if (this.isAlive() && this.tickCount % 3 == 0) {
-                ParticleUtil.windParticle(this.level, ColorUtil.WHITE, 0.5F + this.random.nextFloat() * 0.5F, 0.0F, this.getId(), this.position());
+                ParticleUtil.windParticle(this.level(), ColorUtil.WHITE, 0.5F + this.random.nextFloat() * 0.5F, 0.0F, this.getId(), this.position());
                 ColorUtil colorUtil = new ColorUtil(0x8d837d);
-                ParticleUtil.circularParticles(this.level, ModParticleTypes.STATION_CULT_SPELL.get(), this, colorUtil.red(), colorUtil.green(), colorUtil.blue(), 0.5F);
+                ParticleUtil.circularParticles(this.level(), ModParticleTypes.STATION_CULT_SPELL.get(), this, colorUtil.red(), colorUtil.green(), colorUtil.blue(), 0.5F);
             }
-        } else if (this.level instanceof ServerLevel serverLevel){
+        } else if (this.level() instanceof ServerLevel serverLevel){
             if (this.isAlive()) {
                 if (serverLevel.getRandom().nextInt(20) == 0){
                     Vec3 vec3 = Vec3.atCenterOf(this.blockPosition());
@@ -290,7 +294,7 @@ public class StormCaster extends HuntingIllagerEntity{
     }
 
     @Override
-    public void applyRaidBuffs(int p_37844_, boolean p_37845_) {
+    public void applyRaidBuffs(ServerLevel raidLevel, int p_37844_, boolean p_37845_) {
 
     }
 
@@ -362,7 +366,7 @@ public class StormCaster extends HuntingIllagerEntity{
                 if (this.shockTime > 0) {
                     --this.shockTime;
                     if (this.shockTime < 20 && MobUtil.hasVisualLineOfSight(StormCaster.this, StormCaster.this.getTarget())) {
-                        new ShockingSpell().mobSpellResult(StormCaster.this, STAFF);
+                        new ShockingSpell().mobSpellResult(StormCaster.this, new ItemStack(ModItems.STORM_STAFF.get()));
                     }
                 }
             }
@@ -475,7 +479,7 @@ public class StormCaster extends HuntingIllagerEntity{
         @Override
         protected void performSpellCasting() {
             if (StormCaster.this.getTarget() != null){
-                new MonsoonSpell().mobSpellResult(StormCaster.this, STAFF);
+                new MonsoonSpell().mobSpellResult(StormCaster.this, new ItemStack(ModItems.STORM_STAFF.get()));
             }
         }
 
@@ -511,7 +515,7 @@ public class StormCaster extends HuntingIllagerEntity{
         @Override
         protected void performSpellCasting() {
             if (StormCaster.this.getTarget() != null) {
-                new DischargeSpell().mobSpellResult(StormCaster.this, STAFF);
+                new DischargeSpell().mobSpellResult(StormCaster.this, new ItemStack(ModItems.STORM_STAFF.get()));
             }
         }
 

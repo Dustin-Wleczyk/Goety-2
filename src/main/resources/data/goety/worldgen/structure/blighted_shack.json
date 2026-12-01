@@ -9,8 +9,7 @@
         {
           "type": "minecraft:witch",
           "weight": 5,
-          "minCount": 1,
-          "maxCount": 1
+          "count": 1
         }
       ]
     }

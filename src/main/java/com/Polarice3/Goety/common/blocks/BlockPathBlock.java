@@ -1,12 +1,12 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.FenceGateBlock;
@@ -36,12 +36,13 @@ public class BlockPathBlock extends Block {
       return !this.defaultBlockState().canSurvive(p_153131_.getLevel(), p_153131_.getClickedPos()) ? Block.pushEntitiesUp(this.defaultBlockState(), this.convertTo, p_153131_.getLevel(), p_153131_.getClickedPos()) : super.getStateForPlacement(p_153131_);
    }
 
-   public BlockState updateShape(BlockState p_153152_, Direction p_153153_, BlockState p_153154_, LevelAccessor p_153155_, BlockPos p_153156_, BlockPos p_153157_) {
+   public BlockState updateShape(BlockState p_153152_, LevelReader p_153155_, ScheduledTickAccess scheduledTicks, BlockPos p_153156_,
+           Direction p_153153_, BlockPos p_153157_, BlockState p_153154_, RandomSource shapeRandom) {
       if (p_153153_ == Direction.UP && !p_153152_.canSurvive(p_153155_, p_153156_)) {
-         p_153155_.scheduleTick(p_153156_, this, 1);
+         scheduledTicks.scheduleTick(p_153156_, this, 1);
       }
 
-      return super.updateShape(p_153152_, p_153153_, p_153154_, p_153155_, p_153156_, p_153157_);
+      return super.updateShape(p_153152_, p_153155_, scheduledTicks, p_153156_, p_153153_, p_153157_, p_153154_, shapeRandom);
    }
 
    public void tick(BlockState p_221070_, ServerLevel p_221071_, BlockPos p_221072_, RandomSource p_221073_) {
@@ -54,14 +55,14 @@ public class BlockPathBlock extends Block {
 
    public boolean canSurvive(BlockState p_153148_, LevelReader p_153149_, BlockPos p_153150_) {
       BlockState blockstate = p_153149_.getBlockState(p_153150_.above());
-      return !blockstate.isSolidRender(p_153149_, p_153150_.above()) || blockstate.getBlock() instanceof FenceGateBlock;
+      return !blockstate.isSolidRender() || blockstate.getBlock() instanceof FenceGateBlock;
    }
 
    public VoxelShape getShape(BlockState p_153143_, BlockGetter p_153144_, BlockPos p_153145_, CollisionContext p_153146_) {
       return SHAPE;
    }
 
-   public boolean isPathfindable(BlockState p_153138_, BlockGetter p_153139_, BlockPos p_153140_, PathComputationType p_153141_) {
+   public boolean isPathfindable(BlockState p_153138_, PathComputationType p_153141_) {
       return false;
    }
 }

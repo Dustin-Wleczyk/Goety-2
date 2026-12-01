@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:sculk_converter",
+  "craftType": "forge",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:bones",
+    "minecraft:sculk",
+    "minecraft:composter",
+    "#c:bones",
+    "minecraft:sculk",
+    "minecraft:composter"
+  ],
+  "result": {
+    "id": "goety:sculk_grower"
+  }
+}

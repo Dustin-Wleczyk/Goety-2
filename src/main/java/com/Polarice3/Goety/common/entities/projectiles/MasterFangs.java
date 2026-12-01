@@ -15,7 +15,7 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 
 public class MasterFangs extends Fangs {
     private boolean sentSnapEvent;
@@ -58,31 +58,31 @@ public class MasterFangs extends Fangs {
     }
 
     @Override
-    public boolean canBeCollidedWith() {
+    public boolean canBeCollidedWith(Entity other) {
         return this.isSentSpikeEvent();
     }
 
     @Override
     public void fangTick() {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             --this.warmupDelayTicks;
             if (this.warmupDelayTicks < 0) {
                 if (!this.sentSpikeEvent) {
-                    this.level.broadcastEntityEvent(this, (byte)4);
+                    this.level().broadcastEntityEvent(this, (byte)4);
                     this.sentSpikeEvent = true;
                     this.refreshDimensions();
                 }
 
                 if (this.warmupDelayTicks <= -19) {
                     if (!this.sentSnapEvent) {
-                        this.level.broadcastEntityEvent(this, (byte) 5);
+                        this.level().broadcastEntityEvent(this, (byte) 5);
                         this.sentSnapEvent = true;
                     }
                 }
 
                 if (this.warmupDelayTicks == -21) {
                     AABB aabb = new AABB(this.blockPosition()).inflate(1.4F);
-                    for(LivingEntity livingentity : this.level.getEntitiesOfClass(LivingEntity.class, aabb)) {
+                    for(LivingEntity livingentity : this.level().getEntitiesOfClass(LivingEntity.class, aabb)) {
                         this.dealDamageTo(livingentity);
                     }
                 }
@@ -101,7 +101,7 @@ public class MasterFangs extends Fangs {
         boolean hurt;
         if (target.isAlive() && !target.isInvulnerable()) {
             if (owner == null) {
-                hurt = target.hurt(this.damageSources().magic(), baseDamage);
+                hurt = target.hurtOrSimulate(this.damageSources().magic(), baseDamage);
             } else {
                 if (target == owner){
                     return;
@@ -124,31 +124,31 @@ public class MasterFangs extends Fangs {
                     return;
                 }
                 if (owner instanceof Player player){
-                    hurt = target.hurt(this.damageSources().indirectMagic(this, owner), baseDamage);
+                    hurt = target.hurtOrSimulate(this.damageSources().indirectMagic(this, owner), baseDamage);
                     if (hurt){
                         if (SEHelper.getSoulGiven(target) > 0) {
                             int soulEater = Mth.clamp(this.getSoulEater(), 0, 10);
                             SEHelper.increaseSouls(player, SpellConfig.FangGainSouls.get() * soulEater);
                         }
                         if (this.burning > 0){
-                            target.setSecondsOnFire(5 * this.burning);
+                            target.igniteForSeconds(5 * this.burning);
                         }
                     }
                 } else {
-                    hurt = target.hurt(this.damageSources().indirectMagic(this, owner), baseDamage);
+                    hurt = target.hurtOrSimulate(this.damageSources().indirectMagic(this, owner), baseDamage);
                 }
             }
             if (hurt) {
                 int time = 11;
-                AABB fake = EntityType.RAVAGER.getAABB(target.position().x, target.position().y, target.position().z);
-                if (target.getType().is(Tags.EntityTypes.BOSSES)
-                        || target.getType().is(ModTags.EntityTypes.MINI_BOSSES)
-                        || target.getType().is(ModTags.EntityTypes.POWERFUL_SERVANTS)
+                AABB fake = EntityTypes.RAVAGER.getSpawnAABB(target.position().x, target.position().y, target.position().z);
+                if (target.getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES)
+                        || target.getType().builtInRegistryHolder().is(ModTags.EntityTypes.MINI_BOSSES)
+                        || target.getType().builtInRegistryHolder().is(ModTags.EntityTypes.POWERFUL_SERVANTS)
                         || target.getBoundingBox().getSize() > fake.getSize() * 1.25F) {
-                    time = this.level.getRandom().nextInt(13, 15);
+                    time = this.level().getRandom().nextInt(13, 15);
                 }
-                target.invulnerableTime = time;
-                target.knockback(1.0D, (this.getX() - target.getX()) * MathHelper.modelDegrees(45), (this.getZ() - target.getZ()) * MathHelper.modelDegrees(45));
+                target.setInvulnerableTime(time);
+                target.knockback(1.0D, (this.getX() - target.getX()) * MathHelper.modelDegrees(45), (this.getZ() - target.getZ()) * MathHelper.modelDegrees(45), target.damageSources().generic(), 0.0F);
             }
         }
     }
@@ -159,12 +159,12 @@ public class MasterFangs extends Fangs {
             this.sentSpikeEvent = true;
             this.attackAnimationState.start(this.tickCount);
             if (!this.isSilent()) {
-                this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.MASTER_FANG_SPAWN.get(), this.getSoundSource(), 1.0F, this.random.nextFloat() * 0.2F + 0.85F, false);
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.MASTER_FANG_SPAWN.get(), this.getSoundSource(), 1.0F, this.random.nextFloat() * 0.2F + 0.85F, false);
             }
         }
         if (event == 5) {
             if (!this.isSilent()) {
-                this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.MASTER_FANG_SNAP.get(), this.getSoundSource(), 1.0F, this.random.nextFloat() * 0.2F + 0.85F, false);
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.MASTER_FANG_SNAP.get(), this.getSoundSource(), 1.0F, this.random.nextFloat() * 0.2F + 0.85F, false);
             }
         }
     }

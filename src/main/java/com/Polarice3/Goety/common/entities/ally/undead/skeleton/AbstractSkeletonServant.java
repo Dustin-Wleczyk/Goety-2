@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.ally.undead.skeleton;
 
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.items.magic.IWand;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -32,19 +36,19 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.animal.Wolf;
+import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.monster.CrossbowAttackMob;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 
 import javax.annotation.Nullable;
 import java.time.LocalDate;
@@ -108,7 +112,7 @@ public abstract class AbstractSkeletonServant extends Summoned implements Ranged
     }
 
     public void reassessWeaponGoal() {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.goalSelector.removeGoal(this.meleeGoal);
             this.goalSelector.removeGoal(this.bowGoal);
             ItemStack itemstack = this.getMainHandItem();
@@ -128,17 +132,20 @@ public abstract class AbstractSkeletonServant extends Summoned implements Ranged
         }
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        this.arrowPower = pCompound.getInt("arrowPower");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        this.arrowPower = pCompound.getIntOr("arrowPower", 0);
         this.reassessWeaponGoal();
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         if (pCompound.contains("arrowPower")){
             pCompound.putDouble("arrowPower", this.arrowPower);
         }
+        saveOutput.store(pCompound);
     }
 
     @Override
@@ -153,7 +160,7 @@ public abstract class AbstractSkeletonServant extends Summoned implements Ranged
 
     public void setItemSlot(EquipmentSlot pSlot, ItemStack pStack) {
         super.setItemSlot(pSlot, pStack);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.reassessWeaponGoal();
         }
 
@@ -174,9 +181,6 @@ public abstract class AbstractSkeletonServant extends Summoned implements Ranged
         this.playSound(this.getStepSound(), 0.15F, 1.0F);
     }
 
-    public MobType getMobType() {
-        return MobType.UNDEAD;
-    }
 
     @Override
     public boolean canWearArmor() {
@@ -227,11 +231,11 @@ public abstract class AbstractSkeletonServant extends Summoned implements Ranged
         return entityType;
     }
 
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, MobSpawnType reason, @Nullable SpawnGroupData spawnDataIn, @Nullable CompoundTag dataTag) {
-        spawnDataIn = super.finalizeSpawn(worldIn, difficultyIn, reason, spawnDataIn, dataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, EntitySpawnReason reason, @Nullable SpawnGroupData spawnDataIn) {
+        spawnDataIn = super.finalizeSpawn(worldIn, difficultyIn, reason, spawnDataIn);
         this.reassessWeaponGoal();
         this.populateDefaultEquipmentSlots(worldIn.getRandom(), difficultyIn);
-        this.populateDefaultEquipmentEnchantments(worldIn.getRandom(), difficultyIn);
+        this.populateDefaultEquipmentEnchantments(worldIn, worldIn.getRandom(), difficultyIn);
         if (this.isNatural()){
             this.goalSelector.addGoal(3, new AvoidEntityGoal<>(this, Wolf.class, 6.0F, 1.0D, 1.2D));
         }
@@ -241,7 +245,7 @@ public abstract class AbstractSkeletonServant extends Summoned implements Ranged
             int j = localdate.get(ChronoField.MONTH_OF_YEAR);
             if (j == 10 && i == 31 && this.random.nextFloat() < 0.25F) {
                 this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(this.random.nextFloat() < 0.1F ? Blocks.JACK_O_LANTERN : Blocks.CARVED_PUMPKIN));
-                this.armorDropChances[EquipmentSlot.HEAD.getIndex()] = 0.0F;
+                this.setDropChance(EquipmentSlot.HEAD, 0.0F);
             }
         }
         return spawnDataIn;
@@ -255,23 +259,23 @@ public abstract class AbstractSkeletonServant extends Summoned implements Ranged
         ItemStack itemstack = this.getProjectile(this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, item -> item instanceof BowItem)));
         AbstractArrow abstractarrowentity = this.getMobArrow(itemstack, distanceFactor);
         if (this.getMainHandItem().getItem() instanceof BowItem) {
-            abstractarrowentity = ((BowItem) this.getMainHandItem().getItem()).customArrow(abstractarrowentity);
+            abstractarrowentity = ((BowItem) this.getMainHandItem().getItem()).customArrow(abstractarrowentity, itemstack, this.getMainHandItem());
             ItemHelper.hurtAndBreak(this.getMainHandItem(), 1, this);
         }
-        abstractarrowentity.setBaseDamage(abstractarrowentity.getBaseDamage() + this.getArrowPower() + this.getBaseRangeDamage());
+        abstractarrowentity.setBaseDamage(MobUtil.arrowBaseDamage(abstractarrowentity) + this.getArrowPower() + this.getBaseRangeDamage());
         double d0 = target.getX() - this.getX();
         double d1 = target.getY(0.3333333333333333D) - abstractarrowentity.getY();
         double d2 = target.getZ() - this.getZ();
         double d3 = Mth.sqrt((float) (d0 * d0 + d2 * d2));
-        abstractarrowentity.shoot(d0, d1 + d3 * (double)0.2F, d2, 1.6F, (float)(14 - this.level.getDifficulty().getId() * 4));
+        abstractarrowentity.shoot(d0, d1 + d3 * (double)0.2F, d2, 1.6F, (float)(14 - this.level().getDifficulty().getId() * 4));
         if (this.getShootSound() != null) {
             this.playSound(this.getShootSound(), 1.0F, 1.0F / (this.getRandom().nextFloat() * 0.4F + 0.8F));
         }
-        this.level.addFreshEntity(abstractarrowentity);
+        this.level().addFreshEntity(abstractarrowentity);
     }
 
     protected AbstractArrow getMobArrow(ItemStack arrowStack, float distanceFactor) {
-        AbstractArrow abstractarrowentity = ProjectileUtil.getMobArrow(this, arrowStack, distanceFactor);
+        AbstractArrow abstractarrowentity = ProjectileUtil.getMobArrow(this, arrowStack, distanceFactor, this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, item -> item instanceof BowItem)));
         if (this.isUpgraded()) {
             abstractarrowentity = getGhostArrow(this, arrowStack, distanceFactor);
         }
@@ -280,9 +284,8 @@ public abstract class AbstractSkeletonServant extends Summoned implements Ranged
     }
 
     public static AbstractArrow getGhostArrow(LivingEntity living, ItemStack stack, float distanceFactor) {
-        Arrow arrow = new GhostArrow(living.level(), living);
-        arrow.setEnchantmentEffectsFromEntity(living, distanceFactor);
-        arrow.setEffectsFromItem(stack);
+        Arrow arrow = new GhostArrow(living.level(), living, stack, living.getMainHandItem());
+        arrow.setBaseDamageFromMob(distanceFactor);
         return arrow;
     }
 
@@ -290,12 +293,14 @@ public abstract class AbstractSkeletonServant extends Summoned implements Ranged
         return p_230280_1_ == Items.BOW;
     }
 
-    protected float getStandingEyeHeight(Pose poseIn, EntityDimensions sizeIn) {
-        return 1.74F;
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        return super.getDefaultDimensions(pose).withEyeHeight(1.74F);
     }
 
-    public double getMyRidingOffset() {
-        return -0.6D;
+    @Override
+    public Vec3 getVehicleAttachmentPoint(Entity vehicle) {
+        return new Vec3(0.0D, -(-0.6D), 0.0D);
     }
 
     public boolean isShaking() {
@@ -317,7 +322,7 @@ public abstract class AbstractSkeletonServant extends Summoned implements Ranged
                 }
                 this.playSound(SoundEvents.SKELETON_STEP, 1.0F, 1.25F);
                 this.heal(2.0F);
-                if (this.level instanceof ServerLevel serverLevel) {
+                if (this.level() instanceof ServerLevel serverLevel) {
                     for (int i = 0; i < 7; ++i) {
                         double d0 = this.random.nextGaussian() * 0.02D;
                         double d1 = this.random.nextGaussian() * 0.02D;
@@ -329,8 +334,8 @@ public abstract class AbstractSkeletonServant extends Summoned implements Ranged
             }
             if (!(pPlayer.getOffhandItem().getItem() instanceof IWand)) {
                 if (this.canHaveWeapon()) {
-                    if (item instanceof SwordItem || (item instanceof BowItem && this.canUseBow())) {
-                        this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC, 1.0F, 1.0F);
+                    if (itemstack.is(ItemTags.SWORDS) || (item instanceof BowItem && this.canUseBow())) {
+                        this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), 1.0F, 1.0F);
                         this.setItemSlot(EquipmentSlot.MAINHAND, itemstack.copyWithCount(1));
                         this.dropEquipment(EquipmentSlot.MAINHAND, itemstack2);
                         this.setGuaranteedDrop(EquipmentSlot.MAINHAND);
@@ -338,7 +343,7 @@ public abstract class AbstractSkeletonServant extends Summoned implements Ranged
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
                             double d2 = this.random.nextGaussian() * 0.02D;
-                            this.level.addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), d0, d1, d2);
+                            this.level().addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), d0, d1, d2);
                         }
                         if (!pPlayer.getAbilities().instabuild) {
                             itemstack.shrink(1);
@@ -347,7 +352,7 @@ public abstract class AbstractSkeletonServant extends Summoned implements Ranged
                     }
                     if (this instanceof CrossbowAttackMob) {
                         if (item instanceof CrossbowItem) {
-                            this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC, 1.0F, 1.0F);
+                            this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), 1.0F, 1.0F);
                             this.setItemSlot(EquipmentSlot.MAINHAND, itemstack.copyWithCount(1));
                             this.dropEquipment(EquipmentSlot.MAINHAND, itemstack2);
                             this.setGuaranteedDrop(EquipmentSlot.MAINHAND);
@@ -355,7 +360,7 @@ public abstract class AbstractSkeletonServant extends Summoned implements Ranged
                                 double d0 = this.random.nextGaussian() * 0.02D;
                                 double d1 = this.random.nextGaussian() * 0.02D;
                                 double d2 = this.random.nextGaussian() * 0.02D;
-                                this.level.addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), d0, d1, d2);
+                                this.level().addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), d0, d1, d2);
                             }
                             if (!pPlayer.getAbilities().instabuild) {
                                 itemstack.shrink(1);

@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:empty_focus",
+  "craftType": "magic",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:ender_pearls",
+    "#c:gems/quartz",
+    "#c:gems/quartz",
+    "#c:ender_pearls",
+    "#c:storage_blocks/copper",
+    "minecraft:sugar",
+    "#c:gems/quartz",
+    "#c:gems/quartz"
+  ],
+  "result": {
+    "id": "goety:tunnel_focus"
+  }
+}

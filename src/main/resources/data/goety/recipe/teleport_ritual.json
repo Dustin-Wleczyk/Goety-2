@@ -1,0 +1,15 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:teleport",
+  "activation_item": "goety:waystone",
+  "craftType": "magic",
+  "soulCost": 10,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:ender_eye",
+    "#c:ender_pearls"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.hostile;
 
+import net.minecraft.resources.Identifier;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ally.spider.SpiderServant;
 import com.Polarice3.Goety.common.entities.projectiles.WebShot;
@@ -22,9 +23,9 @@ import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
-import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.monster.RangedAttackMob;
-import net.minecraft.world.entity.monster.Spider;
+import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -37,7 +38,7 @@ import java.util.UUID;
 public class WebSpider extends Spider implements RangedAttackMob {
     private static final EntityDataAccessor<Boolean> WEB_SHOOTING = SynchedEntityData.defineId(WebSpider.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> ANIM_STATE = SynchedEntityData.defineId(WebSpider.class, EntityDataSerializers.INT);
-    public static AttributeModifier SHOOT_SPEED_MODIFIER = new AttributeModifier(UUID.fromString("b255663a-e3e3-4660-9ce2-1c76c5f98e72"), "Shooting speed penalty", -1.0D, AttributeModifier.Operation.ADDITION);
+    public static AttributeModifier SHOOT_SPEED_MODIFIER = new AttributeModifier(Identifier.withDefaultNamespace("b255663a-e3e3-4660-9ce2-1c76c5f98e72"), -1.0D, AttributeModifier.Operation.ADD_VALUE);
     public static String IDLE = "idle";
     public static String SHOOT = "shoot";
     public boolean isFleeing;
@@ -58,7 +59,7 @@ public class WebSpider extends Spider implements RangedAttackMob {
                 return super.canUse()
                         && !WebSpider.this.isWebShooting()
                         && WebSpider.this.getTarget() != null
-                        && WebSpider.this.getTarget().hasEffect(GoetyEffects.TANGLED.get());
+                        && WebSpider.this.getTarget().hasEffect(GoetyEffects.TANGLED);
             }
         });
         this.goalSelector.addGoal(4, new SpiderAttackGoal(this));
@@ -81,10 +82,10 @@ public class WebSpider extends Spider implements RangedAttackMob {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.WebSpiderServantHealth.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(WEB_SHOOTING, false);
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(WEB_SHOOTING, false);
+        builder.define(ANIM_STATE, 0);
     }
 
     public void setAnimationState(String input) {
@@ -109,7 +110,7 @@ public class WebSpider extends Spider implements RangedAttackMob {
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         this.shootAnimationState.stop();
@@ -133,11 +134,11 @@ public class WebSpider extends Spider implements RangedAttackMob {
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             if (this.getTarget() != null){
                 if (!this.isWebShooting()){
                     this.stopMoving = false;
-                    if (!this.getTarget().hasEffect(GoetyEffects.TANGLED.get())) {
+                    if (!this.getTarget().hasEffect(GoetyEffects.TANGLED)) {
                         if (this.distanceTo(this.getTarget()) <= 5.0F) {
                             this.isFleeing = true;
                             Vec3 vec3 = DefaultRandomPos.getPosAway(this, 7, 5, this.getTarget().position());
@@ -166,7 +167,7 @@ public class WebSpider extends Spider implements RangedAttackMob {
                 }
             } else {
                 if (modifiableattributeinstance != null) {
-                    if (modifiableattributeinstance.hasModifier(SHOOT_SPEED_MODIFIER)) {
+                    if (modifiableattributeinstance.hasModifier(SHOOT_SPEED_MODIFIER.id())) {
                         modifiableattributeinstance.removeModifier(SHOOT_SPEED_MODIFIER);
                     }
                 }
@@ -181,7 +182,7 @@ public class WebSpider extends Spider implements RangedAttackMob {
 
     @Override
     public void performRangedAttack(LivingEntity p_33317_, float p_33318_) {
-        WebShot snowball = new WebShot(this, this.level);
+        WebShot snowball = new WebShot(this, this.level());
         Vec3 vec3 = p_33317_.getDeltaMovement();
         double d0 = p_33317_.getX() + vec3.x - this.getX();
         double d1 = p_33317_.getEyeY() - (double)1.1F - this.getY();
@@ -190,7 +191,7 @@ public class WebSpider extends Spider implements RangedAttackMob {
         snowball.setXRot(snowball.getXRot() - -20.0F);
         snowball.shoot(d0, d1 + d3 * 0.2D, d2, 0.75F, 8.0F);
         this.playSound(ModSounds.SPIDER_SPIT.get(), 1.0F, 0.4F / (this.getRandom().nextFloat() * 0.4F + 0.8F));
-        this.level.addFreshEntity(snowball);
+        this.level().addFreshEntity(snowball);
     }
 
     public static class WebShootGoal<T extends WebSpider> extends Goal {
@@ -217,7 +218,7 @@ public class WebSpider extends Spider implements RangedAttackMob {
                     && livingentity.isAlive()
                     && !this.mob.isFleeing) {
                 this.target = livingentity;
-                return !livingentity.hasEffect(GoetyEffects.TANGLED.get())
+                return !livingentity.hasEffect(GoetyEffects.TANGLED)
                         && this.mob.distanceTo(livingentity) > 4.0F;
             } else {
                 return false;
@@ -299,7 +300,7 @@ public class WebSpider extends Spider implements RangedAttackMob {
                     && !this.mob.isVehicle()
                     && !this.webSpider.isWebShooting()
                     && this.mob.getTarget() != null
-                    && this.mob.getTarget().hasEffect(GoetyEffects.TANGLED.get());
+                    && this.mob.getTarget().hasEffect(GoetyEffects.TANGLED);
         }
 
         public boolean canContinueToUse() {

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "bcb",
+    "sms"
+  ],
+  "key": {
+    "b": "goety:cursed_bars",
+    "c": "#minecraft:coals",
+    "s": "goety:shade_stone_slab",
+    "m": "minecraft:magma_block"
+  },
+  "result": {
+    "id": "goety:shade_brazier"
+  }
+}

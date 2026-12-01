@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " b ",
+    "b b",
+    "bbb"
+  ],
+  "key": {
+    "b": "goety:shade_stone"
+  },
+  "result": {
+    "id": "goety:empty_soul_jar",
+    "count": 1
+  }
+}

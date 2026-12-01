@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "goety:crypt_tiles",
+  "result": {
+    "id": "goety:crypt_tiles_wall"
+  }
+}

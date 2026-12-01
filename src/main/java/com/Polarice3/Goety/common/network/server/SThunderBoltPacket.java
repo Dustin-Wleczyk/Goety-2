@@ -1,14 +1,24 @@
 package com.Polarice3.Goety.common.network.server;
 
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.utils.ColorUtil;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkEvent;
 
-import java.util.function.Supplier;
 
-public class SThunderBoltPacket {
+public class SThunderBoltPacket implements CustomPacketPayload {
+    public static final Type<SThunderBoltPacket> TYPE = new Type<>(Goety.location("channel/50"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, SThunderBoltPacket> CODEC =
+            StreamCodec.ofMember(SThunderBoltPacket::encode, SThunderBoltPacket::decode);
+
+    @Override
+    public Type<SThunderBoltPacket> type() {
+        return TYPE;
+    }
+
     private final double x;
     private final double y;
     private final double z;
@@ -60,7 +70,7 @@ public class SThunderBoltPacket {
         this.lifespan = lifespan;
     }
 
-    public static void encode(SThunderBoltPacket packet, FriendlyByteBuf buffer) {
+    public static void encode(SThunderBoltPacket packet, RegistryFriendlyByteBuf buffer) {
         buffer.writeDouble(packet.x);
         buffer.writeDouble(packet.y);
         buffer.writeDouble(packet.z);
@@ -73,19 +83,21 @@ public class SThunderBoltPacket {
         buffer.writeInt(packet.lifespan);
     }
 
-    public static SThunderBoltPacket decode(FriendlyByteBuf buffer) {
+    public static SThunderBoltPacket decode(RegistryFriendlyByteBuf buffer) {
         return new SThunderBoltPacket(buffer.readDouble(), buffer.readDouble(), buffer.readDouble(),
                 buffer.readDouble(), buffer.readDouble(), buffer.readDouble(),
                 buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readInt());
     }
 
-    public static void consume(SThunderBoltPacket packet, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            Vec3 start = new Vec3(packet.x, packet.y, packet.z);
-            Vec3 end = new Vec3(packet.x2, packet.y2, packet.z2);
-            ColorUtil colorUtil = new ColorUtil(packet.red, packet.green, packet.blue);
-            Goety.PROXY.thunderBolt(start, end, colorUtil, packet.lifespan);
-        });
-        ctx.get().setPacketHandled(true);
+    public static final class ClientHandler {
+        public static void consume(SThunderBoltPacket packet, IPayloadContext ctx) {
+            ctx.enqueueWork(() -> {
+                Vec3 start = new Vec3(packet.x, packet.y, packet.z);
+                Vec3 end = new Vec3(packet.x2, packet.y2, packet.z2);
+                ColorUtil colorUtil = new ColorUtil(packet.red, packet.green, packet.blue);
+                Goety.PROXY.thunderBolt(start, end, colorUtil, packet.lifespan);
+            });
+
+        }
     }
 }

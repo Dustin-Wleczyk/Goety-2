@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:empty_focus",
+  "craftType": "magic",
+  "soulCost": 1,
+  "duration": 30,
+  "ingredients": [
+    "goety:soul_ruby",
+    "minecraft:sculk_shrieker",
+    "minecraft:sculk_shrieker",
+    "minecraft:sculk_shrieker",
+    "minecraft:sculk_catalyst",
+    "minecraft:sculk_shrieker",
+    "minecraft:echo_shard",
+    "minecraft:echo_shard"
+  ],
+  "result": {
+    "id": "goety:sonic_boom_focus"
+  }
+}

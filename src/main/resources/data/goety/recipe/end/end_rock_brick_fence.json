@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "W#W",
+    "W#W"
+  ],
+  "key": {
+    "#": "goety:end_rock_brick_slab",
+    "W": "goety:end_rock_bricks"
+  },
+  "result": {
+    "id": "goety:end_rock_brick_fence",
+    "count": 3
+  }
+}

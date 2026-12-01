@@ -5,14 +5,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
-import net.minecraft.util.random.WeightedRandomList;
+import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.MobSpawnSettings;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.neoforged.neoforge.event.EventHooks;
 
 import java.util.List;
 
@@ -24,20 +24,20 @@ public class GraveSoilBlock extends Block {
 
     @Override
     public void randomTick(BlockState pState, ServerLevel pLevel, BlockPos pPos, RandomSource pRandom) {
-        if (pLevel.getBlockState(pPos.above()).canBeReplaced() && pLevel.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING) && pRandom.nextInt(500) < pLevel.getDifficulty().getId()){
+        if (pLevel.getBlockState(pPos.above()).canBeReplaced() && pLevel.getGameRules().get(GameRules.SPAWN_MOBS) && pRandom.nextInt(500) < pLevel.getDifficulty().getId()){
             if (pLevel.isLoaded(pPos)) {
-                WeightedRandomList<MobSpawnSettings.SpawnerData> spawners = MobUtil.mobsAt(pLevel, pLevel.structureManager(), pLevel.getChunkSource().getGenerator(), MobCategory.MONSTER, pPos, pLevel.getBiome(pPos));
+                WeightedList<MobSpawnSettings.SpawnerData> spawners = MobUtil.mobsAt(pLevel, MobCategory.MONSTER, pPos);
                 if (!spawners.isEmpty()) {
-                    List<MobSpawnSettings.SpawnerData> spawnerData = spawners.unwrap();
-                    EntityType<?> entityType = spawnerData.get(pLevel.getRandom().nextInt(spawnerData.size())).type;
+                    var spawnerData = spawners.unwrap();
+                    EntityType<?> entityType = spawnerData.get(pLevel.getRandom().nextInt(spawnerData.size())).value().type();
                     if (entityType != null) {
                         BlockPos above = pPos.above();
-                        if (SpawnPlacements.checkSpawnRules(entityType, pLevel, MobSpawnType.SPAWNER, above, pRandom)) {
-                            Entity entity = entityType.create(pLevel);
-                            if (entity instanceof Mob mob && mob.getMobType() == MobType.UNDEAD) {
+                        if (SpawnPlacements.checkSpawnRules(entityType, pLevel, EntitySpawnReason.SPAWNER, above, pRandom)) {
+                            Entity entity = entityType.create(pLevel, EntitySpawnReason.SPAWNER);
+                            if (entity instanceof Mob mob && MobUtil.isUndead(mob)) {
                                 mob.setPos(above.getX() + 0.5F, above.getY(), above.getZ() + 0.5F);
                                 if (pLevel.noCollision(entity) && pLevel.isUnobstructed(entity, pLevel.getBlockState(above).getShape(pLevel, above))) {
-                                    ForgeEventFactory.onFinalizeSpawn(mob, pLevel, pLevel.getCurrentDifficultyAt(pPos), MobSpawnType.SPAWNER, null, null);
+                                    EventHooks.finalizeMobSpawn(mob, pLevel, pLevel.getCurrentDifficultyAt(pPos), EntitySpawnReason.SPAWNER, null);
                                     if (pLevel.addFreshEntity(mob)) {
                                         pLevel.levelEvent(null, 2001, pPos, Block.getId(pState));
                                         pLevel.setBlockAndUpdate(pPos, ModBlocks.DARK_DIRT.get().defaultBlockState());

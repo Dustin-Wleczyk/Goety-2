@@ -3,6 +3,7 @@ package com.Polarice3.Goety.common.blocks;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Maps;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
@@ -10,13 +11,12 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -26,7 +26,7 @@ import javax.annotation.Nullable;
 import java.util.Map;
 
 public class SteepSconceBlock extends Block {
-    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     private static final Map<Direction, VoxelShape> AABBS = Maps.newEnumMap(ImmutableMap.of(
             Direction.SOUTH, Block.box(3.5D, 0.0D, 0.0D, 12.5D, 16.0D, 6.0D),
             Direction.NORTH, Block.box(3.5D, 0.0D, 10.0D, 12.5D, 16.0D, 16.0D),
@@ -34,11 +34,11 @@ public class SteepSconceBlock extends Block {
             Direction.WEST, Block.box(10.0D, 0.0D, 3.5D, 16.0D, 16.0D, 12.5D)));
 
     public SteepSconceBlock() {
-        super(BlockBehaviour.Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.TERRACOTTA_BROWN)
                 .instrument(NoteBlockInstrument.BASS)
                 .sound(SoundType.WOOD)
-                .noCollission()
+                .noCollision()
                 .instabreak()
                 .lightLevel((p_50886_) -> 14));
         this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
@@ -79,7 +79,8 @@ public class SteepSconceBlock extends Block {
         return null;
     }
 
-    public BlockState updateShape(BlockState p_58143_, Direction p_58144_, BlockState p_58145_, LevelAccessor p_58146_, BlockPos p_58147_, BlockPos p_58148_) {
+    public BlockState updateShape(BlockState p_58143_, LevelReader p_58146_, ScheduledTickAccess scheduledTicks, BlockPos p_58147_,
+            Direction p_58144_, BlockPos p_58148_, BlockState p_58145_, RandomSource shapeRandom) {
         return p_58144_.getOpposite() == p_58143_.getValue(FACING) && !p_58143_.canSurvive(p_58146_, p_58147_) ? Blocks.AIR.defaultBlockState() : p_58143_;
     }
 

@@ -4,40 +4,43 @@ import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.model.ScatterMineModel;
 import com.Polarice3.Goety.common.entities.projectiles.ScatterBomb;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
+import net.minecraft.util.LightCoordsUtil;
 
-public class ScatterBombRenderer extends EntityRenderer<ScatterBomb> {
-    private static final ResourceLocation TEXTURE = Goety.location("textures/entity/projectiles/scatter_mine_glow.png");
-    private final ScatterMineModel<ScatterBomb> model;
+public class ScatterBombRenderer extends EntityRenderer<ScatterBomb, ProjectileRotationState> {
+    private static final RenderType GLOW = RenderTypes.eyes(Goety.location("textures/entity/projectiles/scatter_mine_glow.png"));
+    private final ScatterMineModel model;
 
-    public ScatterBombRenderer(EntityRendererProvider.Context p_174426_) {
-        super(p_174426_);
-        this.model = new ScatterMineModel<>(p_174426_.bakeLayer(ModModelLayer.SCATTER_MINE));
+    public ScatterBombRenderer(EntityRendererProvider.Context context) {
+        super(context);
+        this.model = new ScatterMineModel(context.bakeLayer(ModModelLayer.SCATTER_MINE));
         this.shadowRadius = 0.5F;
     }
 
-    public void render(ScatterBomb p_116177_, float p_116178_, float p_116179_, PoseStack p_116180_, MultiBufferSource p_116181_, int p_116182_) {
-        p_116180_.pushPose();
-        p_116180_.translate(0.0F, -1.25F, 0.0F);
-        p_116180_.scale(1.0F, 1.0F, 1.0F);
-        float f = Mth.rotLerp(p_116179_, p_116177_.yRotO, p_116177_.getYRot());
-        float f1 = Mth.lerp(p_116179_, p_116177_.xRotO, p_116177_.getXRot());
-        VertexConsumer vertexconsumer = p_116181_.getBuffer(RenderType.eyes(this.getTextureLocation(p_116177_)));
-        this.model.setupAnim(f, f1);
-        this.model.renderToBuffer(p_116180_, vertexconsumer, 15728640, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 0.5F);
-        p_116180_.popPose();
-        super.render(p_116177_, p_116178_, p_116179_, p_116180_, p_116181_, p_116182_);
+    @Override
+    public ProjectileRotationState createRenderState() {
+        return new ProjectileRotationState();
     }
 
     @Override
-    public ResourceLocation getTextureLocation(ScatterBomb p_114482_) {
-        return TEXTURE;
+    public void extractRenderState(ScatterBomb entity, ProjectileRotationState state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.extractRotation(entity, partialTick);
+    }
+
+    @Override
+    public void submit(ProjectileRotationState state, PoseStack pose, SubmitNodeCollector nodes, CameraRenderState camera) {
+        pose.pushPose();
+        pose.translate(0.0F, -1.25F, 0.0F);
+        nodes.submitModel(this.model, state, pose, GLOW, LightCoordsUtil.FULL_SKY,
+                OverlayTexture.NO_OVERLAY, 0x80FFFFFF, null, state.outlineColor);
+        pose.popPose();
+        super.submit(state, pose, nodes, camera);
     }
 }

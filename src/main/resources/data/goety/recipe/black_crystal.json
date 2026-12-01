@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "#c:storage_blocks/amethyst",
+  "craftType": "forge",
+  "soulCost": 5,
+  "duration": 30,
+  "ingredients": [
+    "goety:sculk_devourer",
+    "goety:shadow_essence",
+    "#c:obsidians/normal",
+    "goety:shadow_essence",
+    "#minecraft:soul_fire_base_blocks",
+    "goety:shadow_essence",
+    "goety:hunger_core",
+    "goety:shadow_essence"
+  ],
+  "result": {
+    "id": "goety:black_crystal"
+  }
+}

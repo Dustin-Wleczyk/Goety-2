@@ -1,12 +1,20 @@
 package com.Polarice3.Goety.common.entities.ally;
 
+import net.minecraft.world.attribute.EnvironmentAttributes;
+import com.Polarice3.Goety.init.ModSounds;
+import com.Polarice3.Goety.utils.ItemHelper;
+import net.minecraft.world.entity.ai.targeting.TargetingConditions;
+import net.minecraft.core.component.DataComponents;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
 import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.config.MobsConfig;
-import com.Polarice3.Goety.init.ModMobType;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
@@ -34,8 +42,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.Turtle;
-import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.animal.turtle.Turtle;
+import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
@@ -44,19 +52,18 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
 import java.util.EnumSet;
-import java.util.function.Predicate;
 
 public class BlackWolf extends AnimalSummon{
     private static final EntityDataAccessor<Boolean> DATA_INTERESTED_ID = SynchedEntityData.defineId(BlackWolf.class, EntityDataSerializers.BOOLEAN);
-    public static final Predicate<LivingEntity> PREY_SELECTOR = (p_289448_) -> {
+    public static final TargetingConditions.Selector PREY_SELECTOR = (p_289448_, level) -> {
         EntityType<?> entitytype = p_289448_.getType();
-        return entitytype == EntityType.SHEEP || entitytype == EntityType.RABBIT || entitytype == EntityType.FOX;
+        return entitytype == EntityTypes.SHEEP || entitytype == EntityTypes.RABBIT || entitytype == EntityTypes.FOX;
     };
     private int invisibleCool;
     private float interestedAngle;
@@ -69,8 +76,8 @@ public class BlackWolf extends AnimalSummon{
 
     public BlackWolf(EntityType<? extends Owned> type, Level worldIn) {
         super(type, worldIn);
-        this.setPathfindingMalus(BlockPathTypes.POWDER_SNOW, -1.0F);
-        this.setPathfindingMalus(BlockPathTypes.DANGER_POWDER_SNOW, -1.0F);
+        this.setPathfindingMalus(PathType.POWDER_SNOW, -1.0F);
+        this.setPathfindingMalus(PathType.ON_TOP_OF_POWDER_SNOW, -1.0F);
     }
 
     protected void registerGoals() {
@@ -117,33 +124,32 @@ public class BlackWolf extends AnimalSummon{
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.BlackWolfDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_INTERESTED_ID, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_INTERESTED_ID, false);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("InvisibleCool")) {
-            this.invisibleCool = compound.getInt("InvisibleCool");
+            this.invisibleCool = compound.getIntOr("InvisibleCool", 0);
         }
         if (compound.contains("Sitting")) {
-            this.isSitting = compound.getBoolean("Sitting");
+            this.isSitting = compound.getBooleanOr("Sitting", false);
         }
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putInt("InvisibleCool", this.invisibleCool);
         compound.putBoolean("Sitting", this.isSitting);
+        saveOutput.store(compound);
     }
 
-    @Override
-    public MobType getMobType() {
-        return ModMobType.NATURAL;
-    }
 
     public void setIsInterested(boolean p_30445_) {
         this.entityData.set(DATA_INTERESTED_ID, p_30445_);
@@ -159,20 +165,20 @@ public class BlackWolf extends AnimalSummon{
     }
 
     protected void playStepSound(BlockPos p_30415_, BlockState p_30416_) {
-        this.playSound(SoundEvents.WOLF_STEP, 0.15F, 1.0F);
+        this.playSound(SoundEvents.WOLF_STEP.value(), 0.15F, 1.0F);
         this.playSound(SoundEvents.CHAIN_STEP, 0.15F, 1.0F);
     }
 
     protected SoundEvent getAmbientSound() {
-        return SoundEvents.WOLF_GROWL;
+        return ModSounds.CLASSIC_WOLF.growlSound().value();
     }
 
     protected SoundEvent getHurtSound(DamageSource p_30424_) {
-        return SoundEvents.WOLF_HURT;
+        return ModSounds.CLASSIC_WOLF.hurtSound().value();
     }
 
     protected SoundEvent getDeathSound() {
-        return SoundEvents.WOLF_DEATH;
+        return ModSounds.CLASSIC_WOLF.deathSound().value();
     }
 
     protected float getSoundVolume() {
@@ -194,9 +200,9 @@ public class BlackWolf extends AnimalSummon{
 
     public EntityType<?> getVariant(Player player, Level level, BlockPos blockPos){
         EntityType<?> entityType = ModEntityType.BLACK_WOLF.get();
-        if (level.getBiome(blockPos).get().coldEnoughToSnow(blockPos)) {
+        if (level.getBiome(blockPos).value().coldEnoughToSnow(blockPos, level.getSeaLevel())) {
             entityType = ModEntityType.WINTER_WOLF.get();
-        } else if (level.dimensionType().ultraWarm() || level.getBiome(blockPos).is(BiomeTags.IS_NETHER)) {
+        } else if (level.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, blockPos) || level.getBiome(blockPos).is(BiomeTags.IS_NETHER)) {
             entityType = ModEntityType.HELLHOUND.get();
         } else if (level.isThundering() && level.canSeeSky(blockPos)) {
             entityType = ModEntityType.STORMHOUND.get();
@@ -205,9 +211,9 @@ public class BlackWolf extends AnimalSummon{
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
-        if (pReason == MobSpawnType.MOB_SUMMONED && this.getTrueOwner() != null){
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
+        if (pReason == EntitySpawnReason.MOB_SUMMONED && this.getTrueOwner() != null){
             ServerParticleUtil.addParticlesAroundMiddleSelf(pLevel.getLevel(), ParticleTypes.LARGE_SMOKE, this);
         }
         return pSpawnData;
@@ -215,11 +221,11 @@ public class BlackWolf extends AnimalSummon{
 
     public void aiStep() {
         super.aiStep();
-        if (!this.level.isClientSide && this.isWet() && !this.isShaking && !this.isPathFinding() && this.onGround()) {
+        if (!this.level().isClientSide() && this.isWet() && !this.isShaking && !this.isPathFinding() && this.onGround()) {
             this.isShaking = true;
             this.shakeAnim = 0.0F;
             this.shakeAnimO = 0.0F;
-            this.level.broadcastEntityEvent(this, (byte)8);
+            this.level().broadcastEntityEvent(this, (byte)8);
         }
     }
 
@@ -233,16 +239,16 @@ public class BlackWolf extends AnimalSummon{
                 this.interestedAngle += (0.0F - this.interestedAngle) * 0.4F;
             }
 
-            if (this.isInWaterRainOrBubble()) {
+            if (this.isInWaterOrRain()) {
                 this.isWet = true;
-                if (this.isShaking && !this.level.isClientSide) {
-                    this.level.broadcastEntityEvent(this, (byte)56);
+                if (this.isShaking && !this.level().isClientSide()) {
+                    this.level().broadcastEntityEvent(this, (byte)56);
                     this.cancelShake();
                 }
             } else if ((this.isWet() || this.isShaking) && this.isShaking) {
                 if (this.shakeAnim == 0.0F) {
                     this.playSound(SoundEvents.WOLF_SHAKE, this.getSoundVolume(), (this.random.nextFloat() - this.random.nextFloat()) * 0.2F + 1.0F);
-                    this.gameEvent(GameEvent.ENTITY_SHAKE);
+                    this.gameEvent(GameEvent.ENTITY_ACTION);
                 }
 
                 this.shakeAnimO = this.shakeAnim;
@@ -262,21 +268,21 @@ public class BlackWolf extends AnimalSummon{
                     for(int j = 0; j < i; ++j) {
                         float f1 = (this.random.nextFloat() * 2.0F - 1.0F) * this.getBbWidth() * 0.5F;
                         float f2 = (this.random.nextFloat() * 2.0F - 1.0F) * this.getBbWidth() * 0.5F;
-                        this.level.addParticle(ParticleTypes.SPLASH, this.getX() + (double)f1, (double)(f + 0.8F), this.getZ() + (double)f2, vec3.x, vec3.y, vec3.z);
+                        this.level().addParticle(ParticleTypes.SPLASH, this.getX() + (double)f1, (double)(f + 0.8F), this.getZ() + (double)f2, vec3.x, vec3.y, vec3.z);
                     }
                 }
             }
 
-            if (!this.level.isClientSide){
+            if (!this.level().isClientSide()){
                 if (this.invisibleCool > 0){
                     --this.invisibleCool;
                 }
                 if (this.isStaying()){
                     this.isSitting = true;
-                    this.level.broadcastEntityEvent(this, (byte) 4);
+                    this.level().broadcastEntityEvent(this, (byte) 4);
                 } else {
                     this.isSitting = false;
-                    this.level.broadcastEntityEvent(this, (byte) 5);
+                    this.level().broadcastEntityEvent(this, (byte) 5);
                 }
             }
 
@@ -308,17 +314,17 @@ public class BlackWolf extends AnimalSummon{
 
     @Override
     public void dismiss() {
-        if (!this.level.isClientSide){
-            for(int i = 0; i < this.level.random.nextInt(35) + 10; ++i) {
-                ServerParticleUtil.smokeParticles(ParticleTypes.POOF, this.getX(), this.getEyeY(), this.getZ(), this.level);
+        if (!this.level().isClientSide()){
+            for(int i = 0; i < this.level().getRandom().nextInt(35) + 10; ++i) {
+                ServerParticleUtil.smokeParticles(ParticleTypes.POOF, this.getX(), this.getEyeY(), this.getZ(), this.level());
             }
         }
         this.discard();
     }
 
     @Override
-    public boolean hurt(DamageSource source, float amount) {
-        boolean flag = super.hurt(source, amount);
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
+        boolean flag = super.hurtServer(damageLevel, source, amount);
         if (flag){
             if (this.hasEffect(MobEffects.INVISIBILITY)){
                 this.removeEffect(MobEffects.INVISIBILITY);
@@ -349,8 +355,12 @@ public class BlackWolf extends AnimalSummon{
         return Math.min(0.5F + Mth.lerp(p_30447_, this.shakeAnimO, this.shakeAnim) / 2.0F * 0.5F, 1.0F);
     }
 
+    public float getShakeAnim(float partialTick) {
+        return Mth.lerp(partialTick, this.shakeAnimO, this.shakeAnim);
+    }
+
     public float getBodyRollAngle(float p_30433_, float p_30434_) {
-        float f = (Mth.lerp(p_30433_, this.shakeAnimO, this.shakeAnim) + p_30434_) / 1.8F;
+        float f = (this.getShakeAnim(p_30433_) + p_30434_) / 1.8F;
         if (f < 0.0F) {
             f = 0.0F;
         } else if (f > 1.0F) {
@@ -364,8 +374,10 @@ public class BlackWolf extends AnimalSummon{
         return Mth.lerp(p_30449_, this.interestedAngleO, this.interestedAngle) * 0.15F * (float)Math.PI;
     }
 
-    protected float getStandingEyeHeight(Pose p_30409_, EntityDimensions p_30410_) {
-        return p_30410_.height * 0.8F;
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        EntityDimensions dimensions = super.getDefaultDimensions(pose);
+        return dimensions.withEyeHeight(dimensions.height() * 0.8F);
     }
 
     public int getMaxHeadXRot() {
@@ -373,8 +385,8 @@ public class BlackWolf extends AnimalSummon{
     }
 
     @Override
-    public boolean doHurtTarget(Entity entityIn) {
-        boolean flag = super.doHurtTarget(entityIn);
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
+        boolean flag = super.doHurtTarget(attackLevel, entityIn);
         if (flag) {
             if (this.hasEffect(MobEffects.INVISIBILITY)){
                 this.removeEffect(MobEffects.INVISIBILITY);
@@ -387,7 +399,7 @@ public class BlackWolf extends AnimalSummon{
     public void curseTarget(Entity entity) {
         if (this.isUpgraded()){
             if (entity instanceof LivingEntity livingEntity) {
-                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.CURSED.get(), MathHelper.secondsToTicks(5), 0), this);
+                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.CURSED, MathHelper.secondsToTicks(5), 0), this);
             }
         }
     }
@@ -414,24 +426,18 @@ public class BlackWolf extends AnimalSummon{
     }
 
     public boolean isFood(ItemStack p_30440_) {
-        Item item = p_30440_.getItem();
-        return item.isEdible() && p_30440_.getFoodProperties(this).isMeat();
+        return ItemHelper.isMeat(p_30440_);
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
         ItemStack itemstack = pPlayer.getItemInHand(pHand);
         if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
             if (this.isFood(itemstack) && this.getHealth() < this.getMaxHealth()) {
-                FoodProperties foodProperties = itemstack.getFoodProperties(this);
+                FoodProperties foodProperties = itemstack.get(DataComponents.FOOD);
                 if (foodProperties != null){
-                    this.heal((float)foodProperties.getNutrition());
-                    if (!pPlayer.getAbilities().instabuild) {
-                        itemstack.shrink(1);
-                    }
-
-                    this.gameEvent(GameEvent.EAT, this);
-                    this.eat(this.level, itemstack);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    this.heal((float)foodProperties.nutrition());
+                    ItemHelper.feedMob(this, pPlayer, itemstack);
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -439,7 +445,7 @@ public class BlackWolf extends AnimalSummon{
                             serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                         }
                     }
-                    pPlayer.swing(pHand);
+                    pPlayer.swing(pHand, SwingAnimation.DEFAULT, false);
                     return InteractionResult.SUCCESS;
                 }
             }

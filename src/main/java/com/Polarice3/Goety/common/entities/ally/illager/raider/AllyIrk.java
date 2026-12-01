@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.ally.illager.raider;
 
+import net.minecraft.server.level.ServerLevel;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ai.MinionFollowGoal;
 import com.Polarice3.Goety.common.entities.ai.SummonTargetGoal;
 import com.Polarice3.Goety.common.entities.neutral.Minion;
@@ -44,7 +48,7 @@ public class AllyIrk extends Minion {
     protected PathNavigation createNavigation(Level worldIn) {
         FlyingPathNavigation flyingpathnavigator = new FlyingPathNavigation(this, worldIn);
         flyingpathnavigator.setCanOpenDoors(false);
-        flyingpathnavigator.setCanPassDoors(true);
+        flyingpathnavigator.getNodeEvaluator().setCanPassDoors(true);
         return flyingpathnavigator;
     }
 
@@ -53,10 +57,9 @@ public class AllyIrk extends Minion {
         if (this.shootTime > 0){
             --this.shootTime;
         }
-        if (this.getTrueOwner() != null){
-            if (this.getTrueOwner().isDeadOrDying()){
-                this.kill();
-            }
+        if (this.level() instanceof ServerLevel serverLevel && this.getTrueOwner() != null
+                && this.getTrueOwner().isDeadOrDying()) {
+            this.kill(serverLevel);
         }
         LivingEntity owner = this.getTrueOwner();
         if (MobsConfig.ServantOwnedServantPlayerBenefit.get()) {
@@ -104,15 +107,18 @@ public class AllyIrk extends Minion {
         super.die(cause);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
-        this.shootTime = compound.getInt("shootTime");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
+        this.shootTime = compound.getIntOr("shootTime", 0);
 
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putInt("shootTime", this.shootTime);
+        saveOutput.store(compound);
     }
 
     protected SoundEvent getAmbientSound() {
@@ -142,7 +148,7 @@ public class AllyIrk extends Minion {
 
         public void tick() {
             BlockPos.MutableBlockPos blockpos$mutable = AllyIrk.this.blockPosition().mutable();
-            blockpos$mutable.setY(AllyIrk.this.level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, blockpos$mutable).getY());
+            blockpos$mutable.setY(AllyIrk.this.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, blockpos$mutable).getY());
             AllyIrk.this.getMoveControl().setWantedPosition(blockpos$mutable.getX(), blockpos$mutable.getY(), blockpos$mutable.getZ(), 1.0F);
         }
 
@@ -189,9 +195,9 @@ public class AllyIrk extends Minion {
                     double d1 = livingentity.getX() - AllyIrk.this.getX();
                     double d2 = livingentity.getY(0.5D) - AllyIrk.this.getY(0.5D);
                     double d3 = livingentity.getZ() - AllyIrk.this.getZ();
-                    SoulBullet smallFireballEntity = new SoulBullet(AllyIrk.this.level, AllyIrk.this, d1, d2, d3);
+                    SoulBullet smallFireballEntity = new SoulBullet(AllyIrk.this.level(), AllyIrk.this, d1, d2, d3);
                     smallFireballEntity.setPos(smallFireballEntity.getX(), AllyIrk.this.getY(0.5D), smallFireballEntity.getZ());
-                    AllyIrk.this.level.addFreshEntity(smallFireballEntity);
+                    AllyIrk.this.level().addFreshEntity(smallFireballEntity);
                     AllyIrk.this.playSound(SoundEvents.VEX_CHARGE, 1.0F, 2.0F);
                 }
                 AllyIrk.this.setIsCharging(AllyIrk.this.shootTime <= 10);
@@ -248,7 +254,7 @@ public class AllyIrk extends Minion {
 
             for(int i = 0; i < 3; ++i) {
                 BlockPos blockpos1 = blockpos.offset(AllyIrk.this.random.nextInt(8) - 4, AllyIrk.this.random.nextInt(6) - 2, AllyIrk.this.random.nextInt(8) - 4);
-                if (AllyIrk.this.level.isEmptyBlock(blockpos1)) {
+                if (AllyIrk.this.level().isEmptyBlock(blockpos1)) {
                     AllyIrk.this.moveControl.setWantedPosition((double)blockpos1.getX() + 0.5D, (double)blockpos1.getY() + 0.5D, (double)blockpos1.getZ() + 0.5D, 0.25D);
                     if (AllyIrk.this.getTarget() == null) {
                         AllyIrk.this.getLookControl().setLookAt((double)blockpos1.getX() + 0.5D, (double)blockpos1.getY() + 0.5D, (double)blockpos1.getZ() + 0.5D, 180.0F, 20.0F);

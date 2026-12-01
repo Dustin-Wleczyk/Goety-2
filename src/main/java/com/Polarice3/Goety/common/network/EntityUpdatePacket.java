@@ -1,17 +1,27 @@
 package com.Polarice3.Goety.common.network;
 
-import com.Polarice3.Goety.utils.EntityFinder;
+import com.Polarice3.Goety.Goety;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.network.NetworkDirection;
-import net.minecraftforge.network.NetworkEvent;
 
 import java.util.UUID;
-import java.util.function.Supplier;
 
-public class EntityUpdatePacket {
+public class EntityUpdatePacket implements CustomPacketPayload {
+    public static final Type<EntityUpdatePacket> TYPE = new Type<>(Goety.location("channel/0"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, EntityUpdatePacket> CODEC =
+            StreamCodec.ofMember(EntityUpdatePacket::encode, EntityUpdatePacket::decode);
+
+    @Override
+    public Type<EntityUpdatePacket> type() {
+        return TYPE;
+    }
+
     private final UUID LivingEntityUUID;
     private CompoundTag tag;
 
@@ -20,24 +30,26 @@ public class EntityUpdatePacket {
         this.tag = tag;
     }
 
-    public static void encode(EntityUpdatePacket packet, FriendlyByteBuf buffer) {
+    public static void encode(EntityUpdatePacket packet, RegistryFriendlyByteBuf buffer) {
         buffer.writeUUID(packet.LivingEntityUUID);
         buffer.writeNbt(packet.tag);
     }
 
-    public static EntityUpdatePacket decode(FriendlyByteBuf buffer) {
+    public static EntityUpdatePacket decode(RegistryFriendlyByteBuf buffer) {
         return new EntityUpdatePacket(buffer.readUUID(), buffer.readNbt());
     }
 
-    public static void consume(EntityUpdatePacket packet, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            if (ctx.get().getDirection() == NetworkDirection.PLAY_TO_CLIENT) {
-                Entity entity = EntityFinder.getEntityByUuiDGlobal(packet.LivingEntityUUID).get();
-                if (entity instanceof LivingEntity livingEntity) {
-                    livingEntity.readAdditionalSaveData(packet.tag);
+    public static final class ClientHandler {
+        public static void consume(EntityUpdatePacket packet, IPayloadContext ctx) {
+            ctx.enqueueWork(() -> {
+                if (ctx.flow() == PacketFlow.CLIENTBOUND) {
+                    Entity entity = ctx.player().level().getEntity(packet.LivingEntityUUID);
+                    if (entity instanceof LivingEntity livingEntity && packet.tag != null) {
+                        livingEntity.getPersistentData().merge(packet.tag);
+                    }
                 }
-            }
-        });
-        ctx.get().setPacketHandled(true);
+            });
+
+        }
     }
 }

@@ -49,7 +49,7 @@ public interface IEnchanter extends IAnimated {
 
     default void enchanterTick() {
         if (this instanceof Mob mob) {
-            if (mob.level instanceof ServerLevel serverLevel) {
+            if (mob.level() instanceof ServerLevel serverLevel) {
                 if (this.getEnchantCool() > 0) {
                     this.setEnchantCool(this.getEnchantCool() - 1);
                 }
@@ -77,7 +77,7 @@ public interface IEnchanter extends IAnimated {
                         this.getEnchantList().forEach(uuid -> {
                             Entity entity = serverLevel.getEntity(uuid);
                             if (entity instanceof LivingEntity livingEntity) {
-                                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.ENCHANTED.get(), 30), mob);
+                                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.ENCHANTED, 30), mob);
                             }
                             if (entity instanceof Mob mob1) {
                                 LivingEntity target = mob.getLastHurtByMob();
@@ -104,16 +104,16 @@ public interface IEnchanter extends IAnimated {
 
     default void readEnchanterData(CompoundTag pCompound) {
         if (pCompound.contains("EnchantCool")){
-            this.setEnchantCool(pCompound.getInt("EnchantCool"));
+            this.setEnchantCool(pCompound.getIntOr("EnchantCool", 0));
         }
         if (pCompound.contains("EnchantTime")){
-            this.setEnchantTime(pCompound.getInt("EnchantTime"));
+            this.setEnchantTime(pCompound.getIntOr("EnchantTime", 0));
         }
         if (pCompound.contains("EnchantTargets")){
-            ListTag listTag = pCompound.getList("EnchantTargets", 8);
+            ListTag listTag = pCompound.getListOrEmpty("EnchantTargets");
             List<UUID> list = new ArrayList<>();
             for(int i = 0; i < listTag.size(); ++i) {
-                list.add(UUID.fromString(listTag.getString(i)));
+                list.add(UUID.fromString(listTag.getStringOr(i, "")));
             }
             this.setEnchantList(list);
         }

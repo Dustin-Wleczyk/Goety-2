@@ -1,44 +1,33 @@
 package com.Polarice3.Goety.client.particles;
 
 import com.Polarice3.Goety.utils.ColorUtil;
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 
 import java.util.Locale;
 
 public class SphereExplodeParticleOption implements ParticleOptions {
-    public static final Codec<SphereExplodeParticleOption> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final MapCodec<SphereExplodeParticleOption> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.FLOAT.fieldOf("red").forGetter(d -> d.red),
             Codec.FLOAT.fieldOf("green").forGetter(d -> d.green),
             Codec.FLOAT.fieldOf("blue").forGetter(d -> d.blue),
             Codec.FLOAT.fieldOf("size").forGetter(d -> d.size),
             Codec.INT.fieldOf("speed").forGetter(d -> d.speed)
     ).apply(instance, SphereExplodeParticleOption::new));
-    public static final Deserializer<SphereExplodeParticleOption> DESERIALIZER = new Deserializer<>() {
-        public SphereExplodeParticleOption fromCommand(ParticleType<SphereExplodeParticleOption> particleType, StringReader reader) throws CommandSyntaxException {
-            reader.expect(' ');
-            float r = reader.readFloat();
-            reader.expect(' ');
-            float g = reader.readFloat();
-            reader.expect(' ');
-            float b = reader.readFloat();
-            reader.expect(' ');
-            float size = reader.readFloat();
-            reader.expect(' ');
-            int lifespan = reader.readInt();
-            return new SphereExplodeParticleOption(r, g, b, size, lifespan);
-        }
 
-        public SphereExplodeParticleOption fromNetwork(ParticleType<SphereExplodeParticleOption> particleType, FriendlyByteBuf byteBuf) {
-            return new SphereExplodeParticleOption(byteBuf.readFloat(), byteBuf.readFloat(), byteBuf.readFloat(), byteBuf.readFloat(), byteBuf.readInt());
-        }
-    };
+
+    static final StreamCodec<RegistryFriendlyByteBuf, SphereExplodeParticleOption> STREAM_CODEC =
+            StreamCodec.ofMember(SphereExplodeParticleOption::writeToNetwork, SphereExplodeParticleOption::readFromNetwork);
+
+    private static SphereExplodeParticleOption readFromNetwork(RegistryFriendlyByteBuf byteBuf) {
+        return new SphereExplodeParticleOption(byteBuf.readFloat(), byteBuf.readFloat(), byteBuf.readFloat(), byteBuf.readFloat(), byteBuf.readInt());
+    }
     private final float red;
     private final float green;
     private final float blue;
@@ -61,7 +50,7 @@ public class SphereExplodeParticleOption implements ParticleOptions {
         this.speed = speed;
     }
 
-    public void writeToNetwork(FriendlyByteBuf byteBuf) {
+    public void writeToNetwork(RegistryFriendlyByteBuf byteBuf) {
         byteBuf.writeFloat(this.red);
         byteBuf.writeFloat(this.green);
         byteBuf.writeFloat(this.blue);

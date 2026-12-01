@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.util.ARGB;
 import com.Polarice3.Goety.client.particles.DustCloudParticleOption;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.config.SpellConfig;
@@ -60,25 +61,25 @@ public class EarthFist extends SpellEntity {
 
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             MobUtil.moveDownToGround(this);
             --this.warmupDelayTicks;
             if (this.warmupDelayTicks < 0) {
                 if (!this.sentSpikeEvent) {
-                    this.level.broadcastEntityEvent(this, (byte)4);
+                    this.level().broadcastEntityEvent(this, (byte)4);
                     this.sentSpikeEvent = true;
                     this.refreshDimensions();
-                    for(LivingEntity livingentity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(0.25D))) {
+                    for(LivingEntity livingentity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(0.25D))) {
                         this.dealDamageTo(livingentity);
                     }
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         BlockPos blockPos = BlockPos.containing(this.getX(), this.getY() - 1.0F, this.getZ());
                         BlockState blockState = serverLevel.getBlockState(blockPos);
                         for (int i = 0; i < 8; ++i) {
                             BlockParticleOption option = new BlockParticleOption(ParticleTypes.BLOCK, blockState);
                             ServerParticleUtil.circularParticles(serverLevel, option, this, 0.0F, 1.0F, 0.0F, 1.5F);
                         }
-                        Vector3f vector3f = new Vector3f(Vec3.fromRGB24(0x7f7d7d).toVector3f());
+                        Vector3f vector3f = ARGB.vector3fFromRGB24(0x7f7d7d);
                         DustCloudParticleOption option = new DustCloudParticleOption(vector3f, 1.0F);
                         ServerParticleUtil.circularParticles(serverLevel, option, this, 1.5F);
                     }
@@ -86,14 +87,14 @@ public class EarthFist extends SpellEntity {
 
                 --this.lifeTicks;
                 if (this.lifeTicks == 0) {
-                    this.level.broadcastEntityEvent(this, (byte)5);
+                    this.level().broadcastEntityEvent(this, (byte)5);
                 }
 
                 if (this.lifeTicks <= -8) {
                     this.discard();
                 }
             } else {
-                if (this.level instanceof ServerLevel serverLevel) {
+                if (this.level() instanceof ServerLevel serverLevel) {
                     BlockPos blockPos = BlockPos.containing(this.getX(), this.getY() - 1.0F, this.getZ());
                     BlockParticleOption option = new BlockParticleOption(ParticleTypes.BLOCK, serverLevel.getBlockState(blockPos));
                     ServerParticleUtil.circularParticles(serverLevel, option, this, 1.5F);
@@ -109,7 +110,7 @@ public class EarthFist extends SpellEntity {
         if (target.isAlive() && !target.isInvulnerable()) {
             boolean hurt;
             if (livingentity == null) {
-                hurt = target.hurt(this.damageSources().mobProjectile(this, null), baseDamage);
+                hurt = target.hurtOrSimulate(this.damageSources().mobProjectile(this, null), baseDamage);
             } else {
                 if (target == livingentity){
                     return;
@@ -117,7 +118,7 @@ public class EarthFist extends SpellEntity {
                 if (MobUtil.areAllies(target, livingentity)){
                     return;
                 }
-                hurt = target.hurt(this.damageSources().mobProjectile(this, livingentity), baseDamage);
+                hurt = target.hurtOrSimulate(this.damageSources().mobProjectile(this, livingentity), baseDamage);
             }
             if (hurt) {
                 MobUtil.push(target, 0, 1, 0);
@@ -142,7 +143,7 @@ public class EarthFist extends SpellEntity {
             this.sentSpikeEvent = true;
             this.refreshDimensions();
             if (!this.isSilent()) {
-                this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.WALL_ERUPT.get(), this.getSoundSource(), 1.0F, this.random.nextFloat() * 0.2F + 0.85F, false);
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.WALL_ERUPT.get(), this.getSoundSource(), 1.0F, this.random.nextFloat() * 0.2F + 0.85F, false);
             }
         } else if (p_36935_ == 5) {
             this.attackAnimationState.stop();

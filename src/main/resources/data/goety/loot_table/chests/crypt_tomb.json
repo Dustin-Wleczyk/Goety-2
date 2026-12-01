@@ -1,0 +1,187 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "goety:forbidden_fragment",
+          "modifier": {
+            "add": false,
+            "count": {
+              "type": "minecraft:uniform",
+              "max": 1,
+              "min": 1
+            },
+            "type": "minecraft:set_count"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 1,
+        "max": 3
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "weight": 20,
+          "name": "minecraft:iron_nugget",
+          "modifier": {
+            "count": {
+              "min": 4,
+              "max": 16,
+              "type": "minecraft:uniform"
+            },
+            "type": "minecraft:set_count"
+          }
+        },
+        {
+          "type": "minecraft:item",
+          "weight": 15,
+          "name": "minecraft:gold_nugget",
+          "modifier": {
+            "count": {
+              "min": 2,
+              "max": 16,
+              "type": "minecraft:uniform"
+            },
+            "type": "minecraft:set_count"
+          }
+        },
+        {
+          "type": "minecraft:item",
+          "weight": 5,
+          "name": "goety:haunting_scroll"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:book",
+          "modifier": {
+            "levels": 30,
+            "type": "minecraft:enchant_with_levels",
+            "options": "#minecraft:on_random_loot"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "weight": 10,
+          "name": "goety:frozen_blade",
+          "modifier": {
+            "add": false,
+            "damage": {
+              "type": "minecraft:uniform",
+              "max": 0.5,
+              "min": 0.1
+            },
+            "type": "minecraft:set_damage"
+          }
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 50
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "weight": 10,
+          "name": "goety:cursed_paladin_helmet",
+          "modifier": {
+            "add": false,
+            "damage": {
+              "type": "minecraft:uniform",
+              "max": 0.5,
+              "min": 0.1
+            },
+            "type": "minecraft:set_damage"
+          }
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 50
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "weight": 10,
+          "name": "goety:cursed_paladin_chestplate",
+          "modifier": {
+            "add": false,
+            "damage": {
+              "type": "minecraft:uniform",
+              "max": 0.5,
+              "min": 0.1
+            },
+            "type": "minecraft:set_damage"
+          }
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 50
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "weight": 10,
+          "name": "goety:cursed_paladin_leggings",
+          "modifier": {
+            "add": false,
+            "damage": {
+              "type": "minecraft:uniform",
+              "max": 0.5,
+              "min": 0.1
+            },
+            "type": "minecraft:set_damage"
+          }
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 50
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "weight": 10,
+          "name": "goety:cursed_paladin_boots",
+          "modifier": {
+            "add": false,
+            "damage": {
+              "type": "minecraft:uniform",
+              "max": 0.5,
+              "min": 0.1
+            },
+            "type": "minecraft:set_damage"
+          }
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 50
+        }
+      ]
+    }
+  ]
+}

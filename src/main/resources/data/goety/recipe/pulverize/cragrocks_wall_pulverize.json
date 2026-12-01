@@ -1,0 +1,12 @@
+{
+  "type": "goety:pulverize",
+  "ingredient": {
+    "neoforge:ingredient_type": "neoforge:compound",
+    "children": [
+      "goety:crag_tile_wall",
+      "goety:crag_brick_wall",
+      "goety:snowy_crag_brick_wall"
+    ]
+  },
+  "block_result": "goety:cragrocks_wall"
+}

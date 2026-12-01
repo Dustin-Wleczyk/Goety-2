@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.level.LevelReader;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.hostile.cultists.Crone;
 import com.Polarice3.Goety.common.entities.util.SummonCircleBoss;
@@ -11,7 +12,7 @@ import com.Polarice3.Goety.config.MainConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.*;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -25,7 +26,7 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -42,7 +43,6 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -60,7 +60,7 @@ public class CrystalBallBlock extends Block {
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
 
     public CrystalBallBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.GOLD)
                 .strength(3.0F, 6.0F)
                 .sound(SoundType.GLASS)
@@ -77,22 +77,22 @@ public class CrystalBallBlock extends Block {
         return !state.getValue(POWERED) ? 6.0F : 3600000.0F;
     }
 
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
-        if (!pLevel.isClientSide) {
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
+        if (!pLevel.isClientSide()) {
             if (pLevel instanceof ServerLevel serverLevel) {
                 if (pState.getValue(POWERED)) {
                     boolean flag = pLevel.getDifficulty() == Difficulty.PEACEFUL;
                     if (pLevel.getDifficulty() != Difficulty.PEACEFUL) {
                         Crone crone = new Crone(ModEntityType.CRONE.get(), pLevel);
                         BlockPos blockPos = BlockFinder.SummonFurtherRadius(pPos, crone, pLevel);
-                        if (!serverLevel.getBlockState(blockPos.below()).isSolidRender(pLevel, blockPos.below())) {
+                        if (!serverLevel.getBlockState(blockPos.below()).isSolidRender()) {
                             blockPos = BlockFinder.SummonRadius(pPos, crone, pLevel);
                         }
                         crone.setPos(blockPos.getX(), blockPos.getY(), blockPos.getZ());
                         if (!CuriosFinder.isWitchFriendly(pPlayer) && MobUtil.validEntity(pPlayer)){
                             crone.setTarget(pPlayer);
                         }
-                        crone.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(pPos), MobSpawnType.TRIGGERED, null, null);
+                        crone.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(pPos), EntitySpawnReason.TRIGGERED, null);
                         crone.setPersistenceRequired();
                         SummonCircleBoss summonCircle = new SummonCircleBoss(serverLevel, blockPos, crone);
                         flag = pLevel.addFreshEntity(summonCircle);
@@ -105,28 +105,28 @@ public class CrystalBallBlock extends Block {
                         ServerParticleUtil.smokeParticles(ParticleTypes.SMOKE, pPos.getX() + 0.5F, pPos.getY() + 0.5F, pPos.getZ() + 0.5F, serverLevel);
                         pLevel.setBlockAndUpdate(pPos, ModBlocks.CRYSTAL_BALL.get().defaultBlockState().setValue(POWERED, false));
                     }
-                } else if (pPlayer.getItemInHand(pHand).getItem() instanceof TaglockKit && TaglockKit.hasEntity(pPlayer.getItemInHand(pHand))){
-                    ItemStack itemStack = pPlayer.getItemInHand(pHand);
-                    Entity entity = TaglockKit.getEntity(pPlayer.getItemInHand(pHand));
+                } else if (heldStack.getItem() instanceof TaglockKit && TaglockKit.hasEntity(heldStack)){
+                    ItemStack itemStack = heldStack;
+                    Entity entity = TaglockKit.getEntity(heldStack);
                     if (entity != null && TaglockKit.isSameDimension(pPlayer, itemStack) && (pLevel.getNearestPlayer(entity, 80.0D) != null || entity instanceof Player)) {
-                        SEHelper.setCamera(pPlayer, TaglockKit.getEntity(pPlayer.getItemInHand(pHand)));
+                        SEHelper.setCamera(pPlayer, TaglockKit.getEntity(heldStack));
                         ModNetwork.sendTo(pPlayer, new SPlayPlayerSoundPacket(ModSounds.END_WALK.get(), 1.0F, 0.5F));
                         pLevel.playSound(pPlayer, pPlayer.blockPosition(), ModSounds.END_WALK.get(), SoundSource.PLAYERS, 1.0F, 0.5F);
                     } else {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.taglock.difDimension"), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.taglock.difDimension"));
                     }
-                } else if (pPlayer.getItemInHand(pHand).getItem() instanceof WaystoneItem && WaystoneItem.hasBlock(pPlayer.getItemInHand(pHand))){
-                    ItemStack itemStack = pPlayer.getItemInHand(pHand);
-                    GlobalPos globalPos = WaystoneItem.getPosition(pPlayer.getItemInHand(pHand));
+                } else if (heldStack.getItem() instanceof WaystoneItem && WaystoneItem.hasBlock(heldStack)){
+                    ItemStack itemStack = heldStack;
+                    GlobalPos globalPos = WaystoneItem.getPosition(heldStack);
                     if (globalPos != null && WaystoneItem.isSameDimension(pPlayer, itemStack) && pLevel.isLoaded(globalPos.pos())) {
                         SEHelper.setCamera(pPlayer, null, globalPos.pos());
                         ModNetwork.sendTo(pPlayer, new SPlayPlayerSoundPacket(ModSounds.END_WALK.get(), 1.0F, 0.5F));
                         pLevel.playSound(pPlayer, pPlayer.blockPosition(), ModSounds.END_WALK.get(), SoundSource.PLAYERS, 1.0F, 0.5F);
                     } else {
-                        pPlayer.displayClientMessage(Component.translatable("info.goety.waystone.difDimension"), true);
+                        pPlayer.sendOverlayMessage(Component.translatable("info.goety.waystone.difDimension"));
                     }
-                } else if (pPlayer.getItemInHand(pHand).is(ModTags.Items.RESPAWN_BOSS) && MainConfig.CrystalBallRespawn.get() && BlockFinder.findStructure(serverLevel, pPlayer, ModTags.Structures.CRONE_SPAWNS)) {
-                    ItemStack itemStack = pPlayer.getItemInHand(pHand);
+                } else if (heldStack.is(ModTags.Items.RESPAWN_BOSS) && MainConfig.CrystalBallRespawn.get() && BlockFinder.findStructure(serverLevel, pPlayer, ModTags.Structures.CRONE_SPAWNS)) {
+                    ItemStack itemStack = heldStack;
                     if (pPlayer instanceof ServerPlayer serverPlayer) {
                         CriteriaTriggers.ITEM_USED_ON_BLOCK.trigger(serverPlayer, pPos, itemStack);
                     }
@@ -136,7 +136,7 @@ public class CrystalBallBlock extends Block {
                 }
             }
         }
-        return InteractionResult.sidedSuccess(pLevel.isClientSide);
+        return (pLevel.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
     }
 
     public RenderShape getRenderShape(BlockState state) {
@@ -165,11 +165,11 @@ public class CrystalBallBlock extends Block {
     }
 
     @Override
-    public ItemStack getCloneItemStack(BlockState state, HitResult target, BlockGetter level, BlockPos pos, Player player) {
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData, Player player) {
         return new ItemStack(ModBlocks.CRYSTAL_BALL.get());
     }
 
-    public boolean isPathfindable(BlockState p_48799_, BlockGetter p_48800_, BlockPos p_48801_, PathComputationType p_48802_) {
+    public boolean isPathfindable(BlockState p_48799_, PathComputationType p_48802_) {
         return false;
     }
 

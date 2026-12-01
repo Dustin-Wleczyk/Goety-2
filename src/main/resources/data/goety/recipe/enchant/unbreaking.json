@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:enchant",
+  "activation_item": "minecraft:book",
+  "craftType": "magic",
+  "soulCost": 10,
+  "duration": 10,
+  "enchantment": "minecraft:unbreaking",
+  "xpLevelCost": 5,
+  "ingredients": [
+    "#c:obsidians/normal",
+    "#c:obsidians/normal",
+    "#c:obsidians/normal",
+    "#c:gems/lapis"
+  ],
+  "result": {
+    "id": "minecraft:enchanted_book"
+  }
+}

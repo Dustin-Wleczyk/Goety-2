@@ -1,0 +1,34 @@
+{
+  "type": "modonomicon:dense",
+  "pattern": [
+    [
+      "B"
+    ],
+    [
+      "0"
+    ],
+    [
+      "D"
+    ]
+  ],
+  "mapping": {
+    "B": {
+      "type": "modonomicon:tag",
+      "tag": "goety:brazier",
+      "display": "goety:deepslate_brazier"
+    },
+    "D": {
+      "type": "modonomicon:predicate",
+      "predicate": "goety:deepslate",
+      "display": "minecraft:deepslate",
+      "counts_towards_total_blocks": true
+    },
+    "0": {
+      "type": "modonomicon:block",
+      "block": "minecraft:magma_block"
+    },
+    "_": {
+      "type": "modonomicon:any"
+    }
+  }
+}

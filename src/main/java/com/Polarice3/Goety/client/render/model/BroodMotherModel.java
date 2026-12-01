@@ -1,16 +1,17 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.BroodMotherAnimations;
-import com.Polarice3.Goety.common.entities.neutral.AbstractBroodMother;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
 
-public class BroodMotherModel<T extends Entity> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class BroodMotherModel extends EntityModel<BroodMotherModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
+
 	private final ModelPart brood_mother;
 	private final ModelPart body;
 	private final ModelPart mid;
@@ -113,7 +114,7 @@ public class BroodMotherModel<T extends Entity> extends HierarchicalModel<T> {
 	private final ModelPart k9_hair_bottom;
 
 	public BroodMotherModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.brood_mother = root.getChild("brood_mother");
 		this.body = this.brood_mother.getChild("body");
 		this.mid = this.body.getChild("mid");
@@ -491,34 +492,32 @@ public class BroodMotherModel<T extends Entity> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (entity instanceof AbstractBroodMother abstractBroodMother) {
-			this.animate(abstractBroodMother.attackAnimationState, BroodMotherAnimations.ATTACK, ageInTicks);
-			this.animate(abstractBroodMother.shootAnimationState, BroodMotherAnimations.SHOOT, ageInTicks);
-			this.animate(abstractBroodMother.layEggsAnimationState, BroodMotherAnimations.LAY_EGGS, ageInTicks);
-			this.animate(abstractBroodMother.chargeAnimationState, BroodMotherAnimations.CHARGE, ageInTicks);
-			this.animate(abstractBroodMother.backOffAnimationState, BroodMotherAnimations.BACK_OFF, ageInTicks);
-			this.animate(abstractBroodMother.jumpAnimationState, BroodMotherAnimations.JUMP, ageInTicks);
-			this.animate(abstractBroodMother.deathAnimationState, BroodMotherAnimations.DEATH, ageInTicks);
-		}
-		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.head.xRot = headPitch * ((float)Math.PI / 180F);
-		float f = 0.01F * (float)(entity.getId() % 10);
-		this.rightMouth.xRot = Mth.sin((float)entity.tickCount * f) * 4.5F * ((float)Math.PI / 180F);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		this.keyframes.get(BroodMotherAnimations.ATTACK).apply(state.attackAnimationState, state.ageInTicks);
+		this.keyframes.get(BroodMotherAnimations.SHOOT).apply(state.shootAnimationState, state.ageInTicks);
+		this.keyframes.get(BroodMotherAnimations.LAY_EGGS).apply(state.layEggsAnimationState, state.ageInTicks);
+		this.keyframes.get(BroodMotherAnimations.CHARGE).apply(state.chargeAnimationState, state.ageInTicks);
+		this.keyframes.get(BroodMotherAnimations.BACK_OFF).apply(state.backOffAnimationState, state.ageInTicks);
+		this.keyframes.get(BroodMotherAnimations.JUMP).apply(state.jumpAnimationState, state.ageInTicks);
+		this.keyframes.get(BroodMotherAnimations.DEATH).apply(state.deathAnimationState, state.ageInTicks);
+		this.head.yRot = state.yRot * ((float)Math.PI / 180F);
+		this.head.xRot = state.xRot * ((float)Math.PI / 180F);
+		float f = state.mouthPhase;
+		this.rightMouth.xRot = Mth.sin((float)state.tickCount * f) * 4.5F * ((float)Math.PI / 180F);
 		this.rightMouth.yRot = 0.0F;
-		this.rightMouth.zRot = Mth.cos((float)entity.tickCount * f) * 2.5F * ((float)Math.PI / 180F);
+		this.rightMouth.zRot = Mth.cos((float)state.tickCount * f) * 2.5F * ((float)Math.PI / 180F);
 		this.leftMouth.xRot = -this.rightMouth.xRot;
 		this.leftMouth.yRot = -this.rightMouth.yRot;
 		this.leftMouth.zRot = -this.rightMouth.zRot;
-		float f3 = -(Mth.cos(limbSwing * 0.6662F * 2.0F + 0.0F) * 0.4F) * limbSwingAmount;
-		float f4 = -(Mth.cos(limbSwing * 0.6662F * 2.0F + (float)Math.PI) * 0.4F) * limbSwingAmount;
-		float f5 = -(Mth.cos(limbSwing * 0.6662F * 2.0F + ((float)Math.PI / 2F)) * 0.4F) * limbSwingAmount;
-		float f6 = -(Mth.cos(limbSwing * 0.6662F * 2.0F + ((float)Math.PI * 1.5F)) * 0.4F) * limbSwingAmount;
-		float f7 = Math.abs(Mth.sin(limbSwing * 0.6662F + 0.0F) * 0.4F) * limbSwingAmount;
-		float f8 = Math.abs(Mth.sin(limbSwing * 0.6662F + (float)Math.PI) * 0.4F) * limbSwingAmount;
-		float f9 = Math.abs(Mth.sin(limbSwing * 0.6662F + ((float)Math.PI / 2F)) * 0.4F) * limbSwingAmount;
-		float f10 = Math.abs(Mth.sin(limbSwing * 0.6662F + ((float)Math.PI * 1.5F)) * 0.4F) * limbSwingAmount;
+		float f3 = -(Mth.cos(state.walkAnimationPos * 0.6662F * 2.0F + 0.0F) * 0.4F) * state.walkAnimationSpeed;
+		float f4 = -(Mth.cos(state.walkAnimationPos * 0.6662F * 2.0F + (float)Math.PI) * 0.4F) * state.walkAnimationSpeed;
+		float f5 = -(Mth.cos(state.walkAnimationPos * 0.6662F * 2.0F + ((float)Math.PI / 2F)) * 0.4F) * state.walkAnimationSpeed;
+		float f6 = -(Mth.cos(state.walkAnimationPos * 0.6662F * 2.0F + ((float)Math.PI * 1.5F)) * 0.4F) * state.walkAnimationSpeed;
+		float f7 = Math.abs(Mth.sin(state.walkAnimationPos * 0.6662F + 0.0F) * 0.4F) * state.walkAnimationSpeed;
+		float f8 = Math.abs(Mth.sin(state.walkAnimationPos * 0.6662F + (float)Math.PI) * 0.4F) * state.walkAnimationSpeed;
+		float f9 = Math.abs(Mth.sin(state.walkAnimationPos * 0.6662F + ((float)Math.PI / 2F)) * 0.4F) * state.walkAnimationSpeed;
+		float f10 = Math.abs(Mth.sin(state.walkAnimationPos * 0.6662F + ((float)Math.PI * 1.5F)) * 0.4F) * state.walkAnimationSpeed;
 		this.rightHindLeg.yRot += f3;
 		this.leftHindLeg.yRot += -f3;
 		this.rightMiddleHindLeg.yRot += f4;
@@ -537,8 +536,16 @@ public class BroodMotherModel<T extends Entity> extends HierarchicalModel<T> {
 		this.leftFrontLeg.zRot += -f10;
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public static class State extends LivingEntityRenderState {
+		public boolean hostile;
+		public int tickCount;
+		public float mouthPhase;
+		public final AnimationState attackAnimationState = new AnimationState();
+		public final AnimationState shootAnimationState = new AnimationState();
+		public final AnimationState layEggsAnimationState = new AnimationState();
+		public final AnimationState chargeAnimationState = new AnimationState();
+		public final AnimationState backOffAnimationState = new AnimationState();
+		public final AnimationState jumpAnimationState = new AnimationState();
+		public final AnimationState deathAnimationState = new AnimationState();
 	}
 }

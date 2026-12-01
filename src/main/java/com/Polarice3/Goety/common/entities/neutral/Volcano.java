@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.projectiles.Pyroclast;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.MathHelper;
@@ -43,8 +46,8 @@ public class Volcano extends AbstractMonolith{
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         if (this.canSpawn(pLevel.getLevel())){
             this.playSound(ModSounds.RUMBLE.get(), 2.0F, 1.0F);
             this.playSound(ModSounds.WALL_ERUPT.get(), 1.0F, 1.0F);
@@ -84,27 +87,30 @@ public class Volcano extends AbstractMonolith{
         return this.upgraded;
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putFloat("ExplosionPower", this.getExplosionPower());
         pCompound.putInt("Potency",this.getPotency());
         pCompound.putInt("Flaming",this.getFlaming());
         pCompound.putBoolean("Upgraded", this.isUpgraded());
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("ExplosionPower")) {
-            this.setExplosionPower(pCompound.getFloat("ExplosionPower"));
+            this.setExplosionPower(pCompound.getFloatOr("ExplosionPower", 0.0F));
         }
         if (pCompound.contains("Potency")){
-            this.setPotency(pCompound.getInt("Potency"));
+            this.setPotency(pCompound.getIntOr("Potency", 0));
         }
         if (pCompound.contains("Flaming")){
-            this.setFlaming(pCompound.getInt("Flaming"));
+            this.setFlaming(pCompound.getIntOr("Flaming", 0));
         }
         if (pCompound.contains("Upgraded")){
-            this.setUpgraded(pCompound.getBoolean("Upgraded"));
+            this.setUpgraded(pCompound.getBooleanOr("Upgraded", false));
         }
     }
 
@@ -125,7 +131,7 @@ public class Volcano extends AbstractMonolith{
         return true;
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         return pSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
     }
 
@@ -148,7 +154,7 @@ public class Volcano extends AbstractMonolith{
             if (!this.isActivate()){
                 this.setActivate(true);
             }
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 --this.attackTime;
                 if (this.attackTime <= 0) {
                     ++this.attackStep;
@@ -160,17 +166,17 @@ public class Volcano extends AbstractMonolith{
                     }
                     if (this.attackStep > 1) {
                         if (!this.isSilent()) {
-                            this.level.levelEvent((Player)null, 1018, this.blockPosition(), 0);
+                            this.level().levelEvent((Player)null, 1018, this.blockPosition(), 0);
                         }
 
-                        if (this.level instanceof ServerLevel serverLevel){
+                        if (this.level() instanceof ServerLevel serverLevel){
                             double d0 = (double)this.getX() + this.random.nextDouble();
                             double d1 = (double)this.getY() + 1.0D;
                             double d2 = (double)this.getZ() + this.random.nextDouble();
                             serverLevel.sendParticles(ParticleTypes.LAVA, d0, d1, d2, 0, 0.0D, 0.0D, 0.0D, 0.5F);
                         }
 
-                        Pyroclast pyroclast = new Pyroclast(this, this.level);
+                        Pyroclast pyroclast = new Pyroclast(this, this.level());
                         if (this.getTrueOwner() != null){
                             pyroclast.setOwner(this.getTrueOwner());
                         } else {
@@ -183,7 +189,7 @@ public class Volcano extends AbstractMonolith{
                         MobUtil.shootUp(pyroclast, this, MobUtil.ceilingVelocity(this, 1.5F));
                     }
                 } else {
-                    if (this.level instanceof ServerLevel serverLevel){
+                    if (this.level() instanceof ServerLevel serverLevel){
                         ServerParticleUtil.smokeParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY(), this.getZ(), serverLevel);
                         if (this.random.nextInt(100) == 0) {
                             double d0 = (double)this.getX() + this.random.nextDouble();
@@ -200,7 +206,7 @@ public class Volcano extends AbstractMonolith{
                 }
                 if (this.tickCount >= MathHelper.secondsToTicks(this.getLifeSpan())){
                     this.setAge(this.getAge() - this.getAgeSpeed());
-                    this.level.broadcastEntityEvent(this, (byte) 5);
+                    this.level().broadcastEntityEvent(this, (byte) 5);
                 }
                 if (this.getAge() <= 0){
                     this.discard();

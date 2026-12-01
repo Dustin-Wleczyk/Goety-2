@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " s ",
+    "sts",
+    " s "
+  ],
+  "key": {
+    "s": "#c:gems/amethyst",
+    "t": "#goety:totems"
+  },
+  "result": {
+    "id": "goety:empty_focus",
+    "count": 4
+  }
+}

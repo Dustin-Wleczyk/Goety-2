@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:summon_tamed",
+  "activation_item": "#c:bones",
+  "craftType": "end",
+  "entity_to_summon": "goety:blastling_servant",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:chorus_fruit",
+    "minecraft:ender_eye",
+    "minecraft:dragon_breath"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

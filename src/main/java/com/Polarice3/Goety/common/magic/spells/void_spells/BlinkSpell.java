@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.magic.spells.void_spells;
 
+import net.minecraft.world.phys.shapes.CollisionContext;
 import com.Polarice3.Goety.api.magic.SpellType;
 import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import com.Polarice3.Goety.common.magic.Spell;
@@ -16,6 +17,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
@@ -59,9 +61,9 @@ public class BlinkSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.RANGE.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.RANGE);
         return list;
     }
 
@@ -109,7 +111,7 @@ public class BlinkSpell extends Spell {
         Vec3 bbOffset = livingEntity.getForward().normalize().multiply(livingEntity.getBbWidth() / 3.0D, 0.0D, livingEntity.getBbHeight() / 3.0D);
         Vec3 bbImpact = blockHitResult.getLocation().subtract(bbOffset);
 
-        int ledgeY = (int) level.clip(new ClipContext(Vec3.atBottomCenterOf(pos).add(0.0D, 3.0D, 0.0D), Vec3.atBottomCenterOf(pos), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null)).getLocation().y;
+        int ledgeY = (int) level.clip(new ClipContext(Vec3.atBottomCenterOf(pos).add(0.0D, 3.0D, 0.0D), Vec3.atBottomCenterOf(pos), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty())).getLocation().y;
 
         Vec3 correctedPos = new Vec3(pos.getX(), ledgeY, pos.getZ());
 
@@ -125,8 +127,11 @@ public class BlinkSpell extends Spell {
     }
 
     public static void enderTeleportEvent(LivingEntity player, BlockPos target) {
+        if (player.level().isClientSide()) {
+            return;
+        }
         BlockPos blockPos = BlockFinder.SummonPosition(player, target);
-        net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(player, blockPos.getX(), blockPos.getY(), blockPos.getZ());
+        net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(player, blockPos.getX(), blockPos.getY(), blockPos.getZ());
         if (!event.isCanceled()) {
             player.teleportTo(event.getTargetX(), event.getTargetY(), event.getTargetZ());
             player.resetFallDistance();

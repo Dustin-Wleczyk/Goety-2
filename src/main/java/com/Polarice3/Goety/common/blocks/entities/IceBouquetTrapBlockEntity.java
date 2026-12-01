@@ -26,7 +26,7 @@ public class IceBouquetTrapBlockEntity extends OwnedBlockEntity {
     }
 
     public void tick() {
-        if (!this.level.isClientSide) {
+        if (!this.level.isClientSide()) {
             if (this.firing) {
                 ++this.ticks;
             }

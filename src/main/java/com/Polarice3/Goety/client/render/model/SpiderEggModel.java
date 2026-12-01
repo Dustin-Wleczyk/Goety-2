@@ -1,18 +1,18 @@
 package com.Polarice3.Goety.client.render.model;
 
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 
-public class SpiderEggModel<T extends Entity> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class SpiderEggModel extends EntityModel<LivingEntityRenderState> {
 	private final ModelPart egg;
 
 	public SpiderEggModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.egg = root.getChild("egg");
 	}
 
@@ -26,16 +26,12 @@ public class SpiderEggModel<T extends Entity> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(Entity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		this.walk(this.egg, 0.1F, 0.1F, true, 1, 0, ageInTicks, 1);
-		this.flap(this.egg, 0.1F, 0.1F, false, 0, 0, ageInTicks, 1);
+	public void setupAnim(LivingEntityRenderState state) {
+		super.setupAnim(state);
+		this.walk(this.egg, 0.1F, 0.1F, true, 1, 0, state.ageInTicks, 1);
+		this.flap(this.egg, 0.1F, 0.1F, false, 0, 0, state.ageInTicks, 1);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
 
 	public void walk(ModelPart modelPart, float speed, float degree, boolean invert, float offset, float weight, float walk, float walkAmount) {
 		modelPart.xRot += this.calculateRotation(speed, degree, invert, offset, weight, walk, walkAmount);

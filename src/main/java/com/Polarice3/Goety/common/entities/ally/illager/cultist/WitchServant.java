@@ -1,5 +1,12 @@
 package com.Polarice3.Goety.common.entities.ally.illager.cultist;
 
+import net.minecraft.server.level.ServerLevel;
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
+import java.util.Optional;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.api.entities.GoetyMobLoot;
+import com.Polarice3.Goety.utils.BrewPotionData;
 import com.Polarice3.Goety.common.entities.ai.ModRangedAttackGoal;
 import com.Polarice3.Goety.common.entities.ai.SummonTargetGoal;
 import com.Polarice3.Goety.common.entities.ai.WitchServantBarterGoal;
@@ -11,11 +18,12 @@ import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.CuriosFinder;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ServantUtil;
+import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
@@ -37,25 +45,26 @@ import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ThrownPotion;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownSplashPotion;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
-import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
+import net.neoforged.neoforge.common.NeoForgeMod;
 
 import javax.annotation.Nullable;
 import java.util.List;
 import java.util.UUID;
 
-public class WitchServant extends RaiderServant implements RangedAttackMob {
-    private static final UUID SPEED_MODIFIER_DRINKING_UUID = UUID.fromString("5CD17E52-A79A-43D3-A529-90FDE04B181E");
-    private static final AttributeModifier SPEED_MODIFIER_DRINKING = new AttributeModifier(SPEED_MODIFIER_DRINKING_UUID, "Drinking speed penalty", -0.25D, AttributeModifier.Operation.ADDITION);
+public class WitchServant extends RaiderServant implements RangedAttackMob, GoetyMobLoot , MagicDamageModifier {
+    private static final Identifier SPEED_MODIFIER_DRINKING_ID = Identifier.withDefaultNamespace("drinking");
+    private static final AttributeModifier SPEED_MODIFIER_DRINKING = new AttributeModifier(SPEED_MODIFIER_DRINKING_ID, -0.25D, AttributeModifier.Operation.ADD_VALUE);
     private static final EntityDataAccessor<Boolean> DATA_USING_ITEM = SynchedEntityData.defineId(WitchServant.class, EntityDataSerializers.BOOLEAN);
     private LivingEntity shootTarget;
     private int cooldown = 0;
@@ -95,9 +104,9 @@ public class WitchServant extends RaiderServant implements RangedAttackMob {
         this.goalSelector.addGoal(10, new RandomLookAroundGoal(this));
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.getEntityData().define(DATA_USING_ITEM, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_USING_ITEM, false);
     }
 
     @Override
@@ -148,17 +157,17 @@ public class WitchServant extends RaiderServant implements RangedAttackMob {
     }
 
     @Override
-    protected ResourceLocation getDefaultLootTable() {
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
         if (this.isNatural()){
-            return EntityType.WITCH.getDefaultLootTable();
+            return EntityTypes.WITCH.getDefaultLootTable();
         } else {
-            return super.getDefaultLootTable();
+            return this.getType().getDefaultLootTable();
         }
     }
 
     public void aiStep() {
         AttributeInstance attributeinstance = this.getAttribute(Attributes.MOVEMENT_SPEED);
-        if (!this.level.isClientSide && this.isAlive()) {
+        if (!this.level().isClientSide() && this.isAlive()) {
             --this.cooldown;
             if (this.cooldown <= 0 && this.getRandom().nextBoolean()) {
                 this.findTarget();
@@ -176,7 +185,7 @@ public class WitchServant extends RaiderServant implements RangedAttackMob {
                     ItemStack itemstack = this.getMainHandItem();
                     this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
                     if (itemstack.is(Items.POTION)) {
-                        List<MobEffectInstance> list = PotionUtils.getMobEffects(itemstack);
+                        List<MobEffectInstance> list = BrewPotionData.effects(itemstack);
                         if (list != null) {
                             for(MobEffectInstance mobeffectinstance : list) {
                                 this.addEffect(new MobEffectInstance(mobeffectinstance));
@@ -189,20 +198,20 @@ public class WitchServant extends RaiderServant implements RangedAttackMob {
                     }
                 }
             } else {
-                Potion potion = null;
-                if (this.random.nextFloat() < 0.15F && this.isEyeInFluidType(ForgeMod.WATER_TYPE.get()) && !this.hasEffect(MobEffects.WATER_BREATHING)) {
+                Holder<Potion> potion = null;
+                if (this.random.nextFloat() < 0.15F && this.isEyeInFluidType(NeoForgeMod.WATER_TYPE.value()) && !this.hasEffect(MobEffects.WATER_BREATHING)) {
                     potion = Potions.WATER_BREATHING;
                 } else if (this.random.nextFloat() < 0.15F && (this.isOnFire() || this.getLastDamageSource() != null && this.getLastDamageSource().is(DamageTypeTags.IS_FIRE)) && !this.hasEffect(MobEffects.FIRE_RESISTANCE)) {
                     potion = Potions.FIRE_RESISTANCE;
                 } else if (this.random.nextFloat() < 0.05F && this.getHealth() < this.getMaxHealth()) {
                     potion = Potions.HEALING;
-                } else if (this.random.nextFloat() < 0.5F && this.getTarget() != null && !this.hasEffect(MobEffects.MOVEMENT_SPEED) && this.getTarget().distanceToSqr(this) > 121.0D) {
+                } else if (this.random.nextFloat() < 0.5F && this.getTarget() != null && !this.hasEffect(MobEffects.SPEED) && this.getTarget().distanceToSqr(this) > 121.0D) {
                     potion = Potions.SWIFTNESS;
                 }
 
                 if (potion != null) {
-                    this.setItemSlot(EquipmentSlot.MAINHAND, PotionUtils.setPotion(new ItemStack(Items.POTION), potion));
-                    this.usingTime = this.getMainHandItem().getUseDuration();
+                    this.setItemSlot(EquipmentSlot.MAINHAND, PotionContents.createItemStack(Items.POTION, potion));
+                    this.usingTime = this.getMainHandItem().getUseDuration(this);
                     this.setUsingItem(true);
                     if (!this.isSilent()) {
                         this.level().playSound((Player)null, this.getX(), this.getY(), this.getZ(), SoundEvents.WITCH_DRINK, this.getSoundSource(), 1.0F, 0.8F + this.random.nextFloat() * 0.4F);
@@ -236,10 +245,14 @@ public class WitchServant extends RaiderServant implements RangedAttackMob {
     }
 
     protected void findTarget() {
-        this.shootTarget = this.level.getNearestEntity(this.level.getEntitiesOfClass(LivingEntity.class, this.getTargetSearchArea(this.getAttributeValue(Attributes.FOLLOW_RANGE)), (p_148152_) -> {
+        if (!(this.level() instanceof ServerLevel level)) {
+            this.shootTarget = null;
+            return;
+        }
+        this.shootTarget = level.getNearestEntity(this.level().getEntitiesOfClass(LivingEntity.class, this.getTargetSearchArea(this.getAttributeValue(Attributes.FOLLOW_RANGE)), (p_148152_) -> {
             return true;
         }), TargetingConditions.forNonCombat().range(this.getAttributeValue(Attributes.FOLLOW_RANGE))
-                .selector(livingEntity -> this.isAlliedTarget(livingEntity) && !(livingEntity instanceof Minion) && livingEntity.getHealth() < livingEntity.getMaxHealth()), this, this.getX(), this.getEyeY(), this.getZ());
+                .selector((livingEntity, targetLevel) -> this.isAlliedTarget(livingEntity) && !(livingEntity instanceof Minion) && livingEntity.getHealth() < livingEntity.getMaxHealth()), this, this.getX(), this.getEyeY(), this.getZ());
     }
 
     public SoundEvent getCelebrateSound() {
@@ -257,27 +270,26 @@ public class WitchServant extends RaiderServant implements RangedAttackMob {
 
     }
 
-    protected float getDamageAfterMagicAbsorb(DamageSource p_34149_, float p_34150_) {
-        p_34150_ = super.getDamageAfterMagicAbsorb(p_34149_, p_34150_);
-        if (p_34149_.getEntity() == this) {
-            p_34150_ = 0.0F;
+    public float adjustMagicDamage(DamageSource source, float damage, boolean applyEffects) {
+        if (source.getEntity() == this) {
+            damage = 0.0F;
         }
 
-        if (p_34149_.is(DamageTypeTags.WITCH_RESISTANT_TO)) {
-            p_34150_ *= 0.15F;
+        if (source.is(DamageTypeTags.WITCH_RESISTANT_TO)) {
+            damage *= 0.15F;
         }
 
-        return p_34150_;
+        return damage;
     }
 
     public void performRangedAttack(LivingEntity target, float velocity) {
-        if (!this.isDrinkingPotion()) {
+        if (!this.isDrinkingPotion() && this.level() instanceof ServerLevel level) {
             Vec3 vec3 = target.getDeltaMovement();
             double d0 = target.getX() + vec3.x - this.getX();
             double d1 = target.getEyeY() - (double)1.1F - this.getY();
             double d2 = target.getZ() + vec3.z - this.getZ();
             double d3 = Math.sqrt(d0 * d0 + d2 * d2);
-            Potion potion = Potions.HARMING;
+            Holder<Potion> potion = Potions.HARMING;
             if (target.isInvertedHealAndHarm()) {
                 potion = Potions.HEALING;
             }
@@ -293,7 +305,7 @@ public class WitchServant extends RaiderServant implements RangedAttackMob {
                 }
 
                 this.setShootTarget(null);
-            } else if (d3 >= 8.0D && !target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)) {
+            } else if (d3 >= 8.0D && !target.hasEffect(MobEffects.SLOWNESS)) {
                 potion = Potions.SLOWNESS;
             } else if (target.getHealth() >= 8.0F && target.canBeAffected(new MobEffectInstance(MobEffects.POISON)) && !target.hasEffect(MobEffects.POISON)) {
                 potion = Potions.POISON;
@@ -301,20 +313,19 @@ public class WitchServant extends RaiderServant implements RangedAttackMob {
                 potion = Potions.WEAKNESS;
             }
 
-            ThrownPotion thrownpotion = new ThrownPotion(this.level, this);
-            thrownpotion.setItem(PotionUtils.setPotion(new ItemStack(Items.SPLASH_POTION), potion));
-            thrownpotion.setXRot(thrownpotion.getXRot() - -20.0F);
-            thrownpotion.shoot(d0, d1 + d3 * 0.2D, d2, 0.75F, 8.0F);
+            ItemStack potionStack = PotionContents.createItemStack(Items.SPLASH_POTION, potion);
+            Projectile.spawnProjectileUsingShoot(ThrownSplashPotion::new, level, potionStack, this,
+                    d0, d1 + d3 * 0.2D, d2, 0.75F, 8.0F);
             if (!this.isSilent()) {
-                this.level.playSound((Player)null, this.getX(), this.getY(), this.getZ(), SoundEvents.WITCH_THROW, this.getSoundSource(), 1.0F, 0.8F + this.random.nextFloat() * 0.4F);
+                this.level().playSound((Player)null, this.getX(), this.getY(), this.getZ(), SoundEvents.WITCH_THROW, this.getSoundSource(), 1.0F, 0.8F + this.random.nextFloat() * 0.4F);
             }
 
-            this.level.addFreshEntity(thrownpotion);
         }
     }
 
-    protected float getStandingEyeHeight(Pose p_34146_, EntityDimensions p_34147_) {
-        return 1.62F;
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        return super.getDefaultDimensions(pose).withEyeHeight(1.62F);
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {

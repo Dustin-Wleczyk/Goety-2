@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.hostile.illagers;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import com.Polarice3.Goety.mixin.LivingEntityAccessor;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.blocks.ModBlocks;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -34,18 +38,17 @@ import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
-import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -87,9 +90,9 @@ public class HostileRedstoneGolem extends HostileGolem {
     public HostileRedstoneGolem(EntityType<? extends HostileGolem> p_37839_, Level p_37840_) {
         super(p_37839_, p_37840_);
         this.bossInfo = new ModServerBossInfo(this, BossEvent.BossBarColor.RED, false, false);
-        this.setPathfindingMalus(BlockPathTypes.DANGER_FIRE, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.UNPASSABLE_RAIL, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.DAMAGE_FIRE, 0.0F);
+        this.setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, 0.0F);
+        this.setPathfindingMalus(PathType.UNPASSABLE_RAIL, 0.0F);
+        this.setPathfindingMalus(PathType.FIRE, 0.0F);
         this.moveControl = new MobUtil.noSpinControl(this);
         this.xpReward = 99;
     }
@@ -115,7 +118,7 @@ public class HostileRedstoneGolem extends HostileGolem {
                 .add(Attributes.MOVEMENT_SPEED, (double)0.3F)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D)
                 .add(Attributes.ATTACK_KNOCKBACK, 3.0D)
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 1.0D)
+                .add(Attributes.STEP_HEIGHT, 1.6D)
                 .add(Attributes.ATTACK_DAMAGE, AttributesConfig.RedstoneGolemDamage.get())
                 .add(Attributes.FOLLOW_RANGE, AttributesConfig.RedstoneGolemFollowRange.get());
     }
@@ -127,10 +130,10 @@ public class HostileRedstoneGolem extends HostileGolem {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.FOLLOW_RANGE), AttributesConfig.RedstoneGolemFollowRange.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
+        builder.define(ANIM_STATE, 0);
     }
 
     protected Component getTypeName() {
@@ -179,7 +182,7 @@ public class HostileRedstoneGolem extends HostileGolem {
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_219422_) {
         if (ANIM_STATE.equals(p_219422_)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         break;
@@ -209,34 +212,38 @@ public class HostileRedstoneGolem extends HostileGolem {
         super.onSyncedDataUpdated(p_219422_);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("ActivateTick", this.activateTick);
         pCompound.putInt("SummonTick", this.summonTick);
         pCompound.putInt("CoolDown", this.summonCool);
         pCompound.putInt("MineCount", this.mineCount);
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("ActivateTick")) {
-            this.activateTick = pCompound.getInt("ActivateTick");
+            this.activateTick = pCompound.getIntOr("ActivateTick", 0);
         }
         if (pCompound.contains("SummonTick")) {
-            this.summonTick = pCompound.getInt("SummonTick");
+            this.summonTick = pCompound.getIntOr("SummonTick", 0);
         }
         if (pCompound.contains("CoolDown")){
-            this.summonCool = pCompound.getInt("CoolDown");
+            this.summonCool = pCompound.getIntOr("CoolDown", 0);
         }
         if (pCompound.contains("MineCount")){
-            this.mineCount = pCompound.getInt("MineCount");
+            this.mineCount = pCompound.getIntOr("MineCount", 0);
         }
         if (this.hasCustomName()) {
             this.bossInfo.setName(this.getDisplayName());
         }
     }
 
-    public boolean isAlliedTo(Entity pEntity) {
+    @Override
+    protected boolean considersEntityAsAlly(Entity pEntity) {
         return MobUtil.illagerAllies(this, pEntity);
     }
 
@@ -245,8 +252,8 @@ public class HostileRedstoneGolem extends HostileGolem {
         this.bossInfo.setName(this.getDisplayName());
     }
 
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         this.bossInfo.setVisible(MainConfig.SpecialBossBar.get());
     }
 
@@ -263,7 +270,7 @@ public class HostileRedstoneGolem extends HostileGolem {
     }
 
     @Override
-    public void applyRaidBuffs(int p_37844_, boolean p_37845_) {
+    public void applyRaidBuffs(ServerLevel raidLevel, int p_37844_, boolean p_37845_) {
     }
 
     @Override
@@ -317,7 +324,7 @@ public class HostileRedstoneGolem extends HostileGolem {
     public void setMeleeAttacking(boolean attacking) {
         this.setGolemFlags(1, attacking);
         this.attackTick = 0;
-        this.level.broadcastEntityEvent(this, (byte) 5);
+        this.level().broadcastEntityEvent(this, (byte) 5);
     }
 
     protected boolean isImmobile() {
@@ -347,8 +354,8 @@ public class HostileRedstoneGolem extends HostileGolem {
         if (this.deathTime >= 30) {
             this.spawnAnim();
             ItemStack itemStack = new ItemStack(ModBlocks.REDSTONE_GOLEM_SKULL_ITEM.get());
-            if (this.level.random.nextFloat() <= 0.11F){
-                this.spawnAtLocation(itemStack);
+            if (this.level().getRandom().nextFloat() <= 0.11F){
+                MobUtil.dropItem(this, itemStack);
             }
             this.remove(RemovalReason.KILLED);
         }
@@ -368,7 +375,7 @@ public class HostileRedstoneGolem extends HostileGolem {
     }
 
     public void handleDamageEvent(DamageSource p_270229_) {
-        this.invulnerableTime = 20;
+        this.setInvulnerableTime(20);
         this.hurtDuration = 10;
         this.hurtTime = this.hurtDuration;
         SoundEvent soundevent = this.getHurtSound(p_270229_);
@@ -377,8 +384,9 @@ public class HostileRedstoneGolem extends HostileGolem {
         }
 
         this.hurt(this.damageSources().generic(), 0.0F);
-        this.lastDamageSource = p_270229_;
-        this.lastDamageStamp = this.level().getGameTime();
+        LivingEntityAccessor damageState = (LivingEntityAccessor) this;
+        damageState.goety$setLastDamageSource(p_270229_);
+        damageState.goety$setLastDamageStamp(this.level().getGameTime());
     }
 
     public void stopMostAnimations(AnimationState animationState0){
@@ -406,7 +414,7 @@ public class HostileRedstoneGolem extends HostileGolem {
             this.setYRot(this.deathRotation);
             this.setYBodyRot(this.deathRotation);
         }
-        if (this.level.isClientSide()) {
+        if (this.level().isClientSide()) {
             if (this.isAlive()) {
                 this.idleAnimationState.animateWhen(!this.walkAnimation.isMoving() && this.isCurrentAnimation(IDLE), this.tickCount);
                 if (!this.isSummoning()){
@@ -421,7 +429,7 @@ public class HostileRedstoneGolem extends HostileGolem {
             }
         }
         MiscCapHelper.updateMobTarget(this);
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             if (!this.isDeadOrDying()) {
                 if (!this.isMeleeAttacking() && !this.isSummoning()) {
                     if (!this.isPostAttack && !this.isNovelty) {
@@ -439,7 +447,7 @@ public class HostileRedstoneGolem extends HostileGolem {
                         }
                         if (this.noveltyTick == 42) {
                             this.playSound(ModSounds.REDSTONE_GOLEM_GROWL.get());
-                            this.gameEvent(GameEvent.ENTITY_ROAR, this);
+                            this.gameEvent(GameEvent.ENTITY_ACTION, this);
                         }
                         if (this.noveltyTick >= 92 || this.getTarget() != null || this.hurtTime > 0) {
                             this.isNovelty = false;
@@ -449,7 +457,7 @@ public class HostileRedstoneGolem extends HostileGolem {
                     }
                     if (!this.isMeleeAttacking() && !this.isSummoning() && !this.isMoving()) {
                         ++this.idleTime;
-                        if (this.level.random.nextFloat() <= 0.05F && this.hurtTime <= 0 && (this.getTarget() == null || this.getTarget().isDeadOrDying()) && !this.isNovelty && this.idleTime >= MathHelper.minutesToTicks(1)) {
+                        if (this.level().getRandom().nextFloat() <= 0.05F && this.hurtTime <= 0 && (this.getTarget() == null || this.getTarget().isDeadOrDying()) && !this.isNovelty && this.idleTime >= MathHelper.minutesToTicks(1)) {
                             this.idleTime = 0;
                             this.isNovelty = true;
                             this.setAnimationState(NOVELTY);
@@ -478,31 +486,31 @@ public class HostileRedstoneGolem extends HostileGolem {
                         this.isPostAttack = false;
                     }
                     if (this.isSummoning()) {
-                        if (this.level instanceof ServerLevel serverLevel) {
+                        if (this.level() instanceof ServerLevel serverLevel) {
                             for (int i = 0; i < 5; ++i) {
-                                double d0 = serverLevel.random.nextGaussian() * 0.02D;
-                                double d1 = serverLevel.random.nextGaussian() * 0.02D;
-                                double d2 = serverLevel.random.nextGaussian() * 0.02D;
-                                serverLevel.sendParticles(ModParticleTypes.BIG_ELECTRIC.get(), this.getRandomX(0.5D), this.getEyeY() - serverLevel.random.nextInt(5), this.getRandomZ(0.5D), 0, d0, d1, d2, 0.5F);
+                                double d0 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                                double d1 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                                double d2 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                                serverLevel.sendParticles(ModParticleTypes.BIG_ELECTRIC.get(), this.getRandomX(0.5D), this.getEyeY() - serverLevel.getRandom().nextInt(5), this.getRandomZ(0.5D), 0, d0, d1, d2, 0.5F);
                             }
                         }
                         if (this.summonTick == MathHelper.secondsToTicks(SUMMON_SECONDS_TIME - 1)) {
-                            CameraShake.cameraShake(this.level, this.position(), 10.0F, 0.1F, 0, 20);
+                            CameraShake.cameraShake(this.level(), this.position(), 10.0F, 0.1F, 0, 20);
                         }
                         if (this.summonTick <= (MathHelper.secondsToTicks(SUMMON_SECONDS_TIME - 1)) && this.mineCount > 0) {
                             int time = (int) (MathHelper.secondsToTicks(SUMMON_SECONDS_TIME - 1) / 14);
                             if (this.tickCount % time == 0 && this.onGround()) {
                                 BlockPos blockPos = this.blockPosition();
-                                blockPos = blockPos.offset(-8 + this.level.random.nextInt(16), 0, -8 + this.level.random.nextInt(16));
-                                BlockPos blockPos2 = this.blockPosition().offset(-8 + this.level.random.nextInt(16), 0, -8 + this.level.random.nextInt(16));
+                                blockPos = blockPos.offset(-8 + this.level().getRandom().nextInt(16), 0, -8 + this.level().getRandom().nextInt(16));
+                                BlockPos blockPos2 = this.blockPosition().offset(-8 + this.level().getRandom().nextInt(16), 0, -8 + this.level().getRandom().nextInt(16));
                                 Vec3 vec3 = Vec3.atBottomCenterOf(blockPos);
                                 Vec3 vec32 = Vec3.atBottomCenterOf(blockPos2);
-                                ScatterMine scatterMine = new ScatterMine(this.level, this, vec3);
-                                if (!this.level.getEntitiesOfClass(ScatterMine.class, new AABB(blockPos)).isEmpty()) {
+                                ScatterMine scatterMine = new ScatterMine(this.level(), this, vec3);
+                                if (!this.level().getEntitiesOfClass(ScatterMine.class, new AABB(blockPos)).isEmpty()) {
                                     scatterMine.setPos(vec32.x(), vec32.y(), vec32.z());
                                 }
-                                if (this.level.addFreshEntity(scatterMine)) {
-                                    if (this.level.random.nextBoolean()) {
+                                if (this.level().addFreshEntity(scatterMine)) {
+                                    if (this.level().getRandom().nextBoolean()) {
                                         SoundUtil.playRedstoneMineLoad(scatterMine);
                                     }
                                     --this.mineCount;
@@ -543,8 +551,8 @@ public class HostileRedstoneGolem extends HostileGolem {
         return (double)(this.getBbWidth() * 6.0F + enemy.getBbWidth()) + 1.0D;
     }
 
-    public boolean doHurtTarget(Entity entityIn) {
-        if (!this.level.isClientSide && !this.isMeleeAttacking()) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
+        if (!this.level().isClientSide() && !this.isMeleeAttacking()) {
             this.playSound(ModSounds.REDSTONE_GOLEM_PRE_ATTACK.get(), 1.5F, 1.0F);
             this.setMeleeAttacking(true);
         }
@@ -604,13 +612,14 @@ public class HostileRedstoneGolem extends HostileGolem {
                 HostileRedstoneGolem.this.getNavigation().moveTo(livingentity, this.moveSpeed);
             }
 
-            this.checkAndPerformAttack(livingentity, HostileRedstoneGolem.this.distanceToSqr(livingentity.getX(), livingentity.getY(), livingentity.getZ()));
+            this.checkAndPerformAttack(livingentity);
         }
 
         @Override
-        protected void checkAndPerformAttack(LivingEntity enemy, double distToEnemySqr) {
+        protected void checkAndPerformAttack(LivingEntity enemy) {
+            double distToEnemySqr = this.mob.distanceToSqr(enemy);
             if (HostileRedstoneGolem.this.targetClose(enemy, distToEnemySqr) && !HostileRedstoneGolem.this.isPostAttack) {
-                HostileRedstoneGolem.this.doHurtTarget(enemy);
+                MobUtil.tryMeleeAttack(HostileRedstoneGolem.this, enemy);
             }
         }
 
@@ -673,18 +682,18 @@ public class HostileRedstoneGolem extends HostileGolem {
         public void hurtTarget(Entity target) {
             float f = (float)HostileRedstoneGolem.this.getAttributeValue(Attributes.ATTACK_DAMAGE);
             float f1 = (float)HostileRedstoneGolem.this.getAttributeValue(Attributes.ATTACK_KNOCKBACK);
-            boolean flag = target.hurt(HostileRedstoneGolem.this.damageSources().mobAttack(HostileRedstoneGolem.this), f);
+            boolean flag = target.hurtOrSimulate(HostileRedstoneGolem.this.damageSources().mobAttack(HostileRedstoneGolem.this), f);
             if (flag) {
                 if (f1 > 0.0F && target instanceof LivingEntity livingEntity) {
                     if (livingEntity.getBoundingBox().getSize() > HostileRedstoneGolem.this.getBoundingBox().getSize()){
-                        livingEntity.knockback((double)(f1 * 0.5F), (double)Mth.sin(HostileRedstoneGolem.this.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(HostileRedstoneGolem.this.getYRot() * ((float)Math.PI / 180F))));
+                        livingEntity.knockback((double)(f1 * 0.5F), (double)Mth.sin(HostileRedstoneGolem.this.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(HostileRedstoneGolem.this.getYRot() * ((float)Math.PI / 180F))), livingEntity.damageSources().generic(), 0.0F);
                     } else {
                         MobUtil.forcefulKnockBack(livingEntity, (double)(f1 * 0.5F), (double)Mth.sin(HostileRedstoneGolem.this.getYRot() * ((float)Math.PI / 180F)), (double)(-Mth.cos(HostileRedstoneGolem.this.getYRot() * ((float)Math.PI / 180F))), 0.5D);
                     }
                     HostileRedstoneGolem.this.setDeltaMovement(HostileRedstoneGolem.this.getDeltaMovement().multiply(0.6D, 1.0D, 0.6D));
                 }
 
-                HostileRedstoneGolem.this.doEnchantDamageEffects(HostileRedstoneGolem.this, target);
+                MobUtil.applyPostAttackEnchantments(HostileRedstoneGolem.this.level(), target, HostileRedstoneGolem.this.damageSources().mobAttack(HostileRedstoneGolem.this));
                 HostileRedstoneGolem.this.setLastHurtMob(target);
             }
         }

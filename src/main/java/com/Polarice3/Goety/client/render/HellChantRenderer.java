@@ -4,40 +4,44 @@ import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.model.HellChantModel;
 import com.Polarice3.Goety.common.entities.projectiles.HellChant;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.LightCoordsUtil;
 
-public class HellChantRenderer<T extends HellChant> extends EntityRenderer<T> {
-    private static final ResourceLocation TEXTURE = Goety.location("textures/entity/projectiles/hell_chant.png");
-    private final HellChantModel<T> model;
+public class HellChantRenderer<T extends HellChant> extends EntityRenderer<T, ProjectileRotationState> {
+    private static final RenderType TEXTURE = RenderTypes.entityTranslucent(Goety.location("textures/entity/projectiles/hell_chant.png"));
+    private final HellChantModel model;
 
-    public HellChantRenderer(EntityRendererProvider.Context p_i47208_1_) {
-        super(p_i47208_1_);
-        this.model = new HellChantModel<>(p_i47208_1_.bakeLayer(ModModelLayer.SCREAM));
-        this.shadowRadius = 0.0F;
+    public HellChantRenderer(EntityRendererProvider.Context context) {
+        super(context);
+        this.model = new HellChantModel(context.bakeLayer(ModModelLayer.SCREAM));
     }
 
     @Override
-    public void render(T scream, float entityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource bufferIn, int packedLightIn) {
-        poseStack.pushPose();
-        poseStack.translate(0.0F, -0.7F, 0.0F);
-        poseStack.mulPose(Axis.YP.rotationDegrees(scream.getYRot()));
-
-        VertexConsumer vertexConsumer = bufferIn.getBuffer(RenderType.entityTranslucent(this.getTextureLocation(scream)));
-        this.model.setupAnim(scream, 0.0F, 0.0F, partialTicks, scream.getYRot(), scream.getXRot());
-        this.model.renderToBuffer(poseStack, vertexConsumer, 240, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
-        poseStack.popPose();
-        super.render(scream, entityYaw, partialTicks, poseStack, bufferIn, 240);
+    public ProjectileRotationState createRenderState() {
+        return new ProjectileRotationState();
     }
 
     @Override
-    public ResourceLocation getTextureLocation(T p_114482_) {
-        return TEXTURE;
+    public void extractRenderState(T entity, ProjectileRotationState state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        state.extractRotation(entity, partialTicks);
+        state.yaw = entity.getYRot();
+    }
+
+    @Override
+    public void submit(ProjectileRotationState state, PoseStack poses, SubmitNodeCollector queue, CameraRenderState camera) {
+        poses.pushPose();
+        poses.translate(0.0F, -0.7F, 0.0F);
+        poses.rotateDegrees(Axis.YP, state.yaw);
+        queue.submitModel(this.model, state, poses, TEXTURE, LightCoordsUtil.pack(15, 0), OverlayTexture.NO_OVERLAY, state.outlineColor);
+        poses.popPose();
+        super.submit(state, poses, queue, camera);
     }
 }

@@ -1,35 +1,43 @@
 package com.Polarice3.Goety.common.world;
 
+import net.minecraft.core.RegistryAccess;
 import com.Polarice3.Goety.Goety;
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraftforge.common.world.BiomeModifier;
-import net.minecraftforge.common.world.ModifiableBiomeInfo;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.common.world.BiomeModifier;
+import net.neoforged.neoforge.common.world.ModifiableBiomeInfo;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+
+import java.util.function.Supplier;
 
 /**
  * Based of codes by @AlexModGuy
  */
 public class ModMobSpawnBiomeModifier implements BiomeModifier {
-    private static final RegistryObject<Codec<? extends BiomeModifier>> SERIALIZER = RegistryObject.create(new ResourceLocation(Goety.MOD_ID, "mob_spawns"), ForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS, Goety.MOD_ID);
+    private static final DeferredRegister<MapCodec<? extends BiomeModifier>> SERIALIZERS =
+            DeferredRegister.create(NeoForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS, Goety.MOD_ID);
+    private static final Supplier<MapCodec<? extends BiomeModifier>> SERIALIZER =
+            SERIALIZERS.register("mob_spawns", () -> MapCodec.unit(ModMobSpawnBiomeModifier::new));
+
+    public static void register(IEventBus bus) {
+        SERIALIZERS.register(bus);
+    }
 
     public ModMobSpawnBiomeModifier() {
     }
 
-    public void modify(Holder<Biome> biome, Phase phase, ModifiableBiomeInfo.BiomeInfo.Builder builder) {
+    @Override
+    public void modify(RegistryAccess registries, Holder<Biome> biome, Phase phase, ModifiableBiomeInfo.BiomeInfo.Builder builder) {
         if (phase == Phase.ADD) {
             ModLevelRegistry.addBiomeSpawns(biome, builder);
         }
     }
 
-    public Codec<? extends BiomeModifier> codec() {
-        return (Codec)SERIALIZER.get();
-    }
-
-    public static Codec<ModMobSpawnBiomeModifier> makeCodec() {
-        return Codec.unit(ModMobSpawnBiomeModifier::new);
+    @Override
+    public MapCodec<? extends BiomeModifier> codec() {
+        return SERIALIZER.get();
     }
 }

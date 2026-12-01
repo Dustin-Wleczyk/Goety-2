@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.ai;
 
+import com.Polarice3.Goety.utils.ServantCrafting;
 import com.Polarice3.Goety.api.entities.IMobCrafter;
 import com.Polarice3.Goety.api.entities.ally.illager.ILooter;
 import net.minecraft.server.level.ServerLevel;
@@ -9,7 +10,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.Ingredient;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -33,10 +33,10 @@ public class MobSingleCraftingGoal<T extends Mob & ILooter & IMobCrafter> extend
         if (this.mob.getTarget() != null) {
             return false;
         }
-        long now = this.mob.level.getGameTime();
+        long now = this.mob.level().getGameTime();
         if (now < this.nextCooldown) {
             return this.cachedCanCraft && !this.mob.isUsingFurnace()
-                    && this.mob.level instanceof ServerLevel;
+                    && this.mob.level() instanceof ServerLevel;
         }
         this.nextCooldown = now + 40L;
         this.cachedCanCraft = this.craftCheck();
@@ -44,41 +44,18 @@ public class MobSingleCraftingGoal<T extends Mob & ILooter & IMobCrafter> extend
     }
 
     public static boolean cannotSatisfy(CraftingRecipe recipe, SimpleContainer inv) {
-        List<ItemStack> pool = new ArrayList<>();
-        for (int i = 0; i < inv.getContainerSize(); i++) {
-            ItemStack s = inv.getItem(i);
-            for (int c = 0; c < s.getCount(); c++) {
-                pool.add(s);
-            }
-        }
-        for (Ingredient ingredient : recipe.getIngredients()) {
-            if (ingredient.isEmpty()) {
-                continue;
-            }
-            boolean matched = false;
-            for (int i = 0; i < pool.size(); i++) {
-                if (ingredient.test(pool.get(i))) {
-                    pool.remove(i);
-                    matched = true;
-                    break;
-                }
-            }
-            if (!matched) {
-                return true;
-            }
-        }
-        return false;
+        return !ServantCrafting.canCraft(recipe, inv);
     }
 
     private List<LivingEntity> getAllies() {
-        long now = this.mob.level.getGameTime();
+        long now = this.mob.level().getGameTime();
         if (now < this.nextAllyScan) {
             this.cachedAllies.removeIf(e -> !e.isAlive() || e.isRemoved()
                     || !this.entityPredicate.test(e));
             return this.cachedAllies;
         }
         this.nextAllyScan = now + 20L;
-        this.cachedAllies = new ArrayList<>(this.mob.level.getEntitiesOfClass(
+        this.cachedAllies = new ArrayList<>(this.mob.level().getEntitiesOfClass(
                 LivingEntity.class,
                 this.mob.getBoundingBox().inflate(16),
                 this.entityPredicate));
@@ -95,7 +72,7 @@ public class MobSingleCraftingGoal<T extends Mob & ILooter & IMobCrafter> extend
 
     @Override
     public boolean canStartCrafting() {
-        if (this.mob.level instanceof ServerLevel serverLevel) {
+        if (this.mob.level() instanceof ServerLevel serverLevel) {
             return this.findCraftableStack(serverLevel) != null;
         }
         return false;
@@ -134,30 +111,7 @@ public class MobSingleCraftingGoal<T extends Mob & ILooter & IMobCrafter> extend
             return;
         }
 
-        ItemStack result = recipe.getResultItem(serverLevel.registryAccess()).copy();
-        for (Ingredient ingredient : recipe.getIngredients()) {
-            if (ingredient.isEmpty()) {
-                continue;
-            }
-            for (int i = 0; i < inv.getContainerSize(); i++) {
-                ItemStack slot = inv.getItem(i);
-                if (!slot.isEmpty() && ingredient.test(slot)) {
-                    ItemStack remainder = slot.getCraftingRemainingItem() != null
-                            ? slot.getCraftingRemainingItem() : ItemStack.EMPTY;
-                    slot.shrink(1);
-                    if (slot.isEmpty()) {
-                        inv.setItem(i, remainder);
-                    } else if (!remainder.isEmpty() && inv.canAddItem(remainder)) {
-                        inv.addItem(remainder);
-                    }
-                    break;
-                }
-            }
-        }
-        inv.setChanged();
-
-        if (inv.canAddItem(result)) {
-            inv.addItem(result);
+        if (ServantCrafting.craft(recipe, inv, serverLevel)) {
             serverLevel.playSound(null, this.mob.blockPosition(), SoundEvents.ANVIL_USE, this.mob.getSoundSource(), 0.5F, 1.0F);
         }
     }

@@ -1,0 +1,20 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:soul_emerald",
+  "craftType": "overgrown",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:occult_fabric",
+    "goety:occult_fabric",
+    "goety:occult_fabric",
+    "goety:ectoplasm",
+    "#minecraft:logs",
+    "goety:ectoplasm",
+    "#minecraft:logs"
+  ],
+  "result": {
+    "id": "goety:wild_crown"
+  }
+}

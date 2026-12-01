@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.api.entities;
 
+import net.minecraft.tags.FluidTags;
 import com.Polarice3.Goety.api.blocks.entities.IOwnedBlock;
 import com.Polarice3.Goety.common.entities.boss.Apostle;
 import com.Polarice3.Goety.common.events.StunnedEvents;
@@ -10,12 +11,15 @@ import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ModDamageSource;
 import com.Polarice3.Goety.utils.SEHelper;
 import com.Polarice3.Goety.utils.ServantUtil;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -36,7 +40,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 
 import javax.annotation.Nullable;
 import java.util.HashSet;
@@ -46,10 +50,16 @@ import java.util.UUID;
 import java.util.function.Predicate;
 
 public interface IOwned {
+    // The original NBT position was a compound, with uppercase coordinate keys.
+    Codec<BlockPos> SAVED_POSITION_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.INT.fieldOf("X").forGetter(BlockPos::getX),
+            Codec.INT.fieldOf("Y").forGetter(BlockPos::getY),
+            Codec.INT.fieldOf("Z").forGetter(BlockPos::getZ)
+    ).apply(instance, BlockPos::new));
 
-    UUID SPEED_MODIFIER_UUID = UUID.fromString("9c47949c-b896-4802-8e8a-f08c50791a8a");
+    Identifier SPEED_MODIFIER_ID = Identifier.withDefaultNamespace("9c47949c-b896-4802-8e8a-f08c50791a8a");
 
-    AttributeModifier SPEED_MODIFIER = new AttributeModifier(SPEED_MODIFIER_UUID, "Staying speed penalty", -1.0D, AttributeModifier.Operation.ADDITION);
+    AttributeModifier SPEED_MODIFIER = new AttributeModifier(SPEED_MODIFIER_ID, -1.0D, AttributeModifier.Operation.ADD_VALUE);
 
     LivingEntity getTrueOwner();
 
@@ -180,7 +190,7 @@ public interface IOwned {
 
     default void onStopAttack() {
         if (this instanceof Entity entity) {
-            if (entity.level instanceof ServerLevel serverLevel) {
+            if (entity.level() instanceof ServerLevel serverLevel) {
                 serverLevel.broadcastEntityEvent(entity, (byte) 20);
             }
         }
@@ -195,7 +205,7 @@ public interface IOwned {
 
     default void checkHostility() {
         if (this instanceof Entity entity) {
-            if (!entity.level.isClientSide) {
+            if (!entity.level().isClientSide()) {
                 if (this.getTrueOwner() instanceof Enemy) {
                     this.setHostile(true);
                 }
@@ -213,7 +223,7 @@ public interface IOwned {
 
     default void ownedTick(){
         if (this instanceof Mob mobThis) {
-            if (!mobThis.level.isClientSide) {
+            if (mobThis.level() instanceof ServerLevel level) {
                 if (this.getTrueOwner() instanceof IOwned owned) {
                     try {
                         if (owned.getHasSummonCheck() <= 0) {
@@ -225,7 +235,7 @@ public interface IOwned {
                         if (owned.getTrueOwner() != null) {
                             this.setTrueOwner(owned.getTrueOwner());
                         } else if (!this.isHostile() && !this.isNatural() && !(owned instanceof Enemy) && !owned.isHostile()) {
-                            mobThis.kill();
+                            mobThis.kill(level);
                         }
                     }
                 }
@@ -237,9 +247,9 @@ public interface IOwned {
                             this.teleportTowards(apostle);
                         }
                     }
-                    if (mobOwner.getType().is(Tags.EntityTypes.BOSSES) || mobOwner.getType().is(ModTags.EntityTypes.SUMMON_KILL)) {
+                    if (mobOwner.getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES) || mobOwner.getType().builtInRegistryHolder().is(ModTags.EntityTypes.SUMMON_KILL)) {
                         if (mobOwner.isRemoved() || mobOwner.isDeadOrDying()) {
-                            mobThis.kill();
+                            mobThis.kill(level);
                         }
                     }
                 }
@@ -267,10 +277,10 @@ public interface IOwned {
 
     default void ownerCheck(){
         if (this instanceof Mob mob){
-            if (!mob.level.isClientSide) {
+            if (!mob.level().isClientSide()) {
                 if (this.getTrueOwner() != null) {
                     if (this.getTrueOwner().tickCount < 20) {
-                        Entity entity = mob.level.getEntity(this.getOwnerClientId());
+                        Entity entity = mob.level().getEntity(this.getOwnerClientId());
                         if (entity instanceof LivingEntity livingEntity) {
                             if (livingEntity != this.getTrueOwner()) {
                                 this.setOwnerClientId(this.getTrueOwner().getId());
@@ -288,7 +298,7 @@ public interface IOwned {
         if (this.getPacifyTick() > 0) {
             return;
         }
-        if (this instanceof Mob mobThis && !StunnedEvents.isStunned(mobThis)) {
+        if (this instanceof Mob mobThis && mobThis.level() instanceof ServerLevel level && !StunnedEvents.isStunned(mobThis)) {
             if (mobThis.getTarget() != null) {
                 if (ServantUtil.nullifyTarget(this, mobThis.getTarget()) || mobThis.getTarget().isRemoved() || mobThis.getTarget().isDeadOrDying()) {
                     mobThis.setTarget(null);
@@ -300,7 +310,7 @@ public interface IOwned {
                         mobThis.setTarget(mobOwner.getTarget());
                     }
                 }
-                for (Mob target : mobThis.level.getEntitiesOfClass(Mob.class, mobThis.getBoundingBox().inflate(mobThis.getAttributeValue(Attributes.FOLLOW_RANGE)), mob1 -> mob1.isAlive() && mobThis != mob1)) {
+                for (Mob target : mobThis.level().getEntitiesOfClass(Mob.class, mobThis.getBoundingBox().inflate(mobThis.getAttributeValue(Attributes.FOLLOW_RANGE)), mob1 -> mob1.isAlive() && mobThis != mob1)) {
                     boolean flag = false;
                     if (MainConfig.GoodwillServantGuard.get()) {
                         if (this.isAllyWith(target)) {
@@ -311,7 +321,7 @@ public interface IOwned {
                                 target2 = target.getLastHurtMob();
                             }
                             if (target2 != null) {
-                                if (!MobUtil.areAllies(mobThis, target2) && mobThis.canAttack(target2, TargetingConditions.DEFAULT)) {
+                                if (!MobUtil.areAllies(mobThis, target2) && TargetingConditions.DEFAULT.test(level, mobThis, target2)) {
                                     mobThis.setTarget(target2);
                                     mobThis.setLastHurtByMob(target2);
                                     mobThis.setLastHurtMob(target2);
@@ -329,7 +339,7 @@ public interface IOwned {
                         }
                     }
                     if (flag) {
-                        if (mobThis.canAttack(target, TargetingConditions.DEFAULT) && !MobUtil.areAllies(mobThis, target) && !MobUtil.areAllies(this.getTrueOwner(), target)) {
+                        if (TargetingConditions.DEFAULT.test(level, mobThis, target) && !MobUtil.areAllies(mobThis, target) && !MobUtil.areAllies(this.getTrueOwner(), target)) {
                             mobThis.setTarget(target);
                         }
                     }
@@ -348,7 +358,7 @@ public interface IOwned {
                                 animal.setLastHurtByMob(owned);
                             } else if (mob.getTarget() == null) {
                                 LivingEntity target = owned;
-                                if (mob.getType().is(ModTags.EntityTypes.IGNORE_SERVANTS)) {
+                                if (mob.getType().builtInRegistryHolder().is(ModTags.EntityTypes.IGNORE_SERVANTS)) {
                                     if (this.getTrueOwner() != null) {
                                         if (mob.canAttack(this.getTrueOwner()) && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(mob)) {
                                             target = this.getTrueOwner();
@@ -365,7 +375,7 @@ public interface IOwned {
                             }
                             if (!mob.getBrain().isActive(Activity.FIGHT) && !(mob instanceof Warden)) {
                                 LivingEntity target = owned;
-                                if (mob.getType().is(ModTags.EntityTypes.IGNORE_SERVANTS)) {
+                                if (mob.getType().builtInRegistryHolder().is(ModTags.EntityTypes.IGNORE_SERVANTS)) {
                                     if (this.getTrueOwner() != null) {
                                         if (mob.canAttack(this.getTrueOwner()) && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(mob)) {
                                             target = this.getTrueOwner();
@@ -411,7 +421,7 @@ public interface IOwned {
     }
 
     default void dismiss() {
-        if (this instanceof Entity entity && entity.level instanceof ServerLevel serverLevel) {
+        if (this instanceof Entity entity && entity.level() instanceof ServerLevel serverLevel) {
             entity.hurt(ModDamageSource.getDamageSource(serverLevel, ModDamageSource.DISMISSED), Float.MAX_VALUE);
         }
     }
@@ -422,14 +432,14 @@ public interface IOwned {
 
     default void teleportTowards(Entity entity, double range) {
         if (this instanceof LivingEntity owned) {
-            if (!owned.level.isClientSide() && owned.isAlive()) {
+            if (!owned.level().isClientSide() && owned.isAlive()) {
                 for (int i = 0; i < 128; ++i) {
                     Vec3 vector3d = new Vec3(owned.getX() - entity.getX(), owned.getY(0.5D) - entity.getEyeY(), owned.getZ() - entity.getZ());
                     vector3d = vector3d.normalize();
                     double d1 = owned.getX() + (owned.getRandom().nextDouble() - 0.5D) * (range / 2.0D) - vector3d.x * range;
                     double d2 = owned.getY() + (owned.getRandom().nextInt(Mth.floor(range)) - (range / 2.0D)) - vector3d.y * range;
                     double d3 = owned.getZ() + (owned.getRandom().nextDouble() - 0.5D) * (range / 2.0D) - vector3d.z * range;
-                    net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(owned, d1, d2, d3);
+                    net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(owned, d1, d2, d3);
                     if (event.isCanceled()) {
                         break;
                     }
@@ -448,16 +458,16 @@ public interface IOwned {
 
     default boolean ownedTeleport(double x, double y, double z) {
         if (this instanceof LivingEntity owned) {
-            return owned.randomTeleport(x, y, z, false);
+            return owned.randomTeleport(x, y, z, false, state -> state.getFluidState().is(FluidTags.WATER));
         }
         return false;
     }
 
     default void teleportHits(){
         if (this instanceof LivingEntity owned) {
-            owned.level.broadcastEntityEvent(owned, (byte) 46);
+            owned.level().broadcastEntityEvent(owned, (byte) 46);
             if (!owned.isSilent()) {
-                owned.level.playSound((Player) null, owned.xo, owned.yo, owned.zo, SoundEvents.ENDERMAN_TELEPORT, owned.getSoundSource(), 1.0F, 1.0F);
+                owned.level().playSound((Player) null, owned.xo, owned.yo, owned.zo, SoundEvents.ENDERMAN_TELEPORT, owned.getSoundSource(), 1.0F, 1.0F);
                 owned.playSound(SoundEvents.ENDERMAN_TELEPORT, 1.0F, 1.0F);
             }
         }
@@ -511,7 +521,7 @@ public interface IOwned {
                 owned.setRevivingTime(20);
                 owned.reviveOwned();
             }
-            entity.invulnerableTime = 100;
+            entity.setInvulnerableTime(100);
         }
     }
 
@@ -536,21 +546,21 @@ public interface IOwned {
 
     default void setRevivePos(BlockPos blockPos){
         if (this instanceof Entity entity) {
-            this.setReviveDim(entity.level.dimension());
+            this.setReviveDim(entity.level().dimension());
         }
     }
 
     default ResourceKey<Level> getReviveLevel() {
-        ResourceLocation resourcelocation = new ResourceLocation(this.getReviveDim());
+        Identifier resourcelocation = Identifier.parse(this.getReviveDim());
         return ResourceKey.create(Registries.DIMENSION, resourcelocation);
     }
 
     default String getReviveDim(){
-        return Level.OVERWORLD.location().toString();
+        return Level.OVERWORLD.identifier().toString();
     }
 
     default void setReviveDim(ResourceKey<Level> resourceKey) {
-        this.setReviveDim(resourceKey.location().toString());
+        this.setReviveDim(resourceKey.identifier().toString());
     }
 
     default void setReviveDim(String string) {
@@ -559,7 +569,7 @@ public interface IOwned {
 
     default void pacifySurroundingMobs(double range) {
         if (this instanceof LivingEntity owned) {
-            for (Mob mob : owned.level.getEntitiesOfClass(Mob.class, owned.getBoundingBox().inflate(range), mob -> !MobUtil.areAllies(mob, owned))) {
+            for (Mob mob : owned.level().getEntitiesOfClass(Mob.class, owned.getBoundingBox().inflate(range), mob -> !MobUtil.areAllies(mob, owned))) {
                 mob.setTarget(null);
                 mob.setLastHurtByMob(null);
                 Brain<?> brain = mob.getBrain();
@@ -598,8 +608,8 @@ public interface IOwned {
 
     default boolean isGrudgedTowardsTag(TagKey<EntityType<?>> tag) {
         if (this.getTrueOwner() instanceof Player player) {
-            return SEHelper.getGrudgeEntityTypes(player).stream().anyMatch(entityType -> entityType.is(tag));
-        } else if (this.getOwnerId() != null && this instanceof Entity entity && entity.level instanceof ServerLevel serverLevel) {
+            return SEHelper.getGrudgeEntityTypes(player).stream().anyMatch(entityType -> entityType.builtInRegistryHolder().is(tag));
+        } else if (this.getOwnerId() != null && this instanceof Entity entity && entity.level() instanceof ServerLevel serverLevel) {
             return SEHelper.isSavedGrudgeTag(serverLevel, this.getOwnerId(), tag);
         }
         return false;
@@ -608,7 +618,7 @@ public interface IOwned {
     default boolean isGrudgedTowardsType(EntityType<?> entityType) {
         if (this.getTrueOwner() instanceof Player player) {
             return SEHelper.getGrudgeEntityTypes(player).contains(entityType);
-        } else if (this.getOwnerId() != null && this instanceof Entity entity && entity.level instanceof ServerLevel serverLevel) {
+        } else if (this.getOwnerId() != null && this instanceof Entity entity && entity.level() instanceof ServerLevel serverLevel) {
             return SEHelper.isSavedGrudgeType(serverLevel, this.getOwnerId(), entityType);
         }
         return false;
@@ -617,7 +627,7 @@ public interface IOwned {
     default boolean isGrudgedTowards(LivingEntity target) {
         if (this.getTrueOwner() instanceof Player player) {
             return SEHelper.isGrudged(player, target);
-        } else if (this.getOwnerId() != null && target.level instanceof ServerLevel serverLevel) {
+        } else if (this.getOwnerId() != null && target.level() instanceof ServerLevel serverLevel) {
             return SEHelper.isSavedGrudge(serverLevel, this.getOwnerId(), target);
         }
         return false;
@@ -626,7 +636,7 @@ public interface IOwned {
     default boolean isAllyWithType(EntityType<?> entityType) {
         if (this.getTrueOwner() instanceof Player player) {
             return SEHelper.getAllyEntityTypes(player).contains(entityType);
-        } else if (this.getOwnerId() != null && this instanceof Entity entity && entity.level instanceof ServerLevel serverLevel) {
+        } else if (this.getOwnerId() != null && this instanceof Entity entity && entity.level() instanceof ServerLevel serverLevel) {
             return SEHelper.isSavedAllyType(serverLevel, this.getOwnerId(), entityType);
         }
         return false;
@@ -635,65 +645,47 @@ public interface IOwned {
     default boolean isAllyWith(LivingEntity target) {
         if (this.getTrueOwner() instanceof Player player) {
             return SEHelper.isAlly(player, target);
-        } else if (this.getOwnerId() != null && target.level instanceof ServerLevel serverLevel) {
+        } else if (this.getOwnerId() != null && target.level() instanceof ServerLevel serverLevel) {
             return SEHelper.isSavedAlly(serverLevel, this.getOwnerId(), target);
         }
         return false;
     }
 
-    default void readOwnedData(CompoundTag compound){
-        if (compound.hasUUID("Owner")) {
-            this.setOwnerId(compound.getUUID("Owner"));
-        }
-
-        if (compound.contains("OwnerClient")){
-            this.setOwnerClientId(compound.getInt("OwnerClient"));
-        }
-
-        if (compound.contains("isHostile")){
-            this.setHostile(compound.getBoolean("isHostile"));
-        } else {
-            this.checkHostility();
-        }
-
-        if (compound.contains("isNatural")){
-            this.setNatural(compound.getBoolean("isNatural"));
-        }
-
-        if (compound.contains("LifeTicks")) {
-            this.setLimitedLife(compound.getInt("LifeTicks"));
-        }
-        if (compound.contains("RevivePos")){
-            this.setRevivePos(NbtUtils.readBlockPos(compound.getCompound("RevivePos")));
-            if (compound.contains("ReviveDim")){
-                this.setReviveDim(compound.getString("ReviveDim"));
-            } else {
+    default void readOwnedData(ValueInput input) {
+        input.read("Owner", UUIDUtil.CODEC).ifPresent(this::setOwnerId);
+        input.getInt("OwnerClient").ifPresent(this::setOwnerClientId);
+        input.read("isHostile", Codec.BOOL).ifPresentOrElse(this::setHostile, this::checkHostility);
+        input.read("isNatural", Codec.BOOL).ifPresent(this::setNatural);
+        input.getInt("LifeTicks").ifPresent(this::setLimitedLife);
+        input.read("RevivePos", SAVED_POSITION_CODEC).ifPresent(position -> {
+            this.setRevivePos(position);
+            input.getString("ReviveDim").ifPresentOrElse(this::setReviveDim, () -> {
                 if (this instanceof Entity entity) {
-                    this.setReviveDim(entity.level.dimension());
+                    this.setReviveDim(entity.level().dimension());
                 }
-            }
-        }
+            });
+        });
     }
 
-    default void saveOwnedData(CompoundTag compound){
+    default void saveOwnedData(ValueOutput output) {
         if (this.getOwnerId() != null) {
-            compound.putUUID("Owner", this.getOwnerId());
+            output.store("Owner", UUIDUtil.CODEC, this.getOwnerId());
         }
         if (this.getOwnerClientId() > -1) {
-            compound.putInt("OwnerClient", this.getOwnerClientId());
+            output.putInt("OwnerClient", this.getOwnerClientId());
         }
         if (this.isHostile()){
-            compound.putBoolean("isHostile", this.isHostile());
+            output.putBoolean("isHostile", this.isHostile());
         }
         if (this.isNatural()){
-            compound.putBoolean("isNatural", this.isNatural());
+            output.putBoolean("isNatural", this.isNatural());
         }
         if (this.isLimitedLife()) {
-            compound.putInt("LifeTicks", this.getLifespan());
+            output.putInt("LifeTicks", this.getLifespan());
         }
         if (this.getRevivePos() != null){
-            compound.put("RevivePos", NbtUtils.writeBlockPos(this.getRevivePos()));
-            compound.putString("ReviveDim", this.getReviveDim());
+            output.store("RevivePos", SAVED_POSITION_CODEC, this.getRevivePos());
+            output.putString("ReviveDim", this.getReviveDim());
         }
     }
 }

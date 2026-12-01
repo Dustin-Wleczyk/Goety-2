@@ -13,7 +13,9 @@ import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.WandUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.nbt.CompoundTag;
@@ -21,6 +23,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,8 +38,9 @@ public class TesseractRadialMenuScreen extends Screen {
         super(Component.literal("TESSERACT RADIAL MENU"));
         this.menu = new GenericRadialMenu(Minecraft.getInstance(), Goety.location("textures/gui/tesseract.png"), new IRadialMenuHost() {
             @Override
-            public void renderTooltip(GuiGraphics guiGraphics, ItemStack stack, int mouseX, int mouseY) {
-                guiGraphics.renderTooltip(font, stack, mouseX, mouseY);
+            public void renderTooltip(GuiGraphicsExtractor guiGraphics, ItemStack stack, int mouseX, int mouseY) {
+                guiGraphics.setTooltipForNextFrame(font, Screen.getTooltipFromItem(Minecraft.getInstance(), stack),
+                        stack.getTooltipImage(), stack, mouseX, mouseY, stack.get(DataComponents.TOOLTIP_STYLE));
             }
 
             @Override
@@ -79,7 +83,7 @@ public class TesseractRadialMenuScreen extends Screen {
         Player player = Minecraft.getInstance().player;
         ItemStack stack = player != null && player.isAlive() ? EsotericTesseract.getHeldTesseract(player) : ItemStack.EMPTY;
         if (this.menu.isClosed() || EsotericTesseract.getServantKeys(stack).isEmpty()) {
-            Minecraft.getInstance().setScreen(null);
+            Minecraft.getInstance().gui.setScreen(null);
             ClientEvents.wipeOpen();
             return;
         }
@@ -90,9 +94,9 @@ public class TesseractRadialMenuScreen extends Screen {
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(MouseButtonEvent event) {
         this.menu.clickItem();
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     private void refresh(ItemStack stack) {
@@ -101,9 +105,9 @@ public class TesseractRadialMenuScreen extends Screen {
             this.shownKeys = keys;
             this.items.clear();
             this.menu.clear();
-            CompoundTag tag = stack.getOrCreateTag();
+            CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
             for (String key : keys) {
-                EntityRadialMenuItem item = new EntityRadialMenuItem(this.menu, key, tag.getCompound(key).copy()) {
+                EntityRadialMenuItem item = new EntityRadialMenuItem(this.menu, key, tag.getCompoundOrEmpty(key).copy()) {
                     @Override
                     public boolean onClick() {
                         return TesseractRadialMenuScreen.this.select(this.getKey());
@@ -128,8 +132,8 @@ public class TesseractRadialMenuScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-        super.render(guiGraphics, mouseX, mouseY, partialTicks);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
 
         Player player = Minecraft.getInstance().player;
         ItemStack stack = player != null && player.isAlive() ? EsotericTesseract.getHeldTesseract(player) : ItemStack.EMPTY;

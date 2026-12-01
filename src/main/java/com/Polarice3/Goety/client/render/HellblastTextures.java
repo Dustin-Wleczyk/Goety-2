@@ -2,13 +2,13 @@ package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.Goety;
 import com.google.common.collect.Maps;
-import net.minecraft.Util;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Util;
+import net.minecraft.resources.Identifier;
 
 import java.util.Map;
 
 public class HellblastTextures {
-    public static final Map<Integer, ResourceLocation> TEXTURES = Util.make(Maps.newHashMap(), (map) -> {
+    public static final Map<Integer, Identifier> TEXTURES = Util.make(Maps.newHashMap(), (map) -> {
         map.put(0, location("hell_blast1.png"));
         map.put(1, location("hell_blast2.png"));
         map.put(2, location("hell_blast3.png"));
@@ -43,7 +43,7 @@ public class HellblastTextures {
         map.put(31, location("hell_blast32.png"));
     });
 
-    public static ResourceLocation location(String path) {
+    public static Identifier location(String path) {
         return Goety.location("textures/entity/projectiles/hell_blast/" + path);
     }
 }

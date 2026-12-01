@@ -3,18 +3,17 @@ package com.Polarice3.Goety.client.render.model;// Made with Blockbench 5.1.4
 // Paste this class into your mod and generate all required imports
 
 
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 
-public class SpriteMobModel<T extends Entity> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class SpriteMobModel extends EntityModel<LivingEntityRenderState> {
 	private final ModelPart sprite;
 
 	public SpriteMobModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.sprite = root.getChild("sprite");
 	}
 
@@ -33,13 +32,10 @@ public class SpriteMobModel<T extends Entity> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(Entity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.sprite.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.sprite.xRot = headPitch * ((float)Math.PI / 180F);
+	public void setupAnim(LivingEntityRenderState state) {
+		super.setupAnim(state);
+		this.sprite.yRot = state.yRot * ((float)Math.PI / 180F);
+		this.sprite.xRot = state.xRot * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
 }

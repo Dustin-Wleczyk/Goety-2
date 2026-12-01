@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.entities.hostile;
 
+import com.Polarice3.Goety.utils.WorldRules;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.blocks.ModBlocks;
 import com.Polarice3.Goety.common.entities.neutral.AbstractNecromancer;
 import com.Polarice3.Goety.common.entities.neutral.AbstractWitherNecromancer;
@@ -8,7 +10,6 @@ import com.Polarice3.Goety.config.MainConfig;
 import com.Polarice3.Goety.utils.MiscCapHelper;
 import com.Polarice3.Goety.utils.ModLootTables;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,13 +23,13 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
-import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.monster.WitherSkeleton;
+import net.minecraft.world.entity.monster.skeleton.WitherSkeleton;
 import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
@@ -54,8 +55,8 @@ public class WitherNecromancer extends AbstractWitherNecromancer implements Enem
         this.goalSelector.addGoal(10, new LookAtPlayerGoal(this, Mob.class, 8.0F));
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
         if (this.hasCustomName()) {
             this.bossInfo.setName(this.getDisplayName());
         }
@@ -91,8 +92,8 @@ public class WitherNecromancer extends AbstractWitherNecromancer implements Enem
     @Override
     public void die(DamageSource pCause) {
         super.die(pCause);
-        if (!this.level.isClientSide){
-            if (this.level instanceof ServerLevel serverLevel){
+        if (!this.level().isClientSide()){
+            if (this.level() instanceof ServerLevel serverLevel){
                 for (int k = 0; k < 64; ++k) {
                     float f2 = random.nextFloat() * 4.0F;
                     float f1 = random.nextFloat() * ((float) Math.PI * 2F);
@@ -103,7 +104,7 @@ public class WitherNecromancer extends AbstractWitherNecromancer implements Enem
                     serverLevel.sendParticles(ParticleTypes.FLAME, this.getX() + d1 * 0.1D, this.getY() + 0.3D, this.getZ() + d3 * 0.1D, 0, d1, d2, d3, 0.5F);
                 }
             }
-            if (this.level.getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)) {
+            if (WorldRules.get(this.level(), GameRules.MOB_DROPS)) {
                 ModLootTables.createLootChest(this,
                         ModBlocks.LOFTY_CHEST.get().defaultBlockState(),
                         this.blockPosition(),
@@ -112,11 +113,11 @@ public class WitherNecromancer extends AbstractWitherNecromancer implements Enem
         }
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         if (pSource.getEntity() != null){
             if (pSource.getEntity() instanceof LivingEntity livingEntity){
                 if (!(livingEntity instanceof WitherSkeleton) && !livingEntity.isAlliedTo(this)){
-                    for (WitherSkeleton witherSkeleton : this.level.getEntitiesOfClass(WitherSkeleton.class, this.getBoundingBox().inflate(10))){
+                    for (WitherSkeleton witherSkeleton : this.level().getEntitiesOfClass(WitherSkeleton.class, this.getBoundingBox().inflate(10))){
                         if (witherSkeleton.getTarget() != livingEntity) {
                             if (witherSkeleton.canAttack(livingEntity)) {
                                 witherSkeleton.setTarget(livingEntity);
@@ -126,12 +127,12 @@ public class WitherNecromancer extends AbstractWitherNecromancer implements Enem
                 }
             }
         }
-        return super.hurt(pSource, pAmount);
+        return super.hurtServer(damageLevel, pSource, pAmount);
     }
 
     @Override
-    public boolean isAlliedTo(Entity pEntity) {
-        if (super.isAlliedTo(pEntity)) {
+    protected boolean considersEntityAsAlly(Entity pEntity) {
+        if (super.considersEntityAsAlly(pEntity)) {
             return true;
         } else if (pEntity instanceof WitherSkeleton || pEntity instanceof Blaze) {
             return this.getTeam() == null && pEntity.getTeam() == null;
@@ -141,7 +142,7 @@ public class WitherNecromancer extends AbstractWitherNecromancer implements Enem
     }
 
     @Override
-    protected boolean shouldDropLoot() {
+    protected boolean shouldDropLoot(ServerLevel level) {
         return false;
     }
 }

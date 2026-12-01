@@ -1,0 +1,20 @@
+{
+  "description": {
+    "translate": "enchantment.goety.radius"
+  },
+  "supported_items": "#goety:enchantable/spell",
+  "weight": 2,
+  "max_level": 2,
+  "min_cost": {
+    "base": 12,
+    "per_level_above_first": 20
+  },
+  "max_cost": {
+    "base": 37,
+    "per_level_above_first": 20
+  },
+  "anvil_cost": 4,
+  "slots": [
+    "mainhand"
+  ]
+}

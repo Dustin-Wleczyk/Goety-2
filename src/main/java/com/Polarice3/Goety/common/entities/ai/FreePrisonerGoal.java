@@ -5,7 +5,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
-import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.phys.AABB;
 
@@ -36,7 +36,7 @@ public class FreePrisonerGoal extends Goal {
                 range = this.liberator.getAttributeValue(Attributes.FOLLOW_RANGE);
             }
             AABB aabb = this.liberator.getBoundingBox().inflate(range, range / 2.0D, range);
-            List<Prisoner> list = this.liberator.level.getEntitiesOfClass(Prisoner.class, aabb, this.liberator::hasLineOfSight);
+            List<Prisoner> list = this.liberator.level().getEntitiesOfClass(Prisoner.class, aabb, this.liberator::hasLineOfSight);
             if (!list.isEmpty()) {
                 list.sort(Comparator.comparingDouble(this.liberator::distanceTo));
                 if (list.stream().findFirst().isPresent()) {
@@ -77,7 +77,7 @@ public class FreePrisonerGoal extends Goal {
                 this.prisoner.getLookControl().setLookAt(this.liberator);
                 ++this.freeTime;
                 if (this.freeTime % 4 == 0 && !(this.liberator instanceof IronGolem)) {
-                    this.liberator.swing(InteractionHand.MAIN_HAND);
+                    this.liberator.swing(InteractionHand.MAIN_HAND, this.liberator.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation());
                     SoundType soundType = SoundType.CHAIN;
                     this.liberator.playSound(soundType.getHitSound(), soundType.getVolume(), soundType.getPitch());
                 }

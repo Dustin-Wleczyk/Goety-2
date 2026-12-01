@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
@@ -25,11 +27,11 @@ public class SteepFirewoodBlock extends FirewoodBlock{
         return SHAPE;
     }
 
-    public void entityInside(BlockState p_51269_, Level p_51270_, BlockPos p_51271_, Entity p_49263_) {
+    public void entityInside(BlockState p_51269_, Level p_51270_, BlockPos p_51271_, Entity p_49263_, InsideBlockEffectApplier effectApplier, boolean isPrecise) {
         if (p_51269_.getValue(LIT)) {
-            Blocks.FIRE.defaultBlockState().entityInside(p_51270_, p_51271_, p_49263_);
+            Blocks.FIRE.defaultBlockState().entityInside(p_51270_, p_51271_, p_49263_, effectApplier, isPrecise);
         } else {
-            super.entityInside(p_51269_, p_51270_, p_51271_, p_49263_);
+            super.entityInside(p_51269_, p_51270_, p_51271_, p_49263_, effectApplier, isPrecise);
         }
     }
 

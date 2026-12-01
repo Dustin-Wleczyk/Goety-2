@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sss",
+    "sps",
+    "sss"
+  ],
+  "key": {
+    "s": "#c:cobblestones",
+    "p": "#c:gems/lapis"
+  },
+  "result": {
+    "id": "goety:cobbled_ominous_stone",
+    "count": 8
+  }
+}

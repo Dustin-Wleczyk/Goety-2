@@ -1,17 +1,17 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.Polarice3.Goety.client.render.ReprobateCarryRenderer;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.util.Mth;
 
-public class ReprobateCarryModel<T extends Entity> extends EntityModel<T> {
+public class ReprobateCarryModel extends EntityModel<ReprobateCarryRenderer.State> {
 	private final ModelPart carry;
 
 	public ReprobateCarryModel(ModelPart root) {
+		super(root);
 		this.carry = root.getChild("carry");
 	}
 
@@ -67,20 +67,13 @@ public class ReprobateCarryModel<T extends Entity> extends EntityModel<T> {
 		return LayerDefinition.create(meshdefinition, 128, 64);
 	}
 
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-	}
-
-	public void setupAnim(float p_103812_, float p_103813_, boolean barrel) {
-		this.carry.yRot = p_103812_ * ((float)Math.PI / 180F);
-		this.carry.xRot = p_103813_ * ((float)Math.PI / 180F);
-		if (barrel) {
-			this.carry.xRot -= 1.5708F;
-		}
-	}
-
-	@Override
-	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-		this.carry.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-	}
+    @Override
+    public void setupAnim(ReprobateCarryRenderer.State state) {
+        super.setupAnim(state);
+        this.carry.yRot = state.yaw * Mth.DEG_TO_RAD;
+        this.carry.xRot = state.pitch * Mth.DEG_TO_RAD;
+        if (state.barrel) {
+            this.carry.xRot -= 1.5708F;
+        }
+    }
 }

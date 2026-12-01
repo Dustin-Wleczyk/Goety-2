@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.init.ModEntityDataSerializers;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.client.particles.SphereExplodeParticleOption;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
@@ -21,13 +25,13 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.entity.PartEntity;
+import net.neoforged.neoforge.entity.PartEntity;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -36,7 +40,7 @@ import java.util.*;
 
 public class SurgingOrb extends SpellHurtingProjectile{
     public static final EntityDataAccessor<Boolean> DATA_ORANGE = SynchedEntityData.defineId(SurgingOrb.class, EntityDataSerializers.BOOLEAN);
-    protected static final EntityDataAccessor<Optional<UUID>> TARGET_UNIQUE_ID = SynchedEntityData.defineId(SurgingOrb.class, EntityDataSerializers.OPTIONAL_UUID);
+    protected static final EntityDataAccessor<Optional<UUID>> TARGET_UNIQUE_ID = SynchedEntityData.defineId(SurgingOrb.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
     protected static final EntityDataAccessor<Integer> TARGET_CLIENT_ID = SynchedEntityData.defineId(SurgingOrb.class, EntityDataSerializers.INT);
     protected static final EntityDataAccessor<Float> TURN_RATE = SynchedEntityData.defineId(SurgingOrb.class, EntityDataSerializers.FLOAT);
     public boolean staff = false;
@@ -58,40 +62,43 @@ public class SurgingOrb extends SpellHurtingProjectile{
         super(ModEntityType.SURGING_ORB.get(), p_36827_, p_36828_, p_36829_, p_36830_, p_36831_);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_ORANGE, false);
-        this.entityData.define(TARGET_UNIQUE_ID, Optional.empty());
-        this.entityData.define(TARGET_CLIENT_ID, -1);
-        this.entityData.define(TURN_RATE, 0.2F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_ORANGE, false);
+        builder.define(TARGET_UNIQUE_ID, Optional.empty());
+        builder.define(TARGET_CLIENT_ID, -1);
+        builder.define(TURN_RATE, 0.2F);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("staff")) {
-            this.staff = compound.getBoolean("staff");
+            this.staff = compound.getBooleanOr("staff", false);
         }
         if (compound.contains("TurnRate")){
-            this.setTurnRate(compound.getFloat("TurnRate"));
+            this.setTurnRate(compound.getFloatOr("TurnRate", 0.0F));
         }
-        if (compound.hasUUID("Target")) {
-            this.setTargetId(compound.getUUID("Target"));
+        if (compound.read("Target", UUIDUtil.CODEC).isPresent()) {
+            this.setTargetId(compound.read("Target", UUIDUtil.CODEC).orElseThrow());
         }
         if (compound.contains("TargetClient")){
-            this.setTargetClientId(compound.getInt("TargetClient"));
+            this.setTargetClientId(compound.getIntOr("TargetClient", 0));
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putBoolean("staff", this.isStaff());
         compound.putFloat("TurnRate", this.getTurnRate());
         if (this.getTargetId() != null) {
-            compound.putUUID("Target", this.getTargetId());
+            compound.store("Target", UUIDUtil.CODEC, this.getTargetId());
         }
         if (this.getTargetClientId() > -1) {
             compound.putInt("TargetClient", this.getTargetClientId());
         }
+        saveOutput.store(compound);
     }
 
     public void setStaff(boolean staff){
@@ -112,12 +119,12 @@ public class SurgingOrb extends SpellHurtingProjectile{
 
     @Nullable
     public LivingEntity getTarget() {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             UUID uuid = this.getTargetId();
             return uuid == null ? null : EntityFinder.getLivingEntityByUuiD(uuid);
         } else {
             int id = this.getTargetClientId();
-            return id <= -1 ? null : this.level.getEntity(this.getTargetClientId()) instanceof LivingEntity living ? living : null;
+            return id <= -1 ? null : this.level().getEntity(this.getTargetClientId()) instanceof LivingEntity living ? living : null;
         }
     }
 
@@ -182,7 +189,7 @@ public class SurgingOrb extends SpellHurtingProjectile{
                 }
             }
         }
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             this.prevClientScale = this.clientScale;
             this.clientScale += 0.2F;
             this.clientScale = Mth.clamp(this.clientScale, 0, 1);
@@ -238,13 +245,13 @@ public class SurgingOrb extends SpellHurtingProjectile{
         double d2 = this.getZ() + vec3.z;
         ProjectileUtil.rotateTowardsMovement(this, 0.2F);
         float f = this.getInertia();
-        this.setDeltaMovement(vec3.add(this.xPower, this.yPower, this.zPower).scale(f));
+        this.setDeltaMovement(vec3.add(this.getFlightAcceleration()).scale(f));
         this.setPos(d0, d1, d2);
     }
 
     protected void onHit(HitResult hitResult) {
-        if (!this.level.isClientSide) {
-            DamageSource damageSource = ModDamageSource.getDamageSource(this.level, ModDamageSource.SHOCK);
+        if (!this.level().isClientSide()) {
+            DamageSource damageSource = ModDamageSource.getDamageSource(this.level(), ModDamageSource.SHOCK);
             float damage = SpellConfig.SurgingDamage.get().floatValue() * WandUtil.damageMultiply();
             if (this.getOwner() != null) {
                 damageSource = ModDamageSource.indirectShock(this, this.getOwner());
@@ -252,14 +259,14 @@ public class SurgingOrb extends SpellHurtingProjectile{
             damage += this.getExtraDamage();
             if (hitResult instanceof EntityHitResult result) {
                 Entity entity = result.getEntity();
-                if (entity.hurt(damageSource, damage)) {
+                if (entity.hurtOrSimulate(damageSource, damage)) {
                     float chance = this.isStaff() ? 0.25F : 0.05F;
-                    if (this.level.isThundering() && this.level.isRainingAt(entity.blockPosition())) {
+                    if (this.level().isThundering() && this.level().isRainingAt(entity.blockPosition())) {
                         chance += 0.25F;
                     }
                     if (entity instanceof LivingEntity livingEntity) {
-                        if (this.level.getRandom().nextFloat() <= chance) {
-                            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SPASMS.get(), MathHelper.secondsToTicks(5)));
+                        if (this.level().getRandom().nextFloat() <= chance) {
+                            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SPASMS, MathHelper.secondsToTicks(5)));
                         }
                         if (this.isStaff()) {
                             float chainDamage = damage / 2.0F;
@@ -268,15 +275,15 @@ public class SurgingOrb extends SpellHurtingProjectile{
                     }
                 }
             }
-            if (this.level instanceof ServerLevel serverLevel) {
+            if (this.level() instanceof ServerLevel serverLevel) {
                 ColorUtil colorUtil = this.isOrange() ? new ColorUtil(ChatFormatting.GOLD) : new ColorUtil(0xa4ffff);
                 serverLevel.sendParticles(new SphereExplodeParticleOption(colorUtil.red(), colorUtil.green(), colorUtil.blue(), 0.5F, 1), this.getX(), this.getY(), this.getZ(), 1, 0, 0, 0, 0);
                 for (int i = 0; i < 8; ++i) {
                     Vec3 vec3 = this.position();
-                    int random1 = this.level.getRandom().nextIntBetweenInclusive(-1, 1);
-                    int random2 = this.level.getRandom().nextIntBetweenInclusive(-1, 1);
-                    int random3 = this.level.getRandom().nextIntBetweenInclusive(-1, 1);
-                    Vec3 vec31 = vec3.add(this.level.getRandom().nextDouble() * random1, this.level.getRandom().nextDouble() * random2, this.level.getRandom().nextDouble() * random3);
+                    int random1 = this.level().getRandom().nextIntBetweenInclusive(-1, 1);
+                    int random2 = this.level().getRandom().nextIntBetweenInclusive(-1, 1);
+                    int random3 = this.level().getRandom().nextIntBetweenInclusive(-1, 1);
+                    Vec3 vec31 = vec3.add(this.level().getRandom().nextDouble() * random1, this.level().getRandom().nextDouble() * random2, this.level().getRandom().nextDouble() * random3);
                     ModNetwork.sendToALL(new SLightningPacket(vec3, vec31, colorUtil, 8));
                 }
             }
@@ -297,7 +304,7 @@ public class SurgingOrb extends SpellHurtingProjectile{
         return false;
     }
 
-    public boolean hurt(DamageSource p_37616_, float p_37617_) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_37616_, float p_37617_) {
         return false;
     }
 

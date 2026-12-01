@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:osseous_focus",
+  "craftType": "end",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:chorus_fruit",
+    "minecraft:dragon_breath",
+    "#c:ender_pearls",
+    "minecraft:dragon_breath",
+    "#c:ender_pearls",
+    "minecraft:ender_eye",
+    "minecraft:chorus_fruit",
+    "minecraft:ender_eye"
+  ],
+  "result": {
+    "id": "goety:blasting_focus"
+  }
+}

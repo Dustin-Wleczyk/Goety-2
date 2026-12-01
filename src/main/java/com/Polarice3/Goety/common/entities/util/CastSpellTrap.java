@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.util;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.projectiles.SpellEntity;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
@@ -23,21 +26,24 @@ public abstract class CastSpellTrap extends SpellEntity {
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("Duration")) {
-            this.duration = compound.getInt("Duration");
+            this.duration = compound.getIntOr("Duration", 0);
         }
         if (compound.contains("Activated")) {
-            this.activated = compound.getBoolean("Activated");
+            this.activated = compound.getBooleanOr("Activated", false);
         }
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putInt("Duration", this.duration);
         compound.putBoolean("Activated", this.activated);
+        saveOutput.store(compound);
     }
 
     public int getDuration() {
@@ -63,7 +69,7 @@ public abstract class CastSpellTrap extends SpellEntity {
     @Override
     public void tick() {
         super.tick();
-        if (this.level instanceof ServerLevel serverWorld) {
+        if (this.level() instanceof ServerLevel serverWorld) {
             if (this.getParticle() != null) {
                 ServerParticleUtil.circularParticles(serverWorld, this.getParticle(), this.getX(), this.getY(), this.getZ(), this.radius());
             }
@@ -81,6 +87,6 @@ public abstract class CastSpellTrap extends SpellEntity {
     }
 
     public PushReaction getPistonPushReaction() {
-        return PushReaction.IGNORE;
+        return PushReaction.IGNORE_ENTITY;
     }
 }

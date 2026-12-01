@@ -64,9 +64,9 @@ public class RecallSpell extends Spell implements ITouchSpell {
             if (RecallFocus.isValid(worldIn, WandUtil.findFocus(player))) {
                 return true;
             } else if (!RecallFocus.hasRecall(WandUtil.findFocus(player))){
-                player.displayClientMessage(Component.translatable("info.goety.focus.noPos"), true);
+                player.sendOverlayMessage(Component.translatable("info.goety.focus.noPos"));
             } else {
-                player.displayClientMessage(Component.translatable("info.goety.focus.PosInvalid"), true);
+                player.sendOverlayMessage(Component.translatable("info.goety.focus.PosInvalid"));
             }
         }
         return false;
@@ -87,7 +87,7 @@ public class RecallSpell extends Spell implements ITouchSpell {
     @Override
     public void useParticle(Level worldIn, LivingEntity caster, ItemStack stack) {
         for(int i = 0; i < 2; ++i) {
-            worldIn.addParticle(ParticleTypes.PORTAL, caster.getRandomX(0.5D), caster.getRandomY() - 0.25D, caster.getRandomZ(0.5D), (worldIn.random.nextDouble() - 0.5D) * 2.0D, -worldIn.random.nextDouble(), (worldIn.random.nextDouble() - 0.5D) * 2.0D);
+            worldIn.addParticle(ParticleTypes.PORTAL, caster.getRandomX(0.5D), caster.getRandomY() - 0.25D, caster.getRandomZ(0.5D), (worldIn.getRandom().nextDouble() - 0.5D) * 2.0D, -worldIn.getRandom().nextDouble(), (worldIn.getRandom().nextDouble() - 0.5D) * 2.0D);
         }
     }
 

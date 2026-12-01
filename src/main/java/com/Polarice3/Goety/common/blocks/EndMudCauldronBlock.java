@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
 import com.Polarice3.Goety.init.ModCauldronInteraction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -16,7 +20,6 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.phys.HitResult;
 
 public class EndMudCauldronBlock extends AbstractCauldronBlock {
     public static final IntegerProperty LEVEL = BlockStateProperties.LEVEL_CAULDRON;
@@ -34,10 +37,11 @@ public class EndMudCauldronBlock extends AbstractCauldronBlock {
         return p_153555_.getValue(LEVEL) == 3;
     }
 
-    public void entityInside(BlockState p_153534_, Level p_153535_, BlockPos p_153536_, Entity p_153537_) {
-        if (!p_153535_.isClientSide && p_153537_.isOnFire() && this.isEntityInsideContent(p_153534_, p_153536_, p_153537_)) {
+    public void entityInside(BlockState p_153534_, Level p_153535_, BlockPos p_153536_, Entity p_153537_, InsideBlockEffectApplier effectApplier, boolean isPrecise) {
+        if (p_153535_ instanceof ServerLevel serverLevel && p_153537_.isOnFire() && p_153537_.getY() < p_153536_.getY() + this.getContentHeight(p_153534_)
+                && p_153537_.getBoundingBox().maxY > p_153536_.getY() + 0.25D) {
             p_153537_.clearFire();
-            if (p_153537_.mayInteract(p_153535_, p_153536_)) {
+            if (p_153537_.mayInteract(serverLevel, p_153536_)) {
                 this.handleEntityOnFireInside(p_153534_, p_153535_, p_153536_);
             }
         }
@@ -55,7 +59,7 @@ public class EndMudCauldronBlock extends AbstractCauldronBlock {
         p_153561_.gameEvent(GameEvent.BLOCK_CHANGE, p_153562_, GameEvent.Context.of(blockstate));
     }
 
-    public int getAnalogOutputSignal(BlockState p_153530_, Level p_153531_, BlockPos p_153532_) {
+    public int getAnalogOutputSignal(BlockState p_153530_, Level p_153531_, BlockPos p_153532_, Direction direction) {
         return p_153530_.getValue(LEVEL);
     }
 
@@ -64,7 +68,7 @@ public class EndMudCauldronBlock extends AbstractCauldronBlock {
     }
 
     @Override
-    public ItemStack getCloneItemStack(BlockState state, HitResult target, BlockGetter level, BlockPos pos, Player player) {
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData, Player player) {
         return new ItemStack(Items.CAULDRON);
     }
 }

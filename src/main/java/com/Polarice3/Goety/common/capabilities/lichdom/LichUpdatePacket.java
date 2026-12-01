@@ -1,20 +1,31 @@
 package com.Polarice3.Goety.common.capabilities.lichdom;
 
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.utils.LichdomHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.network.NetworkDirection;
-import net.minecraftforge.network.NetworkEvent;
 
 import java.util.UUID;
-import java.util.function.Supplier;
 
-public class LichUpdatePacket {
+public class LichUpdatePacket implements CustomPacketPayload {
+    public static final Type<LichUpdatePacket> TYPE = new Type<>(Goety.location("channel/2"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, LichUpdatePacket> CODEC =
+            StreamCodec.ofMember(LichUpdatePacket::encode, LichUpdatePacket::decode);
+
+    @Override
+    public Type<LichUpdatePacket> type() {
+        return TYPE;
+    }
+
     private final UUID PlayerUUID;
-    private CompoundTag tag;
+    private final CompoundTag tag;
 
     public LichUpdatePacket(UUID uuid, CompoundTag tag) {
         this.PlayerUUID = uuid;
@@ -23,34 +34,32 @@ public class LichUpdatePacket {
 
     public LichUpdatePacket(Player player) {
         this.PlayerUUID = player.getUUID();
-        player.getCapability(LichProvider.CAPABILITY, null).ifPresent((lichdom) -> {
-            this.tag = (CompoundTag) LichdomHelper.save(new CompoundTag(), lichdom);
-        });
+        this.tag = LichdomHelper.save(new CompoundTag(), player.getData(LichProvider.LICHDOM));
     }
 
-    public static void encode(LichUpdatePacket packet, FriendlyByteBuf buffer) {
+    public static void encode(LichUpdatePacket packet, RegistryFriendlyByteBuf buffer) {
         buffer.writeUUID(packet.PlayerUUID);
-        buffer.writeNbt(packet.tag);
+        ByteBufCodecs.COMPOUND_TAG.encode(buffer, packet.tag);
     }
 
-    public static LichUpdatePacket decode(FriendlyByteBuf buffer) {
-        return new LichUpdatePacket(buffer.readUUID(), buffer.readNbt());
+    public static LichUpdatePacket decode(RegistryFriendlyByteBuf buffer) {
+        return new LichUpdatePacket(buffer.readUUID(), ByteBufCodecs.COMPOUND_TAG.decode(buffer));
     }
 
-    public static void consume(LichUpdatePacket packet, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            if (ctx.get().getDirection() == NetworkDirection.PLAY_TO_CLIENT) {
-                Level level = Goety.PROXY.getLevel();
-                if (level != null) {
-                    Player player = level.getPlayerByUUID(packet.PlayerUUID);
-                    if (player != null) {
-                        player.getCapability(LichProvider.CAPABILITY).ifPresent((lichdom) -> {
-                            LichdomHelper.load(packet.tag, lichdom);
-                        });
+    public static final class ClientHandler {
+        public static void consume(LichUpdatePacket packet, IPayloadContext ctx) {
+            ctx.enqueueWork(() -> {
+                if (ctx.flow() == PacketFlow.CLIENTBOUND) {
+                    Level level = Goety.PROXY.getLevel();
+                    if (level != null) {
+                        Player player = level.getPlayerByUUID(packet.PlayerUUID);
+                        if (player != null) {
+                            LichdomHelper.load(packet.tag, player.getData(LichProvider.LICHDOM));
+                        }
                     }
                 }
-            }
-        });
-        ctx.get().setPacketHandled(true);
+            });
+
+        }
     }
 }

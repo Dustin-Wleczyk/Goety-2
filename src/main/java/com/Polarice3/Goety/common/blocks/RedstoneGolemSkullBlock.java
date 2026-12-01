@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.server.level.ServerPlayer;
 import com.Polarice3.Goety.common.blocks.entities.RedstoneGolemSkullBlockEntity;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ally.golem.RedstoneGolem;
@@ -10,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -30,7 +31,6 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.pathfinder.PathComputationType;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -45,15 +45,15 @@ public class RedstoneGolemSkullBlock extends BaseEntityBlock {
     @Nullable
     private BlockPattern redstoneGolemFull;
     public RedstoneGolemSkullBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .strength(1.0F)
                 .instrument(NoteBlockInstrument.CUSTOM_HEAD)
-                .pushReaction(PushReaction.DESTROY)
+                .pushReaction(PushReaction.POPPED)
         );
         this.registerDefaultState(this.stateDefinition.any().setValue(ROTATION, 0));
     }
 
-    public ItemStack getCloneItemStack(BlockState state, HitResult target, BlockGetter world, BlockPos pos, Player player) {
+    public ItemStack getCloneItemStack(LevelReader world, BlockPos pos, BlockState state, boolean includeData, Player player) {
         ItemStack itemStack = new ItemStack(this);
         if (player.isCrouching()) {
             BlockEntity tileEntity = world.getBlockEntity(pos);
@@ -79,7 +79,7 @@ public class RedstoneGolemSkullBlock extends BaseEntityBlock {
         }
     }
 
-    public void playerDestroy(Level pLevel, Player pPlayer, BlockPos pPos, BlockState pState, @Nullable BlockEntity pTe, ItemStack pStack) {
+    public void playerDestroy(ServerLevel pLevel, ServerPlayer pPlayer, BlockPos pPos, BlockState pState, @Nullable BlockEntity pTe, ItemStack pStack) {
         ItemStack itemStack = new ItemStack(this);
         if (pTe instanceof RedstoneGolemSkullBlockEntity blockEntity) {
             this.setOwner(itemStack, blockEntity);
@@ -97,7 +97,7 @@ public class RedstoneGolemSkullBlock extends BaseEntityBlock {
                 this.trySpawnGolem(pPlacer, pLevel, pPos, pStack);
             } else {
                 if (pPlacer instanceof Player player) {
-                    player.displayClientMessage(Component.translatable("info.goety.summon.limit"), true);
+                    player.sendOverlayMessage(Component.translatable("info.goety.summon.limit"));
                 }
                 flag = true;
             }
@@ -139,7 +139,7 @@ public class RedstoneGolemSkullBlock extends BaseEntityBlock {
         pBuilder.add(ROTATION);
     }
 
-    public boolean isPathfindable(BlockState pState, BlockGetter pLevel, BlockPos pPos, PathComputationType pType) {
+    public boolean isPathfindable(BlockState pState, PathComputationType pType) {
         return false;
     }
 
@@ -155,7 +155,7 @@ public class RedstoneGolemSkullBlock extends BaseEntityBlock {
             }
 
             BlockPos blockpos = blockpattern$blockpatternmatch.getBlock(1, 2, 0).getPos();
-            RedstoneGolem redstoneGolem = ModEntityType.REDSTONE_GOLEM.get().create(p_51379_);
+            RedstoneGolem redstoneGolem = ModEntityType.REDSTONE_GOLEM.get().create(p_51379_, EntitySpawnReason.MOB_SUMMONED);
             if (redstoneGolem != null) {
                 if (RedstoneGolemSkullItem.getOwnerID(itemStack) != null){
                     redstoneGolem.setOwnerId(RedstoneGolemSkullItem.getOwnerID(itemStack));
@@ -166,9 +166,9 @@ public class RedstoneGolemSkullBlock extends BaseEntityBlock {
                 if (string != null){
                     redstoneGolem.setCustomName(Component.literal(string));
                 }
-                redstoneGolem.moveTo((double) blockpos.getX() + 0.5D, (double) blockpos.getY() + 0.05D, (double) blockpos.getZ() + 0.5D, 0.0F, 0.0F);
+                redstoneGolem.snapTo((double) blockpos.getX() + 0.5D, (double) blockpos.getY() + 0.05D, (double) blockpos.getZ() + 0.5D, 0.0F, 0.0F);
                 if (p_51379_ instanceof ServerLevel serverLevel) {
-                    redstoneGolem.finalizeSpawn(serverLevel, p_51379_.getCurrentDifficultyAt(p_51380_), MobSpawnType.MOB_SUMMONED, null, null);
+                    redstoneGolem.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(p_51380_), EntitySpawnReason.MOB_SUMMONED, null);
                 }
                 p_51379_.addFreshEntity(redstoneGolem);
             }
@@ -176,7 +176,7 @@ public class RedstoneGolemSkullBlock extends BaseEntityBlock {
             for(int i1 = 0; i1 < this.getOrCreateRedstoneGolemFull().getWidth(); ++i1) {
                 for(int j1 = 0; j1 < this.getOrCreateRedstoneGolemFull().getHeight(); ++j1) {
                     BlockInWorld blockinworld1 = blockpattern$blockpatternmatch.getBlock(i1, j1, 0);
-                    p_51379_.blockUpdated(blockinworld1.getPos(), Blocks.AIR);
+                    p_51379_.updateNeighborsAt(blockinworld1.getPos(), Blocks.AIR);
                 }
             }
         }

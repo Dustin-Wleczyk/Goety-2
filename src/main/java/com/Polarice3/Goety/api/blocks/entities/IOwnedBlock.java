@@ -44,7 +44,7 @@ public interface IOwnedBlock {
     default boolean isGrudgedTowards(LivingEntity target) {
         if (this.getPlayer() != null) {
             return SEHelper.isGrudged(this.getPlayer(), target);
-        } else if (this.getOwnerUUID() != null && target.level instanceof ServerLevel serverLevel) {
+        } else if (this.getOwnerUUID() != null && target.level() instanceof ServerLevel serverLevel) {
             return SEHelper.isSavedGrudge(serverLevel, this.getOwnerUUID(), target);
         }
         return false;
@@ -53,7 +53,7 @@ public interface IOwnedBlock {
     default boolean isAllyWith(LivingEntity target) {
         if (this.getPlayer() != null) {
             return SEHelper.isAlly(this.getPlayer(), target);
-        } else if (this.getOwnerUUID() != null && target.level instanceof ServerLevel serverLevel) {
+        } else if (this.getOwnerUUID() != null && target.level() instanceof ServerLevel serverLevel) {
             return SEHelper.isSavedAlly(serverLevel, this.getOwnerUUID(), target);
         }
         return false;

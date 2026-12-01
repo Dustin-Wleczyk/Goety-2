@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "chest_boat",
+  "ingredients": [
+    "#c:chests/wooden",
+    "goety:corrupt_chorus_boat"
+  ],
+  "result": {
+    "id": "goety:corrupt_chorus_chest_boat"
+  }
+}

@@ -1,18 +1,20 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.particle.*;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
 
 public class ShortFlameParticle extends RisingParticle {
-   ShortFlameParticle(ClientLevel p_106800_, double p_106801_, double p_106802_, double p_106803_, double p_106804_, double p_106805_, double p_106806_) {
-      super(p_106800_, p_106801_, p_106802_, p_106803_, p_106804_, p_106805_, p_106806_);
+   ShortFlameParticle(ClientLevel p_106800_, double p_106801_, double p_106802_, double p_106803_, double p_106804_, double p_106805_, double p_106806_, TextureAtlasSprite texture) {
+      super(p_106800_, p_106801_, p_106802_, p_106803_, p_106804_, p_106805_, p_106806_, texture);
       this.lifetime = 1;
    }
 
-   public ParticleRenderType getRenderType() {
-      return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+   protected Layer getLayer() {
+      return Layer.OPAQUE;
    }
 
    public void move(double p_106817_, double p_106818_, double p_106819_) {
@@ -25,10 +27,10 @@ public class ShortFlameParticle extends RisingParticle {
       return 0.2F;
    }
 
-   public int getLightColor(float p_106821_) {
+   public int getLightCoords(float p_106821_) {
       float f = ((float)this.age + p_106821_) / (float)this.lifetime;
       f = Mth.clamp(f, 0.0F, 1.0F);
-      int i = super.getLightColor(p_106821_);
+      int i = super.getLightCoords(p_106821_);
       int j = i & 255;
       int k = i >> 16 & 255;
       j += (int)(f * 15.0F * 16.0F);
@@ -46,9 +48,8 @@ public class ShortFlameParticle extends RisingParticle {
          this.sprite = p_106827_;
       }
 
-      public Particle createParticle(SimpleParticleType p_106838_, ClientLevel p_106839_, double p_106840_, double p_106841_, double p_106842_, double p_106843_, double p_106844_, double p_106845_) {
-         ShortFlameParticle flameparticle = new ShortFlameParticle(p_106839_, p_106840_, p_106841_, p_106842_, p_106843_, p_106844_, p_106845_);
-         flameparticle.pickSprite(this.sprite);
+      public Particle createParticle(SimpleParticleType p_106838_, ClientLevel p_106839_, double p_106840_, double p_106841_, double p_106842_, double p_106843_, double p_106844_, double p_106845_, RandomSource providerRandom) {
+         ShortFlameParticle flameparticle = new ShortFlameParticle(p_106839_, p_106840_, p_106841_, p_106842_, p_106843_, p_106844_, p_106845_, this.sprite.get(providerRandom));
          return flameparticle;
       }
    }
@@ -60,9 +61,8 @@ public class ShortFlameParticle extends RisingParticle {
          this.sprite = p_172113_;
       }
 
-      public Particle createParticle(SimpleParticleType p_172124_, ClientLevel p_172125_, double p_172126_, double p_172127_, double p_172128_, double p_172129_, double p_172130_, double p_172131_) {
-         ShortFlameParticle flameparticle = new ShortFlameParticle(p_172125_, p_172126_, p_172127_, p_172128_, p_172129_, p_172130_, p_172131_);
-         flameparticle.pickSprite(this.sprite);
+      public Particle createParticle(SimpleParticleType p_172124_, ClientLevel p_172125_, double p_172126_, double p_172127_, double p_172128_, double p_172129_, double p_172130_, double p_172131_, RandomSource providerRandom) {
+         ShortFlameParticle flameparticle = new ShortFlameParticle(p_172125_, p_172126_, p_172127_, p_172128_, p_172129_, p_172130_, p_172131_, this.sprite.get(providerRandom));
          flameparticle.scale(0.5F);
          return flameparticle;
       }

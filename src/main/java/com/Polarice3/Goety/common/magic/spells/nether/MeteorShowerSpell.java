@@ -17,8 +17,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -48,7 +49,7 @@ public class MeteorShowerSpell extends EverChargeSpell {
     public int shotsNumber(LivingEntity caster, ItemStack staff) {
         int i = 0;
         if (WandUtil.enchantedFocus(caster)) {
-            i += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            i += WandUtil.getLevels(ModEnchantments.DURATION, caster);
         }
         return SpellConfig.MeteorShowerShots.get() + (i * 2);
     }
@@ -73,13 +74,13 @@ public class MeteorShowerSpell extends EverChargeSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
-        list.add(ModEnchantments.BURNING.get());
-        list.add(ModEnchantments.RADIUS.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
+        list.add(ModEnchantments.BURNING);
+        list.add(ModEnchantments.RADIUS);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -91,9 +92,9 @@ public class MeteorShowerSpell extends EverChargeSpell {
         float radius = (float) spellStat.getRadius();
         if (WandUtil.enchantedFocus(caster)) {
             potency += WandUtil.getPotencyLevel(caster);
-            burning += WandUtil.getLevels(ModEnchantments.BURNING.get(), caster);
+            burning += WandUtil.getLevels(ModEnchantments.BURNING, caster);
             range += WandUtil.getRangeLevel(caster);
-            radius += WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster) / 2.0F;
+            radius += WandUtil.getLevels(ModEnchantments.RADIUS, caster) / 2.0F;
         }
         HitResult rayTrace = this.rayTrace(worldIn, caster, range, 3.0D);
         Vec3 location = rayTrace.getLocation();
@@ -104,7 +105,7 @@ public class MeteorShowerSpell extends EverChargeSpell {
         BlockPos mutableBlockPos = new BlockPos.MutableBlockPos(location.x, location.y + 1.5D, location.z);
         int maxHeight = 15;
         int i = 0;
-        while (mutableBlockPos.getY() < worldIn.getMaxBuildHeight() && worldIn.isEmptyBlock(mutableBlockPos) && i < maxHeight){
+        while (mutableBlockPos.getY() < (worldIn.getMaxY() + 1) && worldIn.isEmptyBlock(mutableBlockPos) && i < maxHeight){
             mutableBlockPos = mutableBlockPos.above();
             i++;
         }
@@ -114,20 +115,20 @@ public class MeteorShowerSpell extends EverChargeSpell {
         for (int j = 0; j < potency + 1; ++j){
             float xZ = 24.0F;
             float y = 4.0F;
-            Vec3 vec3 = mutableBlockPos.getCenter()
-                    .add(worldIn.random.nextFloat() * xZ - (xZ / 2.0F),
-                            worldIn.random.nextFloat() * y - (y / 2.0F),
-                            worldIn.random.nextFloat() * xZ - (xZ / 2.0F));
+            Vec3 vec3 = Vec3.atCenterOf(mutableBlockPos)
+                    .add(worldIn.getRandom().nextFloat() * xZ - (xZ / 2.0F),
+                            worldIn.getRandom().nextFloat() * y - (y / 2.0F),
+                            worldIn.getRandom().nextFloat() * xZ - (xZ / 2.0F));
             int clearTries = 0;
             while (clearTries < 6 && !worldIn.isEmptyBlock(BlockPos.containing(vec3)) && worldIn.getFluidState(BlockPos.containing(vec3)).isEmpty()){
                 clearTries++;
-                vec3 = mutableBlockPos.getCenter()
-                        .add(worldIn.random.nextFloat() * xZ - (xZ / 2.0F),
-                                worldIn.random.nextFloat() * y - (y / 2.0F),
-                                worldIn.random.nextFloat() * xZ - (xZ / 2.0F));
+                vec3 = Vec3.atCenterOf(mutableBlockPos)
+                        .add(worldIn.getRandom().nextFloat() * xZ - (xZ / 2.0F),
+                                worldIn.getRandom().nextFloat() * y - (y / 2.0F),
+                                worldIn.getRandom().nextFloat() * xZ - (xZ / 2.0F));
             }
             if (!worldIn.isEmptyBlock(BlockPos.containing(vec3)) && worldIn.getFluidState(BlockPos.containing(vec3)).isEmpty()){
-                vec3 = mutableBlockPos.getCenter();
+                vec3 = Vec3.atCenterOf(mutableBlockPos);
             }
             Vec3 vec30 = vec3.offsetRandom(worldIn.getRandom(), 1.5F);
             worldIn.sendParticles(new FoggyCloudParticleOption(new ColorUtil(0x1a090d), 3.0F, 1), vec30.x(), vec30.y(), vec30.z(), 1, 0, 0, 0, 0);

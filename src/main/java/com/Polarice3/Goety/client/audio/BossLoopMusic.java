@@ -93,7 +93,7 @@ public class BossLoopMusic extends AbstractTickableSoundInstance {
             this.finish();
             return;
         }
-        boolean target = MiscCapHelper.getMobTarget(this.mobEntity) instanceof Player || (MiscCapHelper.getMobTarget(this.mobEntity) instanceof OwnableEntity ownable && ownable.getOwner() instanceof Player) || this.mobEntity.getType().is(ModTags.EntityTypes.GLOBAL_MUSIC_BOSS);
+        boolean target = MiscCapHelper.getMobTarget(this.mobEntity) instanceof Player || (MiscCapHelper.getMobTarget(this.mobEntity) instanceof OwnableEntity ownable && ownable.getOwner() instanceof Player) || this.mobEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.GLOBAL_MUSIC_BOSS);
         if (!target || this.mobEntity.isRemoved()
                 || this.mobEntity.isDeadOrDying()
                 || !this.mobEntity.isAlive()){

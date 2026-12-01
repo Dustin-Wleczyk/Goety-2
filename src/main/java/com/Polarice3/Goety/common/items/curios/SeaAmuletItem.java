@@ -4,8 +4,9 @@ import com.Polarice3.Goety.common.network.ModNetwork;
 import com.Polarice3.Goety.common.network.server.SPlayPlayerSoundPacket;
 import com.Polarice3.Goety.config.ItemConfig;
 import com.Polarice3.Goety.utils.*;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,128 +15,96 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.item.component.CustomData;
+import top.theillusivec4.curios.api.SlotContext;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.entity.BlockEntityTypes;
 import net.minecraft.world.level.block.entity.ConduitBlockEntity;
 
 import javax.annotation.Nullable;
-import java.util.List;
+import java.util.function.Consumer;
 
 public class SeaAmuletItem extends SingleStackItem{
+
+    public SeaAmuletItem(Properties properties) {
+        super(properties);
+    }
     private static final String CONDUIT_CHARGES = "Conduit Charges";
-    private static final int MAX_POWER = ItemConfig.SeaAmuletMax.get();
 
     @Override
-    public void inventoryTick(ItemStack stack, Level worldIn, Entity entityIn, int itemSlot, boolean isSelected) {
-        if (entityIn instanceof Player player) {
-            boolean flag = true;
-            if (!stack.hasTag()) {
-                stack.setTag(new CompoundTag());
-                stack.getOrCreateTag().putInt(CONDUIT_CHARGES, 0);
-            } else {
-                if (this.getConduitChargesAmount(stack) > MAX_POWER){
-                    this.setConduitCharges(stack, MAX_POWER);
-                } else if (this.getConduitChargesAmount(stack) < 0){
-                    this.setConduitCharges(stack, 0);
-                }
-                if (CuriosFinder.hasCurio(player, this)){
-                    if (player.isUnderWater()) {
-                        BlockEntity blockEntity = BlockFinder.findBlockEntity(BlockEntityType.CONDUIT, worldIn, player.blockPosition(), 8);
-                        if (blockEntity instanceof ConduitBlockEntity blockEntity1) {
-                            if (blockEntity1.isActive()) {
-                                if (this.getConduitChargesAmount(stack) < MAX_POWER) {
-                                    if (worldIn instanceof ServerLevel serverLevel) {
-                                        ServerParticleUtil.gatheringParticles(ParticleTypes.NAUTILUS, player, serverLevel);
-                                    }
-                                    this.increaseConduitCharges(stack);
-                                }
-                                flag = false;
-                            }
-                        }
-                        int duration = MathHelper.secondsToTicks(5);
-                        if (player.hasEffect(MobEffects.CONDUIT_POWER)){
-                            MobEffectInstance mobEffectInstance = player.getEffect(MobEffects.CONDUIT_POWER);
-                            flag = mobEffectInstance != null && mobEffectInstance.getDuration() < duration;
-                        }
-                        if (flag && this.getConduitChargesAmount(stack) > 0 && MobUtil.validNonLich(player)) {
-                            this.decreaseConduitCharges(stack);
-                            if (!worldIn.isClientSide){
-                                if (player instanceof ServerPlayer serverPlayer){
-                                    ModNetwork.sendToClient(serverPlayer, new SPlayPlayerSoundPacket(SoundEvents.BUBBLE_COLUMN_BUBBLE_POP, 1.0F, 1.0F));
-                                }
-                            }
-                            player.addEffect(new MobEffectInstance(MobEffects.CONDUIT_POWER, duration * 2, 0, false, false));
-                        }
-                    }
-                }
-            }
+    public void inventoryTick(ItemStack stack, ServerLevel level, Entity entity, @Nullable EquipmentSlot slot) {
+        if (entity instanceof Player) {
+            ensureCharges(stack);
         }
-        super.inventoryTick(stack, worldIn, entityIn, itemSlot, isSelected);
     }
 
     @Override
-    public void onCraftedBy(ItemStack pStack, Level pLevel, Player pPlayer) {
-        CompoundTag compound = pStack.getOrCreateTag();
-        compound.putInt(CONDUIT_CHARGES, 0);
-    }
-
-    public void increaseConduitCharges(ItemStack stack){
-        if (stack.getTag() != null && getConduitChargesAmount(stack) < MAX_POWER) {
-            stack.getTag().putInt(CONDUIT_CHARGES, Math.min(MAX_POWER, getConduitChargesAmount(stack) + ItemConfig.SeaAmuletChargeConsume.get()));
+    public void curioTick(SlotContext context, ItemStack stack) {
+        if (!(context.entity() instanceof ServerPlayer player)) {
+            return;
+        }
+        int charges = ensureCharges(stack);
+        if (!player.isUnderWater()) {
+            return;
+        }
+        ServerLevel level = player.level();
+        BlockEntity blockEntity = BlockFinder.findBlockEntity(BlockEntityTypes.CONDUIT, level, player.blockPosition(), 8);
+        boolean nearActiveConduit = blockEntity instanceof ConduitBlockEntity conduit && conduit.isActive();
+        if (nearActiveConduit && charges < ItemConfig.SeaAmuletMax.get()) {
+            ServerParticleUtil.gatheringParticles(ParticleTypes.NAUTILUS, player, level);
+            setConduitCharges(stack, charges + ItemConfig.SeaAmuletChargeConsume.get());
+        }
+        int duration = MathHelper.secondsToTicks(5);
+        MobEffectInstance existing = player.getEffect(MobEffects.CONDUIT_POWER);
+        boolean shouldApply = existing == null ? !nearActiveConduit : existing.getDuration() < duration;
+        if (shouldApply && getConduitChargesAmount(stack) > 0 && MobUtil.validNonLich(player)) {
+            setConduitCharges(stack, getConduitChargesAmount(stack) - ItemConfig.SeaAmuletChargeConsume.get());
+            ModNetwork.sendToClient(player, new SPlayPlayerSoundPacket(SoundEvents.BUBBLE_COLUMN_BUBBLE_POP, 1.0F, 1.0F));
+            player.addEffect(new MobEffectInstance(MobEffects.CONDUIT_POWER, duration * 2, 0, false, false));
         }
     }
 
-    public void decreaseConduitCharges(ItemStack stack){
-        if (stack.getTag() != null && getConduitChargesAmount(stack) > 0) {
-            stack.getTag().putInt(CONDUIT_CHARGES, Math.max(0, getConduitChargesAmount(stack) - ItemConfig.SeaAmuletChargeConsume.get()));
+    private int ensureCharges(ItemStack stack) {
+        int stored = getConduitChargesAmount(stack);
+        int valid = Mth.clamp(stored, 0, ItemConfig.SeaAmuletMax.get());
+        if (stored != valid || !isBarVisible(stack)) {
+            setConduitCharges(stack, valid);
         }
+        return valid;
     }
 
-    public void setConduitCharges(ItemStack stack, int charges){
-        if (stack.getTag() != null) {
-            stack.getTag().putInt(CONDUIT_CHARGES, charges);
-        }
+    @Override
+    public void onCraftedBy(ItemStack stack, Player player) {
+        setConduitCharges(stack, 0);
+    }
+
+    public void setConduitCharges(ItemStack stack, int charges) {
+        int valid = Mth.clamp(charges, 0, ItemConfig.SeaAmuletMax.get());
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(CONDUIT_CHARGES, valid));
     }
 
     public int getConduitChargesAmount(ItemStack stack) {
-        if (stack.getTag() != null) {
-            return stack.getTag().getInt(CONDUIT_CHARGES);
-        } else {
-            return 0;
-        }
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getIntOr(CONDUIT_CHARGES, 0);
     }
 
+    @Override
     public int getBarColor(ItemStack stack) {
-        float f = Math.max(0.0F, (float) (1.0F - amountColor(stack))/2.0F);
-        return Mth.hsvToRgb(f, 1.0F, f);
-    }
-
-    public double amountColor(ItemStack stack){
-        if (stack.getTag() != null) {
-            int i = stack.getTag().getInt(CONDUIT_CHARGES);
-            return 1.0D - (i / (double) MAX_POWER);
-        } else {
-            return 1.0D;
-        }
+        float fraction = getConduitChargesAmount(stack) / (float) Math.max(1, ItemConfig.SeaAmuletMax.get());
+        return Mth.hsvToRgb(Math.max(0.0F, fraction / 2.0F), 1.0F, 1.0F);
     }
 
     @Override
     public boolean isBarVisible(ItemStack stack) {
-        return stack.getTag() != null;
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).contains(CONDUIT_CHARGES);
     }
 
     @Override
-    public int getBarWidth(ItemStack stack){
-        if (stack.getTag() != null) {
-            int power = stack.getTag().getInt(CONDUIT_CHARGES);
-            return Math.round((power * 13.0F / MAX_POWER));
-        } else {
-            return 0;
-        }
+    public int getBarWidth(ItemStack stack) {
+        return Math.round(getConduitChargesAmount(stack) * 13.0F / Math.max(1, ItemConfig.SeaAmuletMax.get()));
     }
 
     @Override
@@ -144,13 +113,9 @@ public class SeaAmuletItem extends SingleStackItem{
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level worldIn, List<Component> tooltip, TooltipFlag flagIn) {
-        super.appendHoverText(stack, worldIn, tooltip, flagIn);
-        if (stack.getTag() != null) {
-            int conduit = stack.getTag().getInt(CONDUIT_CHARGES);
-            tooltip.add(Component.translatable("info.goety.sea_amulet.amount", conduit));
-        } else {
-            tooltip.add(Component.translatable("info.goety.sea_amulet.amount", 0));
-        }
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
+                                Consumer<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, context, display, tooltip, flag);
+        tooltip.accept(Component.translatable("info.goety.sea_amulet.amount", getConduitChargesAmount(stack)));
     }
 }

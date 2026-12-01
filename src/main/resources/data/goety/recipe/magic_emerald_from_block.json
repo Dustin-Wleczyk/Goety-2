@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "goety:awakened_emerald_block"
+  ],
+  "result": {
+    "id": "goety:magic_emerald",
+    "count": 9
+  }
+}

@@ -1,5 +1,10 @@
 package com.Polarice3.Goety.common.entities.ally.illager.cultist;
 
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
+import java.util.Optional;
+import net.minecraft.resources.ResourceKey;
+import com.Polarice3.Goety.api.entities.GoetyMobLoot;
+import net.minecraft.tags.ItemTags;
 import com.Polarice3.Goety.api.items.magic.IWand;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -14,13 +19,14 @@ import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.*;
+import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -47,9 +53,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.alchemy.Potion;
-import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
@@ -58,7 +63,7 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -66,9 +71,9 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 
-public class MaverickServant extends CultistServant{
-    private static final UUID SPEED_MODIFIER_DRINKING_UUID = UUID.fromString("5CD17E52-A79A-43D3-A529-90FDE04B181E");
-    private static final AttributeModifier SPEED_MODIFIER_DRINKING = new AttributeModifier(SPEED_MODIFIER_DRINKING_UUID, "Drinking speed penalty", -0.25D, AttributeModifier.Operation.ADDITION);
+public class MaverickServant extends CultistServant implements GoetyMobLoot , MagicDamageModifier {
+    private static final Identifier SPEED_MODIFIER_DRINKING_ID = Identifier.withDefaultNamespace("drinking");
+    private static final AttributeModifier SPEED_MODIFIER_DRINKING = new AttributeModifier(SPEED_MODIFIER_DRINKING_ID, -0.25D, AttributeModifier.Operation.ADD_VALUE);
     private static final EntityDataAccessor<Boolean> DATA_USING_ITEM = SynchedEntityData.defineId(MaverickServant.class, EntityDataSerializers.BOOLEAN);
     private int usingTime;
     private int fleeTime;
@@ -117,9 +122,9 @@ public class MaverickServant extends CultistServant{
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.MaverickDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.getEntityData().define(DATA_USING_ITEM, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_USING_ITEM, false);
     }
 
     public void setUsingItem(boolean p_34164_) {
@@ -156,22 +161,22 @@ public class MaverickServant extends CultistServant{
     }
 
     public boolean hasHarmfulEffect() {
-        return this.getActiveEffects().stream().anyMatch(instance -> instance.getEffect().getCategory() == MobEffectCategory.HARMFUL && instance.isCurativeItem(new ItemStack(Items.MILK_BUCKET)) && instance.getDuration() > 100);
+        return this.getActiveEffects().stream().anyMatch(instance -> instance.getEffect().value().getCategory() == MobEffectCategory.HARMFUL && EffectsUtil.isCurable(instance.getEffect()) && instance.getDuration() > 100);
     }
 
     @Override
-    protected ResourceLocation getDefaultLootTable() {
+    public Optional<ResourceKey<LootTable>> goety$getDefaultLootTable() {
         if (this.isNatural()){
             return ModEntityType.MAVERICK.get().getDefaultLootTable();
         } else {
-            return super.getDefaultLootTable();
+            return this.getType().getDefaultLootTable();
         }
     }
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_37856_, DifficultyInstance p_37857_, MobSpawnType p_37858_, @Nullable SpawnGroupData p_37859_, @Nullable CompoundTag p_37860_) {
-        SpawnGroupData spawnGroupData = super.finalizeSpawn(p_37856_, p_37857_, p_37858_, p_37859_, p_37860_);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_37856_, DifficultyInstance p_37857_, EntitySpawnReason p_37858_, @Nullable SpawnGroupData p_37859_) {
+        SpawnGroupData spawnGroupData = super.finalizeSpawn(p_37856_, p_37857_, p_37858_, p_37859_);
         this.populateDefaultEquipmentSlots(p_37856_.getRandom(), p_37857_);
         return spawnGroupData;
     }
@@ -199,7 +204,7 @@ public class MaverickServant extends CultistServant{
     }
 
     public void aiStep() {
-        if (!this.level.isClientSide && this.isAlive()) {
+        if (!this.level().isClientSide() && this.isAlive()) {
             this.setAggressive(this.getTarget() != null);
             if (this.fleeTime > 0){
                 --this.fleeTime;
@@ -209,7 +214,7 @@ public class MaverickServant extends CultistServant{
                 int i = this.usingTime;
                 if (i % 4 == 0) {
                     if (!this.isSilent()) {
-                        this.level.playSound(null, this.getX(), this.getY(), this.getZ(), this.getDrinkingSound(this.getOffhandItem()), this.getSoundSource(), 0.5F, this.level.random.nextFloat() * 0.1F + 0.9F);
+                        this.level().playSound(null, this.getX(), this.getY(), this.getZ(), this.getDrinkingSound(this.getOffhandItem()), this.getSoundSource(), 0.5F, this.level().getRandom().nextFloat() * 0.1F + 0.9F);
                     }
                 }
                 if (this.usingTime-- <= 0) {
@@ -217,14 +222,14 @@ public class MaverickServant extends CultistServant{
                     ItemStack itemstack = this.getOffhandItem();
                     this.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
                     if (itemstack.is(Items.POTION)) {
-                        List<MobEffectInstance> list = PotionUtils.getMobEffects(itemstack);
+                        List<MobEffectInstance> list = BrewPotionData.effects(itemstack);
                         if (!list.isEmpty()) {
                             for(MobEffectInstance mobeffectinstance : list) {
                                 this.addEffect(new MobEffectInstance(mobeffectinstance));
                             }
                         }
                     } else if (itemstack.is(Items.MILK_BUCKET)) {
-                        this.curePotionEffects(itemstack);
+                        EffectsUtil.cureWithMilk(this);
                     }
 
                     if (attributeinstance != null) {
@@ -232,24 +237,24 @@ public class MaverickServant extends CultistServant{
                     }
                 }
             } else {
-                Potion potion = null;
+                Holder<Potion> potion = null;
                 ItemStack milk = ItemStack.EMPTY;
                 if (this.random.nextFloat() < 0.15F && this.hasHarmfulEffect()) {
                     milk = new ItemStack(Items.MILK_BUCKET);
-                } else if (this.random.nextFloat() < 0.15F && this.isEyeInFluidType(ForgeMod.WATER_TYPE.get()) && !this.hasEffect(MobEffects.WATER_BREATHING)) {
+                } else if (this.random.nextFloat() < 0.15F && this.isEyeInFluidType(NeoForgeMod.WATER_TYPE.value()) && !this.hasEffect(MobEffects.WATER_BREATHING)) {
                     potion = Potions.WATER_BREATHING;
                 } else if (this.random.nextFloat() < 0.15F && (this.isOnFire() || this.getLastDamageSource() != null && this.getLastDamageSource().is(DamageTypeTags.IS_FIRE)) && !this.hasEffect(MobEffects.FIRE_RESISTANCE)) {
                     potion = Potions.FIRE_RESISTANCE;
                 } else if (this.random.nextFloat() < 0.05F && this.getHealth() < this.getMaxHealth() && (this.getTarget() == null || this.getTarget().distanceTo(this) >= 8.0D)) {
                     if (!this.hasEffect(MobEffects.INVISIBILITY) && !this.isInvisible()
-                            && this.level.getEntitiesOfClass(Maverick.class, this.getBoundingBox().inflate(8.0D), maverick -> MobUtil.areAllies(this, maverick) && maverick.isInvisible()).size() <= 2) {
+                            && this.level().getEntitiesOfClass(Maverick.class, this.getBoundingBox().inflate(8.0D), maverick -> MobUtil.areAllies(this, maverick) && maverick.isInvisible()).size() <= 2) {
                         potion = Potions.INVISIBILITY;
                     } else if (this.random.nextFloat() <= 0.25F && !this.hasEffect(MobEffects.REGENERATION)){
                         potion = Potions.REGENERATION;
                     } else {
                         potion = Potions.HEALING;
                     }
-                } else if (this.random.nextFloat() < 0.5F && this.getTarget() != null && !this.hasEffect(MobEffects.MOVEMENT_SPEED) && this.getTarget().distanceToSqr(this) > 121.0D) {
+                } else if (this.random.nextFloat() < 0.5F && this.getTarget() != null && !this.hasEffect(MobEffects.SPEED) && this.getTarget().distanceToSqr(this) > 121.0D) {
                     potion = Potions.SWIFTNESS;
                 }
 
@@ -258,12 +263,12 @@ public class MaverickServant extends CultistServant{
                     if (!milk.isEmpty()) {
                         itemStack = milk;
                     } else if (potion != null) {
-                        itemStack = PotionUtils.setPotion(new ItemStack(Items.POTION), potion);
+                        itemStack = PotionContents.createItemStack(Items.POTION, potion);
                     }
                 }
                 if (!itemStack.isEmpty()) {
                     this.setItemSlot(EquipmentSlot.OFFHAND, itemStack);
-                    this.usingTime = this.getOffhandItem().getUseDuration();
+                    this.usingTime = this.getOffhandItem().getUseDuration(this);
                     this.setUsingItem(true);
 
                     if (attributeinstance != null) {
@@ -275,15 +280,15 @@ public class MaverickServant extends CultistServant{
         }
 
         if (this.random.nextFloat() < 7.5E-4F) {
-            this.level.broadcastEntityEvent(this, (byte)15);
+            this.level().broadcastEntityEvent(this, (byte)15);
         }
 
         super.aiStep();
     }
 
     @Override
-    public boolean hurt(DamageSource pSource, float pAmount) {
-        boolean flag = super.hurt(pSource, pAmount);
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
+        boolean flag = super.hurtServer(damageLevel, pSource, pAmount);
         if (flag && (this.getHealth() <= this.getMaxHealth() / 2.0F)){
             if (this.fleeTime <= 0) {
                 this.fleeTime = MathHelper.secondsToTicks(1);
@@ -293,11 +298,11 @@ public class MaverickServant extends CultistServant{
     }
 
     @Override
-    public boolean doHurtTarget(Entity target) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity target) {
         boolean flag = false;
-        Potion potion = Potions.HARMING;
+        Holder<Potion> potion = Potions.HARMING;
         if (target instanceof LivingEntity livingEntity) {
-            if (!livingEntity.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) && !livingEntity.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) && livingEntity.canBeAffected(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN))) {
+            if (!livingEntity.hasEffect(MobEffects.SLOWNESS) && !livingEntity.hasEffect(MobEffects.SLOWNESS) && livingEntity.canBeAffected(new MobEffectInstance(MobEffects.SLOWNESS))) {
                 potion = Potions.SLOWNESS;
             } else if (livingEntity.getHealth() >= 8.0F && !livingEntity.hasEffect(MobEffects.POISON) && livingEntity.canBeAffected(new MobEffectInstance(MobEffects.POISON))) {
                 potion = Potions.POISON;
@@ -310,12 +315,12 @@ public class MaverickServant extends CultistServant{
             List<MobEffectInstance> instants = new ArrayList<>();
             List<MobEffectInstance> effects = new ArrayList<>();
 
-            for (MobEffectInstance instance : potion.getEffects()){
-                if (instance.getEffect().isInstantenous()) {
+            for (MobEffectInstance instance : potion.value().getEffects()){
+                if (instance.getEffect().value().isInstantaneous()) {
                     instants.add(instance);
                 } else {
                     double d1;
-                    if (this.level.getDifficulty() == Difficulty.HARD) {
+                    if (this.level().getDifficulty() == Difficulty.HARD) {
                         d1 = 1.0D;
                     } else {
                         d1 = 0.25D;
@@ -332,11 +337,11 @@ public class MaverickServant extends CultistServant{
             if (!effects.isEmpty() || !instants.isEmpty()) {
                 boolean hurt;
                 if (!instants.isEmpty()) {
-                    hurt = !livingEntity.isDamageSourceBlocked(this.damageSources().mobAttack(this)) && !this.isInvisible();
+                    hurt = !MobUtil.wouldBlock(livingEntity, this.damageSources().mobAttack(this)) && !this.isInvisible();
                 } else if (this.isInvisible()) {
                     hurt = MobUtil.doHurtTarget(this, livingEntity, this.damageSources().indirectMagic(this, this));
                 } else {
-                    hurt = super.doHurtTarget(livingEntity);
+                    hurt = super.doHurtTarget(attackLevel, livingEntity);
                 }
                 if (hurt) {
                     if (!effects.isEmpty()) {
@@ -346,18 +351,18 @@ public class MaverickServant extends CultistServant{
                     }
                     if (!instants.isEmpty()) {
                         for (MobEffectInstance instance : instants) {
-                            instance.getEffect().applyInstantenousEffect(this, this, livingEntity, instance.getAmplifier(), 1.0D);
+                            BrewPotionData.applyInstant(instance, this, this, livingEntity, 1.0D);
                         }
                     }
                 } else if (livingEntity.isBlocking()){
-                    super.doHurtTarget(livingEntity);
+                    super.doHurtTarget(attackLevel, livingEntity);
                 }
                 flag = true;
             }
             if (flag) {
                 if (this.hasEffect(MobEffects.INVISIBILITY)) {
                     this.removeEffect(MobEffects.INVISIBILITY);
-                    if (this.level instanceof ServerLevel serverLevel){
+                    if (this.level() instanceof ServerLevel serverLevel){
                         for(int i = 0; i < 8; ++i) {
                             ColorUtil colorUtil = new ColorUtil(0x3e293c);
                             serverLevel.sendParticles(ModParticleTypes.BIG_CULT_SPELL.get(), this.getRandomX(1.0D), this.getRandomY(), this.getRandomZ(1.0D), 0, colorUtil.red, colorUtil.green, colorUtil.blue, 0.5F);
@@ -374,13 +379,12 @@ public class MaverickServant extends CultistServant{
         return flag;
     }
 
-    protected float getDamageAfterMagicAbsorb(DamageSource damageSource, float damage) {
-        damage = super.getDamageAfterMagicAbsorb(damageSource, damage);
-        if (damageSource.getEntity() == this) {
+    public float adjustMagicDamage(DamageSource source, float damage, boolean applyEffects) {
+        if (source.getEntity() == this) {
             damage = 0.0F;
         }
 
-        if (damageSource.is(DamageTypeTags.WITCH_RESISTANT_TO)) {
+        if (source.is(DamageTypeTags.WITCH_RESISTANT_TO)) {
             damage *= 0.15F;
         }
 
@@ -389,7 +393,7 @@ public class MaverickServant extends CultistServant{
 
     @Override
     public boolean isMainWeapon(ItemStack itemStack) {
-        return itemStack.getItem() instanceof SwordItem || itemStack.getItem() instanceof SickleItem;
+        return itemStack.is(ItemTags.SWORDS) || itemStack.getItem() instanceof SickleItem;
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
@@ -416,8 +420,8 @@ public class MaverickServant extends CultistServant{
         }
         if (isOwner) {
             if (!(pPlayer.getOffhandItem().getItem() instanceof IWand)) {
-                if (item instanceof SwordItem || item instanceof SickleItem) {
-                    this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC, 1.0F, 1.0F);
+                if (itemstack.is(ItemTags.SWORDS) || item instanceof SickleItem) {
+                    this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), 1.0F, 1.0F);
                     this.setItemSlot(EquipmentSlot.MAINHAND, itemstack.copyWithCount(1));
                     this.dropEquipment(EquipmentSlot.MAINHAND, itemstack2);
                     this.setGuaranteedDrop(EquipmentSlot.MAINHAND);
@@ -425,7 +429,7 @@ public class MaverickServant extends CultistServant{
                         double d0 = this.random.nextGaussian() * 0.02D;
                         double d1 = this.random.nextGaussian() * 0.02D;
                         double d2 = this.random.nextGaussian() * 0.02D;
-                        this.level.addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), d0, d1, d2);
+                        this.level().addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), d0, d1, d2);
                     }
                     if (!pPlayer.getAbilities().instabuild) {
                         itemstack.shrink(1);
@@ -443,7 +447,7 @@ public class MaverickServant extends CultistServant{
             this.setTrader(null);
         } else if (p_34138_ == 15) {
             for(int i = 0; i < this.random.nextInt(35) + 10; ++i) {
-                this.level.addParticle(ParticleTypes.WITCH, this.getX() + this.random.nextGaussian() * (double)0.13F, this.getBoundingBox().maxY + 0.5D + this.random.nextGaussian() * (double)0.13F, this.getZ() + this.random.nextGaussian() * (double)0.13F, 0.0D, 0.0D, 0.0D);
+                this.level().addParticle(ParticleTypes.WITCH, this.getX() + this.random.nextGaussian() * (double)0.13F, this.getBoundingBox().maxY + 0.5D + this.random.nextGaussian() * (double)0.13F, this.getZ() + this.random.nextGaussian() * (double)0.13F, 0.0D, 0.0D, 0.0D);
             }
         } else {
             super.handleEntityEvent(p_34138_);
@@ -477,14 +481,14 @@ public class MaverickServant extends CultistServant{
             }
             if (this.progress <= 0) {
                 Vec3 vec3 = trader != null ? trader.position() : this.maverick.position();
-                if (!this.maverick.level.isClientSide) {
-                    if (this.maverick.level.getServer() != null) {
+                if (!this.maverick.level().isClientSide()) {
+                    if (this.maverick.level().getServer() != null) {
                         float luck = 0.0F;
                         if (this.maverick.getOffhandItem().is(ModTags.Items.WITCH_BETTER_CURRENCY)){
                             luck = 1.0F;
                         }
-                        LootTable loottable = this.maverick.level.getServer().getLootData().getLootTable(ModLootTables.MAVERICK_BARTER);
-                        List<ItemStack> list = loottable.getRandomItems((new LootParams.Builder((ServerLevel) this.maverick.level)).withParameter(LootContextParams.THIS_ENTITY, this.maverick).withParameter(LootContextParams.ORIGIN, this.maverick.position()).withLuck(luck).create(LootContextParamSets.GIFT));
+                        LootTable loottable = ModLootTables.get(this.maverick.level().getServer(), ModLootTables.MAVERICK_BARTER);
+                        List<ItemStack> list = loottable.getRandomItems((new LootParams.Builder((ServerLevel) this.maverick.level())).withParameter(LootContextParams.THIS_ENTITY, this.maverick).withParameter(LootContextParams.ORIGIN, this.maverick.position()).withLuck(luck).create(LootContextParamSets.GIFT));
                         for(ItemStack itemstack : list) {
                             BehaviorUtils.throwItem(this.maverick, itemstack, vec3.add(0.0D, 1.0D, 0.0D));
                         }
@@ -495,15 +499,15 @@ public class MaverickServant extends CultistServant{
 
             if (this.maverick.hurtTime != 0){
                 if (this.maverick.getItemInHand(InteractionHand.OFF_HAND).is(ModTags.Items.WITCH_CURRENCY)) {
-                    this.maverick.spawnAtLocation(this.maverick.getItemInHand(InteractionHand.OFF_HAND));
+                    MobUtil.dropItem(this.maverick, this.maverick.getItemInHand(InteractionHand.OFF_HAND));
                     this.clearTrade();
                 }
             }
         }
 
         protected void addParticlesAroundSelf(ParticleOptions p_35288_) {
-            if (!this.maverick.level.isClientSide) {
-                ServerLevel serverLevel = (ServerLevel) this.maverick.level;
+            if (!this.maverick.level().isClientSide()) {
+                ServerLevel serverLevel = (ServerLevel) this.maverick.level();
                 for (int i = 0; i < 5; ++i) {
                     double d0 = this.maverick.getRandom().nextGaussian() * 0.02D;
                     double d1 = this.maverick.getRandom().nextGaussian() * 0.02D;
@@ -529,7 +533,7 @@ public class MaverickServant extends CultistServant{
         public void clearTrade(){
             this.maverick.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
             this.maverick.setTrader(null);
-            this.maverick.level.broadcastEntityEvent(this.maverick, (byte) 4);
+            this.maverick.level().broadcastEntityEvent(this.maverick, (byte) 4);
         }
 
         @Override

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PCP",
+    "C C",
+    "PCP"
+  ],
+  "key": {
+    "P": "goety:end_stone_pillar",
+    "C": "goety:chorus_wood"
+  },
+  "result": {
+    "id": "goety:chorus_end_stone_pillar",
+    "count": 4
+  }
+}

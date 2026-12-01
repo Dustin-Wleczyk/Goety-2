@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "bark",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "goety:pine_slab"
+  },
+  "result": {
+    "id": "goety:compacted_pine_planks"
+  }
+}

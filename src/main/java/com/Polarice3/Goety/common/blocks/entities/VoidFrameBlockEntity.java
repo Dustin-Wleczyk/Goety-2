@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import com.Polarice3.Goety.utils.LegacySaveData;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.blocks.VoidFrameBlock;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.config.MainConfig;
@@ -7,8 +11,6 @@ import com.Polarice3.Goety.init.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
@@ -39,7 +41,7 @@ public class VoidFrameBlockEntity extends BlockEntity {
                 ++this.coolTick;
                 if (this.coolTick < 20) {
                     for (Player player : serverLevel.getEntitiesOfClass(Player.class, new AABB(this.getBlockPos()).inflate(64.0F), EntitySelector.NO_CREATIVE_OR_SPECTATOR)) {
-                        player.addEffect(new MobEffectInstance(GoetyEffects.IMPAIRED.get(), 5, 0, false, false));
+                        player.addEffect(new MobEffectInstance(GoetyEffects.IMPAIRED, 5, 0, false, false));
                     }
                 }
                 if (this.coolTick >= MainConfig.VoidFrameCoolTime.get()) {
@@ -48,7 +50,7 @@ public class VoidFrameBlockEntity extends BlockEntity {
                     serverLevel.setBlockAndUpdate(this.getBlockPos(), this.getBlockState().setValue(VoidFrameBlock.LOCKED, true));
                 }
             } else {
-                Vec3 vec3 = this.getBlockPos().getCenter().offsetRandom(serverLevel.getRandom(), 1.0F);
+                Vec3 vec3 = Vec3.atCenterOf(this.getBlockPos()).offsetRandom(serverLevel.getRandom(), 1.0F);
                 serverLevel.sendParticles(ParticleTypes.ENCHANT, vec3.x, vec3.y + 0.5F, vec3.z, 1, 0.0F, 0.0F, 0.0F, 0.0F);
             }
         }
@@ -71,57 +73,32 @@ public class VoidFrameBlockEntity extends BlockEntity {
     }
 
     //Allows custom Endersent to be spawned with either different Eye types or what effects they get
-    public void load(CompoundTag compoundTag) {
-        super.load(compoundTag);
-        if (compoundTag.contains("EyeType")) {
-            this.eyeType = compoundTag.getInt("EyeType");
-        }
-        if (compoundTag.contains("EyeEffects")) {
-            ListTag listtag = compoundTag.getList("EyeEffects", 10);
-
-            for(int i = 0; i < listtag.size(); ++i) {
-                CompoundTag compoundtag = listtag.getCompound(i);
-                MobEffectInstance mobeffectinstance = MobEffectInstance.load(compoundtag);
-                if (mobeffectinstance != null) {
-                    this.eyeEffects.add(mobeffectinstance);
-                }
-            }
-        }
-        this.coolTick = compoundTag.getInt("CoolTick");
-        if (compoundTag.contains("DropShard")) {
-            this.dropShard = compoundTag.getBoolean("DropShard");
-        }
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        this.eyeType = input.getIntOr("EyeType", 0);
+        this.eyeEffects.clear();
+        this.eyeEffects.addAll(LegacySaveData.readEffects(input, "EyeEffects"));
+        this.coolTick = input.getIntOr("CoolTick", 0);
+        this.dropShard = input.getBooleanOr("DropShard", false);
     }
 
-    protected void saveAdditional(CompoundTag compoundTag) {
-        super.saveAdditional(compoundTag);
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
         if (!this.eyeEffects.isEmpty()) {
-            ListTag listtag = new ListTag();
-
-            for(MobEffectInstance mobeffectinstance : this.eyeEffects) {
-                listtag.add(mobeffectinstance.save(new CompoundTag()));
-            }
-
-            compoundTag.put("EyeEffects", listtag);
+            output.store("EyeEffects", MobEffectInstance.CODEC.listOf(), this.eyeEffects);
         }
-        compoundTag.putInt("EyeType", this.getEyeType());
-        compoundTag.putInt("CoolTick", this.coolTick);
-        compoundTag.putBoolean("DropShard", this.dropShard);
+        output.putInt("EyeType", this.getEyeType());
+        output.putInt("CoolTick", this.coolTick);
+        output.putBoolean("DropShard", this.dropShard);
     }
 
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
-    @Override
-    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt) {
-        if (pkt.getTag() != null) {
-            this.load(pkt.getTag());
-        }
-        super.onDataPacket(net, pkt);
-    }
-
-    public CompoundTag getUpdateTag() {
-        return this.saveWithoutMetadata();
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return this.saveWithoutMetadata(registries);
     }
 }

@@ -1,18 +1,17 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.projectiles.ViciousTooth;
-import com.Polarice3.Goety.utils.MathHelper;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.HierarchicalModel;
+import com.Polarice3.Goety.client.render.ViciousToothRenderer;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class ViciousToothModel<T extends ViciousTooth> extends HierarchicalModel<T> {
+public class ViciousToothModel extends Model<ViciousToothRenderer.State> {
 	private final ModelPart base;
 
 	public ViciousToothModel(ModelPart root) {
+		super(root, RenderTypes::entityCutout);
 		this.base = root.getChild("base");
 	}
 
@@ -28,21 +27,8 @@ public class ViciousToothModel<T extends ViciousTooth> extends HierarchicalModel
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		if (entity.isStarting() && this.base.yRot != MathHelper.modelDegrees(360.0F)){
-			this.base.yRot += ageInTicks * 0.5F;
-		} else {
-			this.base.yRot = 0.0F;
-		}
-	}
-
-	@Override
-	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-		base.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.base;
+	public void setupAnim(ViciousToothRenderer.State state) {
+		super.setupAnim(state);
+		this.base.yRot = state.spin;
 	}
 }

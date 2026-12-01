@@ -1,8 +1,6 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.SkullModelBase;
+import net.minecraft.client.model.object.skull.SkullModelBase;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
@@ -14,6 +12,7 @@ public class TallSkullModel extends SkullModelBase {
     private final ModelPart head;
 
     public TallSkullModel(ModelPart p_170945_) {
+        super(p_170945_);
         this.head = p_170945_.getChild("head");
     }
 
@@ -25,12 +24,10 @@ public class TallSkullModel extends SkullModelBase {
         return LayerDefinition.create(meshdefinition, 64, 64);
     }
 
-    public void setupAnim(float p_225603_1_, float p_225603_2_, float p_225603_3_) {
-        this.head.yRot = p_225603_2_ * ((float)Math.PI / 180F);
-        this.head.xRot = p_225603_3_ * ((float)Math.PI / 180F);
-    }
-
-    public void renderToBuffer(PoseStack pMatrixStack, VertexConsumer pBuffer, int pPackedLight, int pPackedOverlay, float pRed, float pGreen, float pBlue, float pAlpha) {
-        this.head.render(pMatrixStack, pBuffer, pPackedLight, pPackedOverlay, pRed, pGreen, pBlue, pAlpha);
+    @Override
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        this.head.yRot = state.yRot * ((float) Math.PI / 180.0F);
+        this.head.xRot = state.xRot * ((float) Math.PI / 180.0F);
     }
 }

@@ -5,16 +5,21 @@ import com.Polarice3.Goety.common.magic.ModSpells;
 import com.Polarice3.Goety.common.network.ModNetwork;
 import com.Polarice3.Goety.common.network.server.SPlayPlayerSoundPacket;
 import com.Polarice3.Goety.utils.EntityFinder;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.ChatFormatting;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -26,23 +31,24 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 public class OrderFocus extends MagicFocus{
     public static String SERVANT_LIST = "servantList";
     public static String SERVANT_CLIENT_LIST = "servantClientList";
 
-    public OrderFocus() {
-        super(ModSpells.ORDER);
+    public OrderFocus(Properties properties) {
+        super(properties, ModSpells.ORDER);
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, Level worldIn, Entity entityIn, int itemSlot, boolean isSelected) {
-        if (!worldIn.isClientSide) {
+    public void inventoryTick(ItemStack stack, ServerLevel worldIn, Entity entityIn, @Nullable EquipmentSlot slot) {
+        if (!worldIn.isClientSide()) {
             ListTag listTag = getServantList(stack, worldIn);
-            if (listTag != null && stack.getTag() != null){
+            if (listTag != null && stack.has(DataComponents.CUSTOM_DATA)){
                 if (listTag.isEmpty()){
-                    stack.getTag().remove(SERVANT_LIST);
-                    stack.getTag().remove(SERVANT_CLIENT_LIST);
+                    CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.remove(SERVANT_LIST));
+                    CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.remove(SERVANT_CLIENT_LIST));
                 }
             }
             List<LivingEntity> list = getServants(stack);
@@ -61,17 +67,17 @@ public class OrderFocus extends MagicFocus{
                     }
                 }
             } else {
-                if (listTag != null && stack.getTag() != null){
-                    stack.getTag().remove(SERVANT_LIST);
-                    stack.getTag().remove(SERVANT_CLIENT_LIST);
+                if (listTag != null && stack.has(DataComponents.CUSTOM_DATA)){
+                    CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.remove(SERVANT_LIST));
+                    CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.remove(SERVANT_CLIENT_LIST));
                 }
             }
         }
-        super.inventoryTick(stack, worldIn, entityIn, itemSlot, isSelected);
+        super.inventoryTick(stack, worldIn, entityIn, slot);
     }
 
     public boolean onLeftClickEntity(ItemStack stack, Player player, Entity entity) {
-        if (!player.level.isClientSide) {
+        if (!player.level().isClientSide()) {
             if (entity instanceof LivingEntity livingEntity) {
                 if (stack.getItem() instanceof OrderFocus) {
                     if (livingEntity instanceof IServant owned && owned.canBeCommanded()) {
@@ -91,34 +97,34 @@ public class OrderFocus extends MagicFocus{
         return true;
     }
 
-    public @NotNull InteractionResultHolder<ItemStack> use(@NotNull Level level, Player player, InteractionHand hand) {
+    public @NotNull InteractionResult use(@NotNull Level level, Player player, InteractionHand hand) {
         ItemStack itemstack = player.getItemInHand(hand);
         if (player.isShiftKeyDown() || player.isCrouching()){
             if (itemstack.getItem() instanceof OrderFocus){
-                if (itemstack.getTag() != null){
-                    itemstack.getTag().remove(SERVANT_LIST);
-                    itemstack.getTag().remove(SERVANT_CLIENT_LIST);
+                if (itemstack.has(DataComponents.CUSTOM_DATA)){
+                    CustomData.update(DataComponents.CUSTOM_DATA, itemstack, tag -> tag.remove(SERVANT_LIST));
+                    CustomData.update(DataComponents.CUSTOM_DATA, itemstack, tag -> tag.remove(SERVANT_CLIENT_LIST));
                 }
             }
-            return InteractionResultHolder.sidedSuccess(itemstack, level.isClientSide());
+            return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
         }
-        return InteractionResultHolder.pass(itemstack);
+        return InteractionResult.PASS;
     }
 
     @Override
     public boolean isFoil(ItemStack p_41453_) {
-        return p_41453_.getTag() != null && p_41453_.getTag().contains(SERVANT_LIST);
+        return p_41453_.has(DataComponents.CUSTOM_DATA) && readFocusData(p_41453_).contains(SERVANT_LIST);
     }
 
     public static ListTag getServantList(ItemStack stack, Level level){
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             CompoundTag compound = new CompoundTag();
-            if (stack.hasTag()) {
-                compound = stack.getTag();
+            if (stack.has(DataComponents.CUSTOM_DATA)) {
+                compound = readFocusData(stack);
             }
             if (compound != null) {
                 if (compound.contains(SERVANT_LIST)) {
-                    return compound.getList(SERVANT_LIST, 8);
+                    return compound.getListOrEmpty(SERVANT_LIST);
                 }
             }
         }
@@ -126,62 +132,62 @@ public class OrderFocus extends MagicFocus{
     }
 
     public static void removeServant(ItemStack stack, LivingEntity livingEntity, Level level){
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             CompoundTag compound = new CompoundTag();
-            if (stack.hasTag()) {
-                compound = stack.getTag();
+            if (stack.has(DataComponents.CUSTOM_DATA)) {
+                compound = readFocusData(stack);
             }
             List<String> list = new ArrayList<>();
             if (compound != null) {
                 if (compound.contains(SERVANT_LIST)) {
-                    for (int i = 0; i < compound.getList(SERVANT_LIST, 8).size(); ++i) {
-                        list.add(compound.getList(SERVANT_LIST, 8).getString(i));
+                    for (int i = 0; i < compound.getListOrEmpty(SERVANT_LIST).size(); ++i) {
+                        list.add(compound.getListOrEmpty(SERVANT_LIST).getStringOr(i, ""));
                     }
                 }
 
                 if (list.contains(livingEntity.getStringUUID())) {
                     ListTag nbttaglist = new ListTag();
                     if (compound.contains(SERVANT_LIST)) {
-                        nbttaglist = compound.getList(SERVANT_LIST, 8);
+                        nbttaglist = compound.getListOrEmpty(SERVANT_LIST);
                     }
 
                     nbttaglist.remove(StringTag.valueOf(livingEntity.getStringUUID()));
                     compound.put(SERVANT_LIST, nbttaglist);
-                    stack.setTag(compound);
+                    writeFocusData(stack, compound);
                 }
             }
         }
     }
 
     public static void removeServantClient(ItemStack stack, int id, Level level){
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             CompoundTag compound = new CompoundTag();
-            if (stack.hasTag()) {
-                compound = stack.getTag();
+            if (stack.has(DataComponents.CUSTOM_DATA)) {
+                compound = readFocusData(stack);
             }
             List<Integer> list = new ArrayList<>();
             if (compound != null) {
                 if (compound.contains(SERVANT_CLIENT_LIST)) {
-                    for (int i = 0; i < compound.getList(SERVANT_CLIENT_LIST, 3).size(); ++i) {
-                        list.add(compound.getList(SERVANT_CLIENT_LIST, 3).getInt(i));
+                    for (int i = 0; i < compound.getListOrEmpty(SERVANT_CLIENT_LIST).size(); ++i) {
+                        list.add(compound.getListOrEmpty(SERVANT_CLIENT_LIST).getIntOr(i, -1));
                     }
                 }
                 if (list.contains(id)) {
                     ListTag nbttaglist = new ListTag();
                     if (compound.contains(SERVANT_CLIENT_LIST)) {
-                        nbttaglist = compound.getList(SERVANT_CLIENT_LIST, 3);
+                        nbttaglist = compound.getListOrEmpty(SERVANT_CLIENT_LIST);
                     }
 
                     nbttaglist.remove(IntTag.valueOf(id));
                     compound.put(SERVANT_CLIENT_LIST, nbttaglist);
-                    stack.setTag(compound);
+                    writeFocusData(stack, compound);
                 }
             }
         }
     }
 
     public static List<LivingEntity> getServants(ItemStack stack){
-        CompoundTag compoundtag = stack.getTag();
+        CompoundTag compoundtag = readFocusData(stack);
         if (compoundtag != null) {
             return getServants(compoundtag);
         } else {
@@ -192,11 +198,16 @@ public class OrderFocus extends MagicFocus{
     public static List<LivingEntity> getServants(@Nullable CompoundTag compoundTag){
         List<LivingEntity> servants = new ArrayList<>();
         if (compoundTag != null && compoundTag.contains(SERVANT_LIST)){
-            ListTag list = compoundTag.getList(SERVANT_LIST, 8);
+            ListTag list = compoundTag.getListOrEmpty(SERVANT_LIST);
             for(int i = 0; i < list.size(); ++i) {
-                Entity entity = EntityFinder.getLivingEntityByUuiD(UUID.fromString(list.getString(i)));
-                if (entity instanceof LivingEntity livingEntity){
-                    servants.add(livingEntity);
+                String id = list.getStringOr(i, "");
+                try {
+                    LivingEntity servant = EntityFinder.getLivingEntityByUuiD(UUID.fromString(id));
+                    if (servant != null) {
+                        servants.add(servant);
+                    }
+                } catch (IllegalArgumentException ignored) {
+                    // Ignore a malformed entry from old save data.
                 }
             }
         }
@@ -204,7 +215,7 @@ public class OrderFocus extends MagicFocus{
     }
 
     public static List<Integer> getServantIds(ItemStack stack){
-        CompoundTag compoundtag = stack.getTag();
+        CompoundTag compoundtag = readFocusData(stack);
         if (compoundtag != null) {
             return getServantIds(compoundtag);
         } else {
@@ -215,16 +226,16 @@ public class OrderFocus extends MagicFocus{
     public static List<Integer> getServantIds(@Nullable CompoundTag compoundTag){
         List<Integer> integers = new ArrayList<>();
         if (compoundTag != null && compoundTag.contains(SERVANT_CLIENT_LIST)){
-            ListTag list = compoundTag.getList(SERVANT_CLIENT_LIST, 3);
+            ListTag list = compoundTag.getListOrEmpty(SERVANT_CLIENT_LIST);
             for(int i = 0; i < list.size(); ++i) {
-                integers.add(list.getInt(i));
+                integers.add(list.getIntOr(i, -1));
             }
         }
         return integers;
     }
 
     public static List<LivingEntity> getServantsClient(Level level, ItemStack stack){
-        CompoundTag compoundtag = stack.getTag();
+        CompoundTag compoundtag = readFocusData(stack);
         if (compoundtag != null) {
             return getServantsClient(level, compoundtag);
         } else {
@@ -235,9 +246,9 @@ public class OrderFocus extends MagicFocus{
     public static List<LivingEntity> getServantsClient(Level level, @Nullable CompoundTag compoundTag){
         List<LivingEntity> servants = new ArrayList<>();
         if (compoundTag != null && compoundTag.contains(SERVANT_CLIENT_LIST)){
-            ListTag list = compoundTag.getList(SERVANT_CLIENT_LIST, 3);
+            ListTag list = compoundTag.getListOrEmpty(SERVANT_CLIENT_LIST);
             for(int i = 0; i < list.size(); ++i) {
-                Entity entity = level.getEntity(list.getInt(i));
+                Entity entity = level.getEntity(list.getIntOr(i, -1));
                 if (entity instanceof LivingEntity livingEntity){
                     servants.add(livingEntity);
                 }
@@ -247,56 +258,56 @@ public class OrderFocus extends MagicFocus{
     }
 
     public static void setServants(ItemStack stack, Player player, LivingEntity livingEntity){
-        if (!player.level.isClientSide) {
+        if (!player.level().isClientSide()) {
             CompoundTag compound = new CompoundTag();
-            if (stack.hasTag()) {
-                compound = stack.getTag();
+            if (stack.has(DataComponents.CUSTOM_DATA)) {
+                compound = readFocusData(stack);
             }
             List<String> list = new ArrayList<>();
             if (compound != null) {
                 if (compound.contains(SERVANT_LIST)) {
-                    for (int i = 0; i < compound.getList(SERVANT_LIST, 8).size(); ++i) {
-                        list.add(compound.getList(SERVANT_LIST, 8).getString(i));
+                    for (int i = 0; i < compound.getListOrEmpty(SERVANT_LIST).size(); ++i) {
+                        list.add(compound.getListOrEmpty(SERVANT_LIST).getStringOr(i, ""));
                     }
                 }
 
                 if (!list.contains(livingEntity.getStringUUID())) {
                     ListTag nbttaglist = new ListTag();
                     if (compound.contains(SERVANT_LIST)) {
-                        nbttaglist = compound.getList(SERVANT_LIST, 8);
+                        nbttaglist = compound.getListOrEmpty(SERVANT_LIST);
                     }
 
                     nbttaglist.add(StringTag.valueOf(livingEntity.getStringUUID()));
                     compound.put(SERVANT_LIST, nbttaglist);
-                    stack.setTag(compound);
+                    writeFocusData(stack, compound);
                 }
             }
         }
     }
 
     public static void setServantsClient(ItemStack stack, Level level, LivingEntity livingEntity){
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             CompoundTag compound = new CompoundTag();
-            if (stack.hasTag()) {
-                compound = stack.getTag();
+            if (stack.has(DataComponents.CUSTOM_DATA)) {
+                compound = readFocusData(stack);
             }
             List<Integer> list = new ArrayList<>();
             if (compound != null) {
                 if (compound.contains(SERVANT_CLIENT_LIST)) {
-                    for (int i = 0; i < compound.getList(SERVANT_CLIENT_LIST, 3).size(); ++i) {
-                        list.add(compound.getList(SERVANT_CLIENT_LIST, 3).getInt(i));
+                    for (int i = 0; i < compound.getListOrEmpty(SERVANT_CLIENT_LIST).size(); ++i) {
+                        list.add(compound.getListOrEmpty(SERVANT_CLIENT_LIST).getIntOr(i, -1));
                     }
                 }
 
                 if (!list.contains(livingEntity.getId())) {
                     ListTag nbttaglist = new ListTag();
                     if (compound.contains(SERVANT_CLIENT_LIST)) {
-                        nbttaglist = compound.getList(SERVANT_CLIENT_LIST, 3);
+                        nbttaglist = compound.getListOrEmpty(SERVANT_CLIENT_LIST);
                     }
 
                     nbttaglist.add(IntTag.valueOf(livingEntity.getId()));
                     compound.put(SERVANT_CLIENT_LIST, nbttaglist);
-                    stack.setTag(compound);
+                    writeFocusData(stack, compound);
                 }
             }
         }
@@ -308,20 +319,21 @@ public class OrderFocus extends MagicFocus{
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level worldIn, List<Component> tooltip, TooltipFlag flagIn) {
-        super.appendHoverText(stack, worldIn, tooltip, flagIn);
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flagIn) {
+        Level worldIn = context.level();
+        super.appendHoverText(stack, context, display, tooltip, flagIn);
         addCommandText(worldIn, stack, tooltip);
     }
 
-    public static void addCommandText(Level level, ItemStack stack, List<Component> tooltip){
-        if (stack.getTag() != null) {
-            if (!stack.getTag().contains(SERVANT_LIST)) {
-                tooltip.add(Component.translatable("info.goety.focus.noServant"));
+    public static void addCommandText(Level level, ItemStack stack, Consumer<Component> tooltip){
+        if (stack.has(DataComponents.CUSTOM_DATA)) {
+            if (!readFocusData(stack).contains(SERVANT_LIST)) {
+                tooltip.accept(Component.translatable("info.goety.focus.noServant"));
             } else {
                 if (level != null) {
-                    for (LivingEntity livingEntity : getServantsClient(level, stack.getTag())) {
+                    for (LivingEntity livingEntity : getServantsClient(level, readFocusData(stack))) {
                         if (livingEntity != null) {
-                            tooltip.add(Component.translatable("info.goety.focus.servant").append(" ")
+                            tooltip.accept(Component.translatable("info.goety.focus.servant").append(" ")
                                     .append(livingEntity.getCustomName() != null ? livingEntity.getCustomName() : livingEntity.getDisplayName())
                                     .withStyle(ChatFormatting.GREEN));
                         }

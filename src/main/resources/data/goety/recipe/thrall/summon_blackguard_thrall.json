@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:summon_tamed_no_variant",
+  "activation_item": "minecraft:shield",
+  "craftType": "necroturgy",
+  "entity_to_summon": "goety:blackguard_servant",
+  "soulCost": 5,
+  "duration": 30,
+  "research": "front",
+  "ingredients": [
+    "minecraft:rotten_flesh",
+    "goety:dark_fabric",
+    "goety:black_iron_helmet",
+    "goety:cursed_metal_block"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

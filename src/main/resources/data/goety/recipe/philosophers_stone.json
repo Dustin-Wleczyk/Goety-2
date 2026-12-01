@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:empty_focus",
+  "craftType": "magic",
+  "soulCost": 5,
+  "duration": 30,
+  "ingredients": [
+    "minecraft:crying_obsidian",
+    "minecraft:crying_obsidian",
+    "goety:unholy_blood",
+    "minecraft:crying_obsidian",
+    "minecraft:crying_obsidian",
+    "minecraft:dragon_breath",
+    "#c:gunpowders",
+    "minecraft:ender_eye"
+  ],
+  "result": {
+    "id": "goety:philosophers_stone"
+  }
+}

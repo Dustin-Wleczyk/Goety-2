@@ -1,0 +1,18 @@
+{
+  "replace": false,
+  "values": [
+    "#goety:enchantable/focus",
+    "goety:haunted_broom",
+    "goety:infernal_tome",
+    "goety:great_hammer",
+    "goety:bonehead_hammer",
+    "goety:stormlander",
+    "goety:blade_of_ender",
+    "goety:ring_of_the_dragon",
+    "goety:soul_healer",
+    "goety:sculk_devourer",
+    "goety:sculk_converter",
+    "goety:sculk_grower",
+    "goety:black_crystal"
+  ]
+}

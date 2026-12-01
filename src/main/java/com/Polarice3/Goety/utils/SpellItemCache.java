@@ -2,8 +2,8 @@ package com.Polarice3.Goety.utils;
 
 import com.Polarice3.Goety.api.items.magic.ISpellHolder;
 import com.Polarice3.Goety.api.magic.ISpell;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -15,7 +15,7 @@ public class SpellItemCache {
 
     public static void build() {
         Map<ISpell, List<Item>> map = new IdentityHashMap<>();
-        for (Item item : ForgeRegistries.ITEMS) {
+        for (Item item : BuiltInRegistries.ITEM) {
             if (item instanceof ISpellHolder holder) {
                 ISpell spell = holder.getSpell();
                 if (spell != null) {

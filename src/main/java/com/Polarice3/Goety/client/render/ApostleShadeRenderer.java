@@ -8,31 +8,25 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.client.renderer.MultiBufferSource;
+import com.Polarice3.Goety.client.render.model.CultistModel.State;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public class ApostleShadeRenderer extends CultistRenderer<ApostleShade>{
-    protected static final ResourceLocation TEXTURE = Goety.location("textures/entity/cultist/apostle_shade.png");
+    protected static final Identifier TEXTURE = Goety.location("textures/entity/cultist/apostle_shade.png");
 
     public ApostleShadeRenderer(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ApostleShadeModel<>(renderManagerIn.bakeLayer(ModModelLayer.APOSTLE_SHADE)), 0.5F);
-        this.addLayer(new ItemInHandLayer<>(this, renderManagerIn.getItemInHandRenderer()) {
-            public void render(PoseStack p_116352_, MultiBufferSource p_116353_, int p_116354_, ApostleShade p_116355_, float p_116356_, float p_116357_, float p_116358_, float p_116359_, float p_116360_, float p_116361_) {
-                if (p_116355_.getArmPose() != Cultist.CultistArmPose.CROSSED) {
-                    super.render(p_116352_, p_116353_, p_116354_, p_116355_, p_116356_, p_116357_, p_116358_, p_116359_, p_116360_, p_116361_);
-                }
-            }
-        });
+        super(renderManagerIn, new ApostleShadeModel(renderManagerIn.bakeLayer(ModModelLayer.APOSTLE_SHADE)), true, true);
+        this.addHeldItems(true);
     }
 
     @Override
-    public ResourceLocation getTextureLocation(ApostleShade p_114482_) {
+    public Identifier getTextureLocation(State state) {
         return TEXTURE;
     }
 
-    public static class ApostleShadeModel<T extends ApostleShade> extends CultistModel<T> {
+    public static class ApostleShadeModel extends CultistModel {
         public ModelPart halo;
         public ModelPart halo1;
         public ModelPart hat2;
@@ -60,10 +54,10 @@ public class ApostleShadeRenderer extends CultistRenderer<ApostleShade>{
         }
 
         @Override
-        public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch){
-            super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+        public void setupAnim(State state){
+            super.setupAnim(state);
             this.hat.visible = false;
-            this.halo1.zRot = ageInTicks * 0.01F;
+            this.halo1.zRot = state.ageInTicks * 0.01F;
         }
     }
 }

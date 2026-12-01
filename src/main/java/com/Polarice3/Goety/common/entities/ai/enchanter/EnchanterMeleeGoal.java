@@ -71,7 +71,7 @@ public class EnchanterMeleeGoal<T extends PathfinderMob & IEnchanter> extends En
                 this.enchanter.playSound(ModSounds.ENCHANTER_ATTACK.get());
                 this.enchanter.playSound(ModSounds.BOOK_CLOSE.get());
                 if (target != null && !target.isDeadOrDying() && (this.enchanter.isWithinMeleeAttackRange(target) || this.enchanter.getBoundingBox().inflate(1.0D).intersects(target.getBoundingBox()))) {
-                    this.enchanter.doHurtTarget(target);
+                    MobUtil.tryMeleeAttack(this.enchanter, target);
                 }
             }
             this.enchanter.getNavigation().stop();

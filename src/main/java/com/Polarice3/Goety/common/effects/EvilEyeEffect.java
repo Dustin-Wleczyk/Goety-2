@@ -7,12 +7,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.random.WeightedRandomList;
+import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.level.biome.MobSpawnSettings;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.neoforged.neoforge.event.EventHooks;
 
 public class EvilEyeEffect extends BrewMobEffect {
 
@@ -20,25 +20,25 @@ public class EvilEyeEffect extends BrewMobEffect {
         super(p_19451_, p_19452_, curable);
     }
 
-    public void applyEffectTick(LivingEntity living, int amplify) {
-        if (living.level instanceof ServerLevel serverLevel){
+    public boolean applyEffectTick(ServerLevel effectLevel, LivingEntity living, int amplify) {
+        if (living.level() instanceof ServerLevel serverLevel){
             int i = 64 >> amplify;
             if (i == 0){
                 i = 2;
             }
-            if (serverLevel.random.nextInt(i) == 0) {
+            if (serverLevel.getRandom().nextInt(i) == 0) {
                 int j = serverLevel.getNearbyEntities(Mob.class, TargetingConditions.DEFAULT, living, living.getBoundingBox().inflate(16.0D, 8.0D, 16.0D)).size();
                 if (j < 16){
-                    WeightedRandomList<MobSpawnSettings.SpawnerData> spawners = MobUtil.mobsAt(serverLevel, serverLevel.structureManager(), serverLevel.getChunkSource().getGenerator(), MobCategory.MONSTER, living.blockPosition(), serverLevel.getBiome(living.blockPosition()));
+                    WeightedList<MobSpawnSettings.SpawnerData> spawners = MobUtil.mobsAt(serverLevel, MobCategory.MONSTER, living.blockPosition());
                     if (!spawners.isEmpty()) {
-                        MobSpawnSettings.SpawnerData spawner = spawners.getRandom(serverLevel.random).orElse(null);
+                        MobSpawnSettings.SpawnerData spawner = spawners.getRandom(serverLevel.getRandom()).orElse(null);
                         if (spawner != null) {
-                            if (SpawnPlacements.checkSpawnRules(spawner.type, serverLevel, MobSpawnType.SPAWNER, living.blockPosition(), serverLevel.random)) {
-                                Entity entity = spawner.type.create(serverLevel);
+                            if (SpawnPlacements.checkSpawnRules(spawner.type(), serverLevel, EntitySpawnReason.SPAWNER, living.blockPosition(), serverLevel.getRandom())) {
+                                Entity entity = spawner.type().create(serverLevel, EntitySpawnReason.SPAWNER);
                                 if (entity instanceof Mob mob) {
                                     BlockPos blockPos = BlockFinder.SummonRadius(living.blockPosition(), mob, serverLevel, 16);
                                     mob.setPos(blockPos.getX() + 0.5F, blockPos.getY(), blockPos.getZ() + 0.5F);
-                                    ForgeEventFactory.onFinalizeSpawn(mob, serverLevel, serverLevel.getCurrentDifficultyAt(blockPos), MobSpawnType.SPAWNER, (SpawnGroupData) null, (CompoundTag) null);
+                                    EventHooks.finalizeMobSpawn(mob, serverLevel, serverLevel.getCurrentDifficultyAt(blockPos), EntitySpawnReason.SPAWNER, (SpawnGroupData) null);
                                     if (serverLevel.addFreshEntity(mob)) {
                                         ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, ParticleTypes.FLAME, mob);
                                     }
@@ -49,9 +49,10 @@ public class EvilEyeEffect extends BrewMobEffect {
                 }
             }
         }
+        return true;
     }
 
-    public boolean isDurationEffectTick(int tick, int amplify) {
+    public boolean shouldApplyEffectTickThisTick(int tick, int amplify) {
         return true;
     }
 }

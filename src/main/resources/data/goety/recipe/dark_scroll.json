@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "b",
+    "c",
+    "d"
+  ],
+  "key": {
+    "b": "minecraft:black_dye",
+    "c": "goety:magic_fabric",
+    "d": "minecraft:totem_of_undying"
+  },
+  "result": {
+    "id": "goety:dark_scroll",
+    "count": 1
+  }
+}

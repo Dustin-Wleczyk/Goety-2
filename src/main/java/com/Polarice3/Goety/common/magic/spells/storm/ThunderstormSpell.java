@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -39,7 +40,7 @@ public class ThunderstormSpell extends Spell {
     public int castDuration(LivingEntity caster, ItemStack staff) {
         int i = WandUtil.getStats(caster, this).getDuration();
         if (WandUtil.enchantedFocus(caster)) {
-            i += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            i += WandUtil.getLevels(ModEnchantments.DURATION, caster);
         }
         return SpellConfig.ThunderstormDuration.get() * (i + 1);
     }
@@ -55,11 +56,11 @@ public class ThunderstormSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
-        list.add(ModEnchantments.RADIUS.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
+        list.add(ModEnchantments.RADIUS);
         return list;
     }
 
@@ -69,7 +70,7 @@ public class ThunderstormSpell extends Spell {
         double radius = spellStat.getRadius();
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            radius += WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster);
+            radius += WandUtil.getLevels(ModEnchantments.RADIUS, caster);
         }
         if (castTime >= 20) {
             int amount = this.rightStaff(staff) ? 2 : 1;

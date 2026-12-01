@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.utils.EntitySaveData;
 import com.Polarice3.Goety.api.blocks.IEnchantedBlock;
 import com.Polarice3.Goety.client.particles.SculkBubbleParticleOption;
 import com.Polarice3.Goety.common.blocks.ModBlocks;
@@ -13,8 +16,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustColorTransitionOptions;
 import net.minecraft.core.particles.SculkChargeParticleOptions;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.block.SculkSpreader;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -26,20 +29,20 @@ public class SculkConverterBlockEntity extends ModBlockEntity implements IEnchan
     private final SculkSpreader sculkSpreader = SculkSpreader.createLevelSpreader();
     private BlockPos nearbyRelay;
     private CursedCageBlockEntity cursedCageTile;
-    protected final Object2IntMap<Enchantment> enchantments = new Object2IntOpenHashMap<>();
+    protected final Object2IntMap<ResourceKey<Enchantment>> enchantments = new Object2IntOpenHashMap<>();
 
     public SculkConverterBlockEntity(BlockPos p_155229_, BlockState p_155230_) {
         super(ModBlockEntities.SCULK_CONVERTER.get(), p_155229_, p_155230_);
     }
 
-    public Object2IntMap<Enchantment> getEnchantments(){
+    public Object2IntMap<ResourceKey<Enchantment>> getEnchantments(){
         return this.enchantments;
     }
 
     public void activate(){
         if (this.level != null && this.level instanceof ServerLevel serverLevel) {
             if (this.checkCage()) {
-                int spread = this.getEnchantments().getOrDefault(ModEnchantments.POTENCY.get(), 0) + 1;
+                int spread = this.getEnchantments().getOrDefault(ModEnchantments.POTENCY, 0) + 1;
                 int cost = 5 * spread;
                 if (this.getCursedCageTile().getSouls() > cost) {
                     this.getRelay();
@@ -53,7 +56,7 @@ public class SculkConverterBlockEntity extends ModBlockEntity implements IEnchan
                         blockPos = new BlockPos(this.nearbyRelay.getX() + x, y, this.nearbyRelay.getZ() + z);
                     }
                     this.sculkSpreader.addCursors(blockPos, spread);
-                    SculkConverterBlock.bloom(serverLevel, this.getBlockPos(), this.getBlockState(), serverLevel.random);
+                    SculkConverterBlock.bloom(serverLevel, this.getBlockPos(), this.getBlockState(), serverLevel.getRandom());
                 }
             }
         }
@@ -86,11 +89,11 @@ public class SculkConverterBlockEntity extends ModBlockEntity implements IEnchan
                 } else {
                     if (this.level instanceof ServerLevel serverLevel) {
                         serverLevel.sendParticles(new SculkChargeParticleOptions(0.0F), (double)this.nearbyRelay.getX() + 0.5D, (double)this.nearbyRelay.getY() + 1.15D, (double)this.nearbyRelay.getZ() + 0.5D, 2, 0.2D, 0.0D, 0.2D, 0.0D);
-                        serverLevel.sendParticles(DustColorTransitionOptions.SCULK_TO_REDSTONE, (double)this.nearbyRelay.getX() + 0.5D, (double)this.nearbyRelay.getY() + 1.15D, (double)this.nearbyRelay.getZ() + 0.5D, 0, 0.0D, (double)serverLevel.random.nextFloat() * 0.04D, 0.0D, 0.9F);
+                        serverLevel.sendParticles(DustColorTransitionOptions.SCULK_TO_REDSTONE, (double)this.nearbyRelay.getX() + 0.5D, (double)this.nearbyRelay.getY() + 1.15D, (double)this.nearbyRelay.getZ() + 0.5D, 0, 0.0D, (double)serverLevel.getRandom().nextFloat() * 0.04D, 0.0D, 0.9F);
                         Vec3 vec3 = Vec3.atCenterOf(this.getBlockPos());
-                        int spread = this.enchantments.getOrDefault(ModEnchantments.POTENCY.get(), 0) + 1;
+                        int spread = this.enchantments.getOrDefault(ModEnchantments.POTENCY, 0) + 1;
                         for (int i = 0; i < spread; ++i) {
-                            serverLevel.sendParticles(new SculkBubbleParticleOption(new BlockPositionSource(this.nearbyRelay), (int) vec3.distanceTo(Vec3.atCenterOf(this.nearbyRelay)) * (serverLevel.random.nextInt(4) + 1)), vec3.x, vec3.y, vec3.z, 2, 0.2D, 0.0D, 0.2D, 0.0D);
+                            serverLevel.sendParticles(new SculkBubbleParticleOption(new BlockPositionSource(this.nearbyRelay), (int) vec3.distanceTo(Vec3.atCenterOf(this.nearbyRelay)) * (serverLevel.getRandom().nextInt(4) + 1)), vec3.x, vec3.y, vec3.z, 2, 0.2D, 0.0D, 0.2D, 0.0D);
                         }
                     }
                 }
@@ -118,7 +121,7 @@ public class SculkConverterBlockEntity extends ModBlockEntity implements IEnchan
 
     public void tick(){
         if (this.level != null) {
-            if (!this.level.isClientSide) {
+            if (!this.level.isClientSide()) {
                 if (!this.checkCage()) {
                     this.level.setBlock(this.getBlockPos(), this.getBlockState().setValue(SculkConverterBlock.LIT, false), 3);
                 } else {
@@ -150,19 +153,18 @@ public class SculkConverterBlockEntity extends ModBlockEntity implements IEnchan
         }
     }
 
-    public void readNetwork(CompoundTag tag) {
-        this.sculkSpreader.load(tag);
-        NbtUtils.readBlockPos(tag);
-        this.loadEnchants(tag);
+    @Override
+    protected void readNetworkFields(ValueInput input) {
+        this.sculkSpreader.load(input);
+        this.loadEnchants(EntitySaveData.read(input));
     }
 
-    public CompoundTag writeNetwork(CompoundTag tag) {
-        this.sculkSpreader.save(tag);
-        if (this.nearbyRelay != null) {
-            NbtUtils.writeBlockPos(this.nearbyRelay);
-        }
-        this.saveEnchants(tag, ModBlocks.SCULK_CONVERTER.get().asItem());
-        return tag;
+    @Override
+    protected void writeNetworkFields(ValueOutput output) {
+        this.sculkSpreader.save(output);
+        CompoundTag tag = new CompoundTag();
+        this.saveEnchants(tag);
+        output.store(tag);
     }
 
     public CursedCageBlockEntity getCursedCageTile(){

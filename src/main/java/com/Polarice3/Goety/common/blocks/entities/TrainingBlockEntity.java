@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import com.Polarice3.Goety.utils.WorldRules;
 import com.Polarice3.Goety.api.blocks.entities.ITrainingBlock;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.api.entities.ally.IServant;
@@ -7,11 +8,15 @@ import com.Polarice3.Goety.config.MainConfig;
 import com.Polarice3.Goety.config.MobsConfig;
 import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.*;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.network.Connection;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -22,7 +27,7 @@ import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -31,10 +36,11 @@ import net.minecraft.world.level.gameevent.BlockPositionSource;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.gameevent.GameEventListener;
 import net.minecraft.world.level.gameevent.PositionSource;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.ForgeEventFactory;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -103,10 +109,10 @@ public abstract class TrainingBlockEntity extends OwnedBlockEntity implements IT
                                 double d1 = blockPos.getY() + randomsource.nextInt(3) - 1;
                                 double d2 = (double) blockPos.getZ() + (randomsource.nextDouble() - randomsource.nextDouble()) * (double) 4 + 0.5D;
                                 BlockPos blockpos = BlockPos.containing(d0, d1, d2);
-                                if (serverLevel.noCollision(blockEntity.getTrainMob().getAABB(d0, d1, d2))) {
-                                    Entity entity = blockEntity.getTrainMob().create(serverLevel);
+                                if (serverLevel.noCollision(blockEntity.getTrainMob().getSpawnAABB(d0, d1, d2))) {
+                                    Entity entity = blockEntity.getTrainMob().create(serverLevel, EntitySpawnReason.MOB_SUMMONED);
                                     if (entity != null) {
-                                        entity.moveTo((double)blockpos.getX() + 0.5D, (double)blockpos.getY(), (double)blockpos.getZ() + 0.5D, Mth.wrapDegrees(serverLevel.random.nextFloat() * 360.0F), 0.0F);
+                                        entity.snapTo((double)blockpos.getX() + 0.5D, (double)blockpos.getY(), (double)blockpos.getZ() + 0.5D, Mth.wrapDegrees(serverLevel.getRandom().nextFloat() * 360.0F), 0.0F);
                                         level.gameEvent(entity, GameEvent.ENTITY_PLACE, blockpos);
                                         if (entity instanceof IOwned owned) {
                                             owned.copyTrueOwner(this);
@@ -118,7 +124,7 @@ public abstract class TrainingBlockEntity extends OwnedBlockEntity implements IT
                                             mob.yHeadRot = mob.getYRot();
                                             mob.yBodyRot = mob.getYRot();
                                             mob.spawnAnim();
-                                            ForgeEventFactory.onFinalizeSpawn(mob, serverLevel, serverLevel.getCurrentDifficultyAt(blockPos), MobSpawnType.MOB_SUMMONED, null, null);
+                                            EventHooks.finalizeMobSpawn(mob, serverLevel, serverLevel.getCurrentDifficultyAt(blockPos), EntitySpawnReason.MOB_SUMMONED, null);
                                         }
                                         if (entity instanceof IServant servant){
                                             if (this.isGuarding()) {
@@ -158,7 +164,7 @@ public abstract class TrainingBlockEntity extends OwnedBlockEntity implements IT
         if (this.level != null) {
             BlockPos blockPos = this.worldPosition.offset(-RANGE, -RANGE, -RANGE);
             BlockPos blockPos1 = this.worldPosition.offset(RANGE, RANGE, RANGE);
-            AABB aabb = new AABB(blockPos, blockPos1);
+            AABB aabb = new AABB(Vec3.atLowerCornerOf(blockPos), Vec3.atLowerCornerOf(blockPos1));
             List<LivingEntity> list = this.level.getEntitiesOfClass(LivingEntity.class, aabb);
             for (LivingEntity livingEntity : list) {
                 if (EntitySelector.NO_SPECTATORS.test(livingEntity) && EntitySelector.LIVING_ENTITY_STILL_ALIVE.test(livingEntity)) {
@@ -181,8 +187,8 @@ public abstract class TrainingBlockEntity extends OwnedBlockEntity implements IT
         } else {
             return (target) ->
                     (target instanceof Enemy
-                            && !((target.getMobType() == MobType.UNDEAD || target.getType().is(ModTags.EntityTypes.LICH_NEUTRAL)) && this.getTrueOwner() != null && LichdomHelper.isLich(this.getTrueOwner()) && MainConfig.LichUndeadFriends.get())
-                            && !((target.getMobType() == MobType.UNDEAD || target.getType().is(ModTags.EntityTypes.NECRO_SET_NEUTRAL)) && this.getTrueOwner() != null && CuriosFinder.hasUndeadSet(this.getTrueOwner()) && MobsConfig.NecroRobeUndead.get())
+                            && !((MobUtil.isUndead(target) || target.getType().builtInRegistryHolder().is(ModTags.EntityTypes.LICH_NEUTRAL)) && this.getTrueOwner() != null && LichdomHelper.isLich(this.getTrueOwner()) && MainConfig.LichUndeadFriends.get())
+                            && !((MobUtil.isUndead(target) || target.getType().builtInRegistryHolder().is(ModTags.EntityTypes.NECRO_SET_NEUTRAL)) && this.getTrueOwner() != null && CuriosFinder.hasUndeadSet(this.getTrueOwner()) && MobsConfig.NecroRobeUndead.get())
                             && !(MobUtil.isWitchType(target) && this.getTrueOwner() != null && CuriosFinder.isWitchFriendly(this.getTrueOwner()))
                             && !(CuriosFinder.validAbyssMob(target) && this.getTrueOwner() != null && CuriosFinder.neutralAbyssSet(this.getTrueOwner()))
                             && !(CuriosFinder.validGeoMob(target) && this.getTrueOwner() != null && CuriosFinder.neutralGeoSet(this.getTrueOwner()))
@@ -192,8 +198,8 @@ public abstract class TrainingBlockEntity extends OwnedBlockEntity implements IT
                             && !(CuriosFinder.validWildMob(target) && this.getTrueOwner() != null && CuriosFinder.neutralWildSet(this.getTrueOwner()))
                             && !(CuriosFinder.validVoidMob(target) && this.getTrueOwner() != null && CuriosFinder.neutralVoidSet(this.getTrueOwner()))
                             && !(CuriosFinder.validNetherMob(target) && this.getTrueOwner() != null && CuriosFinder.neutralNetherSet(this.getTrueOwner()))
-                            && !(target.getMobType() == MobType.ARTHROPOD && this.getTrueOwner() != null && CuriosFinder.hasWarlockRobe(this.getTrueOwner()))
-                            && !(target instanceof Creeper && target.level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) && MobsConfig.ServantsAttackCreepers.get())
+                            && !(MobUtil.isArthropod(target) && this.getTrueOwner() != null && CuriosFinder.hasWarlockRobe(this.getTrueOwner()))
+                            && !(target instanceof Creeper && WorldRules.get(target.level(), GameRules.MOB_GRIEFING) && MobsConfig.ServantsAttackCreepers.get())
                             && !(target instanceof NeutralMob && ((this.getTrueOwner() != null && ((NeutralMob) target).getTarget() != this.getTrueOwner())))
                             && !(target instanceof IOwned && this.getTrueOwner() != null && ((IOwned) target).getTrueOwner() == this.getTrueOwner()))
                             || (target instanceof IOwned owned && owned.isHostile())
@@ -203,12 +209,12 @@ public abstract class TrainingBlockEntity extends OwnedBlockEntity implements IT
     }
 
     public void setEntityType(EntityType<?> p_45463_) {
-        ResourceLocation location = ForgeRegistries.ENTITY_TYPES.getKey(p_45463_);
+        Identifier location = BuiltInRegistries.ENTITY_TYPE.getKey(p_45463_);
         this.entityToSpawn.putString("id", location != null ? location.toString() : "minecraft:pig");
     }
 
     public void setEntityType(CompoundTag tag){
-        ResourceLocation resourcelocation = ResourceLocation.tryParse(tag.getString("id"));
+        Identifier resourcelocation = Identifier.tryParse(tag.getStringOr("id", ""));
         this.entityToSpawn.putString("id", resourcelocation != null ? resourcelocation.toString() : "minecraft:pig");
     }
 
@@ -221,11 +227,7 @@ public abstract class TrainingBlockEntity extends OwnedBlockEntity implements IT
 
     @Override
     public EntityType<?> getTrainMob() {
-        if (EntityType.by(this.getEntityToSpawn()).isPresent()) {
-            return EntityType.by(this.getEntityToSpawn()).get();
-        } else {
-            return EntityType.PIG;
-        }
+        return this.entityToSpawn.read("id", EntityType.CODEC).orElse(EntityTypes.PIG);
     }
 
     public void startTraining(int amount, ItemStack itemStack){
@@ -264,8 +266,9 @@ public abstract class TrainingBlockEntity extends OwnedBlockEntity implements IT
             if (this.isFuel(pStack) && this.trainAmount < this.maxTrainAmount()) {
                 this.itemStack = pStack;
                 this.startTraining(1, pStack);
-                if (pStack.hasCraftingRemainingItem()){
-                    ItemHelper.addItemEntity(this.level, this.getBlockPos().above(), pStack.getCraftingRemainingItem());
+                ItemStack remainder = ItemHelper.craftingRemainder(pStack);
+                if (!remainder.isEmpty()) {
+                    ItemHelper.addItemEntity(this.level, this.getBlockPos().above(), remainder);
                 }
                 pStack.shrink(1);
                 this.markUpdated();
@@ -318,7 +321,7 @@ public abstract class TrainingBlockEntity extends OwnedBlockEntity implements IT
         return RANGE;
     }
 
-    public boolean handleGameEvent(ServerLevel p_222777_, GameEvent p_282184_, GameEvent.Context p_283014_, Vec3 p_282350_) {
+    public boolean handleGameEvent(ServerLevel p_222777_, Holder<GameEvent> p_282184_, GameEvent.Context p_283014_, Vec3 p_282350_) {
         if (!this.isRemoved()) {
             if (p_282184_.is(ModTags.GameEvents.BLOCK_EVENTS)) {
                 this.updateVariant = 5;
@@ -329,53 +332,51 @@ public abstract class TrainingBlockEntity extends OwnedBlockEntity implements IT
         return false;
     }
 
-    public void readNetwork(CompoundTag tag) {
-        super.readNetwork(tag);
-        if (tag.contains("TrainTime")) {
-            this.trainTime = tag.getInt("TrainTime");
-        }
-        if (tag.contains("TrainTimeTotal")) {
-            this.trainTimeTotal = tag.getInt("TrainTimeTotal");
-        }
-        if (tag.contains("TrainAmount")) {
-            this.trainAmount = tag.getInt("TrainAmount");
-        }
-        if (tag.contains("Item")) {
-            this.itemStack = ItemStack.of(tag.getCompound("Item"));
-        }
-        if (tag.contains("EntityToSpawn")) {
-            this.entityToSpawn = tag.getCompound("EntityToSpawn");
-        }
-        if (tag.contains("showArea")) {
-            this.showArea = tag.getBoolean("showArea");
-        }
-        if (tag.contains("sensorSensitive")) {
-            this.sensorSensitive = tag.getBoolean("sensorSensitive");
-        }
-        if (tag.contains("guardArea") || tag.contains("patrolling")) {
-            this.guarding = tag.getBoolean("guardArea");
-        }
-        if (tag.contains("grounding") || tag.contains("guarding")) {
-            this.grounding = tag.getBoolean("grounding");
-        }
-        if (tag.contains("reachedLimit")) {
-            this.reachedLimit = tag.getBoolean("reachedLimit");
-        }
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        this.trainTime = input.getIntOr("TrainTime", 0);
+        this.trainTimeTotal = input.getIntOr("TrainTimeTotal", 100);
+        this.trainAmount = input.getIntOr("TrainAmount", 0);
+        this.itemStack = LegacySaveData.readItem(input, "Item");
+        this.entityToSpawn = input.read("EntityToSpawn", CompoundTag.CODEC).orElseGet(CompoundTag::new);
+        this.showArea = input.getBooleanOr("showArea", false);
+        this.sensorSensitive = input.getBooleanOr("sensorSensitive", false);
+        this.guarding = input.getBooleanOr("guardArea", input.getBooleanOr("patrolling", true));
+        this.grounding = input.getBooleanOr("grounding", input.getBooleanOr("guarding", false));
+        this.reachedLimit = input.getBooleanOr("reachedLimit", false);
     }
 
-    public CompoundTag writeNetwork(CompoundTag tag) {
-        CompoundTag tag1 = super.writeNetwork(tag);
-        tag1.putInt("TrainTime", this.trainTime);
-        tag1.putInt("TrainTimeTotal", this.trainTimeTotal);
-        tag1.putInt("TrainAmount", this.trainAmount);
-        tag1.put("Item", this.itemStack.save(new CompoundTag()));
-        tag1.put("EntityToSpawn", this.entityToSpawn);
-        tag1.putBoolean("showArea", this.showArea);
-        tag1.putBoolean("sensorSensitive", this.sensorSensitive);
-        tag1.putBoolean("guardArea", this.guarding);
-        tag1.putBoolean("grounding", this.grounding);
-        tag1.putBoolean("reachedLimit", this.reachedLimit);
-        return tag1;
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.putInt("TrainTime", this.trainTime);
+        output.putInt("TrainTimeTotal", this.trainTimeTotal);
+        output.putInt("TrainAmount", this.trainAmount);
+        if (!this.itemStack.isEmpty()) {
+            output.store("Item", ItemStack.CODEC, this.itemStack);
+        }
+        output.store("EntityToSpawn", CompoundTag.CODEC, this.entityToSpawn);
+        output.putBoolean("showArea", this.showArea);
+        output.putBoolean("sensorSensitive", this.sensorSensitive);
+        output.putBoolean("guardArea", this.guarding);
+        output.putBoolean("grounding", this.grounding);
+        output.putBoolean("reachedLimit", this.reachedLimit);
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return this.saveCustomOnly(registries);
+    }
+
+    @Override
+    public void onDataPacket(Connection connection, ValueInput input) {
+        this.loadAdditional(input);
+    }
+
+    @Override
+    public void handleUpdateTag(ValueInput input) {
+        this.loadAdditional(input);
     }
 
     public boolean isShowArea(){
@@ -428,7 +429,7 @@ public abstract class TrainingBlockEntity extends OwnedBlockEntity implements IT
 
     @Override
     public boolean canPlaceItemThroughFace(int p_19235_, ItemStack pItemStack, @Nullable Direction p_19237_) {
-        return this.level != null && !this.level.isClientSide && this.placeItem(pItemStack);
+        return this.level != null && !this.level.isClientSide() && this.placeItem(pItemStack);
     }
 
     @Override

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "F": "minecraft:iron_bars",
+    "E": "goety:siltstone"
+  },
+  "pattern": [
+    "FFF",
+    "FEF",
+    "FFF"
+  ],
+  "result": {
+    "id": "goety:rusty_iron_grate",
+    "count": 4
+  }
+}

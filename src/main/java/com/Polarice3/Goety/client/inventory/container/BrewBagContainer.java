@@ -2,16 +2,14 @@ package com.Polarice3.Goety.client.inventory.container;
 
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.items.handler.BrewBagItemHandler;
-import com.mojang.datafixers.util.Pair;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.items.SlotItemHandler;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 import org.jetbrains.annotations.NotNull;
 
 public class BrewBagContainer extends AbstractContainerMenu {
@@ -25,16 +23,16 @@ public class BrewBagContainer extends AbstractContainerMenu {
         super(ModContainerType.BREW_BAG.get(), id);
         this.stack = stack;
         for (int i = 0; i < 5; i++) {
-            addSlot(new SlotItemHandler(handler, i + 1, 62 - 18 + i * 18, 25){
-                public @NotNull Pair<ResourceLocation, ResourceLocation> getNoItemIcon() {
-                    return Pair.of(InventoryMenu.BLOCK_ATLAS, Goety.location("item/empty_slot_brew"));
+            addSlot(new ResourceHandlerSlot(handler, handler::setSlotContents, i + 1, 62 - 18 + i * 18, 25){
+                public @NotNull Identifier getNoItemIcon() {
+                    return Goety.location("item/empty_slot_brew");
                 }
             });
         }
         for (int i = 0; i < 5; i++) {
-            addSlot(new SlotItemHandler(handler,6 + i, 62 - 18 + i * 18, 43){
-                public @NotNull Pair<ResourceLocation, ResourceLocation> getNoItemIcon() {
-                    return Pair.of(InventoryMenu.BLOCK_ATLAS, Goety.location("item/empty_slot_brew"));
+            addSlot(new ResourceHandlerSlot(handler, handler::setSlotContents,6 + i, 62 - 18 + i * 18, 43){
+                public @NotNull Identifier getNoItemIcon() {
+                    return Goety.location("item/empty_slot_brew");
                 }
             });
         }

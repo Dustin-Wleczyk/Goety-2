@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.ally.undead.skeleton;
 
+import com.Polarice3.Goety.utils.WorldRules;
 import com.Polarice3.Goety.common.entities.ai.CreatureBowAttackGoal;
 import com.Polarice3.Goety.common.entities.ai.CreatureCrossbowAttackGoal;
 import com.Polarice3.Goety.common.entities.ai.path.ModWaterPathNavigation;
@@ -29,7 +30,7 @@ import net.minecraft.world.entity.ai.goal.MoveToBlockGoal;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.monster.CrossbowAttackMob;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.*;
@@ -37,10 +38,10 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.fluids.FluidType;
+import net.neoforged.neoforge.fluids.FluidType;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Vector3f;
 
@@ -55,14 +56,14 @@ public class SunkenSkeletonServant extends AbstractSkeletonServant implements Cr
     public SunkenSkeletonServant(EntityType<? extends Summoned> type, Level worldIn) {
         super(type, worldIn);
         this.moveControl = new MoveHelperController(this);
-        this.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.WATER_BORDER, 0.0F);
+        this.setPathfindingMalus(PathType.WATER, 0.0F);
+        this.setPathfindingMalus(PathType.WATER_BORDER, 0.0F);
         this.waterNavigation = new ModWaterPathNavigation(this, worldIn);
         this.groundNavigation = new GroundPathNavigation(this, worldIn);
     }
 
     @Override
-    public float getStepHeight() {
+    public float maxUpStep() {
         return 1.0F;
     }
 
@@ -70,7 +71,7 @@ public class SunkenSkeletonServant extends AbstractSkeletonServant implements Cr
         super.registerGoals();
         this.goalSelector.addGoal(1, new GoToWaterGoal(this, 1.0D));
         this.goalSelector.addGoal(5, new GoToBeachGoal(this, 1.0D));
-        this.goalSelector.addGoal(6, new SwimUpGoal(this, 1.0D, this.level.getSeaLevel()));
+        this.goalSelector.addGoal(6, new SwimUpGoal(this, 1.0D, this.level().getSeaLevel()));
         this.goalSelector.addGoal(7, new WaterWanderGoal<>(this));
     }
 
@@ -97,7 +98,7 @@ public class SunkenSkeletonServant extends AbstractSkeletonServant implements Cr
     }
 
     public void reassessWeaponGoal() {
-        if (this.level != null && !this.level.isClientSide) {
+        if (this.level() != null && !this.level().isClientSide()) {
             this.goalSelector.removeGoal(this.meleeGoal);
             this.goalSelector.removeGoal(this.bowGoal);
             ItemStack itemstack = this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, item -> item instanceof ProjectileWeaponItem));
@@ -115,9 +116,9 @@ public class SunkenSkeletonServant extends AbstractSkeletonServant implements Cr
         }
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(IS_CHARGING_CROSSBOW, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(IS_CHARGING_CROSSBOW, false);
     }
 
     protected SoundEvent getAmbientSound() {
@@ -171,7 +172,7 @@ public class SunkenSkeletonServant extends AbstractSkeletonServant implements Cr
     }
 
     public void updateSwimming() {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.isEffectiveAi() && this.isInWater() && this.wantsToSwim()) {
                 this.navigation = this.waterNavigation;
                 this.setSwimming(true);
@@ -226,15 +227,15 @@ public class SunkenSkeletonServant extends AbstractSkeletonServant implements Cr
             ItemStack itemstack = this.getProjectile(this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, item -> item instanceof BowItem)));
             AbstractArrow abstractarrowentity = this.getArrow(itemstack, pDistanceFactor);
             if (this.getMainHandItem().getItem() instanceof BowItem bowItem) {
-                abstractarrowentity = bowItem.customArrow(abstractarrowentity);
+                abstractarrowentity = bowItem.customArrow(abstractarrowentity, itemstack, this.getMainHandItem());
             }
             double d0 = pTarget.getX() - this.getX();
             double d1 = pTarget.getY(0.3333333333333333D) - abstractarrowentity.getY();
             double d2 = pTarget.getZ() - this.getZ();
             double d3 = Mth.sqrt((float) (d0 * d0 + d2 * d2));
-            abstractarrowentity.shoot(d0, d1 + d3 * (double)0.2F, d2, 1.6F, (float)(14 - this.level.getDifficulty().getId() * 4));
+            abstractarrowentity.shoot(d0, d1 + d3 * (double)0.2F, d2, 1.6F, (float)(14 - this.level().getDifficulty().getId() * 4));
             this.playSound(this.isInWater() ? ModSounds.SUNKEN_SKELETON_SHOOT.get() : SoundEvents.SKELETON_SHOOT, 1.0F, 1.0F / (this.getRandom().nextFloat() * 0.4F + 0.8F));
-            this.level.addFreshEntity(abstractarrowentity);
+            this.level().addFreshEntity(abstractarrowentity);
         }
     }
 
@@ -243,7 +244,7 @@ public class SunkenSkeletonServant extends AbstractSkeletonServant implements Cr
         ItemStack itemstack = shooter.getItemInHand(interactionhand);
         if (shooter.isHolding(is -> is.getItem() instanceof CrossbowItem)) {
             SoundEvent soundEvent = this.isInWater() ? ModSounds.SUNKEN_SKELETON_SHOOT.get() : SoundEvents.CROSSBOW_SHOOT;
-            CrossbowHelper.performCustomShooting(shooter.level, shooter, interactionhand, itemstack, this.getArrow(itemstack, 1.0F), soundEvent, velocity, (float)(14 - shooter.level.getDifficulty().getId() * 4));
+            CrossbowHelper.performCustomShooting(shooter.level(), shooter, interactionhand, itemstack, () -> this.getArrow(itemstack, 1.0F), soundEvent, velocity, (float)(14 - shooter.level().getDifficulty().getId() * 4));
         }
 
         this.onCrossbowAttackPerformed();
@@ -258,25 +259,18 @@ public class SunkenSkeletonServant extends AbstractSkeletonServant implements Cr
         double d1 = p_32324_.getZ() - p_32323_.getZ();
         double d2 = Math.sqrt(d0 * d0 + d1 * d1);
         double d3 = p_32324_.getY(0.3333333333333333D) - p_32325_.getY() + d2 * (double)0.2F;
-        Vector3f vector3f = this.getProjectileShotVector(p_32323_, new Vec3(d0, d3, d1), p_32326_);
+        Vector3f vector3f = CrossbowHelper.getProjectileShotVector(p_32323_, new Vec3(d0, d3, d1), p_32326_);
         p_32325_.shoot((double)vector3f.x(), (double)vector3f.y(), (double)vector3f.z(), p_32327_, (float)(14 - p_32323_.level().getDifficulty().getId() * 4));
         SoundEvent soundEvent = this.isInWater() ? ModSounds.SUNKEN_SKELETON_SHOOT.get() : SoundEvents.CROSSBOW_SHOOT;
         p_32323_.playSound(soundEvent, 1.0F, 1.0F / (p_32323_.getRandom().nextFloat() * 0.4F + 0.8F));
     }
 
     public AbstractArrow getArrow(ItemStack pArrowStack, float pDistanceFactor) {
-        Harpoon harpoon = new Harpoon(this.level, this);
-        harpoon.setEffectsFromItem(pArrowStack);
-        harpoon.setEnchantmentEffectsFromEntity(this, pDistanceFactor);
+        ItemStack crossbow = this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, item -> item instanceof CrossbowItem));
+        Harpoon harpoon = new Harpoon(this.level(), this, pArrowStack, crossbow);
+        harpoon.setBaseDamageFromMob(pDistanceFactor);
         harpoon.setSoundEvent(SoundEvents.CROSSBOW_HIT);
-        harpoon.setShotFromCrossbow(true);
-        harpoon.setBaseDamage(harpoon.getBaseDamage() + this.getArrowPower() + this.getBaseRangeDamage());
-        int i = EnchantmentHelper.getTagEnchantmentLevel(Enchantments.PIERCING, this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, item -> item instanceof CrossbowItem)));
-        if (i > 0) {
-            harpoon.setPierceLevel((byte)i);
-        }
-        harpoon.pickup = Harpoon.Pickup.DISALLOWED;
-
+        harpoon.setBaseDamage(MobUtil.arrowBaseDamage(harpoon) + this.getArrowPower() + this.getBaseRangeDamage());
         return harpoon;
     }
 
@@ -340,7 +334,7 @@ public class SunkenSkeletonServant extends AbstractSkeletonServant implements Cr
                     return false;
                 }
             }
-            return super.canUse() && !this.skeleton.level().isDay() && this.skeleton.isInWater() && this.skeleton.getY() >= (double)(this.skeleton.level().getSeaLevel() - 3);
+            return super.canUse() && !WorldRules.isDay(this.skeleton.level()) && this.skeleton.isInWater() && this.skeleton.getY() >= (double)(this.skeleton.level().getSeaLevel() - 3);
         }
 
         protected boolean isValidTarget(LevelReader pLevel, BlockPos pPos) {
@@ -377,7 +371,7 @@ public class SunkenSkeletonServant extends AbstractSkeletonServant implements Cr
                     return false;
                 }
             }
-            return !this.skeleton.level().isDay() && this.skeleton.isInWater() && this.skeleton.getY() < (double)(this.seaLevel - 2);
+            return !WorldRules.isDay(this.skeleton.level()) && this.skeleton.isInWater() && this.skeleton.getY() < (double)(this.seaLevel - 2);
         }
 
         public boolean canContinueToUse() {

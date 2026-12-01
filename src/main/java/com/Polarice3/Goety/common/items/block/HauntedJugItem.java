@@ -1,19 +1,20 @@
 package com.Polarice3.Goety.common.items.block;
 
 import com.Polarice3.Goety.common.blocks.ModBlocks;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 
 public class HauntedJugItem extends BlockItemBase {
 
-    public HauntedJugItem() {
-        super(ModBlocks.HAUNTED_JUG.get());
+    public HauntedJugItem(Properties properties) {
+        super(ModBlocks.HAUNTED_JUG.get(), properties);
     }
 
     public boolean overrideStackedOnOther(ItemStack stack, Slot slot, ClickAction action, Player player) {
@@ -26,16 +27,16 @@ public class HauntedJugItem extends BlockItemBase {
                     slot.set(new ItemStack(Items.WATER_BUCKET));
                 } else {
                     other.shrink(1);
-                    player.getInventory().placeItemBackInInventory(new ItemStack(Items.WATER_BUCKET));
+                    player.getInventory().placeItemBackInInventory(new ItemStack(Items.WATER_BUCKET), Prediction.SERVER_ONLY);
                 }
 
                 return true;
             } else if (other.is(Items.GLASS_BOTTLE)) {
                 if (other.getCount() == 1) {
-                    slot.set(PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.WATER));
+                    slot.set(PotionContents.createItemStack(Items.POTION, Potions.WATER));
                 } else {
                     other.shrink(1);
-                    player.getInventory().placeItemBackInInventory(PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.WATER));
+                    player.getInventory().placeItemBackInInventory(PotionContents.createItemStack(Items.POTION, Potions.WATER), Prediction.SERVER_ONLY);
                 }
 
                 return true;
@@ -54,16 +55,16 @@ public class HauntedJugItem extends BlockItemBase {
                     access.set(new ItemStack(Items.WATER_BUCKET));
                 } else {
                     other.shrink(1);
-                    player.getInventory().placeItemBackInInventory(new ItemStack(Items.WATER_BUCKET));
+                    player.getInventory().placeItemBackInInventory(new ItemStack(Items.WATER_BUCKET), Prediction.SERVER_ONLY);
                 }
 
                 return true;
             } else if (other.is(Items.GLASS_BOTTLE)) {
                 if (other.getCount() == 1) {
-                    access.set(PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.WATER));
+                    access.set(PotionContents.createItemStack(Items.POTION, Potions.WATER));
                 } else {
                     other.shrink(1);
-                    player.getInventory().placeItemBackInInventory(PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.WATER));
+                    player.getInventory().placeItemBackInInventory(PotionContents.createItemStack(Items.POTION, Potions.WATER), Prediction.SERVER_ONLY);
                 }
 
                 return true;

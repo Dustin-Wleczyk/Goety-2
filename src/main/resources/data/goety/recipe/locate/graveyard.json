@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:locate",
+  "activation_item": "minecraft:map",
+  "craftType": "divination",
+  "structure_to_locate": {
+    "tag": "goety:explorer_maps/graveyard",
+    "display_name": "filled_map.goety.graveyard"
+  },
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#goety:shade_stone",
+    "goety:ectoplasm",
+    "#c:ingots/iron",
+    "goety:cursed_ingot"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

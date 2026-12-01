@@ -1,20 +1,18 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.api.entities.IShielded;
 import com.Polarice3.Goety.client.render.animation.ImperialGuardAnimations;
 import com.Polarice3.Goety.client.render.layer.HierarchicalArmor;
-import com.Polarice3.Goety.common.entities.ally.illager.ImperialGuardServant;
 import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.HeadedModel;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import com.Polarice3.Goety.client.render.GuardRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.Mob;
 
-public class ImperialGuardModel<T extends Mob & IShielded> extends HierarchicalModel<T> implements HeadedModel, HierarchicalArmor {
-	private final ModelPart root;
+public class ImperialGuardModel extends EntityModel<GuardRenderState> implements HeadedModel, HierarchicalArmor {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart guard;
 	private final ModelPart upper_body;
 	private final ModelPart head;
@@ -22,7 +20,7 @@ public class ImperialGuardModel<T extends Mob & IShielded> extends HierarchicalM
 	private final ModelPart shield;
 
 	public ImperialGuardModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.guard = root.getChild("guard");
 		this.upper_body = this.guard.getChild("upper_body");
 		this.head = this.upper_body.getChild("head");
@@ -130,30 +128,23 @@ public class ImperialGuardModel<T extends Mob & IShielded> extends HierarchicalM
 		return LayerDefinition.create(meshdefinition, 128, 128);
 	}
 
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
-		}
-		if (entity instanceof ImperialGuardServant blackguard) {
-			this.animate(blackguard.idleAnimationState, ImperialGuardAnimations.IDLE, ageInTicks);
-			this.animate(blackguard.standAnimationState, ImperialGuardAnimations.STAND, ageInTicks);
-			this.animate(blackguard.preAttackAnimationState, ImperialGuardAnimations.SHOOT_PRE, ageInTicks);
-			this.animate(blackguard.attackAnimationState, ImperialGuardAnimations.SHOOT, ageInTicks);
-		}
-		this.animateWalk(ImperialGuardAnimations.WALK, limbSwing, limbSwingAmount, 1.5F, 2.5F);
-		this.shield.visible = entity.hasShield();
-	}
+    @Override
+    public void setupAnim(GuardRenderState state) {
+        super.setupAnim(state);
+        if (!state.deadOrDying) {
+            this.animateHeadLookTarget(state.yRot, state.xRot);
+        }
+        this.keyframes.get(ImperialGuardAnimations.IDLE).apply(state.idle, state.ageInTicks);
+        this.keyframes.get(ImperialGuardAnimations.STAND).apply(state.stand, state.ageInTicks);
+        this.keyframes.get(ImperialGuardAnimations.SHOOT_PRE).apply(state.draw, state.ageInTicks);
+        this.keyframes.get(ImperialGuardAnimations.SHOOT).apply(state.attack, state.ageInTicks);
+        this.keyframes.get(ImperialGuardAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 1.5F, 2.5F);
+        this.shield.visible = state.shield;
+    }
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
 		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
 	}
 
 	@Override

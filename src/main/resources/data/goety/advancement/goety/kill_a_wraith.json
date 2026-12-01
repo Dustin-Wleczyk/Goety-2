@@ -1,0 +1,22 @@
+{
+  "parent": "goety:goety/root",
+  "criteria": {
+    "kill_a_wraith": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "predicate": {
+            "minecraft:entity_type": "goety:wraith"
+          },
+          "entity": "this"
+        }
+      }
+    }
+  },
+  "requirements": [
+    [
+      "kill_a_wraith"
+    ]
+  ]
+}

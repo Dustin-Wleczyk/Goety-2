@@ -18,11 +18,11 @@ import com.Polarice3.Goety.common.entities.hostile.*;
 import com.Polarice3.Goety.common.entities.neutral.ender.AbstractEnderling;
 import com.Polarice3.Goety.common.events.ArcaTeleporter;
 import com.Polarice3.Goety.config.MobsConfig;
-import com.Polarice3.Goety.init.ModMobType;
 import com.Polarice3.Goety.init.ModTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.NbtOps;
+import com.Polarice3.Goety.mixin.ZombieVillagerAccess;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionResult;
@@ -30,16 +30,26 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.monster.*;
 import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 import net.minecraft.world.entity.monster.piglin.PiglinBrute;
-import net.minecraft.world.entity.npc.AbstractVillager;
-import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.entity.npc.WanderingTrader;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.RespawnAnchorBlock;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.IExtensibleEnum;
+import net.minecraft.world.entity.monster.illager.Pillager;
+import net.minecraft.world.entity.monster.illager.Vindicator;
+import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;
+import net.minecraft.world.entity.monster.skeleton.Stray;
+import net.minecraft.world.entity.monster.skeleton.WitherSkeleton;
+import net.minecraft.world.entity.monster.zombie.Drowned;
+import net.minecraft.world.entity.monster.zombie.Husk;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.monster.zombie.ZombieVillager;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
+import net.neoforged.fml.common.asm.enumextension.ExtensionInfo;
+import net.neoforged.fml.common.asm.enumextension.IExtensibleEnum;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
@@ -48,7 +58,7 @@ import java.util.function.Predicate;
 public class ServantUtil {
 
     public static void convertZombies(Entity target, LivingEntity owner, boolean permanent){
-        if (target instanceof Zombie zombieEntity && net.minecraftforge.event.ForgeEventFactory.canLivingConvert(zombieEntity, ModEntityType.ZOMBIE_SERVANT.get(), (timer) -> {})) {
+        if (target instanceof Zombie zombieEntity && net.neoforged.neoforge.event.EventHooks.canLivingConvert(zombieEntity, ModEntityType.ZOMBIE_SERVANT.get(), (timer) -> {})) {
             EntityType<? extends Mob> entityType = ModEntityType.ZOMBIE_SERVANT.get();
             if (zombieEntity instanceof ZombieVillager){
                 entityType = ModEntityType.ZOMBIE_VILLAGER_SERVANT.get();
@@ -61,34 +71,35 @@ public class ServantUtil {
             } else if (zombieEntity instanceof ZombifiedPiglin){
                 entityType = ModEntityType.ZPIGLIN_SERVANT.get();
             }
-            ZombieServant zombieServant = (ZombieServant) zombieEntity.convertTo(entityType, true);
+            ZombieServant zombieServant = (ZombieServant) MobUtil.convertMob(zombieEntity, entityType, true);
             if (zombieServant != null) {
                 if (owner != null) {
                     zombieServant.setTrueOwner(owner);
                 }
-                if (target.level instanceof ServerLevel serverLevel) {
-                    zombieServant.finalizeSpawn(serverLevel, target.level.getCurrentDifficultyAt(zombieServant.blockPosition()), MobSpawnType.CONVERSION, null, null);
+                if (target.level() instanceof ServerLevel serverLevel) {
+                    zombieServant.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(zombieServant.blockPosition()), EntitySpawnReason.CONVERSION, null);
                 }
                 if (zombieEntity instanceof ZombieVillager villager && zombieServant instanceof ZombieVillagerServant servant){
                     servant.setVillagerData(villager.getVillagerData());
-                    servant.setGossips(villager.gossips);
-                    servant.setTradeOffers(villager.tradeOffers);
+                    ZombieVillagerAccess data = (ZombieVillagerAccess) villager;
+                    servant.setGossips(data.goety$getGossips());
+                    servant.setTradeOffers(data.goety$getTradeOffers());
                     servant.setVillagerXp(villager.getVillagerXp());
                 }
                 zombieServant.setBaby(zombieEntity.isBaby());
                 if (!permanent) {
-                    zombieServant.setLimitedLife(10 * (15 + target.level.random.nextInt(45)));
+                    zombieServant.setLimitedLife(10 * (15 + target.level().getRandom().nextInt(45)));
                 }
-                net.minecraftforge.event.ForgeEventFactory.onLivingConvert(zombieEntity, zombieServant);
+                net.neoforged.neoforge.event.EventHooks.onLivingConvert(zombieEntity, zombieServant);
                 if (!zombieServant.isSilent()) {
-                    zombieServant.level.levelEvent(null, 1026, zombieServant.blockPosition(), 0);
+                    zombieServant.level().levelEvent(null, 1026, zombieServant.blockPosition(), 0);
                 }
             }
         }
     }
 
     public static void convertSkeletons(Entity target, LivingEntity owner, boolean wither, boolean permanent){
-        if (target instanceof AbstractSkeleton skeleton && net.minecraftforge.event.ForgeEventFactory.canLivingConvert(skeleton, ModEntityType.SKELETON_SERVANT.get(), (timer) -> {})) {
+        if (target instanceof AbstractSkeleton skeleton && net.neoforged.neoforge.event.EventHooks.canLivingConvert(skeleton, ModEntityType.SKELETON_SERVANT.get(), (timer) -> {})) {
             EntityType<? extends Mob> entityType = ModEntityType.SKELETON_SERVANT.get();
             if (skeleton instanceof Stray){
                 entityType = ModEntityType.STRAY_SERVANT.get();
@@ -97,20 +108,20 @@ public class ServantUtil {
             } else if (wither && skeleton instanceof WitherSkeleton){
                 entityType = ModEntityType.WITHER_SKELETON_SERVANT.get();
             }
-            AbstractSkeletonServant skeletonServant = (AbstractSkeletonServant) skeleton.convertTo(entityType, true);
+            AbstractSkeletonServant skeletonServant = (AbstractSkeletonServant) MobUtil.convertMob(skeleton, entityType, true);
             if (skeletonServant != null) {
                 if (owner != null) {
                     skeletonServant.setTrueOwner(owner);
                 }
-                if (target.level instanceof ServerLevel serverLevel) {
-                    skeletonServant.finalizeSpawn(serverLevel, target.level.getCurrentDifficultyAt(skeletonServant.blockPosition()), MobSpawnType.CONVERSION, null, null);
+                if (target.level() instanceof ServerLevel serverLevel) {
+                    skeletonServant.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(skeletonServant.blockPosition()), EntitySpawnReason.CONVERSION, null);
                 }
                 if (!permanent) {
-                    skeletonServant.setLimitedLife(10 * (15 + target.level.random.nextInt(45)));
+                    skeletonServant.setLimitedLife(10 * (15 + target.level().getRandom().nextInt(45)));
                 }
-                net.minecraftforge.event.ForgeEventFactory.onLivingConvert(skeleton, skeletonServant);
+                net.neoforged.neoforge.event.EventHooks.onLivingConvert(skeleton, skeletonServant);
                 if (!skeletonServant.isSilent()) {
-                    skeletonServant.level.levelEvent(null, 1026, skeletonServant.blockPosition(), 0);
+                    skeletonServant.level().levelEvent(null, 1026, skeletonServant.blockPosition(), 0);
                 }
             }
         }
@@ -119,32 +130,32 @@ public class ServantUtil {
     public static boolean convertUndead(Mob target, LivingEntity owner, boolean permanent, boolean keepLoot){
         Summoned summoned = null;
         if (target instanceof MuckWraith) {
-            summoned = target.convertTo(ModEntityType.MUCK_WRAITH_SERVANT.get(), keepLoot);
+            summoned = MobUtil.convertMob(target, ModEntityType.MUCK_WRAITH_SERVANT.get(), keepLoot);
         } else if (target instanceof BorderWraith) {
-            summoned = target.convertTo(ModEntityType.BORDER_WRAITH_SERVANT.get(), keepLoot);
+            summoned = MobUtil.convertMob(target, ModEntityType.BORDER_WRAITH_SERVANT.get(), keepLoot);
         } else if (target instanceof Wraith) {
-            summoned = target.convertTo(ModEntityType.WRAITH_SERVANT.get(), keepLoot);
+            summoned = MobUtil.convertMob(target, ModEntityType.WRAITH_SERVANT.get(), keepLoot);
         } else if (target instanceof Reaper) {
-            summoned = target.convertTo(ModEntityType.REAPER_SERVANT.get(), keepLoot);
+            summoned = MobUtil.convertMob(target, ModEntityType.REAPER_SERVANT.get(), keepLoot);
         } else if (target instanceof Phantom) {
-            summoned = target.convertTo(ModEntityType.PHANTOM_SERVANT.get(), keepLoot);
+            summoned = MobUtil.convertMob(target, ModEntityType.PHANTOM_SERVANT.get(), keepLoot);
         }
 
         if (summoned != null) {
             EntityType<? extends LivingEntity> entityType = (EntityType<? extends LivingEntity>) summoned.getType();
-            if (net.minecraftforge.event.ForgeEventFactory.canLivingConvert(target, entityType, (timer) -> {})) {
+            if (net.neoforged.neoforge.event.EventHooks.canLivingConvert(target, entityType, (timer) -> {})) {
                 if (owner != null) {
                     summoned.setTrueOwner(owner);
                 }
-                if (target.level instanceof ServerLevel serverLevel) {
-                    summoned.finalizeSpawn(serverLevel, target.level.getCurrentDifficultyAt(summoned.blockPosition()), MobSpawnType.CONVERSION, null, null);
+                if (target.level() instanceof ServerLevel serverLevel) {
+                    summoned.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(summoned.blockPosition()), EntitySpawnReason.CONVERSION, null);
                 }
                 if (!permanent) {
-                    summoned.setLimitedLife(10 * (15 + target.level.random.nextInt(45)));
+                    summoned.setLimitedLife(10 * (15 + target.level().getRandom().nextInt(45)));
                 }
-                net.minecraftforge.event.ForgeEventFactory.onLivingConvert(target, summoned);
+                net.neoforged.neoforge.event.EventHooks.onLivingConvert(target, summoned);
                 if (!summoned.isSilent()) {
-                    summoned.level.levelEvent(null, 1026, summoned.blockPosition(), 0);
+                    summoned.level().levelEvent(null, 1026, summoned.blockPosition(), 0);
                 }
                 return true;
             }
@@ -161,39 +172,39 @@ public class ServantUtil {
     public static void infect(Mob target, LivingEntity owner, boolean permanent, boolean keepLoot){
         Summoned summoned = null;
         if (target instanceof PiglinBrute){
-            summoned = target.convertTo(ModEntityType.ZPIGLIN_BRUTE_SERVANT.get(), keepLoot);
+            summoned = MobUtil.convertMob(target, ModEntityType.ZPIGLIN_BRUTE_SERVANT.get(), keepLoot);
         } else if (target instanceof AbstractPiglin){
-            summoned = target.convertTo(ModEntityType.ZPIGLIN_SERVANT.get(), keepLoot);
+            summoned = MobUtil.convertMob(target, ModEntityType.ZPIGLIN_SERVANT.get(), keepLoot);
         } else if (target instanceof Villager || target instanceof Prisoner || target.getType().getDescriptionId().contains("entity.guardvillagers.guard")){
             if (target instanceof Villager villager) {
                 MobUtil.releaseAllPois(villager);
             }
-            summoned = target.convertTo(ModEntityType.ZOMBIE_VILLAGER_SERVANT.get(), keepLoot);
+            summoned = MobUtil.convertMob(target, ModEntityType.ZOMBIE_VILLAGER_SERVANT.get(), keepLoot);
         } else if (target instanceof Vindicator || target instanceof VindicatorServant){
-            summoned = target.convertTo(ModEntityType.ZOMBIE_VINDICATOR_SERVANT.get(), keepLoot);
+            summoned = MobUtil.convertMob(target, ModEntityType.ZOMBIE_VINDICATOR_SERVANT.get(), keepLoot);
         } else if (target instanceof Pillager || target instanceof PillagerServant){
-            summoned = target.convertTo(ModEntityType.SKELETON_PILLAGER_SERVANT.get(), keepLoot);
+            summoned = MobUtil.convertMob(target, ModEntityType.SKELETON_PILLAGER_SERVANT.get(), keepLoot);
         } else if (target instanceof Ravager || target instanceof ModRavager){
-            summoned = target.convertTo(ModEntityType.ZOMBIE_RAVAGER.get(), keepLoot);
+            summoned = MobUtil.convertMob(target, ModEntityType.ZOMBIE_RAVAGER.get(), keepLoot);
         }
 
         if (summoned != null) {
             EntityType<? extends LivingEntity> entityType = (EntityType<? extends LivingEntity>) summoned.getType();
-            if (net.minecraftforge.event.ForgeEventFactory.canLivingConvert(target, entityType, (timer) -> {})) {
+            if (net.neoforged.neoforge.event.EventHooks.canLivingConvert(target, entityType, (timer) -> {})) {
                 if (owner != null) {
                     summoned.setTrueOwner(owner);
                 }
-                if (target.level instanceof ServerLevel serverLevel) {
-                    summoned.finalizeSpawn(serverLevel, target.level.getCurrentDifficultyAt(summoned.blockPosition()), MobSpawnType.CONVERSION, null, null);
+                if (target.level() instanceof ServerLevel serverLevel) {
+                    summoned.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(summoned.blockPosition()), EntitySpawnReason.CONVERSION, null);
                 }
                 if (!permanent) {
-                    summoned.setLimitedLife(10 * (15 + target.level.random.nextInt(45)));
+                    summoned.setLimitedLife(10 * (15 + target.level().getRandom().nextInt(45)));
                 }
                 if (summoned instanceof ZombieVillagerServant servant) {
                     if (target instanceof Villager villager) {
                         servant.setVillagerData(villager.getVillagerData());
-                        servant.setGossips(villager.getGossips().store(NbtOps.INSTANCE));
-                        servant.setTradeOffers(villager.getOffers().createTag());
+                        servant.setGossips(villager.getGossips());
+                        servant.setTradeOffers(villager.getOffers());
                         servant.setVillagerXp(villager.getVillagerXp());
                     } else if (target instanceof Prisoner prisoner) {
                         servant.setVillagerData(prisoner.getVillagerData());
@@ -209,9 +220,9 @@ public class ServantUtil {
                     servant.convertNewEquipment(target);
                 }
                 summoned.setBaby(target.isBaby());
-                net.minecraftforge.event.ForgeEventFactory.onLivingConvert(target, summoned);
+                net.neoforged.neoforge.event.EventHooks.onLivingConvert(target, summoned);
                 if (!summoned.isSilent()) {
-                    summoned.level.levelEvent(null, 1026, summoned.blockPosition(), 0);
+                    summoned.level().levelEvent(null, 1026, summoned.blockPosition(), 0);
                 }
             }
         }
@@ -222,17 +233,18 @@ public class ServantUtil {
         if (villager instanceof Villager villager1) {
             MobUtil.releaseAllPois(villager1);
         }
-        Prisoner prisoner = villager.convertTo(ModEntityType.PRISONER.get(), true);
+        Prisoner prisoner = MobUtil.convertMob(villager, ModEntityType.PRISONER.get(), true);
         if (prisoner != null) {
             if (villager instanceof Villager villager1) {
                 prisoner.setVillagerData(villager1.getVillagerData());
-                prisoner.setGossips(villager1.getGossips().store(NbtOps.INSTANCE));
+                prisoner.setVillagerDataFinalized(true);
+                prisoner.setGossips(villager1.getGossips());
             }
-            prisoner.setTradeOffers(villager.getOffers().createTag());
+            prisoner.setTradeOffers(villager.getOffers());
             prisoner.setVillagerXp(villager.getVillagerXp());
             prisoner.setIsTrader(villager instanceof WanderingTrader);
             MiscCapHelper.setCustomFoodLevel(prisoner, currentHunger);
-            net.minecraftforge.event.ForgeEventFactory.onLivingConvert(villager, prisoner);
+            net.neoforged.neoforge.event.EventHooks.onLivingConvert(villager, prisoner);
             if (!prisoner.isSilent()) {
                 prisoner.playSound(SoundEvents.IRON_TRAPDOOR_CLOSE);
             }
@@ -242,53 +254,48 @@ public class ServantUtil {
     }
 
     public static boolean isFrostHeal(LivingEntity servant){
-        MobType mobType = servant.getMobType();
         EntityType<?> entityType = servant.getType();
-        return mobType == ModMobType.FROST || entityType.is(ModTags.EntityTypes.FROST_HEAL);
+        return MobUtil.isFrost(servant) || entityType.builtInRegistryHolder().is(ModTags.EntityTypes.FROST_HEAL);
     }
 
     public static boolean isWindHeal(LivingEntity servant){
         EntityType<?> entityType = servant.getType();
-        return entityType.is(ModTags.EntityTypes.WIND_HEAL);
+        return entityType.builtInRegistryHolder().is(ModTags.EntityTypes.WIND_HEAL);
     }
 
     public static boolean isStormHeal(LivingEntity servant){
         EntityType<?> entityType = servant.getType();
-        return entityType.is(ModTags.EntityTypes.STORM_HEAL);
+        return entityType.builtInRegistryHolder().is(ModTags.EntityTypes.STORM_HEAL);
     }
 
     public static boolean isWildHeal(LivingEntity servant){
-        MobType mobType = servant.getMobType();
         EntityType<?> entityType = servant.getType();
-        return mobType == ModMobType.NATURAL || mobType == MobType.ARTHROPOD || entityType.is(ModTags.EntityTypes.WILD_HEAL);
+        return MobUtil.isNatural(servant) || MobUtil.isArthropod(servant) || entityType.builtInRegistryHolder().is(ModTags.EntityTypes.WILD_HEAL);
     }
 
     public static boolean isGeoHeal(LivingEntity servant){
         EntityType<?> entityType = servant.getType();
-        return entityType.is(ModTags.EntityTypes.GEO_HEAL);
+        return entityType.builtInRegistryHolder().is(ModTags.EntityTypes.GEO_HEAL);
     }
 
     public static boolean isNetherHeal(LivingEntity servant){
-        MobType mobType = servant.getMobType();
         EntityType<?> entityType = servant.getType();
-        return mobType == ModMobType.NETHER || entityType.is(ModTags.EntityTypes.NETHER_HEAL);
+        return MobUtil.isNether(servant) || entityType.builtInRegistryHolder().is(ModTags.EntityTypes.NETHER_HEAL);
     }
 
     public static boolean isNecroHeal(LivingEntity servant){
-        MobType mobType = servant.getMobType();
         EntityType<?> entityType = servant.getType();
-        return mobType == MobType.UNDEAD || entityType.is(ModTags.EntityTypes.NECRO_HEAL);
+        return MobUtil.isUndead(servant) || entityType.builtInRegistryHolder().is(ModTags.EntityTypes.NECRO_HEAL);
     }
 
     public static boolean isAbyssHeal(LivingEntity servant){
-        MobType mobType = servant.getMobType();
         EntityType<?> entityType = servant.getType();
-        return mobType == MobType.WATER || entityType.is(ModTags.EntityTypes.ABYSS_HEAL);
+        return MobUtil.isAquatic(servant) || entityType.builtInRegistryHolder().is(ModTags.EntityTypes.ABYSS_HEAL);
     }
 
     public static boolean isVoidHeal(LivingEntity servant){
         EntityType<?> entityType = servant.getType();
-        return servant instanceof AbstractEnderling || entityType.is(ModTags.EntityTypes.VOID_HEAL);
+        return servant instanceof AbstractEnderling || entityType.builtInRegistryHolder().is(ModTags.EntityTypes.VOID_HEAL);
     }
 
     public static boolean isValidServantHeal(LivingEntity livingEntity){
@@ -306,8 +313,8 @@ public class ServantUtil {
     }
 
     public static void healServant(Player owner, LivingEntity servant){
-        if (!servant.level.isClientSide) {
-            if (!servant.getType().is(ModTags.EntityTypes.NO_HEAL_SERVANTS)) {
+        if (!servant.level().isClientSide()) {
+            if (!servant.getType().builtInRegistryHolder().is(ModTags.EntityTypes.NO_HEAL_SERVANTS)) {
                 if (!servant.isOnFire() && !servant.isDeadOrDying()) {
                     if (servant.getHealth() < servant.getMaxHealth()) {
                         HealConfig config = HealType.getConfig(servant, owner);
@@ -316,7 +323,7 @@ public class ServantUtil {
                                 if (servant.tickCount % (MathHelper.secondsToTicks(config.healRate) + 1) == 0) {
                                     servant.heal(config.healAmount);
                                     Vec3 vector3d = servant.getDeltaMovement();
-                                    if (servant.level instanceof ServerLevel serverWorld) {
+                                    if (servant.level() instanceof ServerLevel serverWorld) {
                                         SEHelper.decreaseSouls(owner, config.soulCost);
                                         serverWorld.sendParticles(ParticleTypes.SCULK_SOUL, servant.getRandomX(0.5D), servant.getRandomY(), servant.getRandomZ(0.5D), 0, vector3d.x * -0.2D, 0.1D, vector3d.z * -0.2D, 0.5F);
                                     }
@@ -332,7 +339,7 @@ public class ServantUtil {
     @Nullable
     public static Entity peekReviveTarget(IOwned owned) {
         if (owned instanceof LivingEntity livingEntity) {
-            if (livingEntity.level instanceof ServerLevel serverLevel) {
+            if (livingEntity.level() instanceof ServerLevel serverLevel) {
                 if (owned.getRevivePos() != null) {
                     BlockPos revivePos = owned.getRevivePos();
                     if (serverLevel.isLoaded(revivePos)) {
@@ -347,28 +354,28 @@ public class ServantUtil {
     @Nullable
     public static Entity teleportToRevive(IOwned owned){
         if (owned instanceof LivingEntity livingOwned) {
-            if (livingOwned.level instanceof ServerLevel serverLevel) {
+            if (livingOwned.level() instanceof ServerLevel serverLevel) {
                 BlockPos blockPos = owned.getRevivePos();
                 if (blockPos != null) {
                     if (owned.getReviveLevel() != null) {
-                        Optional<Vec3> optional = RespawnAnchorBlock.findStandUpPosition(livingOwned.getType(), livingOwned.level, blockPos);
-                        Vec3 vec3 = blockPos.getCenter();
+                        Optional<Vec3> optional = RespawnAnchorBlock.findStandUpPosition(livingOwned.getType(), livingOwned.level(), blockPos);
+                        Vec3 vec3 = Vec3.atCenterOf(blockPos);
                         if (optional.isPresent()) {
                             vec3 = optional.get();
                         }
                         if (serverLevel.dimension() != owned.getReviveLevel()) {
-                            if (livingOwned.getServer() != null) {
-                                ServerLevel newLevel = livingOwned.getServer().getLevel(owned.getReviveLevel());
+                            if (serverLevel.getServer() != null) {
+                                ServerLevel newLevel = serverLevel.getServer().getLevel(owned.getReviveLevel());
                                 if (newLevel != null) {
                                     Optional<Vec3> optional2 = RespawnAnchorBlock.findStandUpPosition(livingOwned.getType(), newLevel, blockPos);
                                     if (optional2.isPresent()) {
                                         Vec3 vec32 = optional2.get();
-                                        Entity entity = livingOwned.changeDimension(newLevel, new ArcaTeleporter(vec32));
+                                        Entity entity = ArcaTeleporter.teleport(livingOwned, newLevel, vec32);
                                         if (entity != null) {
                                             if (newLevel.getWorldBorder().isWithinBounds(vec32.x, vec32.y, vec32.z)) {
                                                 entity.teleportTo(vec32.x, vec32.y, vec32.z);
                                             } else {
-                                                BlockPos blockPos2 = newLevel.getSharedSpawnPos();
+                                                BlockPos blockPos2 = newLevel.getRespawnData().pos();
                                                 entity.teleportTo(blockPos2.getX(), blockPos2.getY(), blockPos2.getZ());
                                             }
                                             return entity;
@@ -380,7 +387,7 @@ public class ServantUtil {
                             if (serverLevel.getWorldBorder().isWithinBounds(vec3.x, vec3.y, vec3.z)) {
                                 livingOwned.teleportTo(vec3.x, vec3.y, vec3.z);
                             } else {
-                                BlockPos blockPos2 = serverLevel.getSharedSpawnPos();
+                                BlockPos blockPos2 = serverLevel.getRespawnData().pos();
                                 livingOwned.teleportTo(blockPos2.getX(), blockPos2.getY(), blockPos2.getZ());
                             }
                             return livingOwned;
@@ -393,38 +400,19 @@ public class ServantUtil {
     }
 
     public static InteractionResult equipServantArmor(@Nullable LivingEntity livingEntity, Summoned summoned, ItemStack itemStack, InteractionResult failResult) {
-        ItemStack helmet = summoned.getItemBySlot(EquipmentSlot.HEAD);
-        ItemStack chestplate = summoned.getItemBySlot(EquipmentSlot.CHEST);
-        ItemStack legging = summoned.getItemBySlot(EquipmentSlot.LEGS);
-        ItemStack boots = summoned.getItemBySlot(EquipmentSlot.FEET);
-        if (itemStack.getItem() instanceof ArmorItem armor) {
+        EquipmentSlot slot = ItemHelper.armorSlot(itemStack);
+        if (slot != null) {
             if (MobsConfig.RaiderServantWearArmor.get() || !(summoned instanceof RaiderServant)) {
-                summoned.playSound(SoundEvents.ARMOR_EQUIP_GENERIC, 1.0F, 1.0F);
-                if (armor.getType() == ArmorItem.Type.HELMET) {
-                    summoned.setItemSlot(EquipmentSlot.HEAD, itemStack.copyWithCount(1));
-                    summoned.dropEquipment(EquipmentSlot.HEAD, helmet);
-                    summoned.setGuaranteedDrop(EquipmentSlot.HEAD);
-                }
-                if (armor.getType() == ArmorItem.Type.CHESTPLATE) {
-                    summoned.setItemSlot(EquipmentSlot.CHEST, itemStack.copyWithCount(1));
-                    summoned.dropEquipment(EquipmentSlot.CHEST, chestplate);
-                    summoned.setGuaranteedDrop(EquipmentSlot.CHEST);
-                }
-                if (armor.getType() == ArmorItem.Type.LEGGINGS) {
-                    summoned.setItemSlot(EquipmentSlot.LEGS, itemStack.copyWithCount(1));
-                    summoned.dropEquipment(EquipmentSlot.LEGS, legging);
-                    summoned.setGuaranteedDrop(EquipmentSlot.LEGS);
-                }
-                if (armor.getType() == ArmorItem.Type.BOOTS) {
-                    summoned.setItemSlot(EquipmentSlot.FEET, itemStack.copyWithCount(1));
-                    summoned.dropEquipment(EquipmentSlot.FEET, boots);
-                    summoned.setGuaranteedDrop(EquipmentSlot.FEET);
-                }
+                ItemStack previous = summoned.getItemBySlot(slot);
+                summoned.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), 1.0F, 1.0F);
+                summoned.setItemSlot(slot, itemStack.copyWithCount(1));
+                summoned.dropEquipment(slot, previous);
+                summoned.setGuaranteedDrop(slot);
                 for (int i = 0; i < 7; ++i) {
                     double d0 = summoned.getRandom().nextGaussian() * 0.02D;
                     double d1 = summoned.getRandom().nextGaussian() * 0.02D;
                     double d2 = summoned.getRandom().nextGaussian() * 0.02D;
-                    summoned.level.addParticle(ParticleTypes.HAPPY_VILLAGER, summoned.getRandomX(1.0D), summoned.getRandomY() + 0.5D, summoned.getRandomZ(1.0D), d0, d1, d2);
+                    summoned.level().addParticle(ParticleTypes.HAPPY_VILLAGER, summoned.getRandomX(1.0D), summoned.getRandomY() + 0.5D, summoned.getRandomZ(1.0D), d0, d1, d2);
                 }
                 if (!(livingEntity instanceof Player player) || !player.getAbilities().instabuild) {
                     itemStack.shrink(1);
@@ -432,7 +420,8 @@ public class ServantUtil {
                 return InteractionResult.SUCCESS;
             }
         } else if (itemStack.is(Items.CARVED_PUMPKIN) && MobsConfig.ServantsCanWearPumpkin.get()) {
-            summoned.playSound(SoundEvents.ARMOR_EQUIP_GENERIC, 1.0F, 1.0F);
+            ItemStack helmet = summoned.getItemBySlot(EquipmentSlot.HEAD);
+            summoned.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), 1.0F, 1.0F);
             summoned.setItemSlot(EquipmentSlot.HEAD, itemStack.copyWithCount(1));
             summoned.dropEquipment(EquipmentSlot.HEAD, helmet);
             summoned.setGuaranteedDrop(EquipmentSlot.HEAD);
@@ -467,16 +456,12 @@ public class ServantUtil {
     public static boolean nullifyTarget(IOwned owned, LivingEntity target) {
         boolean shouldClearTarget = false;
         if (owned instanceof Mob mobThis) {
-            if (owned.getMasterOwner() instanceof Player){
-                if (mobThis.level.getServer() != null) {
-                    if (!mobThis.level.getServer().isPvpAllowed()) {
-                        if (target instanceof Player || (target instanceof IOwned owned1 && owned1.getMasterOwner() instanceof Player)) {
-                            shouldClearTarget = true;
-                        }
-                    }
-                }
+            if (owned.getMasterOwner() instanceof Player && mobThis.level() instanceof ServerLevel level
+                    && !level.getGameRules().get(GameRules.PVP)
+                    && (target instanceof Player || target instanceof IOwned other && other.getMasterOwner() instanceof Player)) {
+                return true;
             }
-            if (!mobThis.hasEffect(GoetyEffects.WILD_RAGE.get())) {
+            if (!mobThis.hasEffect(GoetyEffects.WILD_RAGE)) {
                 if (target instanceof IOwned ownedTarget) {
                     shouldClearTarget = owned.getTrueOwner() != null && ownedTarget.getTrueOwner() == owned.getTrueOwner();
                     if (ownedTarget.getTrueOwner() == owned) {
@@ -498,7 +483,7 @@ public class ServantUtil {
                     if (!shouldClearTarget
                             && owned.getOwnerId() != null
                             && ownedTarget.getOwnerId() != null
-                            && mobThis.level instanceof ServerLevel serverLevel
+                            && mobThis.level() instanceof ServerLevel serverLevel
                             && SEHelper.isSavedAlly(serverLevel, owned.getOwnerId(),
                             target)) {
                         shouldClearTarget = true;
@@ -609,6 +594,10 @@ public class ServantUtil {
                                       boolean healEnabled, int healCost,
                                       int healTime, double healAmount){
             throw new IllegalStateException("Enum not extended");
+        }
+
+        public static ExtensionInfo getExtensionInfo() {
+            return ExtensionInfo.nonExtended(HealType.class);
         }
 
         public static HealConfig getConfig(LivingEntity servant, LivingEntity owner) {

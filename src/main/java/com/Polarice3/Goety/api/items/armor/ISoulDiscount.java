@@ -3,7 +3,7 @@ package com.Polarice3.Goety.api.items.armor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
+import com.Polarice3.Goety.utils.ItemHelper;
 import net.minecraft.world.item.ItemStack;
 
 public interface ISoulDiscount {
@@ -18,9 +18,10 @@ public interface ISoulDiscount {
     }
 
     default Component soulDiscountTooltip(ItemStack itemStack){
-        int discount = this.getSoulDiscount(LivingEntity.getEquipmentSlotForItem(itemStack), itemStack);
+        EquipmentSlot slot = ItemHelper.armorSlot(itemStack);
+        int discount = slot == null ? 0 : this.getSoulDiscount(slot, itemStack);
         if (discount > 0) {
-            return Component.literal(String.valueOf(this.getSoulDiscount(LivingEntity.getEquipmentSlotForItem(itemStack), itemStack))).append("% ").append(Component.translatable("info.goety.armor.discount")).withStyle(ChatFormatting.DARK_AQUA);
+            return Component.literal(String.valueOf(discount)).append("% ").append(Component.translatable("info.goety.armor.discount")).withStyle(ChatFormatting.DARK_AQUA);
         } else {
             return Component.empty();
         }

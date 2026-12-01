@@ -1,14 +1,16 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.WildfireAnimations;
-import com.Polarice3.Goety.common.entities.neutral.Wildfire;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class WildfireModel<T extends Wildfire> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class WildfireModel extends EntityModel<WildfireModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
+
 	private final ModelPart wildfire;
 	private final ModelPart body;
 	private final ModelPart head;
@@ -16,7 +18,7 @@ public class WildfireModel<T extends Wildfire> extends HierarchicalModel<T> {
 	private final ModelPart[] shieldParts = new ModelPart[4];
 
 	public WildfireModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.wildfire = root.getChild("wildfire");
 		this.body = this.wildfire.getChild("body");
 		this.head = this.body.getChild("head");
@@ -59,20 +61,20 @@ public class WildfireModel<T extends Wildfire> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		if (!state.dead){
+			this.animateHeadLookTarget(state.yRot, state.xRot);
 		}
-		this.animate(entity.spinAnimationState, WildfireAnimations.SPIN, ageInTicks);
-		this.animate(entity.idleAnimationState, WildfireAnimations.IDLE, ageInTicks);
-		this.animate(entity.shockwaveAnimationState, WildfireAnimations.SHOCKWAVE, ageInTicks);
-		this.animate(entity.shootAnimationState, WildfireAnimations.SHOOT, ageInTicks);
-		if (entity.canAnimateMove()) {
-			this.animateWalk(WildfireAnimations.WALK, limbSwing, limbSwingAmount, 1.0F, 2.5F);
+		this.keyframes.get(WildfireAnimations.SPIN).apply(state.spinAnimationState, state.ageInTicks);
+		this.keyframes.get(WildfireAnimations.IDLE).apply(state.idleAnimationState, state.ageInTicks);
+		this.keyframes.get(WildfireAnimations.SHOCKWAVE).apply(state.shockwaveAnimationState, state.ageInTicks);
+		this.keyframes.get(WildfireAnimations.SHOOT).apply(state.shootAnimationState, state.ageInTicks);
+		if (state.walking) {
+			this.keyframes.get(WildfireAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 1.0F, 2.5F);
 		}
 		for (int i = 0; i < 4; ++i){
-			this.shieldParts[i].visible = i < entity.getShields();
+			this.shieldParts[i].visible = i < state.shields;
 		}
 	}
 
@@ -81,8 +83,14 @@ public class WildfireModel<T extends Wildfire> extends HierarchicalModel<T> {
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public static class State extends LivingEntityRenderState {
+		public boolean dead;
+		public boolean walking;
+		public int shields;
+		public boolean showBands;
+		public final AnimationState spinAnimationState = new AnimationState();
+		public final AnimationState idleAnimationState = new AnimationState();
+		public final AnimationState shockwaveAnimationState = new AnimationState();
+		public final AnimationState shootAnimationState = new AnimationState();
 	}
 }

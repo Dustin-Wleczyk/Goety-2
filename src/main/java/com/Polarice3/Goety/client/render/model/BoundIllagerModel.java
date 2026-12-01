@@ -2,28 +2,25 @@ package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.common.entities.ally.undead.bound.AbstractBoundIllager;
 import com.Polarice3.Goety.utils.MathHelper;
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Iterables;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.AnimationUtils;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.client.renderer.entity.state.UndeadRenderState;
+import com.Polarice3.Goety.client.render.model.BoundIllagerModel.State;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.item.ArmorItem;
 
-public class BoundIllagerModel<T extends AbstractBoundIllager> extends HumanoidModel<T> {
+public class BoundIllagerModel extends HumanoidModel<State> {
     public ModelPart clothes;
     public ModelPart arms;
-    public ModelPart all;
     protected final ModelPart nose;
 
     public BoundIllagerModel(ModelPart p_170677_) {
         super(p_170677_);
-        this.all = p_170677_;
         this.hat.visible = false;
         this.clothes = p_170677_.getChild("clothes");
         this.arms = p_170677_.getChild("arms");
@@ -35,7 +32,7 @@ public class BoundIllagerModel<T extends AbstractBoundIllager> extends HumanoidM
         PartDefinition partdefinition = meshdefinition.getRoot();
         PartDefinition head = partdefinition.addOrReplaceChild("head", (new CubeListBuilder()).texOffs(0, 0).addBox(-4.0F, -10.0F, -4.0F, 8.0F, 10.0F, 8.0F), PartPose.ZERO);
         head.addOrReplaceChild("nose", CubeListBuilder.create().texOffs(24, 0).addBox(-1.0F, -1.0F, -6.0F, 2.0F, 4.0F, 2.0F), PartPose.offset(0.0F, -2.0F, 0.0F));
-        partdefinition.addOrReplaceChild("hat", CubeListBuilder.create().texOffs(32, 0).addBox(-4.0F, -10.0F, -4.0F, 8.0F, 10.0F, 8.0F, new CubeDeformation(0.5F)), PartPose.ZERO);
+        head.addOrReplaceChild("hat", CubeListBuilder.create().texOffs(32, 0).addBox(-4.0F, -10.0F, -4.0F, 8.0F, 10.0F, 8.0F, new CubeDeformation(0.5F)), PartPose.ZERO);
         partdefinition.addOrReplaceChild("body", CubeListBuilder.create().texOffs(16, 20).addBox(-4.0F, 0.0F, -3.0F, 8.0F, 12.0F, 6.0F).texOffs(0, 38).addBox(-4.0F, 0.0F, -3.0F, 8.0F, 20.0F, 6.0F, new CubeDeformation(0.05F)), PartPose.ZERO);
         partdefinition.addOrReplaceChild("clothes", CubeListBuilder.create().texOffs(16, 20).addBox(-4.0F, 0.0F, -3.0F, 8.0F, 12.0F, 6.0F).texOffs(0, 38).addBox(-4.0F, 0.0F, -3.0F, 8.0F, 20.0F, 6.0F, new CubeDeformation(0.05F)), PartPose.ZERO);
         partdefinition.addOrReplaceChild("arms", CubeListBuilder.create().texOffs(44, 22).addBox(-8.0F, -2.0F, -2.0F, 4.0F, 8.0F, 4.0F).texOffs(44, 22).mirror().addBox(4.0F, -2.0F, -2.0F, 4.0F, 8.0F, 4.0F, true).texOffs(40, 38).addBox(-4.0F, 2.0F, -2.0F, 8.0F, 4.0F, 4.0F), PartPose.offsetAndRotation(0.0F, 3.0F, -1.0F, -0.75F, 0.0F, 0.0F));
@@ -51,13 +48,13 @@ public class BoundIllagerModel<T extends AbstractBoundIllager> extends HumanoidM
     }
 
     @Override
-    protected Iterable<ModelPart> bodyParts() {
-        return Iterables.concat(super.bodyParts(), ImmutableList.of(this.arms, this.clothes));
-    }
-
-    public void setupAnim(T entityIn, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        float f = ageInTicks * 0.0025F;
-        this.all.y = Mth.sin(f * 40.0F) + 24.0F;
+    public void setupAnim(State state) {
+        this.resetPose();
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
+        float ageInTicks = state.ageInTicks;
+        float netHeadYaw = state.yRot;
+        float headPitch = state.xRot;
         this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
         this.head.xRot = headPitch * ((float)Math.PI / 180F);
         float f4 = Math.min(limbSwingAmount / 0.3F, 1.0F);
@@ -66,7 +63,7 @@ public class BoundIllagerModel<T extends AbstractBoundIllager> extends HumanoidM
         this.clothes.xRot = this.body.xRot;
         this.arms.z = -1.0F;
         this.arms.xRot = -0.75F;
-        if (this.riding) {
+        if (state.isPassenger) {
             this.rightArm.xRot = (-(float)Math.PI / 5F);
             this.rightArm.yRot = 0.0F;
             this.rightArm.zRot = 0.0F;
@@ -96,12 +93,12 @@ public class BoundIllagerModel<T extends AbstractBoundIllager> extends HumanoidM
             this.leftLeg.yRot = 0.0F;
             this.leftLeg.zRot = 0.0F;
         }
-        AbstractBoundIllager.BoundArmPose boundArmPose = entityIn.getArmPose();
+        AbstractBoundIllager.BoundArmPose boundArmPose = state.armPose;
         if (boundArmPose == AbstractBoundIllager.BoundArmPose.ATTACKING) {
-            if (entityIn.getMainHandItem().isEmpty()) {
-                AnimationUtils.animateZombieArms(this.leftArm, this.rightArm, true, this.attackTime, ageInTicks);
+            if (state.getMainHandItemStack().isEmpty()) {
+                AnimationUtils.animateZombieArms(this.leftArm, this.rightArm, true, state);
             } else {
-                AnimationUtils.swingWeaponDown(this.rightArm, this.leftArm, entityIn, this.attackTime, ageInTicks);
+                AnimationUtils.swingWeaponDown(this.rightArm, this.leftArm, state.mainArm, state.swingAnimation, ageInTicks);
             }
         } else if (boundArmPose == AbstractBoundIllager.BoundArmPose.SPELLCASTING) {
             this.rightArm.z = 0.0F;
@@ -123,7 +120,7 @@ public class BoundIllagerModel<T extends AbstractBoundIllager> extends HumanoidM
         } else if (boundArmPose == AbstractBoundIllager.BoundArmPose.CROSSBOW_HOLD) {
             AnimationUtils.animateCrossbowHold(this.rightArm, this.leftArm, this.head, true);
         } else if (boundArmPose == AbstractBoundIllager.BoundArmPose.CROSSBOW_CHARGE) {
-            AnimationUtils.animateCrossbowCharge(this.rightArm, this.leftArm, entityIn, true);
+            AnimationUtils.animateCrossbowCharge(this.rightArm, this.leftArm, state.maxCrossbowChargeDuration, state.ticksUsingItem, true);
         } else if (boundArmPose == AbstractBoundIllager.BoundArmPose.CELEBRATING) {
             this.rightArm.z = 0.0F;
             this.rightArm.x = -5.0F;
@@ -148,24 +145,21 @@ public class BoundIllagerModel<T extends AbstractBoundIllager> extends HumanoidM
         this.arms.visible = flag;
         this.leftArm.visible = !flag;
         this.rightArm.visible = !flag;
-        boolean flag2 = entityIn.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem
-                || entityIn.getItemBySlot(EquipmentSlot.LEGS).getItem() instanceof ArmorItem;
-        this.clothes.visible = !flag2;
-    }
-
-    public boolean isAggressive(T entityIn) {
-        return entityIn.isAggressive();
-    }
-
-    protected ModelPart getArm(HumanoidArm p_102923_) {
-        return p_102923_ == HumanoidArm.LEFT ? this.leftArm : this.rightArm;
+        this.clothes.visible = state.showClothes;
     }
 
     public ModelPart getHead() {
         return this.head;
     }
 
-    public void translateToHand(HumanoidArm p_102925_, PoseStack p_102926_) {
+    @Override
+    public void translateToHand(HumanoidRenderState state, HumanoidArm p_102925_, PoseStack p_102926_) {
         this.getArm(p_102925_).translateAndRotate(p_102926_);
+    }
+    public static class State extends UndeadRenderState {
+        public AbstractBoundIllager.BoundArmPose armPose;
+        public boolean showClothes;
+        public boolean casting;
+        public float swimPitch;
     }
 }

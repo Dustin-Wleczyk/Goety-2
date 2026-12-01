@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "SGS",
+    " P "
+  ],
+  "key": {
+    "G": "minecraft:glowstone",
+    "P": "goety:windswept_planks",
+    "S": "minecraft:snowball"
+  },
+  "result": {
+    "id": "goety:windswept_lamp",
+    "count": 1
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:eldritch",
+  "width": 1,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.eldritch.title"
+  },
+  "author": {
+    "translate": "painting.goety.eldritch.author"
+  }
+}

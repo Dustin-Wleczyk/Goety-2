@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.entities.ally;
 
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ai.CreatureBowAttackGoal;
 import com.Polarice3.Goety.common.entities.projectiles.NecroBolt;
@@ -13,7 +15,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -36,7 +38,7 @@ import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerModelPart;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.ItemStack;
@@ -66,7 +68,7 @@ public class Doppelganger extends Summoned implements RangedAttackMob {
     }
 
     public void tick() {
-        for (Mob mob: this.level.getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(16.0F))) {
+        for (Mob mob: this.level().getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(16.0F))) {
             if (this.getTrueOwner() != null){
                 if (mob.getTarget() == this.getTrueOwner()){
                     if (this.getTarget() != mob) {
@@ -118,13 +120,13 @@ public class Doppelganger extends Summoned implements RangedAttackMob {
         if (LichdomHelper.isInLichMode(this.getTrueOwner())) {
             if (!(this.getTrueOwner() instanceof Player player) || !LichdomHelper.hasLegs(player)) {
                 if (this.tickCount % 5 == 0) {
-                    if (this.level.isClientSide) {
+                    if (this.level().isClientSide()) {
                         int color = LichdomHelper.lichModeColor(this.getTrueOwner());
                         if (color > -1) {
                             ColorUtil colorUtil = new ColorUtil(color);
-                            this.level.addParticle(ModParticleTypes.LICH_COLORED.get(), this.getRandomX(0.5D), this.getY(), this.getRandomZ(0.5D), colorUtil.red(), colorUtil.green(), colorUtil.blue());
+                            this.level().addParticle(ModParticleTypes.LICH_COLORED.get(), this.getRandomX(0.5D), this.getY(), this.getRandomZ(0.5D), colorUtil.red(), colorUtil.green(), colorUtil.blue());
                         } else {
-                            this.level.addParticle(ModParticleTypes.LICH.get(), this.getRandomX(0.5D), this.getY(), this.getRandomZ(0.5D), 0.0D, 0.0D, 0.0D);
+                            this.level().addParticle(ModParticleTypes.LICH.get(), this.getRandomX(0.5D), this.getY(), this.getRandomZ(0.5D), 0.0D, 0.0D, 0.0D);
                         }
                     }
                 }
@@ -209,7 +211,7 @@ public class Doppelganger extends Summoned implements RangedAttackMob {
                 .add(Attributes.MAX_HEALTH, 20.0D);
     }
 
-    public boolean doHurtTarget(Entity entityIn) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
         return this.isUndeadClone();
     }
 
@@ -225,30 +227,33 @@ public class Doppelganger extends Summoned implements RangedAttackMob {
         return SoundEvents.GENERIC_DEATH;
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DOPPELGANGER_FLAGS, (byte)0);
-        this.entityData.define(DATA_PLAYER_MODE_CUSTOMISATION, (byte)0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DOPPELGANGER_FLAGS, (byte)0);
+        builder.define(DATA_PLAYER_MODE_CUSTOMISATION, (byte)0);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("UndeadClone")) {
-            this.setUndeadClone(compound.getBoolean("UndeadClone"));
+            this.setUndeadClone(compound.getBooleanOr("UndeadClone", false));
         }
         if (compound.contains("Shot")) {
-            this.setShot(compound.getBoolean("Shot"));
+            this.setShot(compound.getBooleanOr("Shot", false));
         }
         if (compound.contains("TickCount")){
-            this.tickCount = compound.getInt("TickCount");
+            this.tickCount = compound.getIntOr("TickCount", 0);
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putBoolean("UndeadClone", this.isUndeadClone());
         compound.putBoolean("Shot", this.hasShot());
         compound.putInt("TickCount", this.tickCount);
+        saveOutput.store(compound);
     }
 
     private boolean getDoppelgangerFlags(int mask) {
@@ -284,7 +289,7 @@ public class Doppelganger extends Summoned implements RangedAttackMob {
     }
 
     public boolean isCapeLoaded() {
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             return ClientUtils.getPlayerInfo(this.getOwnerId()) != null;
         }
         return false;
@@ -294,23 +299,23 @@ public class Doppelganger extends Summoned implements RangedAttackMob {
         return ClientUtils.isModelPartShown(this.getEntityData().get(DATA_PLAYER_MODE_CUSTOMISATION), part);
     }
 
-    public ResourceLocation getSkinTextureLocation() {
-        if (this.level.isClientSide) {
+    public Identifier getSkinTextureLocation() {
+        if (this.level().isClientSide()) {
             return ClientUtils.getSkinTextureLocation(this.getUUID(), ClientUtils.getPlayerInfo(this.getOwnerId()));
         }
-        return new ResourceLocation("minecraft", "textures/entity/steve.png");
+        return Identifier.fromNamespaceAndPath("minecraft", "textures/entity/steve.png");
     }
 
     public String getModelName() {
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             return ClientUtils.getModelName(this.getUUID(), ClientUtils.getPlayerInfo(this.getOwnerId()));
         }
         return "default";
     }
 
     @Nullable
-    public ResourceLocation getCloakTextureLocation() {
-        if (this.level.isClientSide) {
+    public Identifier getCloakTextureLocation() {
+        if (this.level().isClientSide()) {
             return ClientUtils.getCloakTextureLocation(ClientUtils.getPlayerInfo(this.getOwnerId()));
         }
         return null;
@@ -324,14 +329,14 @@ public class Doppelganger extends Summoned implements RangedAttackMob {
         return super.isLeftHanded();
     }
 
-    public boolean hurt(DamageSource source, float amount) {
-        boolean flag = super.hurt(source, amount);
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
+        boolean flag = super.hurtServer(damageLevel, source, amount);
         if (this.isUndeadClone()){
             return source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
                     || (source.is(DamageTypeTags.BYPASSES_ARMOR)
                     && source.is(DamageTypeTags.BYPASSES_EFFECTS));
         } else if (flag) {
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 this.die(source);
             }
         }
@@ -339,7 +344,7 @@ public class Doppelganger extends Summoned implements RangedAttackMob {
     }
 
     public void die(DamageSource cause) {
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             for (int i = 0; i < serverLevel.getRandom().nextInt(10) + 10; ++i) {
                 boolean flag = true;
                 if (this.isUndeadClone()) {
@@ -357,7 +362,7 @@ public class Doppelganger extends Summoned implements RangedAttackMob {
                     if (this.isUndeadClone()) {
                         particleOptions = ModParticleTypes.LICH.get();
                     }
-                    ServerParticleUtil.smokeParticles(particleOptions, this.getX(), this.getY(), this.getZ(), this.level);
+                    ServerParticleUtil.smokeParticles(particleOptions, this.getX(), this.getY(), this.getZ(), this.level());
                 }
             }
         }
@@ -395,10 +400,10 @@ public class Doppelganger extends Summoned implements RangedAttackMob {
         return potioneffectIn.getEffect() == MobEffects.GLOWING;
     }
 
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         this.populateDefaultEquipmentSlots(pLevel.getRandom(), pDifficulty);
-        this.populateDefaultEquipmentEnchantments(pLevel.getRandom(), pDifficulty);
+        this.populateDefaultEquipmentEnchantments(pLevel, pLevel.getRandom(), pDifficulty);
         return pSpawnData;
     }
 
@@ -406,19 +411,19 @@ public class Doppelganger extends Summoned implements RangedAttackMob {
         if (!this.isUndeadClone()) {
             ItemStack itemstack = this.getProjectile(this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, item -> item instanceof BowItem)));
             AbstractArrow abstractarrowentity = this.getMobArrow(itemstack, distanceFactor);
-            abstractarrowentity = ((BowItem) this.getMainHandItem().getItem()).customArrow(abstractarrowentity);
+            abstractarrowentity = ((BowItem) this.getMainHandItem().getItem()).customArrow(abstractarrowentity, itemstack, this.getMainHandItem());
             double d0 = target.getX() - this.getX();
             double d1 = target.getY(0.3333333333333333D) - abstractarrowentity.getY();
             double d2 = target.getZ() - this.getZ();
             double d3 = Mth.sqrt((float) (d0 * d0 + d2 * d2));
-            abstractarrowentity.shoot(d0, d1 + d3 * (double) 0.2F, d2, 1.6F, (float) (14 - this.level.getDifficulty().getId() * 4));
+            abstractarrowentity.shoot(d0, d1 + d3 * (double) 0.2F, d2, 1.6F, (float) (14 - this.level().getDifficulty().getId() * 4));
             this.playSound(SoundEvents.ARROW_SHOOT, 1.0F, 1.0F / (this.getRandom().nextFloat() * 0.4F + 0.8F));
-            this.level.addFreshEntity(abstractarrowentity);
+            this.level().addFreshEntity(abstractarrowentity);
         } else {
             double d3 = target.getX() - this.getX();
             double d4 = (target.getY() + 0.5F) - (this.getY() + 0.5F);
             double d5 = target.getZ() - this.getZ();
-            NecroBolt necroBolt = new NecroBolt(this, d3, d4, d5, this.level);
+            NecroBolt necroBolt = new NecroBolt(this, d3, d4, d5, this.level());
             if (this.getMainHandItem().getItem() instanceof NamelessStaff staff1) {
                 if (staff1.hasCustomColor(this.getMainHandItem())) {
                     necroBolt.setColor(staff1.getColor(this.getMainHandItem()));
@@ -426,16 +431,16 @@ public class Doppelganger extends Summoned implements RangedAttackMob {
             }
             necroBolt.setPos(this.getX(), this.getEyeY() - 0.2F, this.getZ());
             necroBolt.setOwner(this);
-            if (this.level.addFreshEntity(necroBolt)) {
+            if (this.level().addFreshEntity(necroBolt)) {
                 SoundUtil.playNecroBoltIllusion(this);
                 this.setShot(true);
             }
-            this.swing(InteractionHand.MAIN_HAND);
+            this.swing(InteractionHand.MAIN_HAND, this.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation());
         }
     }
 
     protected AbstractArrow getMobArrow(ItemStack arrowStack, float distanceFactor) {
-        AbstractArrow abstractarrowentity = ProjectileUtil.getMobArrow(this, arrowStack, distanceFactor);
+        AbstractArrow abstractarrowentity = ProjectileUtil.getMobArrow(this, arrowStack, distanceFactor, this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, item -> item instanceof BowItem)));
         if (!this.isUpgraded()) {
             abstractarrowentity.setBaseDamage(0.0F);
         } else {

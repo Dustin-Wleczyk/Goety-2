@@ -5,60 +5,82 @@ import com.Polarice3.Goety.client.render.model.HauntedArmorStandArmorModel;
 import com.Polarice3.Goety.client.render.model.HauntedArmorStandModel;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
-import net.minecraft.client.renderer.entity.layers.ElytraLayer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.layers.WingsLayer;
+import net.minecraft.client.renderer.entity.state.ArmorStandRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import org.jspecify.annotations.Nullable;
 
-import javax.annotation.Nullable;
+public class HauntedArmorStandRenderer<T extends ArmorStand>
+        extends LivingEntityRenderer<T, ArmorStandRenderState, HauntedArmorStandModel> {
+    public static final Identifier LOCATION = Goety.location("textures/entity/haunted_armor_stand.png");
 
-public class HauntedArmorStandRenderer<T extends ArmorStand> extends LivingEntityRenderer<T, HauntedArmorStandArmorModel<T>> {
-   public static final ResourceLocation LOCATION = Goety.location("textures/entity/haunted_armor_stand.png");
+    public HauntedArmorStandRenderer(EntityRendererProvider.Context context) {
+        super(context, new HauntedArmorStandModel(context.bakeLayer(ModModelLayer.HAUNTED_ARMOR_STAND)), 0.0F);
+        this.addLayer(new HumanoidArmorLayer<>(this, HauntedArmorStandArmorModel.bake(context), context.getEquipmentRenderer()));
+        this.addLayer(new ItemInHandLayer<>(this));
+        this.addLayer(new WingsLayer<>(this, context.getModelSet(), context.getEquipmentRenderer()));
+        this.addLayer(new CustomHeadLayer<>(this, context.getModelSet(), context.getPlayerSkinRenderCache()));
+    }
 
-   public HauntedArmorStandRenderer(EntityRendererProvider.Context p_173915_) {
-      super(p_173915_, new HauntedArmorStandModel<>(p_173915_.bakeLayer(ModModelLayer.HAUNTED_ARMOR_STAND)), 0.0F);
-      this.addLayer(new HumanoidArmorLayer<>(this, new HauntedArmorStandArmorModel<>(p_173915_.bakeLayer(ModModelLayer.HAS_INNER)), new HauntedArmorStandArmorModel<>(p_173915_.bakeLayer(ModModelLayer.HAS_OUTER)), p_173915_.getModelManager()));
-      this.addLayer(new ItemInHandLayer<>(this, p_173915_.getItemInHandRenderer()));
-      this.addLayer(new ElytraLayer<>(this, p_173915_.getModelSet()));
-      this.addLayer(new CustomHeadLayer<>(this, p_173915_.getModelSet(), p_173915_.getItemInHandRenderer()));
-   }
+    @Override
+    public ArmorStandRenderState createRenderState() {
+        return new ArmorStandRenderState();
+    }
 
-   public ResourceLocation getTextureLocation(T p_113798_) {
-      return LOCATION;
-   }
+    @Override
+    public void extractRenderState(T entity, ArmorStandRenderState state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        HumanoidMobRenderer.extractHumanoidRenderState(entity, state, partialTicks, this.itemModelResolver);
+        state.yRot = Mth.rotLerp(partialTicks, entity.yRotO, entity.getYRot());
+        state.isMarker = entity.isMarker();
+        state.showArms = entity.showArms();
+        state.showBasePlate = entity.showBasePlate();
+        state.bodyPose = entity.getBodyPose();
+        state.headPose = entity.getHeadPose();
+        state.leftArmPose = entity.getLeftArmPose();
+        state.rightArmPose = entity.getRightArmPose();
+        state.leftLegPose = entity.getLeftLegPose();
+        state.rightLegPose = entity.getRightLegPose();
+        state.wiggle = (float) (entity.level().getGameTime() - entity.lastHit) + partialTicks;
+    }
 
-   protected void setupRotations(T p_113800_, PoseStack p_113801_, float p_113802_, float p_113803_, float p_113804_) {
-      p_113801_.mulPose(Axis.YP.rotationDegrees(180.0F - p_113803_));
-      float f = (float)(p_113800_.level.getGameTime() - p_113800_.lastHit) + p_113804_;
-      if (f < 5.0F) {
-         p_113801_.mulPose(Axis.YP.rotationDegrees(Mth.sin(f / 1.5F * (float)Math.PI) * 3.0F));
-      }
+    @Override
+    public Identifier getTextureLocation(ArmorStandRenderState state) {
+        return LOCATION;
+    }
 
-   }
+    @Override
+    protected void setupRotations(ArmorStandRenderState state, PoseStack pose, float yaw, float scale) {
+        pose.rotateDegrees(Axis.YP, 180.0F - yaw);
+        if (state.wiggle < 5.0F) {
+            pose.rotateDegrees(Axis.YP, Mth.sin(state.wiggle / 1.5F * Mth.PI) * 3.0F);
+        }
+    }
 
-   protected boolean shouldShowName(T p_113815_) {
-      double d0 = this.entityRenderDispatcher.distanceToSqr(p_113815_);
-      float f = p_113815_.isCrouching() ? 32.0F : 64.0F;
-      return d0 >= (double)(f * f) ? false : p_113815_.isCustomNameVisible();
-   }
+    @Override
+    protected boolean shouldShowName(T entity, double distanceToCameraSq) {
+        float distance = entity.isCrouching() ? 32.0F : 64.0F;
+        return distanceToCameraSq < distance * distance && entity.isCustomNameVisible();
+    }
 
-   @Nullable
-   protected RenderType getRenderType(T p_113806_, boolean p_113807_, boolean p_113808_, boolean p_113809_) {
-      if (!p_113806_.isMarker()) {
-         return super.getRenderType(p_113806_, p_113807_, p_113808_, p_113809_);
-      } else {
-         ResourceLocation resourcelocation = this.getTextureLocation(p_113806_);
-         if (p_113808_) {
-            return RenderType.entityTranslucent(resourcelocation, false);
-         } else {
-            return p_113807_ ? RenderType.entityCutoutNoCull(resourcelocation, false) : null;
-         }
-      }
-   }
+    @Override
+    protected @Nullable RenderType getRenderType(ArmorStandRenderState state, boolean bodyVisible, boolean transparent, boolean glowing) {
+        if (!state.isMarker) {
+            return super.getRenderType(state, bodyVisible, transparent, glowing);
+        }
+        if (transparent) {
+            return RenderTypes.entityTranslucent(LOCATION, false);
+        }
+        return bodyVisible ? RenderTypes.entityCutout(LOCATION, false) : null;
+    }
 }

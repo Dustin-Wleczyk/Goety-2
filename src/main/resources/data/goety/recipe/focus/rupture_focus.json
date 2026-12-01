@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:tunnel_focus",
+  "craftType": "end",
+  "soulCost": 5,
+  "duration": 30,
+  "ingredients": [
+    "minecraft:crying_obsidian",
+    "#c:ender_pearls",
+    "minecraft:crying_obsidian",
+    "#c:ender_pearls",
+    "minecraft:crying_obsidian",
+    "minecraft:dragon_head",
+    "minecraft:crying_obsidian",
+    "minecraft:dragon_breath"
+  ],
+  "result": {
+    "id": "goety:rupture_focus"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "type": "modonomicon:dense",
+  "pattern": [
+    [
+      "_S_"
+    ],
+    [
+      "P0P"
+    ],
+    [
+      "_P_"
+    ]
+  ],
+  "mapping": {
+    "P": {
+      "type": "modonomicon:block",
+      "block": "minecraft:packed_ice"
+    },
+    "S": {
+      "type": "modonomicon:block",
+      "block": "minecraft:snow_block"
+    },
+    "0": {
+      "type": "modonomicon:block",
+      "block": "minecraft:blue_ice"
+    },
+    "_": {
+      "type": "modonomicon:any"
+    }
+  }
+}

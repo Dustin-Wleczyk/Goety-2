@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.ally;
 
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -19,14 +25,14 @@ import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.entity.vehicle.boat.Boat;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 
 import javax.annotation.Nullable;
 import java.util.EnumSet;
@@ -45,17 +51,17 @@ public abstract class AnimalSummon extends Summoned{
 
     public AnimalSummon(EntityType<? extends Owned> type, Level worldIn) {
         super(type, worldIn);
-        this.setPathfindingMalus(BlockPathTypes.DANGER_FIRE, 16.0F);
-        this.setPathfindingMalus(BlockPathTypes.DAMAGE_FIRE, -1.0F);
+        this.setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, 16.0F);
+        this.setPathfindingMalus(PathType.FIRE, -1.0F);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_BABY_ID, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_BABY_ID, false);
     }
 
     public int getAge() {
-        if (this.level().isClientSide) {
+        if (this.level().isClientSide()) {
             return this.entityData.get(DATA_BABY_ID) ? -1 : 1;
         } else {
             return this.age;
@@ -100,7 +106,7 @@ public abstract class AnimalSummon extends Summoned{
 
     @Nullable
     public AnimalSummon getBreedOffspring(ServerLevel p_146743_, AnimalSummon p_146744_) {
-        Entity entity = this.getType().create(p_146743_);
+        Entity entity = this.getType().create(p_146743_, EntitySpawnReason.BREEDING);
 
         if (entity instanceof AnimalSummon animalSummon){
             if (this.isUpgraded() || p_146744_.isUpgraded()){
@@ -112,17 +118,17 @@ public abstract class AnimalSummon extends Summoned{
         return null;
     }
 
-    protected void customServerAiStep() {
+    protected void customServerAiStep(ServerLevel aiLevel) {
         if (this.getAge() != 0) {
             this.inLove = 0;
         }
 
-        super.customServerAiStep();
+        super.customServerAiStep(aiLevel);
     }
 
     public void aiStep() {
         super.aiStep();
-        if (this.level().isClientSide) {
+        if (this.level().isClientSide()) {
             if (this.forcedAgeTimer > 0) {
                 if (this.forcedAgeTimer % 4 == 0) {
                     this.level().addParticle(ParticleTypes.HAPPY_VILLAGER, this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0.0D, 0.0D, 0.0D);
@@ -184,12 +190,12 @@ public abstract class AnimalSummon extends Summoned{
         return (int)((float)(p_216968_ / 20) * 0.1F);
     }
 
-    public boolean hurt(DamageSource p_27567_, float p_27568_) {
-        if (this.isInvulnerableTo(p_27567_)) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_27567_, float p_27568_) {
+        if (this.isInvulnerableTo(damageLevel, p_27567_)) {
             return false;
         } else {
             this.inLove = 0;
-            return super.hurt(p_27567_, p_27568_);
+            return super.hurtServer(damageLevel, p_27567_, p_27568_);
         }
     }
 
@@ -197,27 +203,30 @@ public abstract class AnimalSummon extends Summoned{
         return p_27574_.getBlockState(p_27573_.below()).is(Blocks.GRASS_BLOCK) ? 10.0F : p_27574_.getPathfindingCostFromLightLevels(p_27573_);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_27587_) {
-        super.addAdditionalSaveData(p_27587_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_27587_ = new CompoundTag();
         p_27587_.putInt("Age", this.getAge());
         p_27587_.putInt("ForcedAge", this.forcedAge);
         p_27587_.putInt("InLove", this.inLove);
         if (this.loveCause != null) {
-            p_27587_.putUUID("LoveCause", this.loveCause);
+            p_27587_.store("LoveCause", UUIDUtil.CODEC, this.loveCause);
         }
-
+        saveOutput.store(p_27587_);
     }
 
-    public double getMyRidingOffset() {
-        return 0.14D;
+    @Override
+    public Vec3 getVehicleAttachmentPoint(Entity vehicle) {
+        return new Vec3(0.0D, -(0.14D), 0.0D);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_27576_) {
-        super.readAdditionalSaveData(p_27576_);
-        this.setAge(p_27576_.getInt("Age"));
-        this.forcedAge = p_27576_.getInt("ForcedAge");
-        this.inLove = p_27576_.getInt("InLove");
-        this.loveCause = p_27576_.hasUUID("LoveCause") ? p_27576_.getUUID("LoveCause") : null;
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_27576_ = EntitySaveData.read(saveInput);
+        this.setAge(p_27576_.getIntOr("Age", 0));
+        this.forcedAge = p_27576_.getIntOr("ForcedAge", 0);
+        this.inLove = p_27576_.getIntOr("InLove", 0);
+        this.loveCause = p_27576_.read("LoveCause", UUIDUtil.CODEC).isPresent() ? p_27576_.read("LoveCause", UUIDUtil.CODEC).orElseThrow() : null;
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_146754_) {
@@ -236,8 +245,8 @@ public abstract class AnimalSummon extends Summoned{
         return super.removeWhenFarAway(p_27598_) && this.isNatural();
     }
 
-    public int getExperienceReward() {
-        return 1 + this.level().random.nextInt(3);
+    protected int getBaseExperienceReward(ServerLevel lootLevel) {
+        return 1 + this.level().getRandom().nextInt(3);
     }
 
     public boolean isFood(ItemStack p_27600_) {
@@ -249,7 +258,7 @@ public abstract class AnimalSummon extends Summoned{
         if (this.getTrueOwner() != null && p_27584_ == this.getTrueOwner()) {
             if (this.isFood(itemstack)) {
                 int i = this.getAge();
-                if (!this.level.isClientSide && i == 0 && this.canFallInLove()) {
+                if (!this.level().isClientSide() && i == 0 && this.canFallInLove()) {
                     this.usePlayerItem(p_27584_, p_27585_, itemstack);
                     this.setInLove(p_27584_);
                     return InteractionResult.SUCCESS;
@@ -258,10 +267,10 @@ public abstract class AnimalSummon extends Summoned{
                 if (this.isBaby()) {
                     this.usePlayerItem(p_27584_, p_27585_, itemstack);
                     this.ageUp(getSpeedUpSecondsWhenFeeding(-i), true);
-                    return InteractionResult.sidedSuccess(this.level.isClientSide);
+                    return (this.level().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
                 }
 
-                if (this.level.isClientSide) {
+                if (this.level().isClientSide()) {
                     return InteractionResult.CONSUME;
                 }
             }
@@ -332,7 +341,7 @@ public abstract class AnimalSummon extends Summoned{
         AnimalSummon ageablemob = this.getBreedOffspring(p_27564_, p_27565_);
         if (ageablemob != null) {
             ageablemob.setBaby(true);
-            ageablemob.moveTo(this.getX(), this.getY(), this.getZ(), 0.0F, 0.0F);
+            ageablemob.snapTo(this.getX(), this.getY(), this.getZ(), 0.0F, 0.0F);
             ageablemob.copyTrueOwner(this);
             this.finalizeSpawnChildFromBreeding(p_27564_, p_27565_, ageablemob);
             p_27564_.addFreshEntityWithPassengers(ageablemob);
@@ -350,7 +359,7 @@ public abstract class AnimalSummon extends Summoned{
         this.resetLove();
         p_277357_.resetLove();
         p_277963_.broadcastEntityEvent(this, (byte)18);
-        if (p_277963_.getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)) {
+        if (p_277963_.getGameRules().get(GameRules.MOB_DROPS)) {
             p_277963_.addFreshEntity(new ExperienceOrb(p_277963_, this.getX(), this.getY(), this.getZ(), this.getRandom().nextInt(7) + 1));
         }
 
@@ -422,7 +431,7 @@ public abstract class AnimalSummon extends Summoned{
 
         @Nullable
         private AnimalSummon getFreePartner() {
-            List<? extends AnimalSummon> list = this.level.getNearbyEntities(this.partnerClass, PARTNER_TARGETING, this.animal, this.animal.getBoundingBox().inflate(8.0D));
+            List<? extends AnimalSummon> list = getServerLevel(this.animal).getNearbyEntities(this.partnerClass, PARTNER_TARGETING, this.animal, this.animal.getBoundingBox().inflate(8.0D));
             double d0 = Double.MAX_VALUE;
             AnimalSummon animal = null;
 

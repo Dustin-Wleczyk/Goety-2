@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.api.magic;
 
+import net.minecraft.world.entity.EquipmentSlot;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.items.magic.NamelessStaff;
@@ -12,7 +13,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -22,18 +22,19 @@ public interface ISummonSpell extends ISpell{
     void commonResult(ServerLevel worldIn, LivingEntity entityLiving);
 
     default boolean hasSummonDown(LivingEntity caster){
-        return caster.hasEffect(GoetyEffects.SUMMON_DOWN.get());
+        return caster.hasEffect(GoetyEffects.SUMMON_DOWN);
     }
 
     default void SummonSap(LivingEntity owner, LivingEntity summonedEntity){
         if (owner != null && summonedEntity != null) {
             if (this.hasSummonDown(owner)) {
-                MobEffectInstance effectinstance = owner.getEffect(GoetyEffects.SUMMON_DOWN.get());
+                MobEffectInstance effectinstance = owner.getEffect(GoetyEffects.SUMMON_DOWN);
                 if (effectinstance != null) {
                     summonedEntity.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, EffectsUtil.infiniteEffect(), effectinstance.getAmplifier()));
-                    summonedEntity.addEffect(new MobEffectInstance(GoetyEffects.SAPPED.get(), EffectsUtil.infiniteEffect(), effectinstance.getAmplifier() + 4));
+                    summonedEntity.addEffect(new MobEffectInstance(GoetyEffects.SAPPED, EffectsUtil.infiniteEffect(), effectinstance.getAmplifier() + 4));
                 }
-                for (ItemStack itemStack : summonedEntity.getAllSlots()){
+                for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+                    ItemStack itemStack = summonedEntity.getItemBySlot(slot);
                     if (itemStack.isDamageableItem()){
                         itemStack.setDamageValue(itemStack.getMaxDamage() - summonedEntity.getRandom().nextInt(1 + summonedEntity.getRandom().nextInt(Math.max(itemStack.getMaxDamage() - 3, 1))));
                     }
@@ -44,12 +45,12 @@ public interface ISummonSpell extends ISpell{
     }
 
     default void SummonDown(LivingEntity entityLiving){
-        MobEffectInstance effectinstance1 = entityLiving.getEffect(GoetyEffects.SUMMON_DOWN.get());
+        MobEffectInstance effectinstance1 = entityLiving.getEffect(GoetyEffects.SUMMON_DOWN);
         int i = 1;
         int s = SummonDownDuration();
         if (effectinstance1 != null) {
             i += effectinstance1.getAmplifier();
-            entityLiving.removeEffectNoUpdate(GoetyEffects.SUMMON_DOWN.get());
+            entityLiving.removeEffectNoUpdate(GoetyEffects.SUMMON_DOWN);
         } else {
             --i;
         }
@@ -60,7 +61,7 @@ public interface ISummonSpell extends ISpell{
                 s = Mth.floor(s * 1.5F);
             }
         }
-        MobEffectInstance effectinstance = new MobEffectInstance(GoetyEffects.SUMMON_DOWN.get(), s, i, false, false, true);
+        MobEffectInstance effectinstance = new MobEffectInstance(GoetyEffects.SUMMON_DOWN, s, i, false, false, true);
         entityLiving.addEffect(effectinstance);
     }
 
@@ -89,7 +90,7 @@ public interface ISummonSpell extends ISpell{
         ColorUtil colorUtil = DEFAULT_SUMMON;
         int colorFrom = 0x17b0e0;
         int colorTo = 0xffffff;
-        if (summoned.getMobType() != MobType.UNDEAD) {
+        if (!MobUtil.isUndead(summoned)) {
             if (this.getSpellType() == SpellType.VOID) {
                 colorUtil = VOID_SUMMON;
                 colorFrom = 0xcc00fa;

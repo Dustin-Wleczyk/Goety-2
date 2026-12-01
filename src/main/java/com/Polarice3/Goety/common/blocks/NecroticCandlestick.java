@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.server.level.ServerLevel;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.blocks.entities.NecroticCandlestickBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -30,14 +31,12 @@ public class NecroticCandlestick extends CandlestickBlock implements EntityBlock
 
     }
 
-    public void onRemove(BlockState p_54647_, Level p_54648_, BlockPos p_54649_, BlockState p_54650_, boolean p_54651_) {
-        if (!p_54651_ && !p_54647_.is(p_54650_.getBlock())) {
-            if (p_54647_.getValue(LIT)) {
-                this.updateNeighbours(p_54647_, p_54648_, p_54649_);
-            }
-
-            super.onRemove(p_54647_, p_54648_, p_54649_, p_54650_, p_54651_);
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        if (!movedByPiston && state.getValue(LIT)) {
+            this.updateNeighbours(state, level, pos);
         }
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
     }
 
     public boolean isSignalSource(BlockState p_55213_) {

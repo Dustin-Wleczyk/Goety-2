@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.BrewPotionData;
+import java.util.Optional;
+import net.minecraft.core.Holder;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.CircleExplodeParticleOption;
 import com.Polarice3.Goety.client.particles.FoggyCloudParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
@@ -13,22 +19,17 @@ import com.google.common.collect.Lists;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.item.alchemy.Potion;
-import net.minecraft.world.item.alchemy.PotionUtils;
-import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.network.NetworkHooks;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,7 +42,7 @@ public class AcidPool extends AbstractTrap {
     private static final EntityDataAccessor<Integer> DATA_WARMUP_COLOR = SynchedEntityData.defineId(AcidPool.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_INV_TIME = SynchedEntityData.defineId(AcidPool.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<String> DATA_SOUND_EVENT = SynchedEntityData.defineId(AcidPool.class, EntityDataSerializers.STRING);
-    private Potion potion = Potions.EMPTY;
+    private Optional<Holder<Potion>> potion = Optional.empty();
     private final List<MobEffectInstance> effects = Lists.newArrayList();
     private boolean fixedColor;
     private boolean explodeEffect = true;
@@ -55,15 +56,15 @@ public class AcidPool extends AbstractTrap {
         this.setDuration(50);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.getEntityData().define(DATA_COLOR, 0x44b529);
-        this.getEntityData().define(DATA_WARMUP_COLOR, 0x44b529);
-        this.getEntityData().define(DATA_INV_TIME, -1);
-        this.getEntityData().define(DATA_RADIUS, 2.0F);
-        this.getEntityData().define(DATA_DAMAGE, 2.0F);
-        this.getEntityData().define(DATA_PERCENT_DAMAGE, 0.0F);
-        this.getEntityData().define(DATA_SOUND_EVENT, "");
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_COLOR, 0x44b529);
+        builder.define(DATA_WARMUP_COLOR, 0x44b529);
+        builder.define(DATA_INV_TIME, -1);
+        builder.define(DATA_RADIUS, 2.0F);
+        builder.define(DATA_DAMAGE, 2.0F);
+        builder.define(DATA_PERCENT_DAMAGE, 0.0F);
+        builder.define(DATA_SOUND_EVENT, "");
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_19729_) {
@@ -79,8 +80,9 @@ public class AcidPool extends AbstractTrap {
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putBoolean("Active", this.sentSpikeEvent);
         compound.putBoolean("ExplodeEffect", this.explodeEffect);
         compound.putFloat("Radius", this.radius());
@@ -92,76 +94,65 @@ public class AcidPool extends AbstractTrap {
         compound.putInt("Warmup", this.getWarmupDelayTicks());
         compound.putInt("LifeTick", this.lifeTick);
         compound.putString("Sound", this.getSoundEvent());
-        if (this.potion != Potions.EMPTY) {
-            compound.putString("Potion", BuiltInRegistries.POTION.getKey(this.potion).toString());
-        }
+        this.potion.ifPresent(potion -> compound.store("Potion", Potion.CODEC, potion));
 
         if (!this.effects.isEmpty()) {
-            ListTag listtag = new ListTag();
-
-            for(MobEffectInstance mobeffectinstance : this.effects) {
-                listtag.add(mobeffectinstance.save(new CompoundTag()));
-            }
-
-            compound.put("Effects", listtag);
+            compound.store("Effects", MobEffectInstance.CODEC.listOf(), this.effects);
         }
+        saveOutput.store(compound);
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("Active")){
-            this.sentSpikeEvent = compound.getBoolean("Active");
+            this.sentSpikeEvent = compound.getBooleanOr("Active", false);
         }
         if (compound.contains("ExplodeEffect")){
-            this.explodeEffect = compound.getBoolean("ExplodeEffect");
+            this.explodeEffect = compound.getBooleanOr("ExplodeEffect", false);
         }
         if (compound.contains("Radius")){
-            this.setRadius(compound.getFloat("Radius"));
+            this.setRadius(compound.getFloatOr("Radius", 0.0F));
         }
         if (compound.contains("Damage")){
-            this.setDamage(compound.getFloat("Damage"));
+            this.setDamage(compound.getFloatOr("Damage", 0.0F));
         }
         if (compound.contains("PercentDamage")){
-            this.setPercentDamage(compound.getFloat("PercentDamage"));
+            this.setPercentDamage(compound.getFloatOr("PercentDamage", 0.0F));
         }
         if (compound.contains("Color")){
-            this.setUnfixedColor(compound.getInt("Color"));
+            this.setUnfixedColor(compound.getIntOr("Color", 0));
         }
         if (compound.contains("WarmupColor")){
-            this.setWarmupColor(compound.getInt("WarmupColor"));
+            this.setWarmupColor(compound.getIntOr("WarmupColor", 0));
         }
         if (compound.contains("InvTime")){
-            this.setInvTime(compound.getInt("InvTime"));
+            this.setInvTime(compound.getIntOr("InvTime", 0));
         }
         if (compound.contains("Warmup")){
-            this.setWarmupDelayTicks(compound.getInt("Warmup"));
+            this.setWarmupDelayTicks(compound.getIntOr("Warmup", 0));
         }
         if (compound.contains("LifeTick")){
-            this.lifeTick = compound.getInt("LifeTick");
+            this.lifeTick = compound.getIntOr("LifeTick", 0);
         }
         if (compound.contains("Sound")){
-            this.setSoundEvent(compound.getString("Sound"));
+            this.setSoundEvent(compound.getStringOr("Sound", ""));
         }
-        if (compound.contains("Potion", 8)) {
-            this.setPotion(PotionUtils.getPotion(compound));
-        }
+        this.setPotion(compound.read("Potion", Potion.CODEC));
 
-        if (compound.contains("Effects", 9)) {
-            ListTag listtag = compound.getList("Effects", 10);
+        if (EntitySaveData.contains(compound, "Effects", 9)) {
+            ListTag listtag = compound.getListOrEmpty("Effects");
             this.effects.clear();
 
-            for(int i = 0; i < listtag.size(); ++i) {
-                MobEffectInstance mobeffectinstance = MobEffectInstance.load(listtag.getCompound(i));
-                if (mobeffectinstance != null) {
-                    this.addEffect(mobeffectinstance);
-                }
+            for (var effect : listtag) {
+                BrewPotionData.decodeEffect(effect).ifPresent(this::addEffect);
             }
         }
     }
 
     public void setRadius(float p_19713_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.getEntityData().set(DATA_RADIUS, Mth.clamp(p_19713_, 0.0F, 32.0F));
         }
     }
@@ -183,16 +174,20 @@ public class AcidPool extends AbstractTrap {
     }
 
     private void updateColor() {
-        if (this.potion == Potions.EMPTY && this.effects.isEmpty()) {
+        if (this.potion.isEmpty() && this.effects.isEmpty()) {
             this.getEntityData().set(DATA_COLOR, 0);
         } else {
-            this.getEntityData().set(DATA_COLOR, PotionUtils.getColor(PotionUtils.getAllEffects(this.potion, this.effects)));
+            this.getEntityData().set(DATA_COLOR, BrewPotionData.effectColor(this.potion, this.effects));
         }
 
     }
 
-    public void setPotion(Potion p_19723_) {
-        this.potion = p_19723_;
+    public void setPotion(Holder<Potion> potion) {
+        this.setPotion(Optional.of(potion));
+    }
+
+    private void setPotion(Optional<Holder<Potion>> potion) {
+        this.potion = potion;
         if (!this.fixedColor) {
             this.updateColor();
         }
@@ -221,7 +216,7 @@ public class AcidPool extends AbstractTrap {
     public List<MobEffectInstance> getEffects() {
         List<MobEffectInstance> list = new ArrayList<>();
 
-        for (MobEffectInstance mobeffectinstance : this.potion.getEffects()) {
+        for (MobEffectInstance mobeffectinstance : BrewPotionData.baseEffects(this.potion)) {
             list.add(new MobEffectInstance(mobeffectinstance.getEffect(), mobeffectinstance.mapDuration((p_267926_) -> p_267926_ / 4), mobeffectinstance.getAmplifier(), mobeffectinstance.isAmbient(), mobeffectinstance.isVisible()));
         }
 
@@ -263,12 +258,12 @@ public class AcidPool extends AbstractTrap {
         this.getEntityData().set(DATA_SOUND_EVENT, p_19715_);
     }
 
-    public void setSoundEvent(ResourceLocation location) {
+    public void setSoundEvent(Identifier location) {
         this.setSoundEvent(location.toString());
     }
 
     public void setSoundEvent(SoundEvent soundEvent) {
-        this.setSoundEvent(soundEvent.getLocation());
+        this.setSoundEvent(soundEvent.location());
     }
 
     public void setExplodeEffect(boolean explodeEffect) {
@@ -290,12 +285,12 @@ public class AcidPool extends AbstractTrap {
 
     public void tick() {
         super.tick();
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             if (this.getWarmupDelayTicks() <= 0) {
                 if (!this.sentSpikeEvent) {
                     this.sentSpikeEvent = true;
                     if (this.explodeEffect) {
-                        SoundEvent soundEvent = SoundEvent.createVariableRangeEvent(new ResourceLocation(this.getSoundEvent()));
+                        SoundEvent soundEvent = SoundEvent.createVariableRangeEvent(Identifier.parse(this.getSoundEvent()));
                         this.playSound(soundEvent, 1.0F, 1.0F);
                         ColorUtil colorUtil = new ColorUtil(this.getColor());
                         ServerParticleUtil.circularParticles(serverLevel, ModParticleTypes.BIG_CULT_SPELL.get(), this.getX(), this.getY() + 1.0F, this.getZ(), colorUtil.red(), colorUtil.green(), colorUtil.blue(), this.radius());
@@ -306,7 +301,7 @@ public class AcidPool extends AbstractTrap {
                 }
             } else {
                 --this.warmupDelayTicks;
-                if (this.level.getRandom().nextBoolean()) {
+                if (this.level().getRandom().nextBoolean()) {
                     ColorUtil colorUtil = new ColorUtil(this.getWarmupColor());
                     ServerParticleUtil.circularParticles(serverLevel, ModParticleTypes.BIG_CULT_SPELL.get(), this.getX(), this.getY() - 0.5F, this.getZ(), colorUtil.red(), colorUtil.green(), colorUtil.blue(), this.radius() / 2.0F);
                 }
@@ -329,7 +324,7 @@ public class AcidPool extends AbstractTrap {
 
     public void poolTick(){
         List<LivingEntity> targets = new ArrayList<>();
-        for (LivingEntity livingEntity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox())){
+        for (LivingEntity livingEntity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox())){
             if (this.owner != null) {
                 if (livingEntity != this.owner && !MobUtil.areAllies(this.owner, livingEntity)) {
                     targets.add(livingEntity);
@@ -347,18 +342,18 @@ public class AcidPool extends AbstractTrap {
                     }
                     boolean flag;
                     if (this.owner != null) {
-                        flag = livingEntity.hurt(ModDamageSource.acid(this, this.owner), damage);
+                        flag = livingEntity.hurtOrSimulate(ModDamageSource.acid(this, this.owner), damage);
                     } else {
-                        flag = livingEntity.hurt(this.damageSources().magic(), damage);
+                        flag = livingEntity.hurtOrSimulate(this.damageSources().magic(), damage);
                     }
                     if (flag) {
                         if (this.getInvTime() > -1) {
-                            livingEntity.invulnerableTime = this.getInvTime();
+                            livingEntity.setInvulnerableTime(this.getInvTime());
                         }
                         if (!this.getEffects().isEmpty()) {
                             for (MobEffectInstance mobeffectinstance1 : this.getEffects()) {
-                                if (mobeffectinstance1.getEffect().isInstantenous()) {
-                                    mobeffectinstance1.getEffect().applyInstantenousEffect(this, this.getOwner(), livingEntity, mobeffectinstance1.getAmplifier(), 0.5D);
+                                if (mobeffectinstance1.getEffect().value().isInstantaneous()) {
+                                    BrewPotionData.applyInstant(mobeffectinstance1, this, this.getOwner(), livingEntity, 0.5D);
                                 } else {
                                     livingEntity.addEffect(new MobEffectInstance(mobeffectinstance1), this);
                                 }
@@ -368,10 +363,5 @@ public class AcidPool extends AbstractTrap {
                 }
             }
         }
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

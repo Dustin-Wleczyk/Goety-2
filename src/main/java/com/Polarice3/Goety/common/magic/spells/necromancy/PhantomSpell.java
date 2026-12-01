@@ -22,9 +22,10 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import org.jetbrains.annotations.Nullable;
 
@@ -65,10 +66,10 @@ public class PhantomSpell extends SummonSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -84,7 +85,7 @@ public class PhantomSpell extends SummonSpell {
 
     @Override
     public void commonResultHit(ServerLevel worldIn, LivingEntity caster) {
-        for (int i = 0; i < caster.level.random.nextInt(35) + 10; ++i) {
+        for (int i = 0; i < caster.level().getRandom().nextInt(35) + 10; ++i) {
             worldIn.sendParticles(ParticleTypes.POOF, caster.getX(), caster.getEyeY(), caster.getZ(), 1, 0.0F, 0.0F, 0.0F, 0);
         }
         this.playSound(worldIn, caster, SoundEvents.EVOKER_CAST_SPELL);
@@ -96,7 +97,7 @@ public class PhantomSpell extends SummonSpell {
         int duration = spellStat.getDuration();
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster) + 1;
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster) + 1;
         }
         if (!isShifting(caster)) {
             SpawnGroupData spawngroupdata = null;
@@ -109,17 +110,17 @@ public class PhantomSpell extends SummonSpell {
             }
 
             for(int i1 = 0; i1 < l; ++i1) {
-                PhantomServant phantom = ModEntityType.PHANTOM_SERVANT.get().create(worldIn);
+                PhantomServant phantom = ModEntityType.PHANTOM_SERVANT.get().create(worldIn, EntitySpawnReason.MOB_SUMMONED);
                 if (phantom != null) {
                     BlockPos.MutableBlockPos blockpos$mutable = BlockFinder.SummonFlyingRadius(caster.blockPosition(), phantom, worldIn, 15).mutable();
 
-                    while(blockpos$mutable.getY() < caster.getY() + 20 + caster.getRandom().nextInt(15) && !worldIn.getBlockState(blockpos$mutable).blocksMotion()) {
+                    while(blockpos$mutable.getY() < caster.getY() + 20 + caster.getRandom().nextInt(15) && !BlockFinder.blocksMotion(worldIn.getBlockState(blockpos$mutable))) {
                         blockpos$mutable.move(Direction.UP);
                     }
                     DifficultyInstance difficultyinstance = worldIn.getCurrentDifficultyAt(blockpos$mutable);
                     phantom.setTrueOwner(caster);
-                    phantom.moveTo(blockpos$mutable, 0.0F, 0.0F);
-                    spawngroupdata = phantom.finalizeSpawn(worldIn, difficultyinstance, MobSpawnType.MOB_SUMMONED, spawngroupdata, (CompoundTag)null);
+                    phantom.snapTo(blockpos$mutable, 0.0F, 0.0F);
+                    spawngroupdata = phantom.finalizeSpawn(worldIn, difficultyinstance, EntitySpawnReason.MOB_SUMMONED, spawngroupdata);
                     phantom.setLimitedLife(MobUtil.getSummonLifespan(worldIn) * duration);
                     if (potency > 0){
                         phantom.setPhantomSize(potency);

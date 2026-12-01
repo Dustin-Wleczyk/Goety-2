@@ -1,0 +1,61 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "goety:henbane_flower",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "goety:henbane",
+                "state": {
+                  "age": "3"
+                }
+              }
+            },
+            {
+              "type": "minecraft:item",
+              "name": "goety:henbane_seeds"
+            }
+          ]
+        }
+      ],
+      "rolls": 1
+    },
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "goety:henbane_seeds",
+          "modifier": {
+            "enchantment": "minecraft:fortune",
+            "formula": "minecraft:binomial_with_bonus_count",
+            "parameters": {
+              "extra": 3,
+              "probability": 0.5714286
+            },
+            "type": "minecraft:apply_bonus"
+          }
+        }
+      ],
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "goety:henbane",
+        "state": {
+          "age": "3"
+        }
+      }
+    }
+  ],
+  "random_sequence": "goety:blocks/henbane",
+  "modifier": {
+    "type": "minecraft:explosion_decay"
+  }
+}

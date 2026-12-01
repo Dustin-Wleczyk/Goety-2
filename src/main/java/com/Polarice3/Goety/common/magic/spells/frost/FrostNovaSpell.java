@@ -21,6 +21,7 @@ import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import org.jetbrains.annotations.Nullable;
 
@@ -66,11 +67,11 @@ public class FrostNovaSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RADIUS.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RADIUS);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -83,8 +84,8 @@ public class FrostNovaSpell extends Spell {
         float maxDamage = SpellConfig.FrostNovaMaxDamage.get().floatValue() * WandUtil.damageMultiply();
         int cooldown = this.defaultSpellCooldown();
         if (WandUtil.enchantedFocus(caster)){
-            radius += WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            radius += WandUtil.getLevels(ModEnchantments.RADIUS, caster);
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster);
             potency += WandUtil.getPotencyLevel(caster) / 2.0F;
         }
         damage += potency;
@@ -110,7 +111,7 @@ public class FrostNovaSpell extends Spell {
             public void explodeHurt(Entity target, DamageSource damageSource, double x, double y, double z, double seen, float actualDamage) {
                 if (target instanceof LivingEntity target1 && !MobUtil.areAllies(caster, target1) && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(target1)){
                     super.explodeHurt(target, damageSource, x, y, z, seen, actualDamage);
-                    target1.addEffect(new MobEffectInstance(GoetyEffects.FREEZING.get(), MathHelper.secondsToTicks(5) * finalDuration, finalAmp));
+                    target1.addEffect(new MobEffectInstance(GoetyEffects.FREEZING, MathHelper.secondsToTicks(5) * finalDuration, finalAmp));
                 }
             }
         };

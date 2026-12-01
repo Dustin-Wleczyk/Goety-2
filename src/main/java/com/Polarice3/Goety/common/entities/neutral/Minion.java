@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.utils.MobUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -43,28 +46,31 @@ public class Minion extends Owned{
 
     public void move(MoverType typeIn, Vec3 pos) {
         super.move(typeIn, pos);
-        this.checkInsideBlocks();
+        this.applyEffectsFromBlocks();
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(VEX_FLAGS, (byte)0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(VEX_FLAGS, (byte)0);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_34008_) {
-        super.readAdditionalSaveData(p_34008_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_34008_ = EntitySaveData.read(saveInput);
         if (p_34008_.contains("BoundX")) {
-            this.boundOrigin = new BlockPos(p_34008_.getInt("BoundX"), p_34008_.getInt("BoundY"), p_34008_.getInt("BoundZ"));
+            this.boundOrigin = new BlockPos(p_34008_.getIntOr("BoundX", 0), p_34008_.getIntOr("BoundY", 0), p_34008_.getIntOr("BoundZ", 0));
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag p_34015_) {
-        super.addAdditionalSaveData(p_34015_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_34015_ = new CompoundTag();
         if (this.boundOrigin != null) {
             p_34015_.putInt("BoundX", this.boundOrigin.getX());
             p_34015_.putInt("BoundY", this.boundOrigin.getY());
             p_34015_.putInt("BoundZ", this.boundOrigin.getZ());
         }
+        saveOutput.store(p_34015_);
     }
 
     @Nullable
@@ -129,7 +135,7 @@ public class Minion extends Owned{
 
             for(int i = 0; i < 3; ++i) {
                 BlockPos blockpos1 = blockpos.offset(Minion.this.random.nextInt(15) - 7, Minion.this.random.nextInt(11) - 5, Minion.this.random.nextInt(15) - 7);
-                if (Minion.this.level.isEmptyBlock(blockpos1)) {
+                if (Minion.this.level().isEmptyBlock(blockpos1)) {
                     Minion.this.moveControl.setWantedPosition((double)blockpos1.getX() + 0.5D, (double)blockpos1.getY() + 0.5D, (double)blockpos1.getZ() + 0.5D, 0.25D);
                     if (Minion.this.getTarget() == null) {
                         Minion.this.getLookControl().setLookAt((double)blockpos1.getX() + 0.5D, (double)blockpos1.getY() + 0.5D, (double)blockpos1.getZ() + 0.5D, 180.0F, 20.0F);
@@ -182,7 +188,7 @@ public class Minion extends Owned{
             LivingEntity livingentity = Minion.this.getTarget();
             if (livingentity != null) {
                 if (Minion.this.getBoundingBox().intersects(livingentity.getBoundingBox())) {
-                    Minion.this.doHurtTarget(livingentity);
+                    MobUtil.tryMeleeAttack(Minion.this, livingentity);
                     Minion.this.setIsCharging(false);
                 } else {
                     double d0 = Minion.this.distanceToSqr(livingentity);

@@ -6,68 +6,94 @@ import com.Polarice3.Goety.common.entities.deco.HauntedPainting;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.geom.EntityModelSet;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.PaintingRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.decoration.PaintingVariant;
-import org.joml.Quaternionf;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.decoration.painting.PaintingVariant;
+import net.minecraft.util.Unit;
 
 /**
  * Based on @Terrarium's codes: <a href="https://github.com/terrarium-earth/Handcrafted/blob/1.19.2/common/src/main/java/earth/terrarium/handcrafted/client/entity/fancypainting/FancyPaintingRenderer.java">...</a>
  * */
-public class HauntedPaintingRenderer extends EntityRenderer<HauntedPainting> {
-   public static final ResourceLocation SMALL_FRAME_TEXTURE = Goety.location("textures/painting/frame/small.png");
-   public static final ResourceLocation MEDIUM_FRAME_TEXTURE = Goety.location("textures/painting/frame/medium.png");
-   public static final ResourceLocation LARGE_FRAME_TEXTURE = Goety.location("textures/painting/frame/large.png");
-   public static final ResourceLocation WIDE_FRAME_TEXTURE = Goety.location("textures/painting/frame/wide.png");
-   public static final ResourceLocation TALL_FRAME_TEXTURE = Goety.location("textures/painting/frame/tall.png");
+public class HauntedPaintingRenderer extends EntityRenderer<HauntedPainting, PaintingRenderState> {
+   public static final Identifier SMALL_FRAME_TEXTURE = Goety.location("textures/painting/frame/small.png");
+   public static final Identifier MEDIUM_FRAME_TEXTURE = Goety.location("textures/painting/frame/medium.png");
+   public static final Identifier LARGE_FRAME_TEXTURE = Goety.location("textures/painting/frame/large.png");
+   public static final Identifier WIDE_FRAME_TEXTURE = Goety.location("textures/painting/frame/wide.png");
+   public static final Identifier TALL_FRAME_TEXTURE = Goety.location("textures/painting/frame/tall.png");
 
-   public HauntedPaintingRenderer(EntityRendererProvider.Context p_174332_) {
-      super(p_174332_);
+   private final HauntedPaintingModel small;
+   private final HauntedPaintingModel medium;
+   private final HauntedPaintingModel large;
+   private final HauntedPaintingModel wide;
+   private final HauntedPaintingModel tall;
+
+   public HauntedPaintingRenderer(EntityRendererProvider.Context context) {
+      super(context);
+      this.small = new HauntedPaintingModel(context.bakeLayer(ModModelLayer.SMALL_PAINTING));
+      this.medium = new HauntedPaintingModel(context.bakeLayer(ModModelLayer.MEDIUM_PAINTING));
+      this.large = new HauntedPaintingModel(context.bakeLayer(ModModelLayer.LARGE_PAINTING));
+      this.wide = new HauntedPaintingModel(context.bakeLayer(ModModelLayer.WIDE_PAINTING));
+      this.tall = new HauntedPaintingModel(context.bakeLayer(ModModelLayer.TALL_PAINTING));
    }
 
    @Override
-   public void render(HauntedPainting entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-      EntityModelSet modelSet = Minecraft.getInstance().getEntityModels();
-      PaintingVariant variant = entity.getVariant().value();
-      Direction direction = entity.getDirection();
-      int width = variant.getWidth();
-      int height = variant.getHeight();
+   public PaintingRenderState createRenderState() {
+      return new PaintingRenderState();
+   }
+
+   @Override
+   public void extractRenderState(HauntedPainting entity, PaintingRenderState state, float partialTick) {
+      super.extractRenderState(entity, state, partialTick);
+      state.variant = entity.getVariant().value();
+      state.direction = entity.getDirection();
+   }
+
+   @Override
+   public void submit(PaintingRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+      super.submit(state, poseStack, collector, camera);
+      PaintingVariant variant = state.variant;
+      if (variant == null) {
+         return;
+      }
+      Direction direction = state.direction;
+      poseStack.pushPose();
+      int width = variant.width() * 16;
+      int height = variant.height() * 16;
       HauntedPaintingModel model;
-      ResourceLocation frameTexture;
+      Identifier frameTexture;
       if (width == 32 && height == 32) {
-         model = new HauntedPaintingModel(modelSet.bakeLayer(ModModelLayer.MEDIUM_PAINTING));
+         model = this.medium;
          frameTexture = MEDIUM_FRAME_TEXTURE;
          poseStack.translate(0.0F, -0.4F, 0.0F);
          if (direction == Direction.NORTH) poseStack.translate(-0.4F, 0.0F, 0.0F);
          if (direction == Direction.SOUTH) poseStack.translate(0.4F, 0.0F, 0.0F);
       } else if (width == 48 && height == 32) {
-         model = new HauntedPaintingModel(modelSet.bakeLayer(ModModelLayer.LARGE_PAINTING));
+         model = this.large;
          frameTexture = LARGE_FRAME_TEXTURE;
          poseStack.translate(0.0F, -0.4F, 0.0F);
          if (direction == Direction.EAST) poseStack.translate(0.0F, 0.0F, 0.4F);
          if (direction == Direction.WEST) poseStack.translate(0.0F, 0.0F, -0.4F);
       } else if (width == 16 && height == 32) {
-         model = new HauntedPaintingModel(modelSet.bakeLayer(ModModelLayer.TALL_PAINTING));
+         model = this.tall;
          frameTexture = TALL_FRAME_TEXTURE;
          poseStack.translate(0.0F, -0.4F, 0.0F);
          if (direction == Direction.EAST) poseStack.translate(0.0F, 0.0F, 0.4F);
          if (direction == Direction.WEST) poseStack.translate(0.0F, 0.0F, -0.4F);
       } else if (width == 32 && height == 16) {
-         model = new HauntedPaintingModel(modelSet.bakeLayer(ModModelLayer.WIDE_PAINTING));
+         model = this.wide;
          frameTexture = WIDE_FRAME_TEXTURE;
          if (direction == Direction.NORTH) poseStack.translate(-0.4F, 0.0F, 0.0F);
          if (direction == Direction.SOUTH) poseStack.translate(0.4F, 0.0F, 0.0F);
       } else {
-         model = new HauntedPaintingModel(modelSet.bakeLayer(ModModelLayer.SMALL_PAINTING));
+         model = this.small;
          frameTexture = SMALL_FRAME_TEXTURE;
          if (direction == Direction.EAST) poseStack.translate(0.0F, 0.0F, 0.4F);
          if (direction == Direction.WEST) poseStack.translate(0.0F, 0.0F, -0.4F);
@@ -81,77 +107,44 @@ public class HauntedPaintingRenderer extends EntityRenderer<HauntedPainting> {
          case WEST -> poseStack.translate(-0.023F, 0.0F, 0.5F);
       }
 
-      try (var ignored = new CloseablePoseStack(poseStack)) {
-         poseStack.translate(0.0F, 0.875F, 0.0F);
-         poseStack.mulPose(Axis.YN.rotationDegrees(direction.getOpposite().toYRot()));
-         poseStack.mulPose(Axis.XP.rotationDegrees(180));
-         model.renderToBuffer(poseStack, buffer.getBuffer(RenderType.entitySolid(frameTexture)), packedLight, OverlayTexture.NO_OVERLAY, 1.0f, 1.0f, 1.0f, 1.0f);
+      poseStack.translate(0.0F, 0.875F, 0.0F);
+      poseStack.rotateDegrees(Axis.YN, direction.getOpposite().toYRot());
+      poseStack.rotateDegrees(Axis.XP, 180);
+      collector.submitModel(model, Unit.INSTANCE, poseStack, frameTexture, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
 
-         poseStack.translate(0.0F, 0.0F, 0.01F);
-         poseStack.scale(width / 16.0F, height / 16.0F, 1.0F);
+      poseStack.translate(0.0F, 0.0F, 0.01F);
+      poseStack.scale(width / 16.0F, height / 16.0F, 1.0F);
 
-         if (width == 32 && height == 32) {
-            poseStack.translate(12.0F / 16.0F, -5.0F / 16.0F, 0.0F);
-         } else if (width == 48 && height == 32) {
-            poseStack.translate(8.0F / 16.0F, -5.0F / 16.0F, 0.0F);
-         } else if (width == 16 && height == 32) {
-            poseStack.translate(8.0F / 16.0F, -5.0F / 16.0F, 0.0F);
-         } else if (width == 32 && height == 16) {
-            poseStack.translate(12.0F / 16.0F, 6.0F / 16.0F, 0.0F);
-         } else {
-            poseStack.translate(8.0F / 16.0F, 6.0F / 16.0F, 0.0F);
-         }
-
-         VertexConsumer vertexConsumer = buffer.getBuffer(RenderType.entityTranslucent(getTextureLocation(entity)));
-         renderPainting(poseStack, vertexConsumer, direction, packedLight, OverlayTexture.NO_OVERLAY);
+      if (width == 32 && height == 32) {
+         poseStack.translate(12.0F / 16.0F, -5.0F / 16.0F, 0.0F);
+      } else if (width == 48 && height == 32) {
+         poseStack.translate(8.0F / 16.0F, -5.0F / 16.0F, 0.0F);
+      } else if (width == 16 && height == 32) {
+         poseStack.translate(8.0F / 16.0F, -5.0F / 16.0F, 0.0F);
+      } else if (width == 32 && height == 16) {
+         poseStack.translate(12.0F / 16.0F, 6.0F / 16.0F, 0.0F);
+      } else {
+         poseStack.translate(8.0F / 16.0F, 6.0F / 16.0F, 0.0F);
       }
+
+      Identifier asset = variant.assetId();
+      Identifier texture = asset.withPath("textures/painting/" + asset.getPath() + ".png");
+      int light = state.lightCoords;
+      collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(texture),
+            (pose, consumer) -> renderPainting(pose, consumer, direction, light));
+      poseStack.popPose();
    }
 
-   private static void renderPainting(PoseStack poseStack, VertexConsumer consumer, Direction dir, int light, int overlay) {
-      Vec3i normal = dir.getNormal();
-      consumer.vertex(poseStack.last().pose(), 0, 0, 0).color(255, 255, 255, 255).uv(0, 0).overlayCoords(overlay).uv2(light).normal(poseStack.last().normal(), normal.getX(), normal.getY(), normal.getZ()).endVertex();
-      consumer.vertex(poseStack.last().pose(), 0, 1, 0).color(255, 255, 255, 255).uv(0, 1).overlayCoords(overlay).uv2(light).normal(poseStack.last().normal(), normal.getX(), normal.getY(), normal.getZ()).endVertex();
-      consumer.vertex(poseStack.last().pose(), -1, 1, 0).color(255, 255, 255, 255).uv(1, 1).overlayCoords(overlay).uv2(light).normal(poseStack.last().normal(), normal.getX(), normal.getY(), normal.getZ()).endVertex();
-      consumer.vertex(poseStack.last().pose(), -1, 0, 0).color(255, 255, 255, 255).uv(1, 0).overlayCoords(overlay).uv2(light).normal(poseStack.last().normal(), normal.getX(), normal.getY(), normal.getZ()).endVertex();
+   private static void renderPainting(PoseStack.Pose pose, VertexConsumer consumer, Direction direction, int light) {
+      Vec3i normal = direction.getStep();
+      vertex(pose, consumer, 0, 0, 0, 0, light, normal);
+      vertex(pose, consumer, 0, 1, 0, 1, light, normal);
+      vertex(pose, consumer, -1, 1, 1, 1, light, normal);
+      vertex(pose, consumer, -1, 0, 1, 0, light, normal);
    }
 
-   @Override
-   public ResourceLocation getTextureLocation(HauntedPainting entity) {
-      return Goety.location("textures/painting/" + BuiltInRegistries.PAINTING_VARIANT.getKey(entity.getVariant().value()).getPath() + ".png");
-   }
-
-   public class CloseablePoseStack implements AutoCloseable {
-
-      private final PoseStack stack;
-
-      public CloseablePoseStack(PoseStack stack) {
-         this.stack = stack;
-         this.stack.pushPose();
-      }
-
-      public void translate(double d, double e, double f) {
-         stack.translate(d, e, f);
-      }
-
-      public void scale(float f, float g, float h) {
-         stack.scale(f, g, h);
-      }
-
-      public void mulPose(Quaternionf quaternion) {
-         stack.mulPose(quaternion);
-      }
-
-      public PoseStack.Pose last() {
-         return stack.last();
-      }
-
-      public boolean clear() {
-         return stack.clear();
-      }
-
-      @Override
-      public void close() {
-         stack.popPose();
-      }
+   private static void vertex(PoseStack.Pose pose, VertexConsumer consumer, float x, float y, float u, float v, int light, Vec3i normal) {
+      consumer.addVertex(pose, x, y, 0).setColor(-1).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
+            .setLight(light).setNormal(pose, normal.getX(), normal.getY(), normal.getZ());
    }
 }

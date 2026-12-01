@@ -16,7 +16,7 @@ import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -46,14 +46,14 @@ public class WindBlowerBlockEntity extends BlockEntity {
                             fan.blowEntities();
                         }
                     }
-                    if (!this.level.isClientSide) {
+                    if (!this.level.isClientSide()) {
                         this.level.sendBlockUpdated(this.getBlockPos(), this.level.getBlockState(this.getBlockPos()), this.level.getBlockState(this.getBlockPos()), 8);
                     }
                     //Particle codes based of Create mod's Air Flow Particle: https://github.com/Creators-of-Create/Create/blob/mc1.18/dev/src/main/java/com/simibubi/create/content/kinetics/fan/AirFlowParticle.java
-                    if (this.level.isClientSide){
-                        if (active && this.level.random.nextFloat() <= 0.25F) {
-                            Vec3 pos = getCenterOf(this.getBlockPos()).add(Vec3.atLowerCornerOf(facing.getNormal()).scale(0.5D));
-                            Vec3 direction = Vec3.atLowerCornerOf(facing.getNormal());
+                    if (this.level.isClientSide()){
+                        if (active && this.level.getRandom().nextFloat() <= 0.25F) {
+                            Vec3 pos = getCenterOf(this.getBlockPos()).add(new Vec3(facing.step()).scale(0.5D));
+                            Vec3 direction = new Vec3(facing.step());
                             Vec3 motion = direction.scale(1 / 8.0F);
                             double distance = new Vec3(this.getBlockPos().getX(), this.getBlockPos().getY(), this.getBlockPos().getZ()).subtract(getCenterOf(this.getBlockPos())).multiply(direction).length() - 0.5F;
                             motion = motion.scale(power - (distance - 1.0F)).scale(0.5F);
@@ -97,7 +97,7 @@ public class WindBlowerBlockEntity extends BlockEntity {
                     this.level.removeBlock(blockPos, false);
                     this.level.levelEvent((Player)null, 1009, blockPos, 0);
                 }
-                if ((state2.isSolid() && state2.isSolidRender(this.level, blockPos)) || state2.liquid()) {
+                if ((state2.isSolid() && state2.isSolidRender()) || state2.liquid()) {
                     break;
                 }
             }
@@ -108,7 +108,7 @@ public class WindBlowerBlockEntity extends BlockEntity {
                 case WEST -> blockPos2 = blockPos2.offset(0, 1, 1);
                 case NORTH -> blockPos2 = blockPos2.offset(1, 1, 0);
             }
-            return new AABB(this.getBlockPos(), blockPos2);
+            return AABB.encapsulatingFullBlocks(this.getBlockPos(), blockPos2);
         } else {
             return new AABB(0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D);
         }
@@ -123,7 +123,7 @@ public class WindBlowerBlockEntity extends BlockEntity {
             Direction facing = state.getValue(WindBlowerBlock.FACING);
             List<Entity> list = this.level.getEntitiesOfClass(Entity.class, getAABB(), EntitySelector.NO_CREATIVE_OR_SPECTATOR);
             for (Entity entity : list) {
-                if ((entity instanceof LivingEntity || entity instanceof AbstractArrow) && !entity.getType().is(ModTags.EntityTypes.UNBLOWABLE_ENTITIES)) {
+                if ((entity instanceof LivingEntity || entity instanceof AbstractArrow) && !entity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.UNBLOWABLE_ENTITIES)) {
                     Vec3 vec3d = entity.getDeltaMovement();
                     double y = vec3d.y;
                     if (facing.getAxis().isHorizontal()) {

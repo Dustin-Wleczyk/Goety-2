@@ -1,0 +1,41 @@
+{
+  "entries": [
+    {
+      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
+      "name": "GOETY_SPELL",
+      "constructor": "(ZZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
+      "parameters": {
+        "class": "com/Polarice3/Goety/client/render/item/SpellPoseParameters",
+        "field": "SPELL"
+      }
+    },
+    {
+      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
+      "name": "GOETY_FLIGHT_POSE",
+      "constructor": "(ZZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
+      "parameters": {
+        "class": "com/Polarice3/Goety/client/render/item/SpellPoseParameters",
+        "field": "FLIGHT_POSE"
+      }
+    },
+    {
+      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
+      "name": "GOETY_HOLD_STAFF",
+      "constructor": "(ZZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
+      "parameters": {
+        "class": "com/Polarice3/Goety/client/render/item/SpellPoseParameters",
+        "field": "HOLD_STAFF"
+      }
+    },
+    {
+      "enum": "net/minecraft/world/item/ItemUseAnimation",
+      "name": "GOETY_CAST",
+      "constructor": "(ILjava/lang/String;Z)V",
+      "parameters": [
+        -1,
+        "goety:cast",
+        true
+      ]
+    }
+  ]
+}

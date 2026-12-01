@@ -1,14 +1,15 @@
 package com.Polarice3.Goety.client.particles;
 
 import com.Polarice3.Goety.common.blocks.ModBlocks;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.SimpleParticleType;
 
-public class BrewBubbleParticle extends TextureSheetParticle {
-   public BrewBubbleParticle(ClientLevel p_105773_, double p_105774_, double p_105775_, double p_105776_, double p_105777_, double p_105778_, double p_105779_) {
-      super(p_105773_, p_105774_, p_105775_, p_105776_);
+public class BrewBubbleParticle extends SingleQuadParticle {
+   public BrewBubbleParticle(ClientLevel p_105773_, double p_105774_, double p_105775_, double p_105776_, double p_105777_, double p_105778_, double p_105779_, SpriteSet sprites) {
+      super(p_105773_, p_105774_, p_105775_, p_105776_, sprites.first());
       this.setSize(0.02F, 0.02F);
       this.quadSize *= this.random.nextFloat() * 0.2F + 0.2F;
       this.xd = 0.0D * (double)0.2F + (Math.random() * 2.0D - 1.0D) * (double)0.02F;
@@ -36,8 +37,8 @@ public class BrewBubbleParticle extends TextureSheetParticle {
       }
    }
 
-   public ParticleRenderType getRenderType() {
-      return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+   protected Layer getLayer() {
+      return Layer.OPAQUE;
    }
 
    public static class Provider implements ParticleProvider<SimpleParticleType> {
@@ -47,9 +48,9 @@ public class BrewBubbleParticle extends TextureSheetParticle {
          this.sprite = p_105793_;
       }
 
-      public Particle createParticle(SimpleParticleType p_105804_, ClientLevel p_105805_, double p_105806_, double p_105807_, double p_105808_, double p_105809_, double p_105810_, double p_105811_) {
-         BrewBubbleParticle bubbleparticle = new BrewBubbleParticle(p_105805_, p_105806_, p_105807_, p_105808_, p_105809_, p_105810_, p_105811_);
-         bubbleparticle.pickSprite(this.sprite);
+      public Particle createParticle(SimpleParticleType p_105804_, ClientLevel p_105805_, double p_105806_, double p_105807_, double p_105808_, double p_105809_, double p_105810_, double p_105811_, RandomSource providerRandom) {
+         BrewBubbleParticle bubbleparticle = new BrewBubbleParticle(p_105805_, p_105806_, p_105807_, p_105808_, p_105809_, p_105810_, p_105811_, this.sprite);
+         bubbleparticle.setSprite(this.sprite.get(bubbleparticle.random));
          bubbleparticle.setColor((float) p_105809_, (float) p_105810_, (float) p_105811_);
          return bubbleparticle;
       }

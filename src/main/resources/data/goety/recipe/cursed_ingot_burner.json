@@ -1,0 +1,6 @@
+{
+  "type": "goety:cursed_infuser_recipes",
+  "ingredient": "#c:ingots/iron",
+  "result": "goety:cursed_ingot",
+  "cookingTime": 60
+}

@@ -1,15 +1,15 @@
 package com.Polarice3.Goety.common.blocks;
 
 import com.google.common.collect.ImmutableMap;
-import net.minecraft.Util;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.GameRules;
-import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -27,7 +27,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-public class ChorusVineBlock extends Block implements net.minecraftforge.common.IForgeShearable {
+public class ChorusVineBlock extends Block implements net.neoforged.neoforge.common.IShearable {
    public static final BooleanProperty UP = PipeBlock.UP;
    public static final BooleanProperty NORTH = PipeBlock.NORTH;
    public static final BooleanProperty EAST = PipeBlock.EAST;
@@ -45,14 +45,14 @@ public class ChorusVineBlock extends Block implements net.minecraftforge.common.
    private final Map<BlockState, VoxelShape> shapesCache;
 
    public ChorusVineBlock() {
-      super(BlockBehaviour.Properties.of()
+      super(ModBlocks.properties()
               .mapColor(MapColor.COLOR_YELLOW)
               .replaceable()
-              .noCollission()
+              .noCollision()
               .randomTicks()
               .strength(0.2F)
               .sound(SoundType.CHERRY_LEAVES)
-              .pushReaction(PushReaction.DESTROY));
+              .pushReaction(PushReaction.POPPED));
       this.registerDefaultState(this.stateDefinition.any().setValue(UP, false).setValue(NORTH, false).setValue(EAST, false).setValue(SOUTH, false).setValue(WEST, false));
       this.shapesCache = ImmutableMap.copyOf(this.stateDefinition.getPossibleStates().stream().collect(Collectors.toMap(Function.identity(), ChorusVineBlock::calculateShape)));
    }
@@ -158,9 +158,10 @@ public class ChorusVineBlock extends Block implements net.minecraftforge.common.
       return p_57902_;
    }
 
-   public BlockState updateShape(BlockState p_57875_, Direction p_57876_, BlockState p_57877_, LevelAccessor p_57878_, BlockPos p_57879_, BlockPos p_57880_) {
+   public BlockState updateShape(BlockState p_57875_, LevelReader p_57878_, ScheduledTickAccess scheduledTicks, BlockPos p_57879_,
+           Direction p_57876_, BlockPos p_57880_, BlockState p_57877_, RandomSource shapeRandom) {
       if (p_57876_ == Direction.UP) {
-         return super.updateShape(p_57875_, p_57876_, p_57877_, p_57878_, p_57879_, p_57880_);
+         return super.updateShape(p_57875_, p_57878_, scheduledTicks, p_57879_, p_57876_, p_57880_, p_57877_, shapeRandom);
       } else {
          BlockState blockstate = this.getUpdatedState(p_57875_, p_57878_, p_57879_);
          return !this.hasFaces(blockstate) ? Blocks.AIR.defaultBlockState() : blockstate;
@@ -168,9 +169,9 @@ public class ChorusVineBlock extends Block implements net.minecraftforge.common.
    }
 
    public void randomTick(BlockState p_222655_, ServerLevel p_222656_, BlockPos p_222657_, RandomSource p_222658_) {
-      if (p_222656_.getGameRules().getBoolean(GameRules.RULE_DO_VINES_SPREAD)) {
-         if (p_222656_.random.nextInt(4) == 0 && p_222656_.isLoaded(p_222657_)) {
-            if (p_222657_.getY() > p_222656_.getMinBuildHeight()) {
+      if (p_222656_.getGameRules().get(GameRules.SPREAD_VINES)) {
+         if (p_222656_.getRandom().nextInt(4) == 0 && p_222656_.isLoaded(p_222657_)) {
+            if (p_222657_.getY() > p_222656_.getMinY()) {
                BlockPos blockpos1 = p_222657_.above();
                BlockState blockstate = p_222656_.getBlockState(blockpos1);
                if (blockstate.isAir() || blockstate.is(this)) {

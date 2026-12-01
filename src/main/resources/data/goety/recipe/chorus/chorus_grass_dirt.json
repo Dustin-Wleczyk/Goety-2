@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "goety:end_dirt",
+    "goety:chorus_growth",
+    "minecraft:bone_meal",
+    "goety:end_soil_debris"
+  ],
+  "result": {
+    "id": "goety:chorus_grass_dirt"
+  }
+}

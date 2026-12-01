@@ -39,7 +39,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 
@@ -50,7 +50,7 @@ public class AbstractWitherNecromancer extends AbstractNecromancer {
 
     public AbstractWitherNecromancer(EntityType<? extends AbstractNecromancer> type, Level level) {
         super(type, level);
-        this.setPathfindingMalus(BlockPathTypes.LAVA, 8.0F);
+        this.setPathfindingMalus(PathType.LAVA, 8.0F);
     }
 
     public void projectileGoal(int priority){
@@ -94,10 +94,10 @@ public class AbstractWitherNecromancer extends AbstractNecromancer {
         return SpellConfig.WitherNecromancerLimit.get();
     }
 
-    protected float getStandingEyeHeight(Pose poseIn, EntityDimensions sizeIn) {
-        float f1 = (float)this.getNecroLevel();
-        float size = 1.0F + Math.max(f1 * 0.15F, 0);
-        return 2.523F * size;
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        float size = 1.0F + Math.max(this.getNecroLevel() * 0.15F, 0.0F);
+        return super.getDefaultDimensions(pose).withEyeHeight(2.523F * size);
     }
 
     @Override
@@ -123,28 +123,28 @@ public class AbstractWitherNecromancer extends AbstractNecromancer {
 
     @Override
     public void spellCastParticles() {
-        for (int i = 0; i < this.level.random.nextInt(35) + 10; ++i) {
-            this.level.addParticle(ModParticleTypes.TOTEM_EFFECT.get(), this.getX(), this.getY(), this.getZ(), 0.45, 0.45, 0.45);
+        for (int i = 0; i < this.level().getRandom().nextInt(35) + 10; ++i) {
+            this.level().addParticle(ModParticleTypes.TOTEM_EFFECT.get(), this.getX(), this.getY(), this.getZ(), 0.45, 0.45, 0.45);
         }
     }
 
     @Override
     public void performRangedAttack(@NotNull LivingEntity p_33317_, float p_33318_) {
         Vec3 vector3d = this.getViewVector(1.0F);
-        WitherBolt witherBolt = new WitherBolt(this, vector3d.x, vector3d.y, vector3d.z, this.level);
+        WitherBolt witherBolt = new WitherBolt(this, vector3d.x, vector3d.y, vector3d.z, this.level());
         witherBolt.setOwner(this);
         witherBolt.setPos(this.getX() + vector3d.x / 2, this.getEyeY() - 0.2, this.getZ() + vector3d.z / 2);
         witherBolt.rotateToMatchMovement();
         witherBolt.setExtraDamage(this.getNecroLevel());
-        if (this.level.addFreshEntity(witherBolt)) {
+        if (this.level().addFreshEntity(witherBolt)) {
             this.playSound(SoundEvents.WITHER_SHOOT, 0.5F, 0.25F);
             this.playSound(ModSounds.HELL_BOLT_SHOOT.get());
-            this.swing(InteractionHand.MAIN_HAND);
+            this.swing(InteractionHand.MAIN_HAND, this.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation());
         }
     }
 
-    public boolean doHurtTarget(Entity p_34169_) {
-        if (!super.doHurtTarget(p_34169_)) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity p_34169_) {
+        if (!super.doHurtTarget(attackLevel, p_34169_)) {
             return false;
         } else {
             if (p_34169_ instanceof LivingEntity) {
@@ -165,39 +165,39 @@ public class AbstractWitherNecromancer extends AbstractNecromancer {
     }
 
     public Summoned getDefaultSummon(){
-        return new WitherSkeletonServant(ModEntityType.WITHER_SKELETON_SERVANT.get(), this.level);
+        return new WitherSkeletonServant(ModEntityType.WITHER_SKELETON_SERVANT.get(), this.level());
     }
 
     public Summoned getSummon(){
         Summoned summoned = getDefaultSummon();
-        if (this.getSummonList().stream().anyMatch(entityType -> entityType.is(ModTags.EntityTypes.ZOMBIE_SERVANTS))) {
-            if (this.level.random.nextBoolean()) {
-                summoned = new ZPiglinServant(ModEntityType.ZPIGLIN_SERVANT.get(), this.level);
+        if (this.getSummonList().stream().anyMatch(entityType -> entityType.builtInRegistryHolder().is(ModTags.EntityTypes.ZOMBIE_SERVANTS))) {
+            if (this.level().getRandom().nextBoolean()) {
+                summoned = new ZPiglinServant(ModEntityType.ZPIGLIN_SERVANT.get(), this.level());
             }
         }
-        if (this.getSummonList().stream().anyMatch(entityType -> entityType.is(ModTags.EntityTypes.SKELETON_SERVANTS))) {
-            if (this.level.random.nextBoolean()) {
-                summoned = new WitherSkeletonServant(ModEntityType.WITHER_SKELETON_SERVANT.get(), this.level);
+        if (this.getSummonList().stream().anyMatch(entityType -> entityType.builtInRegistryHolder().is(ModTags.EntityTypes.SKELETON_SERVANTS))) {
+            if (this.level().getRandom().nextBoolean()) {
+                summoned = new WitherSkeletonServant(ModEntityType.WITHER_SKELETON_SERVANT.get(), this.level());
             }
         }
         if (this.getSummonList().contains(ModEntityType.WRAITH_SERVANT.get())) {
-            if (this.level.random.nextFloat() <= 0.05F) {
-                summoned = new WraithServant(ModEntityType.WRAITH_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextFloat() <= 0.05F) {
+                summoned = new WraithServant(ModEntityType.WRAITH_SERVANT.get(), this.level());
             }
         }
         if (this.getSummonList().contains(ModEntityType.REAPER_SERVANT.get())) {
-            if (this.level.random.nextFloat() <= 0.05F) {
-                summoned = new ReaperServant(ModEntityType.REAPER_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextFloat() <= 0.05F) {
+                summoned = new ReaperServant(ModEntityType.REAPER_SERVANT.get(), this.level());
             }
         }
         if (this.getSummonList().contains(ModEntityType.VANGUARD_SERVANT.get())){
-            if (this.level.random.nextFloat() <= 0.15F) {
-                summoned = new VanguardServant(ModEntityType.VANGUARD_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextFloat() <= 0.15F) {
+                summoned = new VanguardServant(ModEntityType.VANGUARD_SERVANT.get(), this.level());
             }
         }
         if (this.getSummonList().contains(ModEntityType.BLACKGUARD_SERVANT.get())) {
-            if (this.level.random.nextFloat() <= 0.05F) {
-                summoned = new BlackguardServant(ModEntityType.BLACKGUARD_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextFloat() <= 0.05F) {
+                summoned = new BlackguardServant(ModEntityType.BLACKGUARD_SERVANT.get(), this.level());
             }
         }
         return summoned;
@@ -215,7 +215,7 @@ public class AbstractWitherNecromancer extends AbstractNecromancer {
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             ItemStack itemstack = pPlayer.getItemInHand(pHand);
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
                 if (SoulJar.isWither(itemstack)){
@@ -226,7 +226,7 @@ public class AbstractWitherNecromancer extends AbstractNecromancer {
                         this.setNecroLevel(this.getNecroLevel() + 1);
                     }
                     this.heal(AttributesConfig.WitherNecromancerHealth.get().floatValue());
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -248,7 +248,7 @@ public class AbstractWitherNecromancer extends AbstractNecromancer {
 
         public boolean canUse() {
             Predicate<Entity> predicate = entity -> entity.isAlive() && entity instanceof IOwned owned && owned.getTrueOwner() == AbstractWitherNecromancer.this;
-            int i = AbstractWitherNecromancer.this.level.getEntitiesOfClass(LivingEntity.class, AbstractWitherNecromancer.this.getBoundingBox().inflate(64.0D, 16.0D, 64.0D)
+            int i = AbstractWitherNecromancer.this.level().getEntitiesOfClass(LivingEntity.class, AbstractWitherNecromancer.this.getBoundingBox().inflate(64.0D, 16.0D, 64.0D)
                     , predicate).size();
             return super.canUse() && i < 6;
         }
@@ -267,20 +267,20 @@ public class AbstractWitherNecromancer extends AbstractNecromancer {
         }
 
         protected void castSpell(){
-            if (AbstractWitherNecromancer.this.level instanceof ServerLevel serverLevel) {
+            if (AbstractWitherNecromancer.this.level() instanceof ServerLevel serverLevel) {
                 for (int i1 = 0; i1 < 2; ++i1) {
                     Summoned summoned = AbstractWitherNecromancer.this.getSummon();
                     BlockPos blockPos = BlockFinder.SummonRadius(AbstractWitherNecromancer.this.blockPosition(), summoned, serverLevel);
                     summoned.setTrueOwner(AbstractWitherNecromancer.this);
-                    summoned.moveTo(blockPos, 0.0F, 0.0F);
+                    summoned.snapTo(blockPos, 0.0F, 0.0F);
                     MobUtil.moveDownToGround(summoned);
-                    if (!AbstractWitherNecromancer.this.getType().is(ModTags.EntityTypes.MINI_BOSSES)) {
+                    if (!AbstractWitherNecromancer.this.getType().builtInRegistryHolder().is(ModTags.EntityTypes.MINI_BOSSES)) {
                         if (MobsConfig.NecromancerSummonsLife.get()) {
                             summoned.setLimitedLife(MobUtil.getSummonLifespan(serverLevel));
                         }
                     }
                     summoned.setPersistenceRequired();
-                    summoned.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(AbstractWitherNecromancer.this.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+                    summoned.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(AbstractWitherNecromancer.this.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
                     if (serverLevel.addFreshEntity(summoned)){
                         SoundUtil.playNecromancerSummon(summoned);
                         ServerParticleUtil.summonUndeadParticles(serverLevel, summoned, new ColorUtil(0xffa300), 0xffa300, 0xffff6e);
@@ -338,7 +338,7 @@ public class AbstractWitherNecromancer extends AbstractNecromancer {
             AbstractWitherNecromancer.this.setSpellCasting(true);
             AbstractWitherNecromancer.this.setNecromancerSpellType(NecromancerSpellType.CLOUD);
             AbstractWitherNecromancer.this.setAnimationState(SPELL_ANIM);
-            if (AbstractWitherNecromancer.this.level instanceof ServerLevel serverLevel) {
+            if (AbstractWitherNecromancer.this.level() instanceof ServerLevel serverLevel) {
                 int duration = 180;
                 Vec3 vector3d = AbstractWitherNecromancer.this.getViewVector(1.0F);
                 float f = (float) Mth.atan2(vector3d.z - AbstractWitherNecromancer.this.getZ(), vector3d.x - AbstractWitherNecromancer.this.getX());
@@ -394,7 +394,7 @@ public class AbstractWitherNecromancer extends AbstractNecromancer {
         public void tick() {
             --this.spellTime;
             if (this.spellTime == 0) {
-                AbstractWitherNecromancer.this.addEffect(new MobEffectInstance(GoetyEffects.TANGLED.get(), 180, 0, false, false));
+                AbstractWitherNecromancer.this.addEffect(new MobEffectInstance(GoetyEffects.TANGLED, 180, 0, false, false));
                 AbstractWitherNecromancer.this.setNecromancerSpellType(NecromancerSpellType.NONE);
                 AbstractWitherNecromancer.this.idleSpellCool = MathHelper.secondsToTicks(10);
             }
@@ -436,7 +436,7 @@ public class AbstractWitherNecromancer extends AbstractNecromancer {
             AbstractWitherNecromancer.this.setNecromancerSpellType(NecromancerSpellType.CLOUD);
             AbstractWitherNecromancer.this.setAnimationState(SPELL_ANIM);
             LivingEntity target = AbstractWitherNecromancer.this.getTarget();
-            if (AbstractWitherNecromancer.this.level instanceof ServerLevel serverLevel
+            if (AbstractWitherNecromancer.this.level() instanceof ServerLevel serverLevel
                     && target != null && target.isAlive()) {
                 int duration = 180;
                 double radius = 3.0D;

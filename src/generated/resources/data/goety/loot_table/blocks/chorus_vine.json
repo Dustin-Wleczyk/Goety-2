@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "goety:chorus_vine"
+        }
+      ],
+      "rolls": 1,
+      "condition": {
+        "predicate": {
+          "items": [
+            "minecraft:shears"
+          ]
+        },
+        "type": "minecraft:match_tool"
+      }
+    }
+  ],
+  "random_sequence": "goety:blocks/chorus_vine"
+}

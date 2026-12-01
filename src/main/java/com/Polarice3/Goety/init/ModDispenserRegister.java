@@ -1,8 +1,9 @@
 package com.Polarice3.Goety.init;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.BlockSource;
+import net.minecraft.core.dispenser.BlockSource;
 import net.minecraft.core.dispenser.DispenseItemBehavior;
+import net.minecraft.core.dispenser.DefaultDispenseItemBehavior;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.DirectionalBlock;
@@ -28,7 +29,7 @@ public class ModDispenserRegister {
     }
 
     public static BlockPos offsetPos(BlockSource source) {
-        return source.getPos().relative(source.getBlockState().getValue(DirectionalBlock.FACING));
+        return source.pos().relative(source.state().getValue(DirectionalBlock.FACING));
     }
 
     public static class AlternativeDispenseBehavior implements Comparable<AlternativeDispenseBehavior> {
@@ -56,7 +57,7 @@ public class ModDispenserRegister {
         }
 
         public void register() {
-            DispenseItemBehavior oldBehavior = DispenserBlock.DISPENSER_REGISTRY.get(item);
+            DispenseItemBehavior oldBehavior = DispenserBlock.DISPENSER_REGISTRY.getOrDefault(item, new DefaultDispenseItemBehavior());
             DispenserBlock.registerBehavior(item, (source, stack) -> condition.test(source, stack) ? behavior.dispense(source, stack) : oldBehavior.dispense(source, stack));
         }
     }

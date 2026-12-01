@@ -14,7 +14,7 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -36,8 +36,13 @@ public class SoulAbsorberCategory implements IRecipeCategory<SoulAbsorberRecipes
     }
 
     @Override
-    public IDrawable getBackground() {
-        return background;
+    public int getWidth() {
+        return this.background.getWidth();
+    }
+
+    @Override
+    public int getHeight() {
+        return this.background.getHeight();
     }
 
     @Override
@@ -65,7 +70,8 @@ public class SoulAbsorberCategory implements IRecipeCategory<SoulAbsorberRecipes
     }
 
     @Override
-    public void draw(SoulAbsorberRecipes recipe, IRecipeSlotsView recipeSlotsView, GuiGraphics stack, double mouseX, double mouseY) {
+    public void draw(SoulAbsorberRecipes recipe, IRecipeSlotsView recipeSlotsView, GuiGraphicsExtractor stack, double mouseX, double mouseY) {
+        this.background.draw(stack);
         int infoTextX = 85;
         int infotextY = 27;
 
@@ -74,7 +80,7 @@ public class SoulAbsorberCategory implements IRecipeCategory<SoulAbsorberRecipes
                 infoTextX, infotextY);
     }
 
-    protected void drawStringCentered(GuiGraphics matrixStack, Font fontRenderer, String text, int x, int y) {
-        matrixStack.drawString(fontRenderer, text, (int) (x - fontRenderer.width(text) / 2.0f), y, 0x01a7ac, false);
+    protected void drawStringCentered(GuiGraphicsExtractor matrixStack, Font fontRenderer, String text, int x, int y) {
+        matrixStack.text(fontRenderer, text, (int) (x - fontRenderer.width(text) / 2.0f), y, 0xFF01A7AC, false);
     }
 }

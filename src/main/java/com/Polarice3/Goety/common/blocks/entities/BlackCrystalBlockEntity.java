@@ -25,6 +25,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -33,7 +34,7 @@ import net.minecraft.world.phys.Vec3;
 import javax.annotation.Nullable;
 
 public class BlackCrystalBlockEntity extends OwnedBlockEntity implements IEnchantedBlock {
-    protected final Object2IntMap<Enchantment> enchantments = new Object2IntOpenHashMap<>();
+    protected final Object2IntMap<ResourceKey<Enchantment>> enchantments = new Object2IntOpenHashMap<>();
     public static ColorUtil COLOR = new ColorUtil(0x5038dd);
     public int tickCount;
     public int attackTick;
@@ -48,18 +49,18 @@ public class BlackCrystalBlockEntity extends OwnedBlockEntity implements IEnchan
     public void readNetwork(CompoundTag tag) {
         super.readNetwork(tag);
         if (tag.contains("IsAttacking")) {
-            this.isAttacking = tag.getBoolean("IsAttacking");
+            this.isAttacking = tag.getBooleanOr("IsAttacking", false);
         }
         this.loadEnchants(tag);
     }
 
     public CompoundTag writeNetwork(CompoundTag tag) {
-        this.saveEnchants(tag, ModBlocks.BLACK_CRYSTAL.get().asItem());
+        this.saveEnchants(tag);
         tag.putBoolean("IsAttacking", this.isAttacking);
         return super.writeNetwork(tag);
     }
 
-    public Object2IntMap<Enchantment> getEnchantments(){
+    public Object2IntMap<ResourceKey<Enchantment>> getEnchantments(){
         return this.enchantments;
     }
 
@@ -67,10 +68,10 @@ public class BlackCrystalBlockEntity extends OwnedBlockEntity implements IEnchan
         if (this.level != null) {
             ++this.tickCount;
             if (this.level instanceof ServerLevel serverLevel) {
-                int radius = 8 + this.getEnchantments().getOrDefault(ModEnchantments.RADIUS.get(), 0);
+                int radius = 8 + this.getEnchantments().getOrDefault(ModEnchantments.RADIUS, 0);
                 if (this.target == null) {
                     for (LivingEntity livingEntity : serverLevel.getEntitiesOfClass(LivingEntity.class, new AABB(this.worldPosition).inflate(radius * 2))) {
-                        if (EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(livingEntity) && livingEntity.distanceToSqr(this.getBlockPos().getCenter()) <= Mth.square(radius)) {
+                        if (EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(livingEntity) && livingEntity.distanceToSqr(Vec3.atCenterOf(this.getBlockPos())) <= Mth.square(radius)) {
                             boolean flag = livingEntity.getHealth() >= livingEntity.getMaxHealth() * 0.25F;
                             if (this.getTrueOwner() != null) {
                                 flag &= !MobUtil.areAllies(this.getTrueOwner(), livingEntity);
@@ -83,7 +84,7 @@ public class BlackCrystalBlockEntity extends OwnedBlockEntity implements IEnchan
                         }
                     }
                 } else {
-                    if (!this.target.isAlive() || this.target.getHealth() < this.target.getMaxHealth() * 0.25F || this.target.distanceToSqr(this.getBlockPos().getCenter()) > Mth.square(radius)) {
+                    if (!this.target.isAlive() || this.target.getHealth() < this.target.getMaxHealth() * 0.25F || this.target.distanceToSqr(Vec3.atCenterOf(this.getBlockPos())) > Mth.square(radius)) {
                         this.attackTick = 0;
                         if (this.isAttacking) {
                             this.isAttacking = false;
@@ -92,7 +93,7 @@ public class BlackCrystalBlockEntity extends OwnedBlockEntity implements IEnchan
                         this.target = null;
                     } else {
                         ColorUtil colorUtil1 = COLOR;
-                        Vec3 vector3d1 = this.getBlockPos().getCenter();
+                        Vec3 vector3d1 = Vec3.atCenterOf(this.getBlockPos());
                         if (!this.isAttacking) {
                             this.isAttacking = true;
                             this.level.playSound(null, this.worldPosition, ModSounds.SOUL_LEECH_START.get(), SoundSource.BLOCKS, 1.0F, 1.0F);
@@ -111,12 +112,12 @@ public class BlackCrystalBlockEntity extends OwnedBlockEntity implements IEnchan
                         ++this.attackTick;
                         if (this.attackTick % 20 == 0) {
                             DamageSource damageSource = this.getTrueOwner() != null ? ModDamageSource.soulLeech(this.getTrueOwner(), this.getTrueOwner()) : this.level.damageSources().magic();
-                            this.target.addEffect(new MobEffectInstance(GoetyEffects.CURSED.get(), 10, 0, false, false));
-                            if (this.target.hurt(damageSource, this.target.getMaxHealth() * 0.1F)) {
+                            this.target.addEffect(new MobEffectInstance(GoetyEffects.CURSED, 10, 0, false, false));
+                            if (this.target.hurtOrSimulate(damageSource, this.target.getMaxHealth() * 0.1F)) {
                                 serverLevel.sendParticles(new SpirallingParticleOption(1.0F, colorUtil1.red, colorUtil1.green, colorUtil1.blue, 5), vector3d1.x, vector3d1.y, vector3d1.z, 1, 0.0D, 0.0D, 0.0D, 1.0D);
                                 if (this.getTrueOwner() instanceof Player player) {
                                     if (SEHelper.getSoulGiven(this.target) > 0) {
-                                        int enchantment = this.getEnchantments().getOrDefault(ModEnchantments.SOUL_EATER.get(), 0);
+                                        int enchantment = this.getEnchantments().getOrDefault(ModEnchantments.SOUL_EATER, 0);
                                         int soulEater = Mth.clamp(enchantment + 1, 1, 10);
                                         SEHelper.increaseSouls(player, MainConfig.BlackCrystalSouls.get() * soulEater);
                                     }

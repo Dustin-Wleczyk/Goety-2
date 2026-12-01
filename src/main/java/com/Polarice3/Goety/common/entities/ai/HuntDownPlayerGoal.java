@@ -16,7 +16,7 @@ import java.util.List;
 
 public class HuntDownPlayerGoal<T extends PathfinderMob> extends Goal {
     private final T mob;
-    private final TargetingConditions target = TargetingConditions.forNonCombat().range(64.0D).selector(MobUtil.NO_CREATIVE_OR_SPECTATOR);
+    private final TargetingConditions target = TargetingConditions.forNonCombat().range(64.0D).selector((target, level) -> MobUtil.NO_CREATIVE_OR_SPECTATOR.test(target));
 
     public HuntDownPlayerGoal(T mob){
         this.mob = mob;
@@ -27,7 +27,7 @@ public class HuntDownPlayerGoal<T extends PathfinderMob> extends Goal {
     public boolean canUse() {
         LivingEntity livingEntity = this.mob.getTarget();
         if (livingEntity == null) {
-            List<Player> list = this.mob.level.getNearbyEntities(Player.class, this.target, this.mob, this.mob.getBoundingBox().inflate(64.0D, 32.0D, 64.0D));
+            List<Player> list = getServerLevel(this.mob).getNearbyEntities(Player.class, this.target, this.mob, this.mob.getBoundingBox().inflate(64.0D, 32.0D, 64.0D));
             for (Player player : list) {
                 if (SEHelper.getSoulsAmount(player, MobsConfig.IllagerAssaultSEThreshold.get())) {
                     this.mob.setTarget(player);

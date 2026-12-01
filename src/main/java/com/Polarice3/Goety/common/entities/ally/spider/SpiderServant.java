@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.entities.ally.spider;
 
+import net.minecraft.core.Holder;
+import net.minecraft.resources.Identifier;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ai.servant.ServantWanderGoal;
 import com.Polarice3.Goety.common.ritual.RitualRequirements;
@@ -23,7 +25,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -43,10 +45,10 @@ import java.util.UUID;
 
 public class SpiderServant extends AbstractSpiderServant {
     private static final EntityDataAccessor<Byte> DATA_FLAGS_ID = SynchedEntityData.defineId(SpiderServant.class, EntityDataSerializers.BYTE);
-    private static final UUID SPEED_MODIFIER_UUID = UUID.fromString("2a3ee720-61cb-402c-affa-2eef9343910d");
-    public static final AttributeModifier STOP_MODIFIER = new AttributeModifier(SPEED_MODIFIER_UUID, "Stop Moving Dammit", -1.0D, AttributeModifier.Operation.ADDITION);
-    private static final UUID DETECTION_MODIFIER_UUID = UUID.fromString("858f6b2f-73e3-45a0-8bef-bb31e0d55be4");
-    public static final AttributeModifier DETECTION_MODIFIER = new AttributeModifier(DETECTION_MODIFIER_UUID, "Light Is Blinding", -1.0D, AttributeModifier.Operation.ADDITION);
+    private static final Identifier SPEED_MODIFIER_ID = Identifier.withDefaultNamespace("2a3ee720-61cb-402c-affa-2eef9343910d");
+    public static final AttributeModifier STOP_MODIFIER = new AttributeModifier(SPEED_MODIFIER_ID, -1.0D, AttributeModifier.Operation.ADD_VALUE);
+    private static final Identifier DETECTION_MODIFIER_ID = Identifier.withDefaultNamespace("858f6b2f-73e3-45a0-8bef-bb31e0d55be4");
+    public static final AttributeModifier DETECTION_MODIFIER = new AttributeModifier(DETECTION_MODIFIER_ID, -1.0D, AttributeModifier.Operation.ADD_VALUE);
 
     public SpiderServant(EntityType<? extends SpiderServant> type, Level worldIn) {
         super(type, worldIn);
@@ -66,14 +68,14 @@ public class SpiderServant extends AbstractSpiderServant {
         this.goalSelector.addGoal(4, new SpiderAttackGoal(this));
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
     }
 
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             AttributeInstance modifiableattributeinstance = this.getAttribute(Attributes.FOLLOW_RANGE);
             if (MobUtil.isInBrightLight(this)){
                 if (modifiableattributeinstance != null) {
@@ -84,7 +86,7 @@ public class SpiderServant extends AbstractSpiderServant {
                 }
             } else {
                 if (modifiableattributeinstance != null) {
-                    if (modifiableattributeinstance.hasModifier(DETECTION_MODIFIER)) {
+                    if (modifiableattributeinstance.hasModifier(DETECTION_MODIFIER.id())) {
                         modifiableattributeinstance.removeModifier(DETECTION_MODIFIER);
                     }
                 }
@@ -117,8 +119,8 @@ public class SpiderServant extends AbstractSpiderServant {
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_33790_, DifficultyInstance p_33791_, MobSpawnType p_33792_, @Nullable SpawnGroupData p_33793_, @Nullable CompoundTag p_33794_) {
-        p_33793_ = super.finalizeSpawn(p_33790_, p_33791_, p_33792_, p_33793_, p_33794_);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_33790_, DifficultyInstance p_33791_, EntitySpawnReason p_33792_, @Nullable SpawnGroupData p_33793_) {
+        p_33793_ = super.finalizeSpawn(p_33790_, p_33791_, p_33792_, p_33793_);
         RandomSource randomsource = p_33790_.getRandom();
         if (this.spawnWithEffects()) {
             if (p_33793_ == null) {
@@ -129,7 +131,7 @@ public class SpiderServant extends AbstractSpiderServant {
             }
 
             if (p_33793_ instanceof SpiderEffectsGroupData) {
-                MobEffect mobeffect = ((SpiderEffectsGroupData) p_33793_).effect;
+                Holder<MobEffect> mobeffect = ((SpiderEffectsGroupData) p_33793_).effect;
                 if (mobeffect != null) {
                     this.addEffect(new MobEffectInstance(mobeffect, EffectsUtil.infiniteEffect()));
                 }
@@ -175,14 +177,14 @@ public class SpiderServant extends AbstractSpiderServant {
 
     public static class SpiderEffectsGroupData implements SpawnGroupData {
         @Nullable
-        public MobEffect effect;
+        public Holder<MobEffect> effect;
 
         public void setRandomEffect(RandomSource p_219119_) {
             int i = p_219119_.nextInt(5);
             if (i <= 1) {
-                this.effect = MobEffects.MOVEMENT_SPEED;
+                this.effect = MobEffects.SPEED;
             } else if (i == 2) {
-                this.effect = MobEffects.DAMAGE_BOOST;
+                this.effect = MobEffects.STRENGTH;
             } else if (i == 3) {
                 this.effect = MobEffects.REGENERATION;
             } else if (i == 4) {

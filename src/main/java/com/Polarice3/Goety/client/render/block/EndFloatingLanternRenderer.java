@@ -1,30 +1,35 @@
 package com.Polarice3.Goety.client.render.block;
 
+import net.minecraft.world.phys.AABB;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.blocks.EndFloatingLanternBlock;
 import com.Polarice3.Goety.common.blocks.entities.EndLanternBlockEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.ModelBlockRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.resources.model.ModelManager;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.client.model.data.ModelData;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.model.standalone.StandaloneModelKey;
 
 import java.util.List;
 
-public class EndFloatingLanternRenderer implements BlockEntityRenderer<EndLanternBlockEntity> {
+public class EndFloatingLanternRenderer implements BlockEntityRenderer<EndLanternBlockEntity, EndFloatingLanternRenderer.State> {
     private static final float LOOP_TICKS = 50.0F;
     private static final int KEYS = 60;
 
-    public record Part(ResourceLocation model, float x, float y, float z, int track) {
+    public record Part(Identifier model, float x, float y, float z, int track, StandaloneModelKey<BlockStateModelPart> key) {
+        public Part(Identifier model, float x, float y, float z, int track) {
+            this(model, x, y, z, track, new StandaloneModelKey<>(model::toString));
+        }
     }
 
     public static final List<Part> PARTS = List.of(
@@ -64,33 +69,49 @@ public class EndFloatingLanternRenderer implements BlockEntityRenderer<EndLanter
     }
 
     @Override
-    public void render(EndLanternBlockEntity blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        BlockState state = blockEntity.getBlockState();
-        if (!(state.getBlock() instanceof EndFloatingLanternBlock) || blockEntity.getLevel() == null) {
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void extractRenderState(EndLanternBlockEntity block, State state, float partialTick, Vec3 camera,
+                                   ModelFeatureRenderer.CrumblingOverlay crumbling) {
+        BlockEntityRenderer.super.extractRenderState(block, state, partialTick, camera, crumbling);
+        state.active = block.getBlockState().getBlock() instanceof EndFloatingLanternBlock && block.getLevel() != null;
+        if (state.active) {
+            long offset = Math.floorMod(block.getBlockPos().asLong(), (long) LOOP_TICKS);
+            long tick = Math.floorMod(block.getLevel().getGameTime() + offset, (long) LOOP_TICKS);
+            state.key = (tick + partialTick) / LOOP_TICKS * KEYS;
+        }
+    }
+
+    @Override
+    public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
+        if (!state.active) {
             return;
         }
-        float offset = Math.floorMod(blockEntity.getBlockPos().asLong(), (long) LOOP_TICKS);
-        float time = blockEntity.getLevel().getGameTime() + partialTick + offset;
-        float key = (time % LOOP_TICKS) / LOOP_TICKS * KEYS;
-
-        Minecraft minecraft = Minecraft.getInstance();
-        ModelManager models = minecraft.getModelManager();
-        ModelBlockRenderer renderer = minecraft.getBlockRenderer().getModelRenderer();
-        VertexConsumer consumer = buffer.getBuffer(RenderType.solid());
-        VertexConsumer consumer2 = buffer.getBuffer(RenderType.cutout());
-
+        var models = Minecraft.getInstance().getModelManager();
         for (Part part : PARTS) {
-            BakedModel model = models.getModel(part.model());
-            poseStack.pushPose();
-            poseStack.translate(part.x() / 16.0F, (part.y() + sample(part.track(), key)) / 16.0F, part.z() / 16.0F);
-            poseStack.translate(-0.5F, -0.5F, -0.5F);
-            renderer.renderModel(poseStack.last(), consumer, state, model, 1.0F, 1.0F, 1.0F, packedLight, packedOverlay, ModelData.EMPTY, RenderType.solid());
-            poseStack.popPose();
-            poseStack.pushPose();
-            poseStack.translate(part.x() / 16.0F, (part.y() + sample(part.track(), key)) / 16.0F, part.z() / 16.0F);
-            poseStack.translate(-0.5F, -0.5F, -0.5F);
-            renderer.renderModel(poseStack.last(), consumer2, state, model, 1.0F, 1.0F, 1.0F, packedLight, packedOverlay, ModelData.EMPTY, RenderType.cutout());
-            poseStack.popPose();
+            BlockStateModelPart model = models.getStandaloneModel(part.key());
+            if (model == null) {
+                continue;
+            }
+            poses.pushPose();
+            poses.translate(part.x() / 16.0F - 0.5F,
+                    (part.y() + sample(part.track(), state.key)) / 16.0F - 0.5F,
+                    part.z() / 16.0F - 0.5F);
+            collector.submitBlockModel(poses, RenderTypes.cutoutMovingBlock(), List.of(model),
+                    new int[0], state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+            poses.popPose();
         }
+    }
+
+    public static class State extends BlockEntityRenderState {
+        boolean active;
+        float key;
+    }
+    @Override
+    public AABB getRenderBoundingBox(EndLanternBlockEntity entity) {
+        return new AABB(Vec3.atLowerCornerOf(entity.getBlockPos()), Vec3.atLowerCornerOf(entity.getBlockPos().offset(1, 3, 1)));
     }
 }

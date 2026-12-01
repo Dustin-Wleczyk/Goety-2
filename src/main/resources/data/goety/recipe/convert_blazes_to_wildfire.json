@@ -1,0 +1,23 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:convert_tamed",
+  "activation_item": "minecraft:lava_bucket",
+  "craftType": "expert_nether",
+  "entity_to_convert": {
+    "tag": "goety:blazes",
+    "display_name": "entity.minecraft.blaze"
+  },
+  "entity_to_convert_into": "goety:wildfire",
+  "soulCost": 5,
+  "duration": 10,
+  "research": "bygone",
+  "ingredients": [
+    "goety:bulwark_focus",
+    "#goety:wildfire_ingredient",
+    "goety:magic_emerald",
+    "minecraft:ghast_tear"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

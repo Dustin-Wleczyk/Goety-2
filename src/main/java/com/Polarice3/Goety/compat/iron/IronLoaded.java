@@ -1,9 +1,10 @@
 package com.Polarice3.Goety.compat.iron;
 
 import com.Polarice3.Goety.utils.CuriosFinder;
+import net.minecraft.core.Holder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 
 public enum IronLoaded {
     IRON_SPELLBOOKS("irons_spellbooks");
@@ -45,10 +46,11 @@ public enum IronLoaded {
         if (!this.isLoaded()) {
             return false;
         }
-        return CuriosFinder.hasCurio(livingEntity, itemStack -> itemStack.getDescriptionId().contains("irons_spellbooks") && itemStack.getDescriptionId().contains("fireward_ring"));
+        return CuriosFinder.hasCurio(livingEntity, itemStack -> itemStack.getItem().builtInRegistryHolder().key().identifier().getNamespace().equals("irons_spellbooks")
+                && itemStack.getItem().builtInRegistryHolder().key().identifier().getPath().contains("fireward_ring"));
     }
 
-    public boolean isCompat(LivingEntity livingEntity, Attribute attribute){
-        return this.isLoaded() && livingEntity.getAttribute(attribute) != null;
+    public boolean isCompat(LivingEntity livingEntity, Holder<Attribute> attribute){
+        return this.isLoaded() && IronAttributes.instance(livingEntity, attribute) != null;
     }
 }

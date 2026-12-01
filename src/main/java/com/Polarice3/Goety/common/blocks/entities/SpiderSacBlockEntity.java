@@ -1,8 +1,9 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.player.Inventory;
@@ -19,15 +20,15 @@ public class SpiderSacBlockEntity extends RandomizableContainerBlockEntity {
         super(ModBlockEntities.SPIDER_SAC.get(), p_155630_, p_155631_);
     }
 
-    protected void saveAdditional(CompoundTag p_187459_) {
+    protected void saveAdditional(ValueOutput p_187459_) {
         super.saveAdditional(p_187459_);
         if (!this.trySaveLootTable(p_187459_)) {
             ContainerHelper.saveAllItems(p_187459_, this.items);
         }
     }
 
-    public void load(CompoundTag p_155055_) {
-        super.load(p_155055_);
+    protected void loadAdditional(ValueInput p_155055_) {
+        super.loadAdditional(p_155055_);
         this.items = NonNullList.withSize(this.getContainerSize(), ItemStack.EMPTY);
         if (!this.tryLoadLootTable(p_155055_)) {
             ContainerHelper.loadAllItems(p_155055_, this.items);

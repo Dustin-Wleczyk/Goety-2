@@ -1,0 +1,20 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:ominous_orb",
+  "craftType": "magic",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:magic_fabric",
+    "goety:magic_fabric",
+    "goety:haunted_planks",
+    "goety:haunted_planks",
+    "goety:haunted_planks",
+    "goety:haunted_planks",
+    "goety:dark_wand"
+  ],
+  "result": {
+    "id": "goety:ominous_staff"
+  }
+}

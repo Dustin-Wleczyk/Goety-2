@@ -8,79 +8,75 @@ import com.Polarice3.Goety.init.ModTags;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
-import net.minecraft.data.tags.IntrinsicHolderTagsProvider;
+import net.minecraft.data.tags.TagsProvider;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
-import net.minecraftforge.common.data.ExistingFileHelper;
-import net.minecraftforge.registries.RegistryObject;
-import org.jetbrains.annotations.Nullable;
+import net.neoforged.neoforge.registries.DeferredHolder;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.concurrent.CompletableFuture;
 
-public class ModItemTagsProvider extends IntrinsicHolderTagsProvider<Item> {
+public class ModItemTagsProvider extends TagsProvider<Item> {
 
-    public ModItemTagsProvider(PackOutput p_256095_, CompletableFuture<HolderLookup.Provider> p_256572_, @Nullable ExistingFileHelper existingFileHelper) {
-        super(p_256095_, Registries.ITEM, p_256572_, (p_256665_) -> {
-            return p_256665_.builtInRegistryHolder().key();
-        }, Goety.MOD_ID, existingFileHelper);
+    public ModItemTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> provider) {
+        super(output, Registries.ITEM, provider, Goety.MOD_ID);
     }
 
     @Override
     protected void addTags(HolderLookup.Provider p_255894_) {
-        this.tag(ModTags.Items.WANDS).add(ModItems.DARK_WAND.get())
+        this.tag(ModTags.Items.WANDS).add(ModItems.DARK_WAND.getKey())
                 .addTag(ModTags.Items.STAFFS).replace(false);
-        this.tag(ModTags.Items.STAFFS).add(ModItems.NECRO_STAFF.get(),
-                ModItems.NAMELESS_STAFF.get(),
-                ModItems.OMINOUS_STAFF.get(),
-                ModItems.FROST_STAFF.get(),
-                ModItems.WILD_STAFF.get(),
-                ModItems.WIND_STAFF.get(),
-                ModItems.STORM_STAFF.get(),
-                ModItems.GEO_STAFF.get(),
-                ModItems.ABYSS_STAFF.get(),
-                ModItems.VOID_STAFF.get(),
-                ModItems.NETHER_STAFF.get()).replace(false);
-        this.tag(ModTags.Items.ROBES).add(ModItems.DARK_ROBE.get(),
-                ModItems.DARK_ROBE_FANCY.get(),
-                ModItems.GRAND_ROBE.get(),
-                ModItems.ILLUSION_ROBE.get(),
-                ModItems.ILLUSION_ROBE_MIRROR.get(),
-                ModItems.GEO_ROBE.get(),
-                ModItems.FROST_ROBE.get(),
-                ModItems.FROST_ROBE_CRYO.get(),
-                ModItems.WIND_ROBE.get(),
-                ModItems.STORM_ROBE.get(),
-                ModItems.WILD_ROBE.get(),
-                ModItems.ABYSS_ROBE.get(),
-                ModItems.VOID_ROBE.get(),
-                ModItems.WITCH_ROBE.get(),
-                ModItems.WITCH_ROBE_HEDGE.get(),
-                ModItems.WARLOCK_ROBE.get(),
-                ModItems.WARLOCK_ROBE_DARK.get(),
-                ModItems.NETHER_ROBE.get(),
-                ModItems.NETHER_ROBE_WARPED.get(),
-                ModItems.UNHOLY_ROBE.get()).replace(false);
-        this.tag(ModTags.Items.CAPES).add(ModItems.NECRO_CAPE.get(),
-                ModItems.NAMELESS_CAPE.get()).replace(false);
-        this.tag(ModTags.Items.CROWNS).add(ModItems.NECRO_CROWN.get(),
-                ModItems.NAMELESS_CROWN.get(),
-                ModItems.FROST_CROWN.get(),
-                ModItems.WIND_CROWN.get(),
-                ModItems.STORM_CROWN.get(),
-                ModItems.WILD_CROWN.get(),
-                ModItems.ABYSS_CROWN.get(),
-                ModItems.VOID_CROWN.get(),
-                ModItems.NETHER_CROWN.get(),
-                ModItems.DARK_HAT.get(),
-                ModItems.DARK_CROWN.get(),
-                ModItems.GRAND_TURBAN.get(),
-                ModItems.UNHOLY_HAT.get(),
-                ModItems.UNHOLY_HAT_HALO.get()).replace(false);
+        this.tag(ModTags.Items.STAFFS).add(ModItems.NECRO_STAFF.getKey(),
+                ModItems.NAMELESS_STAFF.getKey(),
+                ModItems.OMINOUS_STAFF.getKey(),
+                ModItems.FROST_STAFF.getKey(),
+                ModItems.WILD_STAFF.getKey(),
+                ModItems.WIND_STAFF.getKey(),
+                ModItems.STORM_STAFF.getKey(),
+                ModItems.GEO_STAFF.getKey(),
+                ModItems.ABYSS_STAFF.getKey(),
+                ModItems.VOID_STAFF.getKey(),
+                ModItems.NETHER_STAFF.getKey()).replace(false);
+        this.tag(ModTags.Items.ROBES).add(ModItems.DARK_ROBE.getKey(),
+                ModItems.DARK_ROBE_FANCY.getKey(),
+                ModItems.GRAND_ROBE.getKey(),
+                ModItems.ILLUSION_ROBE.getKey(),
+                ModItems.ILLUSION_ROBE_MIRROR.getKey(),
+                ModItems.GEO_ROBE.getKey(),
+                ModItems.FROST_ROBE.getKey(),
+                ModItems.FROST_ROBE_CRYO.getKey(),
+                ModItems.WIND_ROBE.getKey(),
+                ModItems.STORM_ROBE.getKey(),
+                ModItems.WILD_ROBE.getKey(),
+                ModItems.ABYSS_ROBE.getKey(),
+                ModItems.VOID_ROBE.getKey(),
+                ModItems.WITCH_ROBE.getKey(),
+                ModItems.WITCH_ROBE_HEDGE.getKey(),
+                ModItems.WARLOCK_ROBE.getKey(),
+                ModItems.WARLOCK_ROBE_DARK.getKey(),
+                ModItems.NETHER_ROBE.getKey(),
+                ModItems.NETHER_ROBE_WARPED.getKey(),
+                ModItems.UNHOLY_ROBE.getKey()).replace(false);
+        this.tag(ModTags.Items.CAPES).add(ModItems.NECRO_CAPE.getKey(),
+                ModItems.NAMELESS_CAPE.getKey()).replace(false);
+        this.tag(ModTags.Items.CROWNS).add(ModItems.NECRO_CROWN.getKey(),
+                ModItems.NAMELESS_CROWN.getKey(),
+                ModItems.FROST_CROWN.getKey(),
+                ModItems.WIND_CROWN.getKey(),
+                ModItems.STORM_CROWN.getKey(),
+                ModItems.WILD_CROWN.getKey(),
+                ModItems.ABYSS_CROWN.getKey(),
+                ModItems.VOID_CROWN.getKey(),
+                ModItems.NETHER_CROWN.getKey(),
+                ModItems.DARK_HAT.getKey(),
+                ModItems.DARK_CROWN.getKey(),
+                ModItems.GRAND_TURBAN.getKey(),
+                ModItems.UNHOLY_HAT.getKey(),
+                ModItems.UNHOLY_HAT_HALO.getKey()).replace(false);
         Collection<Item> focuses = new ArrayList<>();
         Collection<Item> plushie = new ArrayList<>();
-        ModItems.ITEMS.getEntries().stream().map(RegistryObject::get).forEach(item ->
+        ModItems.ITEMS.getEntries().stream().map(DeferredHolder::get).forEach(item ->
         {
             if (item instanceof MagicFocus){
                 focuses.add(item);
@@ -91,12 +87,12 @@ public class ModItemTagsProvider extends IntrinsicHolderTagsProvider<Item> {
         });
         if (!focuses.isEmpty()){
             for (Item item : focuses){
-                this.tag(ModTags.Items.FOCUSES).add(item).replace(false);
+                this.tag(ModTags.Items.FOCUSES).add(item.builtInRegistryHolder().key()).replace(false);
             }
         }
         if (!plushie.isEmpty()){
             for (Item item : plushie){
-                this.tag(ModTags.Items.PLUSHIE).add(item).replace(false);
+                this.tag(ModTags.Items.PLUSHIE).add(item.builtInRegistryHolder().key()).replace(false);
             }
         }
     }

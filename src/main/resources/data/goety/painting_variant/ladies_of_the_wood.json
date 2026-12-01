@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:ladies_of_the_wood",
+  "width": 3,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.ladies_of_the_wood.title"
+  },
+  "author": {
+    "translate": "painting.goety.ladies_of_the_wood.author"
+  }
+}

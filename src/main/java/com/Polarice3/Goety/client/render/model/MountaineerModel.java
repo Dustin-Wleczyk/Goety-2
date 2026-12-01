@@ -3,9 +3,8 @@ package com.Polarice3.Goety.client.render.model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.LivingEntity;
 
-public class MountaineerModel<T extends LivingEntity> extends IllagerServantModel<T> {
+public class MountaineerModel extends IllagerServantModel {
 
 	public MountaineerModel(ModelPart root) {
         super(root);

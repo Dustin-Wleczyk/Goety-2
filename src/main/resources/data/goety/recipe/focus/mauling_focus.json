@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "fhf",
+    "ses",
+    "fsf"
+  ],
+  "key": {
+    "e": "goety:hunting_focus",
+    "f": "#minecraft:fishes",
+    "s": "minecraft:sweet_berries",
+    "h": "minecraft:honeycomb"
+  },
+  "result": {
+    "id": "goety:mauling_focus",
+    "count": 1
+  }
+}

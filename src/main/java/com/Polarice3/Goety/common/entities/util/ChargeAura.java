@@ -106,7 +106,7 @@ public class ChargeAura {
             float bl = Mth.lerp(t, a & 255, b & 255) / 255.0F;
             float size = 0.04F + random.nextFloat() * 0.12F;
             int life = 2 + random.nextInt(3);
-            entity.level.addParticle(new ColoredSpellSquareParticleOption(size, r, g, bl, life), pos.x, pos.y, pos.z, -forward.x * speed, -forward.y * speed, -forward.z * speed);
+            entity.level().addParticle(new ColoredSpellSquareParticleOption(size, r, g, bl, life), pos.x, pos.y, pos.z, -forward.x * speed, -forward.y * speed, -forward.z * speed);
         }
 
         if (this.lastCenter != null) {
@@ -118,7 +118,7 @@ public class ChargeAura {
             Vec3 pos = center.add(randomInBall(random, 5.0D));
             double speed = 0.15D + random.nextDouble() * 0.35D;
             Vec3 vel = forward.scale(-speed).add((random.nextDouble() - 0.5D) * 0.1D, random.nextDouble() * 0.05D, (random.nextDouble() - 0.5D) * 0.1D);
-            entity.level.addParticle(this.settings.flame, pos.x, pos.y, pos.z, vel.x, vel.y, vel.z);
+            entity.level().addParticle(this.settings.flame, pos.x, pos.y, pos.z, vel.x, vel.y, vel.z);
         }
     }
 

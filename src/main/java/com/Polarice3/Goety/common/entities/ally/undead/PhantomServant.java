@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.ally.undead;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ai.SummonTargetGoal;
 import com.Polarice3.Goety.common.entities.neutral.SummonedFlying;
 import com.Polarice3.Goety.config.AttributesConfig;
@@ -25,7 +28,7 @@ import net.minecraft.world.entity.ai.control.LookControl;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
-import net.minecraft.world.entity.animal.Cat;
+import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -89,9 +92,9 @@ public class PhantomServant extends SummonedFlying {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.PhantomServantInitialDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ID_SIZE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ID_SIZE, 0);
     }
 
     public void setPhantomSize(int p_33109_) {
@@ -109,10 +112,6 @@ public class PhantomServant extends SummonedFlying {
 
     public int getPhantomSize() {
         return this.entityData.get(ID_SIZE);
-    }
-
-    protected float getStandingEyeHeight(Pose p_33136_, EntityDimensions p_33137_) {
-        return p_33137_.height * 0.35F;
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_33134_) {
@@ -153,19 +152,19 @@ public class PhantomServant extends SummonedFlying {
         if (this.isUpgraded()){
             this.noPhysics = true;
         }
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             float f = Mth.cos((float)(this.getUniqueFlapTickOffset() + this.tickCount) * 7.448451F * ((float)Math.PI / 180F) + (float)Math.PI);
             float f1 = Mth.cos((float)(this.getUniqueFlapTickOffset() + this.tickCount + 1) * 7.448451F * ((float)Math.PI / 180F) + (float)Math.PI);
             if (f > 0.0F && f1 <= 0.0F) {
-                this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.PHANTOM_FLAP, this.getSoundSource(), 0.95F + this.random.nextFloat() * 0.05F, 0.95F + this.random.nextFloat() * 0.05F, false);
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.PHANTOM_FLAP, this.getSoundSource(), 0.95F + this.random.nextFloat() * 0.05F, 0.95F + this.random.nextFloat() * 0.05F, false);
             }
 
             int i = this.getPhantomSize();
             float f2 = Mth.cos(this.getYRot() * ((float)Math.PI / 180F)) * (1.3F + 0.21F * (float)i);
             float f3 = Mth.sin(this.getYRot() * ((float)Math.PI / 180F)) * (1.3F + 0.21F * (float)i);
             float f4 = (0.3F + f * 0.45F) * ((float)i * 0.2F + 1.0F);
-            this.level.addParticle(ParticleTypes.MYCELIUM, this.getX() + (double)f2, this.getY() + (double)f4, this.getZ() + (double)f3, 0.0D, 0.0D, 0.0D);
-            this.level.addParticle(ParticleTypes.MYCELIUM, this.getX() - (double)f2, this.getY() + (double)f4, this.getZ() - (double)f3, 0.0D, 0.0D, 0.0D);
+            this.level().addParticle(ParticleTypes.MYCELIUM, this.getX() + (double)f2, this.getY() + (double)f4, this.getZ() + (double)f3, 0.0D, 0.0D, 0.0D);
+            this.level().addParticle(ParticleTypes.MYCELIUM, this.getX() - (double)f2, this.getY() + (double)f4, this.getZ() - (double)f3, 0.0D, 0.0D, 0.0D);
         }
 
     }
@@ -175,30 +174,33 @@ public class PhantomServant extends SummonedFlying {
         return true;
     }
 
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_33126_, DifficultyInstance p_33127_, MobSpawnType p_33128_, @Nullable SpawnGroupData p_33129_, @Nullable CompoundTag p_33130_) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_33126_, DifficultyInstance p_33127_, EntitySpawnReason p_33128_, @Nullable SpawnGroupData p_33129_) {
         this.anchorPoint = this.blockPosition().above(5);
         this.setPhantomSize(0);
-        return super.finalizeSpawn(p_33126_, p_33127_, p_33128_, p_33129_, p_33130_);
+        return super.finalizeSpawn(p_33126_, p_33127_, p_33128_, p_33129_);
     }
 
     public void setTarget(@Nullable LivingEntity target) {
         this.overrideSetTarget(target);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_33132_) {
-        super.readAdditionalSaveData(p_33132_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_33132_ = EntitySaveData.read(saveInput);
         if (p_33132_.contains("AX")) {
-            this.anchorPoint = new BlockPos(p_33132_.getInt("AX"), p_33132_.getInt("AY"), p_33132_.getInt("AZ"));
+            this.anchorPoint = new BlockPos(p_33132_.getIntOr("AX", 0), p_33132_.getIntOr("AY", 0), p_33132_.getIntOr("AZ", 0));
         }
-        this.setPhantomSize(p_33132_.getInt("Size"));
+        this.setPhantomSize(p_33132_.getIntOr("Size", 0));
     }
 
-    public void addAdditionalSaveData(CompoundTag p_33141_) {
-        super.addAdditionalSaveData(p_33141_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_33141_ = new CompoundTag();
         p_33141_.putInt("AX", this.anchorPoint.getX());
         p_33141_.putInt("AY", this.anchorPoint.getY());
         p_33141_.putInt("AZ", this.anchorPoint.getZ());
         p_33141_.putInt("Size", this.getPhantomSize());
+        saveOutput.store(p_33141_);
     }
 
     public boolean shouldRenderAtSqrDistance(double p_33107_) {
@@ -217,23 +219,22 @@ public class PhantomServant extends SummonedFlying {
         return SoundEvents.PHANTOM_DEATH;
     }
 
-    public MobType getMobType() {
-        return MobType.UNDEAD;
-    }
 
     public boolean canAttackType(EntityType<?> p_33111_) {
         return true;
     }
 
-    public EntityDimensions getDimensions(Pose p_33113_) {
+    protected EntityDimensions getDefaultDimensions(Pose p_33113_) {
         int i = this.getPhantomSize();
-        EntityDimensions entitydimensions = super.getDimensions(p_33113_);
-        float f = (entitydimensions.width + 0.2F * (float)i) / entitydimensions.width;
-        return entitydimensions.scale(f);
+        EntityDimensions entitydimensions = super.getDefaultDimensions(p_33113_);
+        float f = (entitydimensions.width() + 0.2F * (float)i) / entitydimensions.width();
+        EntityDimensions dimensions = entitydimensions.scale(f);
+        return dimensions.withEyeHeight(dimensions.height() * 0.35F);
     }
 
-    public double getPassengersRidingOffset() {
-        return this.getEyeHeight();
+    @Override
+    protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
+        return new Vec3(0.0D, this.getEyeHeight(), 0.0D);
     }
 
     @Override
@@ -255,7 +256,7 @@ public class PhantomServant extends SummonedFlying {
     }
 
     class PhantomAttackPlayerTargetGoal extends Goal {
-        private final TargetingConditions attackTargeting = TargetingConditions.forCombat().range(64.0D).selector(SummonTargetGoal.predicate(PhantomServant.this));
+        private final TargetingConditions attackTargeting = TargetingConditions.forCombat().range(64.0D).selector((target, level) -> SummonTargetGoal.predicate(PhantomServant.this).test(target));
         private int nextScanTick = reducedTickDelay(20);
 
         public boolean canUse() {
@@ -263,7 +264,7 @@ public class PhantomServant extends SummonedFlying {
                 --this.nextScanTick;
             } else {
                 this.nextScanTick = reducedTickDelay(60);
-                List<LivingEntity> list = PhantomServant.this.level.getNearbyEntities(LivingEntity.class, this.attackTargeting, PhantomServant.this, PhantomServant.this.getBoundingBox().inflate(16.0D, 64.0D, 16.0D));
+                List<LivingEntity> list = getServerLevel(PhantomServant.this).getNearbyEntities(LivingEntity.class, this.attackTargeting, PhantomServant.this, PhantomServant.this.getBoundingBox().inflate(16.0D, 64.0D, 16.0D));
                 if (!list.isEmpty()) {
                     list.sort(Comparator.<Entity, Double>comparing(Entity::getY).reversed());
 
@@ -303,7 +304,7 @@ public class PhantomServant extends SummonedFlying {
             if (PhantomServant.this.isGuardingArea()){
                 PhantomServant.this.anchorPoint = PhantomServant.this.getBoundPos();
             } else {
-                PhantomServant.this.anchorPoint = PhantomServant.this.level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, PhantomServant.this.anchorPoint).above(10 + PhantomServant.this.random.nextInt(20));
+                PhantomServant.this.anchorPoint = PhantomServant.this.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, PhantomServant.this.anchorPoint).above(10 + PhantomServant.this.random.nextInt(20));
             }
         }
 
@@ -331,8 +332,8 @@ public class PhantomServant extends SummonedFlying {
                 }
                 if (flag) {
                     PhantomServant.this.anchorPoint = PhantomServant.this.getTarget().blockPosition().above(20 + PhantomServant.this.random.nextInt(20));
-                    if (PhantomServant.this.anchorPoint.getY() < PhantomServant.this.level.getSeaLevel()) {
-                        PhantomServant.this.anchorPoint = new BlockPos(PhantomServant.this.anchorPoint.getX(), PhantomServant.this.level.getSeaLevel() + 1, PhantomServant.this.anchorPoint.getZ());
+                    if (PhantomServant.this.anchorPoint.getY() < PhantomServant.this.level().getSeaLevel()) {
+                        PhantomServant.this.anchorPoint = new BlockPos(PhantomServant.this.anchorPoint.getX(), PhantomServant.this.level().getSeaLevel() + 1, PhantomServant.this.anchorPoint.getZ());
                     }
                 }
             }
@@ -366,7 +367,7 @@ public class PhantomServant extends SummonedFlying {
             if (PhantomServant.this.isGuardingArea()){
                 PhantomServant.this.anchorPoint = PhantomServant.this.getBoundPos();
             } else {
-                PhantomServant.this.anchorPoint = PhantomServant.this.level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, PhantomServant.this.anchorPoint).above(10 + PhantomServant.this.random.nextInt(20));
+                PhantomServant.this.anchorPoint = PhantomServant.this.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, PhantomServant.this.anchorPoint).above(10 + PhantomServant.this.random.nextInt(20));
             }
         }
 
@@ -421,12 +422,12 @@ public class PhantomServant extends SummonedFlying {
                 this.selectNext();
             }
 
-            if (PhantomServant.this.moveTargetPoint.y < PhantomServant.this.getY() && !PhantomServant.this.level.isEmptyBlock(PhantomServant.this.blockPosition().below(1))) {
+            if (PhantomServant.this.moveTargetPoint.y < PhantomServant.this.getY() && !PhantomServant.this.level().isEmptyBlock(PhantomServant.this.blockPosition().below(1))) {
                 this.height = Math.max(1.0F, this.height);
                 this.selectNext();
             }
 
-            if (PhantomServant.this.moveTargetPoint.y > PhantomServant.this.getY() && !PhantomServant.this.level.isEmptyBlock(PhantomServant.this.blockPosition().above(1))) {
+            if (PhantomServant.this.moveTargetPoint.y > PhantomServant.this.getY() && !PhantomServant.this.level().isEmptyBlock(PhantomServant.this.blockPosition().above(1))) {
                 this.height = Math.min(-1.0F, this.height);
                 this.selectNext();
             }
@@ -537,7 +538,7 @@ public class PhantomServant extends SummonedFlying {
                 } else {
                     if (PhantomServant.this.tickCount > this.catSearchTick) {
                         this.catSearchTick = PhantomServant.this.tickCount + 20;
-                        List<Cat> list = PhantomServant.this.level.getEntitiesOfClass(Cat.class, PhantomServant.this.getBoundingBox().inflate(16.0D), EntitySelector.ENTITY_STILL_ALIVE);
+                        List<Cat> list = PhantomServant.this.level().getEntitiesOfClass(Cat.class, PhantomServant.this.getBoundingBox().inflate(16.0D), EntitySelector.ENTITY_STILL_ALIVE);
 
                         for(Cat cat : list) {
                             cat.hiss();
@@ -561,10 +562,10 @@ public class PhantomServant extends SummonedFlying {
             if (livingentity != null) {
                 PhantomServant.this.moveTargetPoint = new Vec3(livingentity.getX(), livingentity.getY(0.5D), livingentity.getZ());
                 if (PhantomServant.this.getBoundingBox().inflate((double)0.2F).intersects(livingentity.getBoundingBox())) {
-                    PhantomServant.this.doHurtTarget(livingentity);
+                    MobUtil.tryMeleeAttack(PhantomServant.this, livingentity);
                     PhantomServant.this.attackPhase = AttackPhase.CIRCLE;
                     if (!PhantomServant.this.isSilent()) {
-                        PhantomServant.this.level.levelEvent(1039, PhantomServant.this.blockPosition(), 0);
+                        PhantomServant.this.level().levelEvent(1039, PhantomServant.this.blockPosition(), 0);
                     }
                 } else if (PhantomServant.this.horizontalCollision || PhantomServant.this.hurtTime > 0) {
                     PhantomServant.this.attackPhase = AttackPhase.CIRCLE;

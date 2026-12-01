@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:enchant",
+  "activation_item": "minecraft:book",
+  "craftType": "magic",
+  "soulCost": 25,
+  "duration": 10,
+  "enchantment": "goety:royalty",
+  "xpLevelCost": 10,
+  "ingredients": [
+    "goety:soul_emerald",
+    "#c:ender_pearls",
+    "#c:storage_blocks/lapis",
+    "#c:storage_blocks/diamond"
+  ],
+  "result": {
+    "id": "minecraft:enchanted_book"
+  }
+}

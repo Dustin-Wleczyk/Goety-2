@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:ruby",
+  "width": 2,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.ruby.title"
+  },
+  "author": {
+    "translate": "painting.goety.ruby.author"
+  }
+}

@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.ally.undead.zombie;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IShielded;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -82,20 +85,23 @@ public class BlackguardServant extends ZombieServant implements IShielded {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ARMOR_TOUGHNESS), AttributesConfig.BlackguardServantToughness.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(HAS_SHIELD, true);
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(HAS_SHIELD, true);
+        builder.define(DATA_FLAGS_ID, (byte)0);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         this.readShieldedData(pCompound);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         this.addShieldedData(pCompound);
+        saveOutput.store(pCompound);
     }
 
     @Override
@@ -152,7 +158,7 @@ public class BlackguardServant extends ZombieServant implements IShielded {
     public void setMeleeAttacking(boolean attacking) {
         this.setFlags(1, attacking);
         this.attackTick = 0;
-        this.level.broadcastEntityEvent(this, (byte) 5);
+        this.level().broadcastEntityEvent(this, (byte) 5);
     }
 
     @Override
@@ -246,7 +252,7 @@ public class BlackguardServant extends ZombieServant implements IShielded {
 
     public void tick() {
         super.tick();
-        if (this.level.isClientSide){
+        if (this.level().isClientSide()){
             if (this.isAlive()){
                 this.idleAnimationState.animateWhen(!this.isMeleeAttacking() && !this.isStaying() && !this.isMoving(), this.tickCount);
                 this.standAnimationState.animateWhen(!this.isMeleeAttacking() && this.isStaying() && !this.isMoving(), this.tickCount);
@@ -261,14 +267,14 @@ public class BlackguardServant extends ZombieServant implements IShielded {
     }
 
     @Override
-    public boolean hurt(DamageSource source, float amount) {
-        return this.hurtShielded(source, amount, () -> super.hurt(source, amount));
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
+        return this.hurtShielded(source, amount, () -> super.hurtServer(damageLevel, source, amount));
     }
 
     @Override
-    public void knockback(double p_147241_, double p_147242_, double p_147243_) {
+    public void knockback(double p_147241_, double p_147242_, double p_147243_, DamageSource source, float damage, boolean fromEffect) {
         if (!this.hasShield()) {
-            super.knockback(p_147241_, p_147242_, p_147243_);
+            super.knockback(p_147241_, p_147242_, p_147243_, source, damage, fromEffect);
         }
     }
 
@@ -299,9 +305,9 @@ public class BlackguardServant extends ZombieServant implements IShielded {
                 if (!pPlayer.getAbilities().instabuild) {
                     itemstack.shrink(1);
                 }
-                this.playSound(SoundEvents.GENERIC_EAT, 1.0F, 1.0F);
+                this.playSound(SoundEvents.GENERIC_EAT.value(), 1.0F, 1.0F);
                 this.heal(2.0F);
-                if (this.level instanceof ServerLevel serverLevel) {
+                if (this.level() instanceof ServerLevel serverLevel) {
                     for (int i = 0; i < 7; ++i) {
                         double d0 = this.random.nextGaussian() * 0.02D;
                         double d1 = this.random.nextGaussian() * 0.02D;

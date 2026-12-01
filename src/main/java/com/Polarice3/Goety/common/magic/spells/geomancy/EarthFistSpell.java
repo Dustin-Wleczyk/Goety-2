@@ -14,6 +14,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -58,10 +59,10 @@ public class EarthFistSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
         return list;
     }
 
@@ -71,7 +72,7 @@ public class EarthFistSpell extends Spell {
         int k = (int) caster.getZ();
         double radius = spellStat.getRadius();
         if (WandUtil.enchantedFocus(caster)){
-            radius *= (WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster) / 2.0D) + 1.0D;
+            radius *= (WandUtil.getLevels(ModEnchantments.RADIUS, caster) / 2.0D) + 1.0D;
         }
         return worldIn.getEntitiesOfClass(LivingEntity.class, (new AABB(i, j, k, i, j - 4, k)).inflate(radius), livingEntity -> !MobUtil.areAllies(livingEntity, caster));
     }

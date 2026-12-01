@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.network.ModNetwork;
@@ -45,7 +47,7 @@ public class MonsoonCloud extends AbstractSpellCloud{
         if (pTarget != null){
             BlockPos.MutableBlockPos blockpos$mutable = new BlockPos.MutableBlockPos(pTarget.getX(), pTarget.getY(), pTarget.getZ());
 
-            while(blockpos$mutable.getY() < pTarget.getY() + 4.0D && !this.level.getBlockState(blockpos$mutable).blocksMotion()) {
+            while(blockpos$mutable.getY() < pTarget.getY() + 4.0D && !BlockFinder.blocksMotion(this.level().getBlockState(blockpos$mutable))) {
                 blockpos$mutable.move(Direction.UP);
             }
             this.setPos(pTarget.getX(), blockpos$mutable.getY(), pTarget.getZ());
@@ -53,22 +55,25 @@ public class MonsoonCloud extends AbstractSpellCloud{
         this.playSound(SoundEvents.LIGHTNING_BOLT_THUNDER, 0.5F, 1.25F);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_COLOR, 0xb1ebdc);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_COLOR, 0xb1ebdc);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putInt("Color", this.getLightningColor());
+        saveOutput.store(compound);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("Color")){
-            this.setLightningColor(compound.getInt("Color"));
+            this.setLightningColor(compound.getIntOr("Color", 0));
         }
     }
 
@@ -86,7 +91,7 @@ public class MonsoonCloud extends AbstractSpellCloud{
 
     public void hurtEntities(LivingEntity livingEntity){
         ColorUtil colorUtil = new ColorUtil(this.getLightningColor());
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             if (livingEntity != null && !livingEntity.isDeadOrDying() && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(livingEntity)) {
                 if (livingEntity.isSensitiveToWater()) {
                     livingEntity.hurt(livingEntity.damageSources().indirectMagic(this, this.getOwner()), 1.0F);
@@ -104,7 +109,7 @@ public class MonsoonCloud extends AbstractSpellCloud{
                     } else {
                         Vec3 vec31 = new Vec3(livingEntity.getX(), livingEntity.getY() + livingEntity.getBbHeight() / 2, livingEntity.getZ());
                         ModNetwork.sendToALL(new SThunderBoltPacket(vec3, vec31, colorUtil, 10));
-                        if (livingEntity.hurt(ModDamageSource.indirectShock(this, this.getOwner()), damage)) {
+                        if (livingEntity.hurtOrSimulate(ModDamageSource.indirectShock(this, this.getOwner()), damage)) {
                             float chance = this.isStaff() ? 0.25F : 0.05F;
                             float chainDamage = damage / 2.0F;
                             if (serverLevel.isThundering() && serverLevel.isRainingAt(livingEntity.blockPosition())){
@@ -112,7 +117,7 @@ public class MonsoonCloud extends AbstractSpellCloud{
                                 chainDamage = damage;
                             }
                             if (serverLevel.getRandom().nextFloat() <= chance){
-                                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SPASMS.get(), MathHelper.secondsToTicks(5)));
+                                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SPASMS, MathHelper.secondsToTicks(5)));
                             }
                             if (this.isStaff()){
                                 WandUtil.chainLightning(livingEntity, this.getOwner() != null ? this.getOwner() : null, 6.0D, chainDamage);

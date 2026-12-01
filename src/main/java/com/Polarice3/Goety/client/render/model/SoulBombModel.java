@@ -1,17 +1,17 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.Polarice3.Goety.client.render.ProjectileRotationState;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.util.Mth;
 
-public class SoulBombModel<T extends Entity> extends EntityModel<T> {
+public class SoulBombModel extends EntityModel<ProjectileRotationState> {
     private final ModelPart bomb;
 
     public SoulBombModel(ModelPart root) {
+		super(root);
         this.bomb = root.getChild("bomb");
     }
 
@@ -25,18 +25,9 @@ public class SoulBombModel<T extends Entity> extends EntityModel<T> {
     }
 
     @Override
-    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-
+    public void setupAnim(ProjectileRotationState state) {
+        super.setupAnim(state);
+        this.bomb.yRot = state.yaw * Mth.DEG_TO_RAD;
+        this.bomb.xRot = state.pitch * Mth.DEG_TO_RAD;
     }
-
-    public void setupAnim(float p_103812_, float p_103813_) {
-        this.bomb.yRot = p_103812_ * ((float)Math.PI / 180F);
-        this.bomb.xRot = p_103813_ * ((float)Math.PI / 180F);
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-        bomb.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-    }
-
 }

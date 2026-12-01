@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " m ",
+    "mlm",
+    " m "
+  ],
+  "key": {
+    "m": "minecraft:oak_planks",
+    "l": "minecraft:potion"
+  },
+  "result": {
+    "id": "goety:weathering_oak_planks",
+    "count": 4
+  }
+}

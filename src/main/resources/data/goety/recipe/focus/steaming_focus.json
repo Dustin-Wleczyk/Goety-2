@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " e ",
+    "wbl",
+    " s "
+  ],
+  "key": {
+    "e": "goety:ectoplasm",
+    "b": "goety:water_jet_focus",
+    "w": "minecraft:water_bucket",
+    "l": "minecraft:lava_bucket",
+    "s": "goety:soul_bolt_focus"
+  },
+  "result": {
+    "id": "goety:steaming_focus"
+  }
+}

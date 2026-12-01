@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.server.level.ServerPlayer;
 import com.Polarice3.Goety.common.blocks.entities.SpiderMotherDenBlockEntity;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.hostile.BroodMother;
@@ -7,7 +8,7 @@ import com.Polarice3.Goety.common.entities.util.SummonCircleBoss;
 import com.Polarice3.Goety.utils.MobUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -25,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
 public class SpiderMotherDenBlock extends BaseEntityBlock {
 
     public SpiderMotherDenBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.TERRACOTTA_WHITE)
                 .strength(0.2F, 1200.0F)
                 .sound(SoundType.WART_BLOCK)
@@ -33,13 +34,13 @@ public class SpiderMotherDenBlock extends BaseEntityBlock {
     }
 
     @Override
-    public void playerDestroy(Level pLevel, Player pPlayer, BlockPos pPos, BlockState pState, @Nullable BlockEntity pTe, ItemStack pStack) {
+    public void playerDestroy(ServerLevel pLevel, ServerPlayer pPlayer, BlockPos pPos, BlockState pState, @Nullable BlockEntity pTe, ItemStack pStack) {
         if (!pPlayer.isCreative()) {
             BroodMother broodMother = new BroodMother(ModEntityType.BROOD_MOTHER.get(), pLevel);
             Vec3 vec3 = Vec3.atBottomCenterOf(pPos);
             broodMother.setPos(vec3);
             if (pLevel instanceof ServerLevel serverLevel) {
-                broodMother.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(pPos), MobSpawnType.TRIGGERED, null, null);
+                broodMother.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(pPos), EntitySpawnReason.TRIGGERED, null);
             }
             if (MobUtil.validEntity(pPlayer)) {
                 broodMother.setTarget(pPlayer);

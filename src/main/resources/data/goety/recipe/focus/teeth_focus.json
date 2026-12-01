@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sbs",
+    "beb",
+    "fff"
+  ],
+  "key": {
+    "b": "minecraft:bone_block",
+    "e": "goety:mystic_core",
+    "f": "goety:magic_emerald",
+    "s": "goety:savage_tooth"
+  },
+  "result": {
+    "id": "goety:teeth_focus",
+    "count": 1
+  }
+}

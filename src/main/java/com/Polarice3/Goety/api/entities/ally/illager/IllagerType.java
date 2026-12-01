@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.api.entities.ally.illager;
 
+import net.neoforged.fml.common.asm.enumextension.ExtensionInfo;
+import net.neoforged.fml.common.asm.enumextension.IExtensibleEnum;
 import com.Polarice3.Goety.common.entities.ally.illager.train.ModIllagerType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.EntityType;
@@ -9,7 +11,7 @@ import net.minecraft.world.level.Level;
 import java.util.ArrayList;
 import java.util.List;
 
-public enum IllagerType implements net.minecraftforge.common.IExtensibleEnum{
+public enum IllagerType implements IExtensibleEnum {
     NONE(null),
     NORMAL(new ModIllagerType());
 
@@ -21,6 +23,10 @@ public enum IllagerType implements net.minecraftforge.common.IExtensibleEnum{
 
     public static IllagerType create(String name, ITrainIllager illager){
         throw new IllegalStateException("Enum not extended");
+    }
+
+    public static ExtensionInfo getExtensionInfo() {
+        return ExtensionInfo.nonExtended(IllagerType.class);
     }
 
     public ITrainIllager getIllager(){

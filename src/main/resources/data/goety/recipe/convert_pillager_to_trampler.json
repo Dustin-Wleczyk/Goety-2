@@ -1,0 +1,25 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:convert_tamed",
+  "activation_item": "goety:hunger_core",
+  "craftType": "magic",
+  "entity_to_convert": {
+    "tag": "goety:pillagers",
+    "display_name": "entity.minecraft.pillager"
+  },
+  "entity_to_convert_into": "goety:trampler_servant",
+  "soulCost": 5,
+  "duration": 30,
+  "research": "ravaging",
+  "ingredients": [
+    "goety:savage_tooth",
+    "goety:savage_tooth",
+    "minecraft:rotten_flesh",
+    "goety:venomous_fang",
+    "minecraft:rotten_flesh",
+    "goety:jade"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

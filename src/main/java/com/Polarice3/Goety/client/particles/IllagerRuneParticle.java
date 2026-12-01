@@ -17,12 +17,11 @@ public class IllagerRuneParticle extends VortexParticle {
     private final float runeV1;
 
     public IllagerRuneParticle(ClientLevel level, double x, double y, double z, double xd, double yd, double zd, double centerX, double centerZ, float swirl, float tintR, float tintG, float tintB, TextureAtlasSprite atlas, float size, int lifetime) {
-        super(level, x, y, z, xd, yd, zd, centerX, centerZ, swirl, tintR, tintG, tintB, lifetime);
-        this.setSprite(atlas);
+        super(level, x, y, z, xd, yd, zd, centerX, centerZ, swirl, tintR, tintG, tintB, lifetime, atlas);
         int frame = this.random.nextInt(FRAMES);
         int col = frame % GRID;
         int row = frame / GRID;
-        float cell = 16.0F / GRID;
+        float cell = 1.0F / GRID;
         this.runeU0 = atlas.getU(col * cell);
         this.runeU1 = atlas.getU((col + 1) * cell);
         this.runeV0 = atlas.getV(row * cell);

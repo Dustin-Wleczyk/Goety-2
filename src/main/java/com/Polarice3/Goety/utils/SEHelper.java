@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.utils;
 
+import com.mojang.serialization.Dynamic;
+import net.minecraft.SharedConstants;
+import net.minecraft.util.datafix.fixes.References;
+import net.minecraft.util.datafix.DataFixers;
+import net.minecraft.world.level.block.entity.BannerPatternLayers;
+import net.minecraft.nbt.NbtOps;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.api.entities.ally.illager.ICharmUser;
@@ -34,12 +40,13 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetCameraPacket;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -50,18 +57,17 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 import net.minecraft.world.entity.npc.Npc;
-import net.minecraft.world.entity.npc.VillagerDataHolder;
+import net.minecraft.world.entity.npc.villager.VillagerDataHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TieredItem;
 import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.RespawnAnchorBlock;
@@ -74,7 +80,7 @@ import java.util.function.Consumer;
 public class SEHelper {
 
     public static ISoulEnergy getCapability(Player player) {
-        return player.getCapability(SEProvider.CAPABILITY).orElse(new SEImp());
+        return player.getData(SEProvider.SOUL_ENERGY);
     }
 
     public static boolean getSEActive(Player player) {
@@ -196,7 +202,7 @@ public class SEHelper {
     public static int getSoulGiven(LivingEntity victim){
         if (victim != null){
             boolean flag = true;
-            if (victim.getType().is(ModTags.EntityTypes.SOULLESS)) {
+            if (victim.getType().builtInRegistryHolder().is(ModTags.EntityTypes.SOULLESS)) {
                 flag = false;
             } else if (victim instanceof IOwned owned && owned.getTrueOwner() != null){
                 flag = false;
@@ -206,9 +212,9 @@ public class SEHelper {
             if (flag) {
                 if (SoulTakenListener.getSoulAmount(victim) > 0){
                     return SoulTakenListener.getSoulAmount(victim);
-                } else if (victim.getMobType() == MobType.UNDEAD) {
+                } else if (MobUtil.isUndead(victim)) {
                     return MainConfig.UndeadSouls.get();
-                } else if (victim.getMobType() == MobType.ARTHROPOD) {
+                } else if (MobUtil.isArthropod(victim)) {
                     return MainConfig.AnthropodSouls.get();
                 } else if (victim instanceof Animal || victim instanceof AnimalSummon) {
                     return MainConfig.AnimalSouls.get();
@@ -222,7 +228,7 @@ public class SEHelper {
                     return MainConfig.VillagerSouls.get();
                 } else if (victim instanceof AbstractPiglin) {
                     return MainConfig.PiglinSouls.get();
-                } else if (victim instanceof EnderMan){
+                } else if (victim instanceof Enderman){
                     return MainConfig.EndermanSouls.get();
                 } else if (victim instanceof Player) {
                     return MainConfig.PlayerSouls.get();
@@ -253,7 +259,7 @@ public class SEHelper {
                 ItemStack itemStack = killer.getMainHandItem();
                 Item item = itemStack.getItem();
                 if (item instanceof FangedDaggerItem
-                        || (item instanceof TieredItem tieredItem && tieredItem.getTier() == ModTiers.DARK)) {
+                        || ModTiers.isDark(itemStack)) {
                     extra *= 1.5F;
                 }
             }
@@ -297,9 +303,12 @@ public class SEHelper {
 
     public static float soulDiscount(LivingEntity living){
         float init = 1.0F;
-        for (ItemStack itemStack : living.getArmorSlots()){
-            if (itemStack.getItem() instanceof ISoulDiscount soulDiscount){
-                init -= (soulDiscount.getSoulDiscount(LivingEntity.getEquipmentSlotForItem(itemStack), itemStack) / 100.0F);
+        for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+            if (slot.isArmor()) {
+                ItemStack stack = living.getItemBySlot(slot);
+                if (stack.getItem() instanceof ISoulDiscount discount) {
+                    init -= discount.getSoulDiscount(slot, stack) / 100.0F;
+                }
             }
         }
 
@@ -328,7 +337,7 @@ public class SEHelper {
     }
 
     public static void sendSoulChange(Player player, int change) {
-        if (change != 0 && !player.level.isClientSide) {
+        if (change != 0 && !player.level().isClientSide()) {
             ModNetwork.sendTo(player, new SSoulChangePacket(change));
         }
     }
@@ -337,7 +346,7 @@ public class SEHelper {
         ItemStack weapon = livingEntity.getMainHandItem();
         int multiply = 1;
         if (ModDamageSource.physicalAttacks(source) || source.getDirectEntity() instanceof Projectile projectile && projectile.getOwner() == livingEntity) {
-            int i = weapon.getEnchantmentLevel(ModEnchantments.SOUL_EATER.get());
+            int i = ModEnchantments.level(weapon, ModEnchantments.SOUL_EATER);
             if (i > 0) {
                 multiply = Mth.clamp(i + 1, 1, 10);
             }
@@ -378,20 +387,16 @@ public class SEHelper {
     }
 
     public static void saveGrimoireToWorld(Player player) {
-        if (player.level instanceof ServerLevel serverLevel) {
+        if (player.level() instanceof ServerLevel serverLevel) {
             GrimoireData data = GrimoireData.get(serverLevel);
             ISoulEnergy cap = getCapability(player);
 
             CompoundTag listsTag = new CompoundTag();
 
-            if (data == null) {
-                return;
-            }
-
             if (cap.allyList() != null && !cap.allyList().isEmpty()) {
                 ListTag allyListTag = new ListTag();
                 for (UUID uuid : cap.allyList()) {
-                    allyListTag.add(NbtUtils.createUUID(uuid));
+                    allyListTag.add(new IntArrayTag(UUIDUtil.uuidToIntArray(uuid)));
                 }
                 listsTag.put("allyList", allyListTag);
             }
@@ -409,7 +414,7 @@ public class SEHelper {
             if (cap.grudgeList() != null && !cap.grudgeList().isEmpty()) {
                 ListTag grudgeListTag = new ListTag();
                 for (UUID uuid : cap.grudgeList()) {
-                    grudgeListTag.add(NbtUtils.createUUID(uuid));
+                    grudgeListTag.add(new IntArrayTag(UUIDUtil.uuidToIntArray(uuid)));
                 }
                 listsTag.put("grudgeList", grudgeListTag);
             }
@@ -429,117 +434,36 @@ public class SEHelper {
     }
 
     public static CompoundTag loadGrimoireFromWorld(ServerLevel level, UUID uuid) {
-        GrimoireData data = GrimoireData.get(level);
-        if (data == null) {
-            return new CompoundTag();
-        }
-        return data.getPlayerLists(uuid);
+        return GrimoireData.get(level).getPlayerLists(uuid);
     }
 
     public static boolean isSavedAllyType(ServerLevel level, UUID uuid, EntityType<?> entityType) {
-        CompoundTag listsData = loadGrimoireFromWorld(level, uuid);
-
-        if (listsData.contains("allyTypeList", Tag.TAG_LIST)) {
-            ListTag allyTypeList = listsData.getList("allyTypeList", Tag.TAG_COMPOUND);
-            for (int i = 0; i < allyTypeList.size(); i++) {
-                String string = allyTypeList.getCompound(i).getString("id");
-                if (EntityType.byString(string).isPresent() &&
-                        EntityType.byString(string).get() == entityType) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return loadTypes(loadGrimoireFromWorld(level, uuid), "allyTypeList").contains(entityType);
     }
 
     public static boolean isSavedAlly(ServerLevel level, UUID uuid, LivingEntity livingEntity) {
         CompoundTag listsData = loadGrimoireFromWorld(level, uuid);
-
-        if (listsData.contains("allyList", 9)) {
-            ListTag allyList = listsData.getList("allyList", 11);
-            for (Tag tag : allyList) {
-                if (NbtUtils.loadUUID(tag).equals(livingEntity.getUUID())) {
-                    return true;
-                }
-            }
-        }
-
-        if (listsData.contains("allyTypeList", Tag.TAG_LIST)) {
-            ListTag allyTypeList = listsData.getList("allyTypeList", Tag.TAG_COMPOUND);
-            for (int i = 0; i < allyTypeList.size(); i++) {
-                String string = allyTypeList.getCompound(i).getString("id");
-                if (EntityType.byString(string).isPresent() &&
-                        EntityType.byString(string).get() == livingEntity.getType()) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return loadUUIDs(listsData, "allyList").contains(livingEntity.getUUID())
+                || loadTypes(listsData, "allyTypeList").contains(livingEntity.getType());
     }
 
     public static boolean isSavedGrudgeType(ServerLevel level, UUID uuid, EntityType<?> entityType) {
-        CompoundTag listsData = loadGrimoireFromWorld(level, uuid);
-
-        if (listsData.contains("grudgeTypeList", Tag.TAG_LIST)) {
-            ListTag grudgeTypeList = listsData.getList("grudgeTypeList", Tag.TAG_COMPOUND);
-            for (int i = 0; i < grudgeTypeList.size(); i++) {
-                String string = grudgeTypeList.getCompound(i).getString("id");
-                if (EntityType.byString(string).isPresent() &&
-                        EntityType.byString(string).get() == entityType) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return loadTypes(loadGrimoireFromWorld(level, uuid), "grudgeTypeList").contains(entityType);
     }
 
     public static boolean isSavedGrudgeTag(ServerLevel level, UUID uuid, TagKey<EntityType<?>> tag) {
-        CompoundTag listsData = loadGrimoireFromWorld(level, uuid);
-
-        if (listsData.contains("grudgeTypeList", Tag.TAG_LIST)) {
-            ListTag grudgeTypeList = listsData.getList("grudgeTypeList", Tag.TAG_COMPOUND);
-            for (int i = 0; i < grudgeTypeList.size(); i++) {
-                String string = grudgeTypeList.getCompound(i).getString("id");
-                if (EntityType.byString(string).isPresent() &&
-                        EntityType.byString(string).get().is(tag)) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return loadTypes(loadGrimoireFromWorld(level, uuid), "grudgeTypeList").stream()
+                .anyMatch(entityType -> entityType.builtInRegistryHolder().is(tag));
     }
 
     public static boolean isSavedGrudge(ServerLevel level, UUID uuid, LivingEntity livingEntity) {
         CompoundTag listsData = loadGrimoireFromWorld(level, uuid);
-
-        if (listsData.contains("grudgeList", 9)) {
-            ListTag grudgeList = listsData.getList("grudgeList", 11);
-            for (Tag tag : grudgeList) {
-                if (NbtUtils.loadUUID(tag).equals(livingEntity.getUUID())) {
-                    return true;
-                }
-            }
-        }
-
-        if (listsData.contains("grudgeTypeList", Tag.TAG_LIST)) {
-            ListTag grudgeTypeList = listsData.getList("grudgeTypeList", Tag.TAG_COMPOUND);
-            for (int i = 0; i < grudgeTypeList.size(); i++) {
-                String string = grudgeTypeList.getCompound(i).getString("id");
-                if (EntityType.byString(string).isPresent() &&
-                        EntityType.byString(string).get() == livingEntity.getType()) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return loadUUIDs(listsData, "grudgeList").contains(livingEntity.getUUID())
+                || loadTypes(listsData, "grudgeTypeList").contains(livingEntity.getType());
     }
 
     public static void autoSaveToWorld(Player player) {
-        if (player != null && !player.level.isClientSide) {
+        if (player != null && !player.level().isClientSide()) {
             saveGrimoireToWorld(player);
             sendSEUpdatePacket(player);
         }
@@ -554,34 +478,31 @@ public class SEHelper {
         player.stopRiding();
         if (blockPos != null) {
             BlockPos blockPos1 = BlockPos.containing(blockPos.getX() + 0.5F, blockPos.getY() + 0.5F, blockPos.getZ() + 0.5F);
-            if (soulEnergy.getArcaBlockDimension() == player.level.dimension()) {
-                Optional<Vec3> optional = RespawnAnchorBlock.findStandUpPosition(EntityType.PLAYER, player.level, blockPos1);
+            if (soulEnergy.getArcaBlockDimension() == player.level().dimension()) {
+                Optional<Vec3> optional = RespawnAnchorBlock.findStandUpPosition(EntityTypes.PLAYER, player.level(), blockPos1);
                 if (optional.isPresent()) {
                     Vec3 vec3 = optional.get();
-                    if (player.level.getWorldBorder().isWithinBounds(vec3.x, vec3.y, vec3.z)) {
+                    if (player.level().getWorldBorder().isWithinBounds(vec3.x, vec3.y, vec3.z)) {
                         player.teleportTo(vec3.x, vec3.y, vec3.z);
                     } else {
-                        BlockPos blockPos2 = player.level.getSharedSpawnPos();
+                        BlockPos blockPos2 = player.level().getRespawnData().pos();
                         player.teleportTo(blockPos2.getX(), blockPos2.getY(), blockPos2.getZ());
                     }
                     return true;
                 }
             } else {
                 if (soulEnergy.getArcaBlockDimension() != null) {
-                    if (player.getServer() != null) {
-                        ServerLevel serverWorld = player.getServer().getLevel(soulEnergy.getArcaBlockDimension());
+                    if (player.level() instanceof ServerLevel currentLevel) {
+                        ServerLevel serverWorld = currentLevel.getServer().getLevel(soulEnergy.getArcaBlockDimension());
                         if (serverWorld != null) {
-                            Optional<Vec3> optional = RespawnAnchorBlock.findStandUpPosition(EntityType.PLAYER, serverWorld, blockPos1);
+                            Optional<Vec3> optional = RespawnAnchorBlock.findStandUpPosition(EntityTypes.PLAYER, serverWorld, blockPos1);
                             if (optional.isPresent()) {
                                 Vec3 vec3 = optional.get();
-                                player.changeDimension(serverWorld, new ArcaTeleporter(optional.get()));
-                                if (serverWorld.getWorldBorder().isWithinBounds(vec3.x, vec3.y, vec3.z)) {
-                                    player.teleportTo(vec3.x, vec3.y, vec3.z);
-                                } else {
-                                    BlockPos blockPos2 = serverWorld.getSharedSpawnPos();
-                                    player.teleportTo(blockPos2.getX(), blockPos2.getY(), blockPos2.getZ());
+                                if (!serverWorld.getWorldBorder().isWithinBounds(vec3.x, vec3.y, vec3.z)) {
+                                    BlockPos spawn = serverWorld.getRespawnData().pos();
+                                    vec3 = new Vec3(spawn.getX(), spawn.getY(), spawn.getZ());
                                 }
-                                return true;
+                                return ArcaTeleporter.teleport(player, serverWorld, vec3) != null;
                             }
                         }
                     }
@@ -859,19 +780,19 @@ public class SEHelper {
     }
 
     public static void addCooldown(Player player, Item item, int duration){
-        getFocusCoolDown(player).addCooldown(player, player.level, item, duration);
+        getFocusCoolDown(player).addCooldown(player, player.level(), item, duration);
     }
 
     public static void addSpellCooldown(Player player, ISpell spell, int duration){
         if (spell != null) {
             for (Item item : SpellItemCache.itemsFor(spell)) {
-                getFocusCoolDown(player).addCooldown(player, player.level, item, duration);
+                getFocusCoolDown(player).addCooldown(player, player.level(), item, duration);
             }
         }
     }
 
     public static void addSpecificCooldown(Player player, ItemStack itemStack, int duration){
-        getFocusCoolDown(player).addSpecificCooldown(player, player.level, itemStack, duration);
+        getFocusCoolDown(player).addSpecificCooldown(player, player.level(), itemStack, duration);
     }
 
     public static FocusCooldown.CooldownInstance getCooldownInstance(Player player, Item item){
@@ -922,13 +843,13 @@ public class SEHelper {
             if (getBottling(player) < BrewConfig.MaxBottlingLevel.get() * BrewConfig.BottlingLevelReq.get()) {
                 setBottling(player, getBottling(player) + increase);
                 if (getBottling(player) > 0 && getBottling(player) % BrewConfig.BottlingLevelReq.get() == 0) {
-                    if (!player.level.isClientSide){
+                    if (!player.level().isClientSide()){
                         ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.PLAYER_LEVELUP, 1.0F, 0.5F));
                     }
                     if (getBottling(player) >= BrewConfig.MaxBottlingLevel.get() * BrewConfig.BottlingLevelReq.get()){
-                        player.displayClientMessage(Component.translatable("info.goety.brew.max_level").withStyle(ChatFormatting.LIGHT_PURPLE), true);
+                        player.sendOverlayMessage(Component.translatable("info.goety.brew.max_level").withStyle(ChatFormatting.LIGHT_PURPLE));
                     } else {
-                        player.displayClientMessage(Component.translatable("info.goety.brew.level_up").withStyle(ChatFormatting.LIGHT_PURPLE), true);
+                        player.sendOverlayMessage(Component.translatable("info.goety.brew.level_up").withStyle(ChatFormatting.LIGHT_PURPLE));
                     }
                 }
             }
@@ -959,9 +880,9 @@ public class SEHelper {
             if ((getWardingLeft(player) - amount) <= 0){
                 setCurrentWarding(player, 0);
                 player.stopUsingItem();
-                player.addEffect(new MobEffectInstance(GoetyEffects.STUNNED.get(), 40));
-                if (!player.level.isClientSide){
-                    ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.SHIELD_BREAK, 1.0F, 1.0F));
+                player.addEffect(new MobEffectInstance(GoetyEffects.STUNNED, 40));
+                if (!player.level().isClientSide()){
+                    ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.SHIELD_BREAK.value(), 1.0F, 1.0F));
                 }
             } else {
                 setCurrentWarding(player, getWardingLeft(player) - amount);
@@ -993,6 +914,33 @@ public class SEHelper {
         SEHelper.sendSEUpdatePacket(player);
     }
 
+    public static void setBannerLayers(Player player, BannerPatternLayers patterns) {
+        var context = player.level().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        BannerPatternLayers.CODEC.encodeStart(context, patterns).result()
+                .filter(ListTag.class::isInstance).map(ListTag.class::cast)
+                .ifPresent(tag -> setBannerPattern(player, tag));
+    }
+
+    public static Optional<BannerPatternLayers> getBannerLayers(Player player) {
+        ListTag stored = getBannerPattern(player);
+        if (stored == null) {
+            return Optional.empty();
+        }
+        var context = player.level().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        var nativePatterns = BannerPatternLayers.CODEC.parse(context, stored).result();
+        if (nativePatterns.isPresent() || stored.isEmpty()) {
+            return nativePatterns;
+        }
+
+        CompoundTag banner = new CompoundTag();
+        banner.putString("id", "minecraft:banner");
+        banner.put("Patterns", stored.copy());
+        var upgraded = DataFixers.getDataFixer().update(References.BLOCK_ENTITY, new Dynamic<>(NbtOps.INSTANCE, banner),
+                3465, SharedConstants.getCurrentVersion().dataVersion().version());
+        return upgraded.get("patterns").result()
+                .flatMap(patterns -> BannerPatternLayers.CODEC.parse(context, patterns.getValue()).result());
+    }
+
     //Air Jumps codes based on Zepalesque's codes: https://github.com/Zepalesque/The-Aether-Redux/blob/1.20.1/src/main/java/net/zepalesque/redux/capability/player/ReduxPlayerCapability.java
     public static int getTicksInAir(Player player){
         return getCapability(player).getTicksInAir();
@@ -1017,7 +965,7 @@ public class SEHelper {
     }
 
     public static boolean increaseAirJumpCount(Player player){
-        MobEffectInstance instance = player.getEffect(GoetyEffects.FROG_LEG.get());
+        MobEffectInstance instance = player.getEffect(GoetyEffects.FROG_LEG);
         int jumps = 0;
         if (instance != null) {
             jumps += instance.getAmplifier() + 1;
@@ -1053,16 +1001,16 @@ public class SEHelper {
         double zDelta = entity.getDeltaMovement().z() * 1.4D;
         entity.setDeltaMovement(xDelta, yDelta, zDelta);
         entity.resetFallDistance();
-        spawnDoubleJumpParticles(entity.level, entity.position(), 1.5D, 12);
-        entity.level.playSound(null, entity.position().x, entity.position().y, entity.position().z, SoundEvents.FROG_LONG_JUMP, SoundSource.PLAYERS, 1.0F, 0.9F + entity.level.random.nextFloat() * 0.2F);
+        spawnDoubleJumpParticles(entity.level(), entity.position(), 1.5D, 12);
+        entity.level().playSound(null, entity.position().x, entity.position().y, entity.position().z, SoundEvents.FROG_LONG_JUMP, SoundSource.PLAYERS, 1.0F, 0.9F + entity.level().getRandom().nextFloat() * 0.2F);
     }
 
     public static void spawnDoubleJumpParticles(Level level, Vec3 vec3, double radius, int quantity) {
         for (int i = 0; i < quantity; i++) {
-            double x2 = vec3.x + (level.random.nextDouble() * radius) - (radius * 0.5D);
-            double y2 = vec3.y + (level.random.nextDouble() * 0.4D);
-            double z2 = vec3.z + (level.random.nextDouble() * radius) - (radius * 0.5D);
-            level.addParticle(ParticleTypes.CLOUD, x2, y2, z2, 0.0D, level.random.nextDouble() * 0.03D, 0.0D);
+            double x2 = vec3.x + (level.getRandom().nextDouble() * radius) - (radius * 0.5D);
+            double y2 = vec3.y + (level.getRandom().nextDouble() * 0.4D);
+            double z2 = vec3.z + (level.getRandom().nextDouble() * radius) - (radius * 0.5D);
+            level.addParticle(ParticleTypes.CLOUD, x2, y2, z2, 0.0D, level.getRandom().nextDouble() * 0.03D, 0.0D);
         }
     }
 
@@ -1099,7 +1047,7 @@ public class SEHelper {
         if (target != null || blockPos != null) {
             if (target == player || blockPos != null){
                 double Y;
-                SurveyEye surveyEye = new SurveyEye(ModEntityType.SURVEY_EYE.get(), player.level);
+                SurveyEye surveyEye = new SurveyEye(ModEntityType.SURVEY_EYE.get(), player.level());
                 BlockPos.MutableBlockPos blockpos$mutable;
                 if (target == player){
                     Y = player.getY();
@@ -1109,7 +1057,7 @@ public class SEHelper {
                     blockpos$mutable = new BlockPos.MutableBlockPos(blockPos.getX(), blockPos.getY() + 1, blockPos.getZ());
                 }
 
-                while(blockpos$mutable.getY() < Y + 16.0D && !player.level.getBlockState(blockpos$mutable).blocksMotion()) {
+                while(blockpos$mutable.getY() < Y + 16.0D && !BlockFinder.blocksMotion(player.level().getBlockState(blockpos$mutable))) {
                     blockpos$mutable.move(Direction.UP);
                 }
                 surveyEye.setPos(Vec3.atCenterOf(blockpos$mutable));
@@ -1119,7 +1067,7 @@ public class SEHelper {
                     surveyEye.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atBottomCenterOf(blockpos$mutable));
                 }
                 surveyEye.setOwner(player);
-                if (player.level.addFreshEntity(surveyEye)){
+                if (player.level().addFreshEntity(surveyEye)){
                     getCapability(player).setCameraUUID(surveyEye.getUUID());
                     target = surveyEye;
                 }
@@ -1151,9 +1099,9 @@ public class SEHelper {
 
     private static List<UUID> loadUUIDs(CompoundTag tag, String key) {
         List<UUID> list = new ArrayList<>();
-        if (tag.contains(key, Tag.TAG_LIST)) {
-            for (Tag value : tag.getList(key, Tag.TAG_INT_ARRAY)) {
-                list.add(NbtUtils.loadUUID(value));
+        if (tag.getList(key).isPresent()) {
+            for (Tag value : tag.getListOrEmpty(key)) {
+                UUIDUtil.CODEC.parse(NbtOps.INSTANCE, value).result().ifPresent(list::add);
             }
         }
         return list;
@@ -1161,10 +1109,10 @@ public class SEHelper {
 
     private static List<EntityType<?>> loadTypes(CompoundTag tag, String key) {
         List<EntityType<?>> list = new ArrayList<>();
-        if (tag.contains(key, Tag.TAG_LIST)) {
-            ListTag listTag = tag.getList(key, Tag.TAG_COMPOUND);
+        if (tag.getList(key).isPresent()) {
+            ListTag listTag = tag.getListOrEmpty(key);
             for (int i = 0; i < listTag.size(); ++i) {
-                EntityType.byString(listTag.getCompound(i).getString("id")).ifPresent(list::add);
+                listTag.getCompoundOrEmpty(i).read("id", EntityType.CODEC).ifPresent(list::add);
             }
         }
         return list;
@@ -1172,10 +1120,10 @@ public class SEHelper {
 
     private static List<Research> loadResearch(CompoundTag tag) {
         List<Research> list = new ArrayList<>();
-        if (tag.contains("researchList", Tag.TAG_LIST)) {
-            ListTag listTag = tag.getList("researchList", Tag.TAG_COMPOUND);
+        if (tag.getList("researchList").isPresent()) {
+            ListTag listTag = tag.getListOrEmpty("researchList");
             for (int i = 0; i < listTag.size(); ++i) {
-                Research research = ResearchList.getResearch(listTag.getCompound(i).getString("research"));
+                Research research = ResearchList.getResearch(listTag.getCompoundOrEmpty(i).getStringOr("research", ""));
                 if (research != null) {
                     list.add(research);
                 }
@@ -1185,7 +1133,7 @@ public class SEHelper {
     }
 
     public static void sendSEUpdatePacket(Player player) {
-        if (!player.level.isClientSide()) {
+        if (!player.level().isClientSide()) {
             ModNetwork.sendTo(player, new SEUpdatePacket(player));
         }
     }
@@ -1204,13 +1152,13 @@ public class SEHelper {
         tag.putInt("airJumpCoolDown", soulEnergy.getAirJumpCooldown());
         tag.putInt("miningProgress", soulEnergy.getMiningProgress());
         if (soulEnergy.getCameraUUID() != null) {
-            tag.putUUID("cameraUUID", soulEnergy.getCameraUUID());
+            tag.store("cameraUUID", UUIDUtil.CODEC, soulEnergy.getCameraUUID());
         }
         if (soulEnergy.getArcaBlock() != null) {
             tag.putInt("arcax", soulEnergy.getArcaBlock().getX());
             tag.putInt("arcay", soulEnergy.getArcaBlock().getY());
             tag.putInt("arcaz", soulEnergy.getArcaBlock().getZ());
-            ResourceLocation.CODEC.encodeStart(NbtOps.INSTANCE, soulEnergy.getArcaBlockDimension().location()).resultOrPartial(Goety.LOGGER::error).ifPresent(
+            Identifier.CODEC.encodeStart(NbtOps.INSTANCE, soulEnergy.getArcaBlockDimension().identifier()).resultOrPartial(Goety.LOGGER::error).ifPresent(
                     (p_241148_1_) -> tag.put("dimension", p_241148_1_));
             if (soulEnergy.getArcaRevivePos() != null) {
                 tag.putInt("arcaReviveX", soulEnergy.getArcaRevivePos().getX());
@@ -1233,7 +1181,7 @@ public class SEHelper {
             ListTag listTag = new ListTag();
             if (!soulEnergy.grudgeList().isEmpty()) {
                 for (UUID uuid : soulEnergy.grudgeList()) {
-                    listTag.add(NbtUtils.createUUID(uuid));
+                    listTag.add(new IntArrayTag(UUIDUtil.uuidToIntArray(uuid)));
                 }
                 tag.put("grudgeList", listTag);
             }
@@ -1255,7 +1203,7 @@ public class SEHelper {
             ListTag listTag = new ListTag();
             if (!soulEnergy.allyList().isEmpty()) {
                 for (UUID uuid : soulEnergy.allyList()) {
-                    listTag.add(NbtUtils.createUUID(uuid));
+                    listTag.add(new IntArrayTag(UUIDUtil.uuidToIntArray(uuid)));
                 }
                 tag.put("allyList", listTag);
             }
@@ -1277,7 +1225,7 @@ public class SEHelper {
             ListTag listTag = new ListTag();
             if (!soulEnergy.groundedList().isEmpty()) {
                 for (UUID uuid : soulEnergy.groundedList()) {
-                    listTag.add(NbtUtils.createUUID(uuid));
+                    listTag.add(new IntArrayTag(UUIDUtil.uuidToIntArray(uuid)));
                 }
                 tag.put("groundedList", listTag);
             }
@@ -1319,19 +1267,19 @@ public class SEHelper {
             tag.putInt("EndWalkX", soulEnergy.getEndWalkPos().getX());
             tag.putInt("EndWalkY", soulEnergy.getEndWalkPos().getY());
             tag.putInt("EndWalkZ", soulEnergy.getEndWalkPos().getZ());
-            ResourceLocation.CODEC.encodeStart(NbtOps.INSTANCE, soulEnergy.getEndWalkDimension().location()).resultOrPartial(Goety.LOGGER::error).ifPresent(
+            Identifier.CODEC.encodeStart(NbtOps.INSTANCE, soulEnergy.getEndWalkDimension().identifier()).resultOrPartial(Goety.LOGGER::error).ifPresent(
                     (p_241148_1_) -> tag.put("EndWalkDim", p_241148_1_));
         }
         return tag;
     }
 
     public static ISoulEnergy load(CompoundTag tag, ISoulEnergy soulEnergy) {
-        soulEnergy.setSEActive(tag.getBoolean("seActive"));
+        soulEnergy.setSEActive(tag.getBooleanOr("seActive", false));
         if (tag.contains("arcax") && tag.contains("arcay") && tag.contains("arcaz")) {
-            soulEnergy.setArcaBlock(new BlockPos(tag.getInt("arcax"), tag.getInt("arcay"), tag.getInt("arcaz")));
+            soulEnergy.setArcaBlock(new BlockPos(tag.getIntOr("arcax", 0), tag.getIntOr("arcay", 0), tag.getIntOr("arcaz", 0)));
         }
         if (tag.contains("arcaReviveX") && tag.contains("arcaReviveY") && tag.contains("arcaReviveZ")) {
-            soulEnergy.setArcaRevivePos(new BlockPos(tag.getInt("arcaReviveX"), tag.getInt("arcaReviveY"), tag.getInt("arcaReviveZ")));
+            soulEnergy.setArcaRevivePos(new BlockPos(tag.getIntOr("arcaReviveX", 0), tag.getIntOr("arcaReviveY", 0), tag.getIntOr("arcaReviveZ", 0)));
         }
         if (tag.contains("dimension")) {
             soulEnergy.setArcaBlockDimension(Level.RESOURCE_KEY_CODEC.parse(NbtOps.INSTANCE, tag.get("dimension")).resultOrPartial(Goety.LOGGER::error).orElse(Level.OVERWORLD));
@@ -1339,31 +1287,31 @@ public class SEHelper {
             soulEnergy.setArcaBlockDimension(Level.OVERWORLD);
         }
         if (tag.contains("EndWalkX") && tag.contains("EndWalkY") && tag.contains("EndWalkZ") && tag.contains("EndWalkDim")) {
-            soulEnergy.setEndWalkPos(new BlockPos(tag.getInt("EndWalkX"), tag.getInt("EndWalkY"), tag.getInt("EndWalkZ")));
+            soulEnergy.setEndWalkPos(new BlockPos(tag.getIntOr("EndWalkX", 0), tag.getIntOr("EndWalkY", 0), tag.getIntOr("EndWalkZ", 0)));
             soulEnergy.setEndWalkDimension(Level.RESOURCE_KEY_CODEC.parse(NbtOps.INSTANCE, tag.get("EndWalkDim")).resultOrPartial(Goety.LOGGER::error).orElse(Level.OVERWORLD));
         }
         if (tag.contains("miningPosX") && tag.contains("miningPosY") && tag.contains("miningPosZ")) {
-            soulEnergy.setMiningPos(new BlockPos(tag.getInt("miningPosX"), tag.getInt("miningPosY"), tag.getInt("miningPosZ")));
+            soulEnergy.setMiningPos(new BlockPos(tag.getIntOr("miningPosX", 0), tag.getIntOr("miningPosY", 0), tag.getIntOr("miningPosZ", 0)));
         }
-        soulEnergy.setSoulEnergy(tag.getInt("soulEnergy"));
-        soulEnergy.setRecoil(tag.getInt("recoil"));
-        soulEnergy.setRestPeriod(tag.getInt("restPeriod"));
-        soulEnergy.setApostleWarned(tag.getBoolean("apostleWarned"));
-        soulEnergy.setBottling(tag.getInt("bottling"));
-        soulEnergy.setWarding(tag.getInt("warding"));
-        soulEnergy.setMaxWarding(tag.getInt("maxWarding"));
+        soulEnergy.setSoulEnergy(tag.getIntOr("soulEnergy", 0));
+        soulEnergy.setRecoil(tag.getIntOr("recoil", 0));
+        soulEnergy.setRestPeriod(tag.getIntOr("restPeriod", 0));
+        soulEnergy.setApostleWarned(tag.getBooleanOr("apostleWarned", false));
+        soulEnergy.setBottling(tag.getIntOr("bottling", 0));
+        soulEnergy.setWarding(tag.getIntOr("warding", 0));
+        soulEnergy.setMaxWarding(tag.getIntOr("maxWarding", 0));
         if (tag.contains("BannerBaseColor")) {
-            soulEnergy.setBannerBaseColor(DyeColor.byId(tag.getInt("BannerBaseColor")));
+            soulEnergy.setBannerBaseColor(DyeColor.byId(tag.getIntOr("BannerBaseColor", 0)));
         }
         if (tag.contains("BannerPattern")){
-            soulEnergy.setBannerPattern(tag.getList("BannerPattern", 10));
+            soulEnergy.setBannerPattern(tag.getListOrEmpty("BannerPattern"));
         }
-        soulEnergy.setTicksInAir(tag.getInt("airTick"));
-        soulEnergy.setAirJumps(tag.getInt("airJumps"));
-        soulEnergy.setAirJumpCooldown(tag.getInt("airJumpCoolDown"));
-        soulEnergy.setMiningProgress(tag.getInt("miningProgress"));
+        soulEnergy.setTicksInAir(tag.getIntOr("airTick", 0));
+        soulEnergy.setAirJumps(tag.getIntOr("airJumps", 0));
+        soulEnergy.setAirJumpCooldown(tag.getIntOr("airJumpCoolDown", 0));
+        soulEnergy.setMiningProgress(tag.getIntOr("miningProgress", 0));
         if (tag.contains("cameraUUID")) {
-            soulEnergy.setCameraUUID(tag.getUUID("cameraUUID"));
+            soulEnergy.setCameraUUID(tag.read("cameraUUID", UUIDUtil.CODEC).orElse(null));
         } else {
             soulEnergy.setCameraUUID(null);
         }
@@ -1374,11 +1322,11 @@ public class SEHelper {
         replaceAll(soulEnergy.groundedList(), loadUUIDs(tag, "groundedList"), soulEnergy::addGrounded, soulEnergy::removeGrounded);
         replaceAll(soulEnergy.groundedTypeList(), loadTypes(tag, "groundedTypeList"), soulEnergy::addGroundedType, soulEnergy::removeGroundedType);
         replaceAll(soulEnergy.getResearch(), loadResearch(tag), soulEnergy::addResearch, soulEnergy::removeResearch);
-        if (tag.contains("coolDowns", Tag.TAG_LIST)){
+        if (tag.getList("coolDowns").isPresent()){
             ListTag listTag = (ListTag) tag.get("coolDowns");
             soulEnergy.cooldowns().load(listTag);
         }
-        if (tag.contains("coolDownsSpecifics", Tag.TAG_LIST)){
+        if (tag.getList("coolDownsSpecifics").isPresent()){
             ListTag listTag2 = (ListTag) tag.get("coolDownsSpecifics");
             soulEnergy.cooldowns().loadSpecifics(listTag2);
         }

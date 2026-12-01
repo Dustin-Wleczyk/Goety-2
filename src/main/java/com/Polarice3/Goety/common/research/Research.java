@@ -1,7 +1,7 @@
 package com.Polarice3.Goety.common.research;
 
 import com.Polarice3.Goety.Goety;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public class Research {
     public String id;
@@ -10,7 +10,7 @@ public class Research {
         this.id = id;
     }
 
-    public ResourceLocation getLocation(){
+    public Identifier getLocation(){
         return Goety.location(this.id);
     }
 

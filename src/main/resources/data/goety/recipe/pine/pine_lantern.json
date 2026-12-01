@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "bark",
+  "pattern": [
+    "##",
+    " S",
+    " L"
+  ],
+  "key": {
+    "#": "goety:pine_log",
+    "S": "#c:strings",
+    "L": "minecraft:lantern"
+  },
+  "result": {
+    "id": "goety:pine_lantern"
+  }
+}

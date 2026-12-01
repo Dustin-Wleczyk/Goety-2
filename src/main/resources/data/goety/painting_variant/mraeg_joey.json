@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:mraeg_joey",
+  "width": 2,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.mraeg_joey.title"
+  },
+  "author": {
+    "translate": "painting.goety.mraeg_joey.author"
+  }
+}

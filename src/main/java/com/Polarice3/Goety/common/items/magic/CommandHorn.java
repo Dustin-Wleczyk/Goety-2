@@ -11,16 +11,17 @@ import com.Polarice3.Goety.config.ItemConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.ColorUtil;
 import com.Polarice3.Goety.utils.SEHelper;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -33,6 +34,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class CommandHorn extends Item {
     public static String MODE = "Mode";
@@ -43,8 +45,8 @@ public class CommandHorn extends Item {
     public static String NONE = "None";
     public static float RANGE = ItemConfig.CommandHornDiameter.get().floatValue();
 
-    public CommandHorn() {
-        super(new Item.Properties().stacksTo(1));
+    public CommandHorn(Properties properties) {
+        super(properties.stacksTo(1));
     }
 
     public static void switchMode(ItemStack itemStack, Player player) {
@@ -64,11 +66,11 @@ public class CommandHorn extends Item {
         } else {
             setNone(itemStack);
         }
-        player.displayClientMessage(Component.translatable("info.goety.horn.set").append(" ").append(Component.translatable("info.goety.movement." + string)), true);
+        player.sendOverlayMessage(Component.translatable("info.goety.horn.set").append(" ").append(Component.translatable("info.goety.movement." + string)));
     }
 
     public static boolean isNone(ItemStack itemStack) {
-        return getMode(itemStack).equals(NONE) || itemStack.getTag() == null;
+        return getMode(itemStack).equals(NONE);
     }
 
     public static boolean isWander(ItemStack itemStack) {
@@ -88,11 +90,7 @@ public class CommandHorn extends Item {
     }
 
     public static String getMode(ItemStack itemStack) {
-        if (itemStack.getTag() != null && itemStack.getTag().contains(MODE)) {
-            return itemStack.getTag().getString(MODE);
-        } else {
-            return NONE;
-        }
+        return itemStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getStringOr(MODE, NONE);
     }
 
     public static void setNone(ItemStack itemStack) {
@@ -117,12 +115,7 @@ public class CommandHorn extends Item {
 
     public static void setMode(ItemStack itemStack, String mode) {
         if (itemStack.getItem() instanceof CommandHorn) {
-            CompoundTag tag = new CompoundTag();
-            if (itemStack.getTag() != null) {
-                tag = itemStack.getTag();
-            }
-            tag.putString(MODE, mode);
-            itemStack.setTag(tag);
+            CustomData.update(DataComponents.CUSTOM_DATA, itemStack, tag -> tag.putString(MODE, mode));
         }
     }
 
@@ -138,7 +131,7 @@ public class CommandHorn extends Item {
         return list;
     }
 
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack itemstack = player.getItemInHand(hand);
         player.startUsingItem(hand);
         if (player.isCrouching()) {
@@ -178,7 +171,7 @@ public class CommandHorn extends Item {
                                             }
                                         } else {
                                             List<GlobalPos> route = PatrolPlan.getList((player.getOffhandItem()));
-                                            if (!route.isEmpty() && route.get(0).dimension().equals(livingEntity.level.dimension())) {
+                                            if (!route.isEmpty() && route.get(0).dimension().equals(livingEntity.level().dimension())) {
                                                 boolean flag = true;
                                                 if (isLeader) {
                                                     if (servant.getPatrolRoute().equals(route)) {
@@ -244,7 +237,7 @@ public class CommandHorn extends Item {
             }
         }
 
-        return InteractionResultHolder.consume(itemstack);
+        return InteractionResult.CONSUME;
     }
 
     public InteractionResult useOn(UseOnContext pContext) {
@@ -283,10 +276,10 @@ public class CommandHorn extends Item {
                 }
             }
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
     }
 
-    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
         String string = "none";
         if (isWander(stack)) {
             string = "wander";
@@ -297,6 +290,6 @@ public class CommandHorn extends Item {
         } else if (isFollow(stack)) {
             string = "follow";
         }
-        tooltip.add(Component.translatable("info.goety.horn.mode").withStyle(ChatFormatting.AQUA).append(" ").append(Component.translatable("info.goety.movement." + string)));
+        tooltip.accept(Component.translatable("info.goety.horn.mode").withStyle(ChatFormatting.AQUA).append(" ").append(Component.translatable("info.goety.movement." + string)));
     }
 }

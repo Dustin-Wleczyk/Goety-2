@@ -16,8 +16,9 @@ import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
 
@@ -67,10 +68,10 @@ public class TelekinesisSpell extends EverChargeSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
         return list;
     }
 
@@ -100,7 +101,7 @@ public class TelekinesisSpell extends EverChargeSpell {
         }
         Entity target = MobUtil.getSingleTarget(worldIn, caster, range, 3,
                 entity -> EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(entity)
-                        && !entity.getType().is(ModTags.EntityTypes.TELEKINESIS_IMMUNE)
+                        && !entity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.TELEKINESIS_IMMUNE)
                         && !MobUtil.hasEntityTypesConfig(SpellConfig.TelekinesisBlackList.get(), entity.getType())
                         && !(entity instanceof AbstractHurtingProjectile));
         if (caster instanceof Mob mob) {
@@ -150,7 +151,7 @@ public class TelekinesisSpell extends EverChargeSpell {
                     float f1 = (float) (d11 * 10.0D - 3.0D);
                     int airborne = (int) travel.horizontalDistanceSqr() / 2;
                     if (f1 >= 1.0F) {
-                        if (livingTarget.hurt(livingTarget.damageSources().flyIntoWall(), 4.0F + (airborne + 1) * 0.5F)) {
+                        if (livingTarget.hurtOrSimulate(livingTarget.damageSources().flyIntoWall(), 4.0F + (airborne + 1) * 0.5F)) {
                             livingTarget.playSound(livingTarget.getFallSounds().big(), 2.0F, 1.0F);
                         }
                     }

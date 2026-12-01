@@ -1,20 +1,20 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.IceGolemAnimations;
-import com.Polarice3.Goety.common.entities.ally.golem.IceGolem;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.util.Mth;
-import net.minecraft.world.phys.Vec3;
 
-public class IceGolemModel<T extends IceGolem> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class IceGolemModel extends EntityModel<IceGolemModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
+
     private final ModelPart head;
 
 	public IceGolemModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.head = root.getChild("body").getChild("head");
 	}
 
@@ -59,18 +59,17 @@ public class IceGolemModel<T extends IceGolem> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		if (!state.dead){
+			this.animateHeadLookTarget(state.yRot, state.xRot);
 		}
 
-		Vec3 velocity = entity.getDeltaMovement();
-		float groundSpeed = Mth.sqrt((float) ((velocity.x * velocity.x) + (velocity.z * velocity.z)));
-		this.animate(entity.idleAnimationState, IceGolemAnimations.IDLE, ageInTicks);
-		this.animate(entity.walkAnimationState, IceGolemAnimations.WALK, ageInTicks, groundSpeed * 25);
-		this.animate(entity.attackAnimationState, IceGolemAnimations.ATTACK, ageInTicks);
-		this.animate(entity.smashAnimationState, IceGolemAnimations.SMASH, ageInTicks);
+		float groundSpeed = state.speed;
+		this.keyframes.get(IceGolemAnimations.IDLE).apply(state.idleAnimationState, state.ageInTicks);
+		this.keyframes.get(IceGolemAnimations.WALK).apply(state.walkAnimationState, state.ageInTicks, groundSpeed * 25);
+		this.keyframes.get(IceGolemAnimations.ATTACK).apply(state.attackAnimationState, state.ageInTicks);
+		this.keyframes.get(IceGolemAnimations.SMASH).apply(state.smashAnimationState, state.ageInTicks);
 	}
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
@@ -78,8 +77,13 @@ public class IceGolemModel<T extends IceGolem> extends HierarchicalModel<T> {
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public static class State extends LivingEntityRenderState {
+		public boolean dead;
+		public float speed;
+		public boolean upgraded;
+		public final AnimationState idleAnimationState = new AnimationState();
+		public final AnimationState walkAnimationState = new AnimationState();
+		public final AnimationState attackAnimationState = new AnimationState();
+		public final AnimationState smashAnimationState = new AnimationState();
 	}
 }

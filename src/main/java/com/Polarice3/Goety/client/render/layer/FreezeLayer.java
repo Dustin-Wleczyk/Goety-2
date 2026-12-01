@@ -1,52 +1,51 @@
 package com.Polarice3.Goety.client.render.layer;
 
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import com.Polarice3.Goety.Goety;
-import com.Polarice3.Goety.utils.MiscCapHelper;
+import com.Polarice3.Goety.client.render.EntityEffectsRenderState;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.world.entity.LivingEntity;
 
 import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
-public class FreezeLayer<T extends LivingEntity, M extends EntityModel<T>> extends RenderLayer<T, M> {
-    private static final ResourceLocation TEXTURE = Goety.location("textures/entity/freeze.png");
-    private static final ResourceLocation UNMASKABLE = Goety.location("unmaskable");
-    private final LivingEntityRenderer<T, M> renderer;
-    private static final Map<String, ResourceLocation> CACHE = new HashMap<>();
+public class FreezeLayer<S extends LivingEntityRenderState, M extends EntityModel<? super S>> extends RenderLayer<S, M> {
+    private static final Identifier TEXTURE = Goety.location("textures/entity/freeze.png");
+    private static final Identifier UNMASKABLE = Goety.location("unmaskable");
+    private final LivingEntityRenderer<?, S, M> renderer;
+    private static final Map<String, Identifier> CACHE = new HashMap<>();
 
-    public FreezeLayer(LivingEntityRenderer<T, M> renderer) {
+    public FreezeLayer(LivingEntityRenderer<?, S, M> renderer) {
         super(renderer);
         this.renderer = renderer;
     }
 
-    public static ResourceLocation getMasked(ResourceLocation baseTex, ResourceLocation freezeTex, int frame) {
+    public static Identifier getMasked(Identifier baseTex, Identifier freezeTex, int frame) {
         String key = baseTex + "|" + frame;
-        ResourceLocation cached = CACHE.get(key);
+        Identifier cached = CACHE.get(key);
         if (cached != null) {
             return cached;
         }
 
-        ResourceLocation baked = build(baseTex, freezeTex, frame);
+        Identifier baked = build(baseTex, freezeTex, frame);
         CACHE.put(key, baked);
         return baked;
     }
 
-    private static ResourceLocation build(ResourceLocation baseTex, ResourceLocation freezeTex, int frame) {
+    private static Identifier build(Identifier baseTex, Identifier freezeTex, int frame) {
         Minecraft mc = Minecraft.getInstance();
         NativeImage base = null;
         NativeImage freeze = null;
@@ -64,22 +63,19 @@ public class FreezeLayer<T extends LivingEntity, M extends EntityModel<T>> exten
 
             for (int y = 0; y < height; y++) {
                 for (int x = 0; x < width; x++) {
-                    int baseA = (base.getPixelRGBA(x, y) >> 24) & 0xFF;
+                    int baseA = (base.getPixel(x, y) >> 24) & 0xFF;
                     if (baseA == 0) {
-                        out.setPixelRGBA(x, y, 0);
+                        out.setPixel(x, y, 0);
                         continue;
                     }
-                    int bp = freeze.getPixelRGBA(x % freeze.getWidth(), y % freeze.getHeight());
+                    int bp = freeze.getPixel(x % freeze.getWidth(), y % freeze.getHeight());
                     int freezeA = (bp >> 24) & 0xFF;
-                    out.setPixelRGBA(x, y, freezeA == 0 ? 0 : bp);
+                    out.setPixel(x, y, freezeA == 0 ? 0 : bp);
                 }
             }
 
-            base.close();
-            freeze.close();
-
-            DynamicTexture dyn = new DynamicTexture(out);
-            ResourceLocation id = Goety.location("freeze_masked/" + baseTex.getPath().replace('/', '_') + "_" + frame);
+            Identifier id = Goety.location("freeze_masked/" + baseTex.getNamespace() + "/" + baseTex.getPath() + "_" + frame);
+            DynamicTexture dyn = new DynamicTexture(id::toString, out);
             mc.getTextureManager().register(id, dyn);
             return id;
         } catch (Exception e) {
@@ -94,7 +90,7 @@ public class FreezeLayer<T extends LivingEntity, M extends EntityModel<T>> exten
         }
     }
 
-    private static NativeImage read(ResourceLocation rl) {
+    private static NativeImage read(Identifier rl) {
         Minecraft mc = Minecraft.getInstance();
 
         Optional<Resource> res = mc.getResourceManager().getResource(rl);
@@ -118,20 +114,16 @@ public class FreezeLayer<T extends LivingEntity, M extends EntityModel<T>> exten
     }
 
     @Override
-    public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, T entity, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-        if (this.renderer != null) {
-            if (MiscCapHelper.isFreezing(entity)) {
-                ResourceLocation entityTex = this.renderer.getTextureLocation(entity);
-                ResourceLocation masked = getMasked(entityTex, TEXTURE, 0);
-
-                VertexConsumer vc = bufferIn.getBuffer(RenderType.entityTranslucent(masked));
-                int level = Math.min(MiscCapHelper.freezeLevel(entity), 5);
-                float alpha = level / 5.0F;
-                if (masked == UNMASKABLE) {
-                    return;
-                }
-                this.getParentModel().renderToBuffer(matrixStackIn, vc, packedLightIn, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, alpha);
-            }
+    public void submit(PoseStack poses, SubmitNodeCollector collector, int light, S state, float yaw, float pitch) {
+        EntityEffectsRenderState effects = state.getRenderData(EntityEffectsRenderState.KEY);
+        if (effects == null || effects.freezeLevel() <= 0) {
+            return;
+        }
+        Identifier masked = getMasked(this.renderer.getTextureLocation(state), TEXTURE, 0);
+        if (!UNMASKABLE.equals(masked)) {
+            int alpha = Math.round(Math.min(effects.freezeLevel(), 5) / 5.0F * 255);
+            collector.submitModel(this.getParentModel(), state, poses, RenderTypes.entityTranslucent(masked),
+                    light, OverlayTexture.NO_OVERLAY, alpha << 24 | 0xFFFFFF, null, state.outlineColor);
         }
     }
 }

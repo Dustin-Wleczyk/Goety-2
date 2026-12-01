@@ -27,7 +27,7 @@ public abstract class BlockPlaceContextMixin extends UseOnContext {
     )
     public void goety_canPlace(CallbackInfoReturnable<Boolean> cir) {
         if (this.getPlayer() != null) {
-            if (this.getPlayer().hasEffect(GoetyEffects.IMPAIRED.get())) {
+            if (this.getPlayer().hasEffect(GoetyEffects.IMPAIRED)) {
                 cir.setReturnValue(false);
             }
         }

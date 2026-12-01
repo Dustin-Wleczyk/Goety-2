@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.effects.brew;
 
+import com.Polarice3.Goety.utils.ModLootTables;
 import com.Polarice3.Goety.config.BrewConfig;
 import com.Polarice3.Goety.utils.ItemHelper;
 import com.Polarice3.Goety.utils.MobUtil;
@@ -35,18 +36,18 @@ public class FlayingBrewEffect extends BrewEffect {
         LivingEntity livingEntity = pIndirectSource instanceof LivingEntity living ? living : null;
         DamageSource damageSource = livingEntity != null ? pTarget.damageSources().mobAttack(livingEntity) : pTarget.damageSources().sweetBerryBush();
         if (pTarget instanceof Animal animal){
-            if (animal.level.getServer() != null) {
-                LootTable loottable = animal.level.getServer().getLootData().getLootTable(animal.getLootTable());
+            if (animal.level().getServer() != null) {
+                LootTable loottable = ModLootTables.get(animal, animal.level().getServer());
                 LootParams.Builder lootcontext$builder = MobUtil.createLootContext(damageSource, animal).withLuck(pAmplifier);
                 LootParams ctx = lootcontext$builder.create(LootContextParamSets.ENTITY);
                 for (int i = 0; i < pAmplifier + 1; ++i) {
                     for (ItemStack itemStack : loottable.getRandomItems(ctx)) {
-                        if (!itemStack.getItem().isEdible() && !itemStack.isEmpty()) {
-                            if (animal.hurt(damageSource, animal.getMaxHealth() / 4.0F)) {
+                        if (!itemStack.has(net.minecraft.core.component.DataComponents.FOOD) && !itemStack.isEmpty()) {
+                            if (animal.hurtOrSimulate(damageSource, animal.getMaxHealth() / 4.0F)) {
                                 itemStack.setCount(1);
                                 ItemEntity item = ItemHelper.itemEntityDrop(animal, itemStack);
                                 item.setDefaultPickUpDelay();
-                                animal.level.addFreshEntity(item);
+                                animal.level().addFreshEntity(item);
                             }
                         }
                     }

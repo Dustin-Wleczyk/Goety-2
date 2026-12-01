@@ -1,0 +1,18 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:wind_core",
+  "craftType": "sky",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:firework_rocket",
+    "minecraft:firework_rocket",
+    "minecraft:firework_rocket",
+    "minecraft:phantom_membrane",
+    "minecraft:phantom_membrane"
+  ],
+  "result": {
+    "id": "goety:launch_focus"
+  }
+}

@@ -1,16 +1,26 @@
 package com.Polarice3.Goety.common.network.server;
 
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.utils.FungusExplosion;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkEvent;
 
 import javax.annotation.Nullable;
-import java.util.function.Supplier;
 
-public class SFungusExplosionPacket {
+public class SFungusExplosionPacket implements CustomPacketPayload {
+    public static final Type<SFungusExplosionPacket> TYPE = new Type<>(Goety.location("channel/42"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, SFungusExplosionPacket> CODEC =
+            StreamCodec.ofMember(SFungusExplosionPacket::encode, SFungusExplosionPacket::decode);
+
+    @Override
+    public Type<SFungusExplosionPacket> type() {
+        return TYPE;
+    }
+
     private final double x;
     private final double y;
     private final double z;
@@ -35,7 +45,7 @@ public class SFungusExplosionPacket {
         }
     }
 
-    public static void encode(SFungusExplosionPacket packet, FriendlyByteBuf buffer) {
+    public static void encode(SFungusExplosionPacket packet, RegistryFriendlyByteBuf buffer) {
         buffer.writeFloat((float)packet.x);
         buffer.writeFloat((float)packet.y);
         buffer.writeFloat((float)packet.z);
@@ -45,19 +55,20 @@ public class SFungusExplosionPacket {
         buffer.writeFloat(packet.knockbackZ);
     }
 
-    public static SFungusExplosionPacket decode(FriendlyByteBuf buffer) {
+    public static SFungusExplosionPacket decode(RegistryFriendlyByteBuf buffer) {
         return new SFungusExplosionPacket(buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), new Vec3(buffer.readFloat(), buffer.readFloat(), buffer.readFloat()));
     }
 
-    public static void consume(SFungusExplosionPacket packet, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            Player player = Goety.PROXY.getPlayer();
-            if (player != null){
-                FungusExplosion explosion = new FungusExplosion(player.level, null, packet.x, packet.y, packet.z, packet.power, false);
-                explosion.finalizeExplosion(true);
-                player.setDeltaMovement(player.getDeltaMovement().add(packet.knockbackX, packet.knockbackY, packet.knockbackZ));
-            }
-        });
-        ctx.get().setPacketHandled(true);
+    public static final class ClientHandler {
+        public static void consume(SFungusExplosionPacket packet, IPayloadContext ctx) {
+            ctx.enqueueWork(() -> {
+                Player player = Goety.PROXY.getPlayer();
+                if (player != null){
+                    FungusExplosion.playEffects(player.level(), packet.x, packet.y, packet.z, packet.power);
+                    player.setDeltaMovement(player.getDeltaMovement().add(packet.knockbackX, packet.knockbackY, packet.knockbackZ));
+                }
+            });
+
+        }
     }
 }

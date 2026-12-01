@@ -4,12 +4,11 @@ import com.Polarice3.Goety.common.blocks.ModBlocks;
 import com.Polarice3.Goety.common.world.features.configs.ModTreeFeatureConfig;
 import com.Polarice3.Goety.common.world.features.utils.ModFeatureLogic;
 import com.Polarice3.Goety.common.world.features.utils.ModFeaturePlacers;
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.LevelSimulatedReader;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -21,11 +20,21 @@ import java.util.function.BiConsumer;
  * Stolen and based from @TeamTwilight: <a href="https://github.com/TeamTwilight/twilightforest/blob/1.20.1/src/main/java/twilightforest/world/components/feature/trees/HollowTreeFeature.java">...</a>
  */
 public class ChorusTreeFeature extends ModTreeFeature<ModTreeFeatureConfig> {
-	public boolean isVoid;
+	public static final MapCodec<ChorusTreeFeature> CODEC = ModTreeFeatureConfig.CODEC.xmap(
+			config -> new ChorusTreeFeature(config, false), ChorusTreeFeature::configuration);
+	public static final MapCodec<ChorusTreeFeature> VOID_CODEC = ModTreeFeatureConfig.CODEC.xmap(
+			config -> new ChorusTreeFeature(config, true), ChorusTreeFeature::configuration);
 
-	public ChorusTreeFeature(Codec<ModTreeFeatureConfig> config, boolean isVoid) {
+	private final boolean isVoid;
+
+	private ChorusTreeFeature(ModTreeFeatureConfig config, boolean isVoid) {
 		super(config);
 		this.isVoid = isVoid;
+	}
+
+	@Override
+	public MapCodec<ChorusTreeFeature> codec() {
+		return this.isVoid ? VOID_CODEC : CODEC;
 	}
 
 	@Override
@@ -53,7 +62,7 @@ public class ChorusTreeFeature extends ModTreeFeature<ModTreeFeatureConfig> {
 
 		// check if we're on dirt or grass
 		BlockState state = world.getBlockState(pos.below());
-		if (!state.getBlock().canSustainPlant(state, world, pos.below(), Direction.UP, ModBlocks.CHORUS_SAPLING.get())) {
+		if (!ModBlocks.CHORUS_SAPLING.get().defaultBlockState().canSurvive(world, pos)) {
 			return false;
 		}
 
@@ -144,9 +153,9 @@ public class ChorusTreeFeature extends ModTreeFeature<ModTreeFeatureConfig> {
 						BlockPos dPos = pos.offset(dx, dy, dz);
 						if (ModFeaturePlacers.hasAirAround(world, dPos)) {
 							if (dist > hollow) {
-								ModFeaturePlacers.placeIfValidTreePos(world, trunkPlacer, random, dPos, config.trunkProvider);
+								ModFeaturePlacers.placeIfValidTreePos(world, trunkPlacer, random, dPos, config.trunkProvider.value());
 							} else {
-								ModFeaturePlacers.placeIfValidTreePos(world, trunkPlacer, random, dPos, config.branchProvider);
+								ModFeaturePlacers.placeIfValidTreePos(world, trunkPlacer, random, dPos, config.branchProvider.value());
 							}
 						}
 					}
@@ -173,7 +182,7 @@ public class ChorusTreeFeature extends ModTreeFeature<ModTreeFeatureConfig> {
 								world.setBlock(dPos, ModBlocks.BLOOMING_CHORUS_WOOD.get().defaultBlockState(), 3);
 							}
 						} else {
-							ModFeaturePlacers.placeIfValidTreePos(world, trunkPlacer, random, dPos, config.trunkProvider);
+							ModFeaturePlacers.placeIfValidTreePos(world, trunkPlacer, random, dPos, config.trunkProvider.value());
 						}
 					}
 
@@ -204,14 +213,14 @@ public class ChorusTreeFeature extends ModTreeFeature<ModTreeFeatureConfig> {
 	protected void makeMedBranch(LevelAccessor world, BiConsumer<BlockPos, BlockState> trunkPlacer, BiConsumer<BlockPos, BlockState> leavesPlacer, RandomSource  random, BlockPos src, double length, double angle, double tilt, boolean leafy, ModTreeFeatureConfig config) {
 		BlockPos dest = ModFeatureLogic.translate(src, length, angle, tilt);
 
-		ModFeaturePlacers.drawBresenhamBranch(world, trunkPlacer, random, src, dest, config.branchProvider);
+		ModFeaturePlacers.drawBresenhamBranch(world, trunkPlacer, random, src, dest, config.branchProvider.value());
 
 		// with leaves!
 
 		if (leafy) {
 			// and a blob at the end
 			makeLeafBlob(world, leavesPlacer, random, dest, config);
-			// ModFeaturePlacers.placeSpheroid(world, leavesPlacer, ModFeaturePlacers.VALID_TREE_POS, random, dest, 1.5F, 1.5F, config.leavesProvider);
+			// ModFeaturePlacers.placeSpheroid(world, leavesPlacer, ModFeaturePlacers.VALID_TREE_POS, random, dest, 1.5F, 1.5F, config.leavesProvider.value());
 		}
 
 		// and several small branches
@@ -240,12 +249,12 @@ public class ChorusTreeFeature extends ModTreeFeature<ModTreeFeatureConfig> {
 	protected void makeSmallBranch(LevelAccessor world, BiConsumer<BlockPos, BlockState> trunkPlacer, BiConsumer<BlockPos, BlockState> leavesPlacer, RandomSource  random, BlockPos src, double length, double angle, double tilt, boolean leafy, ModTreeFeatureConfig config) {
 		BlockPos dest = ModFeatureLogic.translate(src, length, angle, tilt);
 
-		ModFeaturePlacers.drawBresenhamBranch(world, trunkPlacer, random, src, dest, config.branchProvider);
+		ModFeaturePlacers.drawBresenhamBranch(world, trunkPlacer, random, src, dest, config.branchProvider.value());
 
 		if (leafy) {
 			float leafRad = random.nextInt(2) + 1.5f;
 			makeLeafBlob(world, leavesPlacer, random, dest, config);
-			// ModFeaturePlacers.placeSpheroid(world, leavesPlacer, ModFeaturePlacers.VALID_TREE_POS, random, dest, leafRad, leafRad, config.leavesProvider);
+			// ModFeaturePlacers.placeSpheroid(world, leavesPlacer, ModFeaturePlacers.VALID_TREE_POS, random, dest, leafRad, leafRad, config.leavesProvider.value());
 		}
 	}
 
@@ -266,7 +275,7 @@ public class ChorusTreeFeature extends ModTreeFeature<ModTreeFeatureConfig> {
 		BlockPos dest = ModFeatureLogic.translate(src, length, angle, tilt);
 
 		// draw the main branch
-		ModFeaturePlacers.drawBresenhamBranch(world, trunkPlacer, random, src, dest, config.branchProvider);
+		ModFeaturePlacers.drawBresenhamBranch(world, trunkPlacer, random, src, dest, config.branchProvider.value());
 
 		// reinforce it
 		int reinforcements = random.nextInt(3);
@@ -274,12 +283,12 @@ public class ChorusTreeFeature extends ModTreeFeature<ModTreeFeatureConfig> {
 			int vx = (i & 2) == 0 ? 1 : 0;
 			int vy = (i & 1) == 0 ? 1 : -1;
 			int vz = (i & 2) == 0 ? 0 : 1;
-			ModFeaturePlacers.drawBresenhamBranch(world, trunkPlacer, random, src.offset(vx, vy, vz), dest, config.branchProvider);
+			ModFeaturePlacers.drawBresenhamBranch(world, trunkPlacer, random, src.offset(vx, vy, vz), dest, config.branchProvider.value());
 		}
 
 		if (leafy) {
 			// add a leaf blob at the end
-			ModFeaturePlacers.placeSpheroid(world, leavesPlacer, ModFeaturePlacers.VALID_TREE_POS, random, dest.above(), 3.5f, 3.5f, config.leavesProvider);
+			ModFeaturePlacers.placeSpheroid(world, leavesPlacer, ModFeaturePlacers.VALID_TREE_POS, random, dest.above(), 3.5f, 3.5f, config.leavesProvider.value());
 		}
 
 		// go about halfway out and make a few medium branches.
@@ -316,9 +325,9 @@ public class ChorusTreeFeature extends ModTreeFeature<ModTreeFeatureConfig> {
 		makeLargeBranch(world, trunkPlacer, leavesPlacer, random, src, length, angle, tilt, leafy, config);
 	}
 
-	public static void makeLeafBlob(LevelSimulatedReader world, BiConsumer<BlockPos, BlockState> leafPlacer, RandomSource random, BlockPos leafPos, ModTreeFeatureConfig config) {
-		ModFeaturePlacers.placeCircleOdd(world, leafPlacer, ModFeaturePlacers.VALID_TREE_POS, random, leafPos.below(), 2.0F, config.leavesProvider);
-		ModFeaturePlacers.placeCircleOdd(world, leafPlacer, ModFeaturePlacers.VALID_TREE_POS, random, leafPos, 3.0F, config.leavesProvider);
-		ModFeaturePlacers.placeCircleOdd(world, leafPlacer, ModFeaturePlacers.VALID_TREE_POS, random, leafPos.above(), 2.0F, config.leavesProvider);
+	public static void makeLeafBlob(LevelAccessor world, BiConsumer<BlockPos, BlockState> leafPlacer, RandomSource random, BlockPos leafPos, ModTreeFeatureConfig config) {
+		ModFeaturePlacers.placeCircleOdd(world, leafPlacer, ModFeaturePlacers.VALID_TREE_POS, random, leafPos.below(), 2.0F, config.leavesProvider.value());
+		ModFeaturePlacers.placeCircleOdd(world, leafPlacer, ModFeaturePlacers.VALID_TREE_POS, random, leafPos, 3.0F, config.leavesProvider.value());
+		ModFeaturePlacers.placeCircleOdd(world, leafPlacer, ModFeaturePlacers.VALID_TREE_POS, random, leafPos.above(), 2.0F, config.leavesProvider.value());
 	}
 }

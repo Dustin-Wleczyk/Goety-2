@@ -9,6 +9,11 @@ import com.Polarice3.Goety.common.items.ModItems;
 import com.Polarice3.Goety.config.BrewConfig;
 import com.Polarice3.Goety.init.ModTags;
 import com.google.common.collect.Maps;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import com.Polarice3.Goety.mixin.SaplingBlockAccessor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffects;
@@ -16,8 +21,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.InfestedBlock;
 import net.minecraft.world.level.block.SaplingBlock;
-import net.minecraftforge.common.ForgeSpawnEggItem;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.world.item.SpawnEggItem;
 
 import javax.annotation.Nullable;
 import java.util.Map;
@@ -72,25 +76,25 @@ public class BrewEffects {
         this.register(new PotionBrewEffect(MobEffects.DARKNESS, BrewConfig.DarknessCost.get(), 1800), Items.SCULK);
         this.register(new PotionBrewEffect(MobEffects.FIRE_RESISTANCE, BrewConfig.FireResistanceCost.get(), 3600), Items.MAGMA_CREAM);
         this.register(new PotionBrewEffect(MobEffects.GLOWING, BrewConfig.GlowingCost.get(), 3600), Items.GLOW_INK_SAC);
-        this.register(new PotionBrewEffect(MobEffects.DIG_SPEED, BrewConfig.HasteCost.get(), 3600), Items.COOKIE);
+        this.register(new PotionBrewEffect(MobEffects.HASTE, BrewConfig.HasteCost.get(), 3600), Items.COOKIE);
         this.register(new PotionBrewEffect(MobEffects.HUNGER, BrewConfig.HungerCost.get(), 1800), Items.ROTTEN_FLESH);
-        this.register(new PotionBrewEffect(MobEffects.HARM, BrewConfig.HarmingCost.get(), BrewConfig.HarmingCapacity.get(), 1), Items.BRICK);
-        this.register(new PotionBrewEffect(MobEffects.HEAL, BrewConfig.HealingCost.get(), BrewConfig.HealingCapacity.get(), 1), Items.GLISTERING_MELON_SLICE);
+        this.register(new PotionBrewEffect(MobEffects.INSTANT_DAMAGE, BrewConfig.HarmingCost.get(), BrewConfig.HarmingCapacity.get(), 1), Items.BRICK);
+        this.register(new PotionBrewEffect(MobEffects.INSTANT_HEALTH, BrewConfig.HealingCost.get(), BrewConfig.HealingCapacity.get(), 1), Items.GLISTERING_MELON_SLICE);
         this.register(new PotionBrewEffect(MobEffects.HEALTH_BOOST, BrewConfig.HealthBoostCost.get(), BrewConfig.HealthBoostCapacity.get(), 1800), Items.ENCHANTED_GOLDEN_APPLE);
         this.register(new PotionBrewEffect(MobEffects.INVISIBILITY, BrewConfig.InvisibilityCost.get(), 3600), Items.GLASS_PANE);
-        this.register(new PotionBrewEffect(MobEffects.JUMP, BrewConfig.JumpBoostCost.get(), 3600), Items.RABBIT_FOOT);
+        this.register(new PotionBrewEffect(MobEffects.JUMP_BOOST, BrewConfig.JumpBoostCost.get(), 3600), Items.RABBIT_FOOT);
         this.register(new PotionBrewEffect(MobEffects.LEVITATION, BrewConfig.LevitationCost.get(), BrewConfig.LevitationCapacity.get(), 600), Items.SHULKER_SHELL);
         this.register(new PotionBrewEffect(MobEffects.LUCK, BrewConfig.LuckCost.get(), 3600), Items.NAUTILUS_SHELL);
-        this.register(new PotionBrewEffect(MobEffects.DIG_SLOWDOWN, BrewConfig.MiningFatigueCost.get(), 1800), Items.PRISMARINE_SHARD);
-        this.register(new PotionBrewEffect(MobEffects.CONFUSION, BrewConfig.NauseaCost.get(), 900), ModItems.REFUSE_BOTTLE.get());
+        this.register(new PotionBrewEffect(MobEffects.MINING_FATIGUE, BrewConfig.MiningFatigueCost.get(), 1800), Items.PRISMARINE_SHARD);
+        this.register(new PotionBrewEffect(MobEffects.NAUSEA, BrewConfig.NauseaCost.get(), 900), ModItems.REFUSE_BOTTLE.get());
         this.register(new PotionBrewEffect(MobEffects.NIGHT_VISION, BrewConfig.NightVisionCost.get(), 3600), Items.GOLDEN_CARROT);
         this.register(new PotionBrewEffect(MobEffects.POISON, BrewConfig.PoisonCost.get(), 900), Items.SPIDER_EYE);
         this.register(new PotionBrewEffect(MobEffects.REGENERATION, BrewConfig.RegenerationCost.get(), 900), Items.GHAST_TEAR);
-        this.register(new PotionBrewEffect(MobEffects.DAMAGE_RESISTANCE, BrewConfig.ResistanceCost.get(), BrewConfig.ResistanceCapacity.get(), 1800), ModItems.RESILIENCE_LOTION.get());
+        this.register(new PotionBrewEffect(MobEffects.RESISTANCE, BrewConfig.ResistanceCost.get(), BrewConfig.ResistanceCapacity.get(), 1800), ModItems.RESILIENCE_LOTION.get());
         this.register(new PotionBrewEffect(MobEffects.SLOW_FALLING, BrewConfig.SlowFallingCost.get(), 1800), Items.PHANTOM_MEMBRANE);
-        this.register(new PotionBrewEffect(MobEffects.MOVEMENT_SLOWDOWN, BrewConfig.SlownessCost.get(), 1800), Items.CHAIN);
-        this.register(new PotionBrewEffect(MobEffects.MOVEMENT_SPEED, BrewConfig.SpeedCost.get(), 3600), Items.SUGAR);
-        this.register(new PotionBrewEffect(MobEffects.DAMAGE_BOOST, BrewConfig.StrengthCost.get(), 3600), Items.BLAZE_POWDER);
+        this.register(new PotionBrewEffect(MobEffects.SLOWNESS, BrewConfig.SlownessCost.get(), 1800), Items.IRON_CHAIN);
+        this.register(new PotionBrewEffect(MobEffects.SPEED, BrewConfig.SpeedCost.get(), 3600), Items.SUGAR);
+        this.register(new PotionBrewEffect(MobEffects.STRENGTH, BrewConfig.StrengthCost.get(), 3600), Items.BLAZE_POWDER);
         this.register(new PotionBrewEffect(MobEffects.UNLUCK, BrewConfig.UnluckCost.get(), 3600), Items.POISONOUS_POTATO);
         this.register(new PotionBrewEffect(MobEffects.WATER_BREATHING, BrewConfig.WaterBreathingCost.get(), 3600), Items.PUFFERFISH);
         this.register(new PotionBrewEffect(MobEffects.WEAKNESS, BrewConfig.WeaknessCost.get(), 1800), Items.FERMENTED_SPIDER_EYE);
@@ -110,7 +114,7 @@ public class BrewEffects {
         this.register(new PotionBrewEffect(GoetyEffects.FIERY_AURA.get(), BrewConfig.FieryAuraCost.get(), BrewConfig.FieryAuraCapacity.get(), 1800), Items.MAGMA_BLOCK);
         this.register(new PotionBrewEffect(GoetyEffects.FIRE_TRAIL.get(), BrewConfig.FireTrailCost.get(), BrewConfig.FireTrailCapacity.get(), 900), Items.LAVA_BUCKET);
         this.register(new PotionBrewEffect(GoetyEffects.FLAME_HANDS.get(), BrewConfig.FlameHandsCost.get(), 3600), Items.FLINT_AND_STEEL);
-        this.register(new PotionBrewEffect(GoetyEffects.FLAMMABLE.get(), BrewConfig.FlammableCost.get(), 1800), Items.GRASS);
+        this.register(new PotionBrewEffect(GoetyEffects.FLAMMABLE.get(), BrewConfig.FlammableCost.get(), 1800), Items.SHORT_GRASS);
         this.register(new PotionBrewEffect(GoetyEffects.FLIMSY.get(), BrewConfig.FlimsyCost.get(), 1800), Items.FEATHER);
         this.register(new PotionBrewEffect(GoetyEffects.FORTUNATE.get(), BrewConfig.FortunateCost.get(), BrewConfig.FortunateCapacity.get(), 1800), Items.DIAMOND);
         this.register(new PotionBrewEffect(GoetyEffects.FREEZING.get(), BrewConfig.FreezingCost.get(), 900), Items.POWDER_SNOW_BUCKET);
@@ -133,7 +137,7 @@ public class BrewEffects {
         this.register(new PotionBrewEffect(GoetyEffects.SAVE_EFFECTS.get(), BrewConfig.SaveEffectsCost.get(), BrewConfig.SaveEffectsCapacity.get(), 6000), Items.ECHO_SHARD);
         this.register(new PotionBrewEffect(GoetyEffects.SHIELDING.get(), BrewConfig.ShieldingCost.get(), BrewConfig.ShieldingCapacity.get(), 3600), Items.SHIELD);
         this.register(new PotionBrewEffect(GoetyEffects.SMITING.get(), BrewConfig.SmitingCost.get(), BrewConfig.SmitingCapacity.get(), 3600), Items.CARVED_PUMPKIN);
-        this.register(new PotionBrewEffect(GoetyEffects.STORMS_WRATH.get(), BrewConfig.StormsWrathCost.get(), BrewConfig.StormsWrathCapacity.get(), 3600), Items.LIGHTNING_ROD);
+        this.register(new PotionBrewEffect(GoetyEffects.STORMS_WRATH.get(), BrewConfig.StormsWrathCost.get(), BrewConfig.StormsWrathCapacity.get(), 3600), Items.LIGHTNING_ROD.weathering().unaffected());
         this.register(new PotionBrewEffect(GoetyEffects.SUN_ALLERGY.get(), BrewConfig.SunAllergyCost.get(), BrewConfig.SunAllergyCapacity.get(), 3600), Items.SKELETON_SKULL);
         this.register(new PotionBrewEffect(GoetyEffects.SWIFT_SWIM.get(), BrewConfig.SwiftSwimCost.get(), 3600), ModItems.COOKED_FEET_OF_FROG.get());
         this.register(new PotionBrewEffect(GoetyEffects.SWIRLING.get(), BrewConfig.SwirlingCost.get(), BrewConfig.SwirlingCapacity.get(), 1800), Items.IRON_SWORD);
@@ -182,30 +186,33 @@ public class BrewEffects {
         this.register(new ThornTrapBrewEffect(BrewConfig.ThornTrapCost.get()), Items.ROSE_BUSH);
         this.register(new TransposeBrewEffect(), Items.POPPED_CHORUS_FRUIT);
         this.register(new WebbedBrewEffect(BrewConfig.WebbedCost.get(), BrewConfig.WebbedCapacity.get()), ModBlocks.SPIDER_NEST.get().asItem());
-        for (Item item : ForgeRegistries.ITEMS.getValues()){
+        for (Item item : BuiltInRegistries.ITEM.stream().toList()){
             if (item instanceof BlockItem blockItem){
                 if (blockItem.getBlock() instanceof InfestedBlock){
                     this.register(new InfestBlockEffect(BrewConfig.InfestCost.get()), blockItem);
                 } else if (blockItem.getBlock() instanceof SaplingBlock saplingBlock){
-                    this.register(new GrowTreeBlockEffect(blockItem.getBlock(), saplingBlock.treeGrower), blockItem);
+                    this.register(new GrowTreeBlockEffect(blockItem.getBlock(), ((SaplingBlockAccessor) saplingBlock).goety$getTreeGrower()), blockItem);
                 }
             } else if (item instanceof DyeItem dyeItem){
-                this.register(new BrewColorEffect(dyeItem), dyeItem);
+                DyeColor color = dyeItem.components().get(DataComponents.DYE);
+                if (color != null) {
+                    this.register(new BrewColorEffect(dyeItem, color), dyeItem);
+                }
             }
         }
-        for (EntityType<?> entityType : ForgeRegistries.ENTITY_TYPES.getValues()){
+        for (EntityType<?> entityType : BuiltInRegistries.ENTITY_TYPE.stream().toList()){
             BrewEffect brewEffect = null;
-            Item item = ForgeSpawnEggItem.fromEntityType(entityType);
+            Item item = SpawnEggItem.byId(entityType).map(holder -> holder.value()).orElse(null);
             if (entityType.getDescriptionId().contains("endermite")){
                 brewEffect = new PotionBrewEffect(GoetyEffects.ENDER_FLUX.get(), BrewConfig.EnderFluxCost.get(), 900);
             }
             if (entityType.getDescriptionId().contains("silverfish")){
                 brewEffect = new InfestBlockEffect(BrewConfig.InfestCost.get());
             }
-            if (entityType == EntityType.SNOW_GOLEM){
+            if (entityType == EntityTypes.SNOW_GOLEM){
                 brewEffect = new PotionBrewEffect(GoetyEffects.SNOW_SKIN.get(), BrewConfig.SnowSkinCost.get(), BrewConfig.SnowSkinCapacity.get(), 1800);
             }
-            if (entityType.is(ModTags.EntityTypes.VILLAGERS)){
+            if (entityType.builtInRegistryHolder().is(ModTags.EntityTypes.VILLAGERS)){
                 brewEffect = new PotionBrewEffect(MobEffects.REGENERATION, BrewConfig.RegenerationCost.get(), 1800);
             }
             if (brewEffect != null) {

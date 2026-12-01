@@ -1,19 +1,16 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.util.Unit;
 
-public class HauntedPaintingModel extends Model {
-    private final ModelPart root;
+public class HauntedPaintingModel extends Model<Unit> {
 
     public HauntedPaintingModel(ModelPart root) {
-        super(RenderType::entityCutout);
-        this.root = root;
+        super(root, RenderTypes::entitySolid);
     }
 
     public static LayerDefinition createLargeFrameLayer() {
@@ -108,8 +105,4 @@ public class HauntedPaintingModel extends Model {
         return LayerDefinition.create(meshdefinition, 128, 64);
     }
 
-    @Override
-    public void renderToBuffer(PoseStack p_103111_, VertexConsumer p_103112_, int p_103113_, int p_103114_, float p_103115_, float p_103116_, float p_103117_, float p_103118_) {
-        this.root.render(p_103111_, p_103112_, p_103113_, p_103114_, p_103115_, p_103116_, p_103117_, p_103118_);
-    }
 }

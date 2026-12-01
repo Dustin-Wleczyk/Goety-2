@@ -43,7 +43,7 @@ public class AllyVex extends Minion {
         this.goalSelector.addGoal(8, new VexRandomMoveGoal());
         this.goalSelector.addGoal(9, new LookAtPlayerGoal(this, Player.class, 3.0F, 1.0F));
         this.goalSelector.addGoal(10, new LookAtPlayerGoal(this, Mob.class, 8.0F));
-        this.targetSelector.addGoal(0, new NearestAttackableTargetGoal<>(this, Vex.class, false, vex -> !this.isHostile() && !MobUtil.areAllies(this, vex)));
+        this.targetSelector.addGoal(0, new NearestAttackableTargetGoal<>(this, Vex.class, false, (vex, level) -> !this.isHostile() && !MobUtil.areAllies(this, vex)));
         this.targetSelector.addGoal(1, new SummonTargetGoal(this));
     }
 
@@ -71,11 +71,11 @@ public class AllyVex extends Minion {
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_34002_, DifficultyInstance p_34003_, MobSpawnType p_34004_, @Nullable SpawnGroupData p_34005_, @Nullable CompoundTag p_34006_) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_34002_, DifficultyInstance p_34003_, EntitySpawnReason p_34004_, @Nullable SpawnGroupData p_34005_) {
         RandomSource randomsource = p_34002_.getRandom();
         this.populateDefaultEquipmentSlots(randomsource, p_34003_);
-        this.populateDefaultEquipmentEnchantments(randomsource, p_34003_);
-        return super.finalizeSpawn(p_34002_, p_34003_, p_34004_, p_34005_, p_34006_);
+        this.populateDefaultEquipmentEnchantments(p_34002_, randomsource, p_34003_);
+        return super.finalizeSpawn(p_34002_, p_34003_, p_34004_, p_34005_);
     }
 
     protected void populateDefaultEquipmentSlots(RandomSource p_219135_, DifficultyInstance p_219136_) {

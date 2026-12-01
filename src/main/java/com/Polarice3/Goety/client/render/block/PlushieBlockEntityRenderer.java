@@ -5,61 +5,54 @@ import com.Polarice3.Goety.client.render.model.PlushieModel;
 import com.Polarice3.Goety.common.blocks.PlushieBlock;
 import com.Polarice3.Goety.common.blocks.entities.PlushieBlockEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
-public class PlushieBlockEntityRenderer implements BlockEntityRenderer<PlushieBlockEntity> {
-    protected static final ResourceLocation TEXTURE = Goety.location("textures/entity/plushie/0.png");
+public class PlushieBlockEntityRenderer implements BlockEntityRenderer<PlushieBlockEntity, PlushieBlockEntityRenderer.State> {
+    private final PlushieModel model;
 
-    public PlushieBlockEntityRenderer(BlockEntityRendererProvider.Context p_i226015_1_) {
+    public PlushieBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
+        this.model = new PlushieModel(context.bakeLayer(ModBlockLayer.PLUSHIE));
     }
 
-    public void render(PlushieBlockEntity pBlockEntity, float pPartialTicks, PoseStack pMatrixStack, MultiBufferSource pBuffer, int pCombinedLight, int pCombinedOverlay) {
-        BlockState blockstate = pBlockEntity.getBlockState();
-        float f1 = 22.5F * blockstate.getValue(PlushieBlock.ROTATION);
-        renderPlushie(pBlockEntity, pPartialTicks, f1, pMatrixStack, pBuffer, pCombinedLight);
+    @Override
+    public State createRenderState() {
+        return new State();
     }
 
-    public static void renderPlushie(PlushieBlockEntity pBlockEntity, float pPartialTicks, float rotateY, PoseStack pMatrixStack, MultiBufferSource pBuffer, int pLight) {
-        PlushieModel plushieModel = new PlushieModel(Minecraft.getInstance().getEntityModels().bakeLayer(ModBlockLayer.PLUSHIE));
-        pMatrixStack.pushPose();
-        pMatrixStack.translate(0.5D, 0.0D, 0.5D);
-
-        pMatrixStack.scale(-1.0F, -1.0F, 1.0F);
-        float f = pBlockEntity.getAnimation(pPartialTicks);
-        VertexConsumer consumer = pBuffer.getBuffer(RenderType.entityCutoutNoCullZOffset(getTexture(pBlockEntity.getBlockState())));
-        plushieModel.setupAnim(f, rotateY, 0.0F);
-        plushieModel.renderToBuffer(pMatrixStack, consumer, pLight, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
-        pMatrixStack.popPose();
+    @Override
+    public void extractRenderState(PlushieBlockEntity entity, State state, float partialTick, Vec3 camera,
+                                   ModelFeatureRenderer.CrumblingOverlay crumbling) {
+        BlockEntityRenderer.super.extractRenderState(entity, state, partialTick, camera, crumbling);
+        BlockState block = entity.getBlockState();
+        state.texture = getTexture(block);
+        state.pose = new PlushieModel.Pose(entity.getAnimation(partialTick), 22.5F * block.getValue(PlushieBlock.ROTATION));
     }
 
-    public static void renderItemPlushie(ItemStack stack, BlockState blockState, float rotateY, PoseStack pMatrixStack, MultiBufferSource pBuffer, int pCombinedLight) {
-        PlushieModel plushieModel = new PlushieModel(Minecraft.getInstance().getEntityModels().bakeLayer(ModBlockLayer.PLUSHIE));
-        pMatrixStack.pushPose();
-        pMatrixStack.translate(0.5D, 0.0D, 0.5D);
-
-        pMatrixStack.scale(-1.0F, -1.0F, 1.0F);
-        pMatrixStack.scale(0.5F, 0.5F, 0.5F);
-        VertexConsumer vertexConsumer = ItemRenderer.getFoilBufferDirect(pBuffer, RenderType.entityTranslucent(getTexture(blockState)), true, stack.hasFoil());
-        plushieModel.setupAnim(0, rotateY, 0.0F);
-        plushieModel.renderToBuffer(pMatrixStack, vertexConsumer, pCombinedLight, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
-        pMatrixStack.popPose();
+    @Override
+    public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
+        poses.pushPose();
+        poses.translate(0.5D, 0.0D, 0.5D);
+        poses.scale(-1.0F, -1.0F, 1.0F);
+        collector.submitModel(this.model, state.pose, poses, state.texture, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+        poses.popPose();
     }
 
-    public static ResourceLocation getTexture(BlockState blockState) {
-        ResourceLocation texture = TEXTURE;
-        if (blockState.getBlock() instanceof PlushieBlock plushieBlock) {
-            texture = Goety.location("textures/entity/plushie/" + plushieBlock.getPlushieType() + ".png");
-        }
-        return texture;
+    public static Identifier getTexture(BlockState blockState) {
+        int type = blockState.getBlock() instanceof PlushieBlock plushie ? plushie.getPlushieType() : 0;
+        return Goety.location("textures/entity/plushie/" + type + ".png");
+    }
+
+    public static class State extends BlockEntityRenderState {
+        Identifier texture;
+        PlushieModel.Pose pose;
     }
 }

@@ -1,14 +1,15 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
 import net.minecraft.core.particles.SimpleParticleType;
 
-public class MudGasParticle extends TextureSheetParticle {
+public class MudGasParticle extends SingleQuadParticle {
     private final SpriteSet spriteSet;
 
     protected MudGasParticle(ClientLevel world, double x, double y, double z, SpriteSet spriteSet) {
-        super(world, x, y, z);
+        super(world, x, y, z, spriteSet.first());
         this.spriteSet = spriteSet;
         this.scale(world.getRandom().nextIntBetweenInclusive(1, 4) + world.getRandom().nextFloat());
         this.setSize(0.25F, 0.25F);
@@ -27,8 +28,8 @@ public class MudGasParticle extends TextureSheetParticle {
         }
     }
 
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    protected Layer getLayer() {
+        return Layer.TRANSLUCENT;
     }
 
     public static class Provider implements ParticleProvider<SimpleParticleType> {
@@ -38,7 +39,7 @@ public class MudGasParticle extends TextureSheetParticle {
             this.sprites = p_105899_;
         }
 
-        public Particle createParticle(SimpleParticleType p_105910_, ClientLevel p_105911_, double p_105912_, double p_105913_, double p_105914_, double p_105915_, double p_105916_, double p_105917_) {
+        public Particle createParticle(SimpleParticleType p_105910_, ClientLevel p_105911_, double p_105912_, double p_105913_, double p_105914_, double p_105915_, double p_105916_, double p_105917_, RandomSource providerRandom) {
             return new MudGasParticle(p_105911_, p_105912_, p_105913_, p_105914_, this.sprites);
         }
     }

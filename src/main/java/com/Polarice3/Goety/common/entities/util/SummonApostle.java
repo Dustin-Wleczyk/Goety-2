@@ -1,58 +1,67 @@
 package com.Polarice3.Goety.common.entities.util;
 
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.WindGatherParticleOption;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.boss.Apostle;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.ColorUtil;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.PushReaction;
 
 public class SummonApostle extends Entity {
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (!this.isInvulnerableToBase(source)) {
+            this.markHurt();
+        }
+        return false;
+    }
+
     public SummonApostle(EntityType<?> entityTypeIn, Level worldIn) {
         super(entityTypeIn, worldIn);
         this.noPhysics = true;
     }
 
     @Override
-    protected void defineSynchedData() {
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
 
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag compound) {
+    protected void readAdditionalSaveData(ValueInput saveInput) {
 
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag compound) {
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
 
     }
 
     public void tick() {
         super.tick();
         if (this.tickCount == 150) {
-            this.playSound(SoundEvents.AMBIENT_NETHER_WASTES_MOOD.get(), 1.0F, 1.0F);
-            for (Player player: this.level.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(32))){
-                player.displayClientMessage(Component.translatable("info.goety.apostle.summon"), true);
+            this.playSound(SoundEvents.AMBIENT_NETHER_WASTES_MOOD.value(), 1.0F, 1.0F);
+            for (Player player: this.level().getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(32))){
+                player.sendOverlayMessage(Component.translatable("info.goety.apostle.summon"));
             }
-            if (this.level instanceof ServerLevel serverLevel){
+            if (this.level() instanceof ServerLevel serverLevel){
                 Warden.applyDarknessAround(serverLevel, this.position(), (Entity)null, 32);
             }
         }
@@ -62,8 +71,8 @@ public class SummonApostle extends Entity {
         if (this.tickCount == 450){
             this.playSound(SoundEvents.LIGHTNING_BOLT_THUNDER, 1.0F, 1.0F);
         }
-        if (!this.level.isClientSide) {
-            ServerLevel serverWorld = (ServerLevel) this.level;
+        if (!this.level().isClientSide()) {
+            ServerLevel serverWorld = (ServerLevel) this.level();
             if (serverWorld.getDifficulty() == Difficulty.PEACEFUL){
                 this.discard();
             }
@@ -88,10 +97,10 @@ public class SummonApostle extends Entity {
                     double d3 = Mth.sin(f1) * f2;
                     serverWorld.sendParticles(ParticleTypes.FLAME, this.getX() + d1 * 0.1D, this.getY() + 0.3D, this.getZ() + d3 * 0.1D, 0, d1, d2, d3, 0.5F);
                 }
-                serverWorld.setWeatherParameters(6000, 0, false, false);
-                Apostle apostleEntity = new Apostle(ModEntityType.APOSTLE.get(), this.level);
+                serverWorld.getServer().setWeatherParameters(6000, 0, false, false);
+                Apostle apostleEntity = new Apostle(ModEntityType.APOSTLE.get(), this.level());
                 apostleEntity.setPos(this.getX(), this.getY(), this.getZ());
-                apostleEntity.finalizeSpawn(serverWorld, serverWorld.getCurrentDifficultyAt(this.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+                apostleEntity.finalizeSpawn(serverWorld, serverWorld.getCurrentDifficultyAt(this.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
                 serverWorld.addFreshEntity(apostleEntity);
                 this.discard();
             }
@@ -99,11 +108,7 @@ public class SummonApostle extends Entity {
     }
 
     public PushReaction getPistonPushReaction() {
-        return PushReaction.IGNORE;
+        return PushReaction.IGNORE_ENTITY;
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return new ClientboundAddEntityPacket(this);
-    }
 }

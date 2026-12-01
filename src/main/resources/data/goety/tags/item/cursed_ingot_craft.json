@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "#c:bones",
+    "#c:gunpowders",
+    "#c:strings",
+    "minecraft:rotten_flesh"
+  ]
+}

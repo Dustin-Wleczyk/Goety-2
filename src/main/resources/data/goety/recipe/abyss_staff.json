@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:dark_wand",
+  "craftType": "deep",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:tools/trident",
+    "#c:gems/prismarine",
+    "#c:gems/prismarine",
+    "#c:gems/prismarine",
+    "goety:cursed_ingot",
+    "goety:cursed_ingot",
+    "#c:storage_blocks/lapis",
+    "goety:chill_fabric"
+  ],
+  "result": {
+    "id": "goety:abyss_staff"
+  }
+}

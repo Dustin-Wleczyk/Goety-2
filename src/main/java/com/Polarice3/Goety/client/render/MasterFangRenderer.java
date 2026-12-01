@@ -4,45 +4,57 @@ import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.model.MasterFangModel;
 import com.Polarice3.Goety.common.entities.projectiles.MasterFangs;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.AnimationState;
 
-public class MasterFangRenderer extends EntityRenderer<MasterFangs> {
-    private static final ResourceLocation TEXTURE = Goety.location("textures/entity/projectiles/master_fang.png");
-    private final MasterFangModel<MasterFangs> model;
+public class MasterFangRenderer extends EntityRenderer<MasterFangs, MasterFangRenderer.State> {
+    private static final Identifier TEXTURE = Goety.location("textures/entity/projectiles/master_fang.png");
+    private final MasterFangModel model;
 
-    public MasterFangRenderer(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn);
-        this.model = new MasterFangModel<>(renderManagerIn.bakeLayer(ModModelLayer.MASTER_FANG));
-    }
-
-    public void render(MasterFangs pEntity, float entityYaw, float pPartialTicks, PoseStack pMatrixStack, MultiBufferSource bufferIn, int packedLightIn) {
-        if (pEntity.isSentSpikeEvent()) {
-            pMatrixStack.pushPose();
-            pMatrixStack.mulPose(Axis.YP.rotationDegrees(90.0F - pEntity.getYRot()));
-            VertexConsumer ivertexbuilder = bufferIn.getBuffer(this.model.renderType(this.getTextureLocation(pEntity)));
-            pMatrixStack.scale(-1.0F, -1.0F, 1.0F);
-            pMatrixStack.translate(0.0D, -1.0D, 0.0D);
-            pMatrixStack.scale(1.5F, 1.5F, 1.5F);
-            float f7 = this.getBob(pEntity, pPartialTicks);
-            this.model.setupAnim(pEntity, 0.0F, 0.0F, f7, 0, 0);
-            this.model.renderToBuffer(pMatrixStack, ivertexbuilder, packedLightIn, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 0.15F);
-            pMatrixStack.popPose();
-            super.render(pEntity, entityYaw, pPartialTicks, pMatrixStack, bufferIn, packedLightIn);
-        }
-    }
-
-    protected float getBob(MasterFangs p_115305_, float p_115306_) {
-        return (float)p_115305_.tickCount + p_115306_;
+    public MasterFangRenderer(EntityRendererProvider.Context context) {
+        super(context);
+        this.model = new MasterFangModel(context.bakeLayer(ModModelLayer.MASTER_FANG));
     }
 
     @Override
-    public ResourceLocation getTextureLocation(MasterFangs pEntity) {
-        return TEXTURE;
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void extractRenderState(MasterFangs entity, State state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.yaw = entity.getYRot();
+        state.started = entity.isSentSpikeEvent();
+        state.attack.copyFrom(entity.attackAnimationState);
+    }
+
+    @Override
+    public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        if (!state.started) {
+            return;
+        }
+        pose.pushPose();
+        pose.rotateDegrees(Axis.YP, 90.0F - state.yaw);
+        pose.scale(-1.0F, -1.0F, 1.0F);
+        pose.translate(0.0, -1.0, 0.0);
+        pose.scale(1.5F, 1.5F, 1.5F);
+        collector.submitModel(this.model, state, pose, this.model.renderType(TEXTURE),
+                state.lightCoords, OverlayTexture.NO_OVERLAY, 0x26FFFFFF, null, state.outlineColor);
+        pose.popPose();
+        super.submit(state, pose, collector, camera);
+    }
+
+    public static class State extends EntityRenderState {
+        public final AnimationState attack = new AnimationState();
+        float yaw;
+        boolean started;
     }
 }

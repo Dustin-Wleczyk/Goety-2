@@ -22,7 +22,7 @@ import javax.annotation.Nullable;
 public class BlazingCageBlock extends TrainingBlock {
 
     public BlazingCageBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.COLOR_BLACK)
                 .strength(50.0F, 1200.0F)
                 .sound(SoundType.NETHERITE_BLOCK)
@@ -33,7 +33,7 @@ public class BlazingCageBlock extends TrainingBlock {
         this.registerDefaultState(this.stateDefinition.any().setValue(POWERED, Boolean.FALSE));
     }
 
-    public boolean isPathfindable(BlockState state, BlockGetter worldIn, BlockPos pos, PathComputationType type) {
+    public boolean isPathfindable(BlockState state, PathComputationType type) {
         return false;
     }
 
@@ -53,6 +53,6 @@ public class BlazingCageBlock extends TrainingBlock {
 
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level p_152755_, BlockState p_152756_, BlockEntityType<T> p_152757_) {
-        return createTickerHelper(p_152757_, ModBlockEntities.BLAZING_CAGE.get(), p_152755_.isClientSide ? SpiderNestBlockEntity::clientTick : SpiderNestBlockEntity::serverTick);
+        return createTickerHelper(p_152757_, ModBlockEntities.BLAZING_CAGE.get(), p_152755_.isClientSide() ? SpiderNestBlockEntity::clientTick : SpiderNestBlockEntity::serverTick);
     }
 }

@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.level.block.BonemealSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -22,14 +23,14 @@ public class ChorusFernBlock extends EndPlantBlock implements BonemealableBlock 
    protected static final VoxelShape SMALL = Block.box(2.0D, 0.0D, 2.0D, 14.0D, 9.0D, 14.0D);
 
    public ChorusFernBlock() {
-      super(Properties.of()
+      super(ModBlocks.properties()
               .mapColor(MapColor.COLOR_YELLOW)
               .replaceable()
-              .noCollission()
+              .noCollision()
               .instabreak()
               .sound(SoundType.GRASS)
               .offsetType(BlockBehaviour.OffsetType.XYZ)
-              .pushReaction(PushReaction.DESTROY));
+              .pushReaction(PushReaction.POPPED));
    }
 
    public VoxelShape getShape(BlockState p_52419_, BlockGetter p_52420_, BlockPos p_52421_, CollisionContext p_52422_) {
@@ -39,15 +40,15 @@ public class ChorusFernBlock extends EndPlantBlock implements BonemealableBlock 
       return SHAPE;
    }
 
-   public boolean isValidBonemealTarget(LevelReader p_255692_, BlockPos p_57326_, BlockState p_57327_, boolean p_57328_) {
+   public boolean isValidBonemealTarget(LevelReader p_255692_, BlockPos p_57326_, BlockState p_57327_, BonemealSource source) {
       return true;
    }
 
-   public boolean isBonemealSuccess(Level p_222583_, RandomSource p_222584_, BlockPos p_222585_, BlockState p_222586_) {
+   public boolean isBonemealSuccess(Level p_222583_, RandomSource p_222584_, BlockPos p_222585_, BlockState p_222586_, BonemealSource source) {
       return true;
    }
 
-   public void performBonemeal(ServerLevel p_222578_, RandomSource p_222579_, BlockPos p_222580_, BlockState p_222581_) {
+   public void performBonemeal(ServerLevel p_222578_, RandomSource p_222579_, BlockPos p_222580_, BlockState p_222581_, BonemealSource source) {
       if (p_222581_.is(ModBlocks.CHORUS_FERN_SPROUT.get())) {
          Block block = ModBlocks.CHORUS_FERN.get();
          if (block.defaultBlockState().canSurvive(p_222578_, p_222580_)) {

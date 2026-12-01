@@ -27,10 +27,10 @@ public class IllagerLootItemsChestGoal<T extends AbstractIllagerServant> extends
                 }
             }
         }
-        if (this.illager.getChestLevel() != this.illager.level.dimension()) {
+        if (this.illager.getChestLevel() != this.illager.level().dimension()) {
             return false;
         }
-        if (!this.isChestRaidable(this.illager.level, this.illager.getChestPos())){
+        if (!this.isChestRaidable(this.illager.level(), this.illager.getChestPos())){
             return false;
         }
         return super.canUse();

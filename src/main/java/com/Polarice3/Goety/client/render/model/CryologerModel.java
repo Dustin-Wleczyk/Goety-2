@@ -2,24 +2,21 @@ package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.CryologerAnimations;
 import com.Polarice3.Goety.client.render.layer.HierarchicalArmor;
-import com.Polarice3.Goety.common.entities.ally.illager.CryologerServant;
-import com.Polarice3.Goety.common.entities.ally.undead.bound.BoundCryologer;
-import com.Polarice3.Goety.common.entities.hostile.illagers.Cryologer;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.ArmedModel;
 import net.minecraft.client.model.HeadedModel;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import com.Polarice3.Goety.client.render.IllagerCasterRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.Mob;
 
-public class CryologerModel<T extends Mob> extends HierarchicalModel<T> implements ArmedModel, HeadedModel, HierarchicalArmor {
-	private final ModelPart root;
+public class CryologerModel extends EntityModel<IllagerCasterRenderState> implements ArmedModel<IllagerCasterRenderState>, HeadedModel, HierarchicalArmor {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart illager;
     private final ModelPart upperBody;
 	private final ModelPart head;
@@ -32,7 +29,7 @@ public class CryologerModel<T extends Mob> extends HierarchicalModel<T> implemen
     private final ModelPart left_leg;
 
     public CryologerModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.illager = root.getChild("illager");
 		this.upperBody = this.illager.getChild("upperBody");
 		this.head = this.upperBody.getChild("head");
@@ -99,12 +96,12 @@ public class CryologerModel<T extends Mob> extends HierarchicalModel<T> implemen
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
+	public void setupAnim(IllagerCasterRenderState state) {
+		super.setupAnim(state);
+		if (!state.deadOrDying){
+			this.animateHeadLookTarget(state.yRot, state.xRot);
 		}
-		if (this.riding){
+		if (state.riding){
 			this.right_arm.xRot = (-(float)Math.PI / 5F);
 			this.right_arm.yRot = 0.0F;
 			this.right_arm.zRot = 0.0F;
@@ -118,94 +115,34 @@ public class CryologerModel<T extends Mob> extends HierarchicalModel<T> implemen
 			this.left_leg.yRot = (-(float)Math.PI / 10F);
 			this.left_leg.zRot = -0.07853982F;
 		} else {
-			this.right_arm.xRot = Mth.cos(limbSwing * 0.6662F + (float)Math.PI) * 2.0F * limbSwingAmount * 0.5F;
+			this.right_arm.xRot = Mth.cos(state.walkAnimationPos * 0.6662F + (float)Math.PI) * 2.0F * state.walkAnimationSpeed * 0.5F;
 			this.right_arm.yRot = 0.0F;
 			this.right_arm.zRot = 0.0F;
-			this.left_arm.xRot = Mth.cos(limbSwing * 0.6662F) * 2.0F * limbSwingAmount * 0.5F;
+			this.left_arm.xRot = Mth.cos(state.walkAnimationPos * 0.6662F) * 2.0F * state.walkAnimationSpeed * 0.5F;
 			this.left_arm.yRot = 0.0F;
 			this.left_arm.zRot = 0.0F;
-			this.right_leg.xRot = Mth.cos(limbSwing * 0.6662F) * 1.4F * limbSwingAmount * 0.5F;
+			this.right_leg.xRot = Mth.cos(state.walkAnimationPos * 0.6662F) * 1.4F * state.walkAnimationSpeed * 0.5F;
 			this.right_leg.yRot = 0.0F;
 			this.right_leg.zRot = 0.0F;
-			this.left_leg.xRot = Mth.cos(limbSwing * 0.6662F + (float)Math.PI) * 1.4F * limbSwingAmount * 0.5F;
+			this.left_leg.xRot = Mth.cos(state.walkAnimationPos * 0.6662F + (float)Math.PI) * 1.4F * state.walkAnimationSpeed * 0.5F;
 			this.left_leg.yRot = 0.0F;
 			this.left_leg.zRot = 0.0F;
 		}
-		float f = 1.0F;
-		if (entity.getFallFlyingTicks() > 4) {
-			f = (float)entity.getDeltaMovement().lengthSqr();
-			f = f / 0.2F;
-			f = f * f * f;
-		}
-		if (f < 1.0F) {
-			f = 1.0F;
-		}
-		this.cape.xRot = MathHelper.modelDegrees(10.0F) + Mth.abs(Mth.cos(limbSwing * 0.6662F) * 0.7F * limbSwingAmount / f);
-		if (entity instanceof Cryologer cryologer) {
-			this.animate(cryologer.idleAnimationState, CryologerAnimations.IDLE, ageInTicks);
-			this.animate(cryologer.breathAnimationState, CryologerAnimations.BREATH, ageInTicks);
-			this.animate(cryologer.cloudAnimationState, CryologerAnimations.HAIL, ageInTicks);
-			this.animate(cryologer.wallAnimationState, CryologerAnimations.WALL, ageInTicks);
-			this.animate(cryologer.chunkAnimationState, CryologerAnimations.CHUNK, ageInTicks);
-			if (cryologer.getCurrentAnimation() == cryologer.getAnimationState("idle")) {
-				this.right_arm.xRot = -0.75F;
-				this.right_arm.zRot = 0.0F;
-				this.right_arm.yRot = 0.0F;
-				this.left_arm.xRot = -0.75F;
-				this.left_arm.zRot = 0.0F;
-				this.left_arm.yRot = 0.0F;
-				this.arms.visible = true;
-				this.right_arm.visible = false;
-				this.left_arm.visible = false;
-			} else {
-				this.arms.visible = false;
-				this.right_arm.visible = true;
-				this.left_arm.visible = true;
-			}
-		} else if (entity instanceof CryologerServant cryologer) {
-			this.animate(cryologer.idleAnimationState, CryologerAnimations.IDLE, ageInTicks);
-			this.animate(cryologer.breathAnimationState, CryologerAnimations.BREATH, ageInTicks);
-			this.animate(cryologer.cloudAnimationState, CryologerAnimations.HAIL, ageInTicks);
-			this.animate(cryologer.wallAnimationState, CryologerAnimations.WALL, ageInTicks);
-			this.animate(cryologer.chunkAnimationState, CryologerAnimations.CHUNK, ageInTicks);
-			if (cryologer.getCurrentAnimation() == cryologer.getAnimationState("idle")) {
-				this.right_arm.xRot = -0.75F;
-				this.right_arm.zRot = 0.0F;
-				this.right_arm.yRot = 0.0F;
-				this.left_arm.xRot = -0.75F;
-				this.left_arm.zRot = 0.0F;
-				this.left_arm.yRot = 0.0F;
-				this.arms.visible = true;
-				this.right_arm.visible = false;
-				this.left_arm.visible = false;
-			} else {
-				this.arms.visible = false;
-				this.right_arm.visible = true;
-				this.left_arm.visible = true;
-			}
-		} else if (entity instanceof BoundCryologer cryologer) {
-			this.animate(cryologer.idleAnimationState, CryologerAnimations.IDLE, ageInTicks);
-			this.animate(cryologer.breathAnimationState, CryologerAnimations.BREATH, ageInTicks);
-			this.animate(cryologer.cloudAnimationState, CryologerAnimations.HAIL, ageInTicks);
-			this.animate(cryologer.wallAnimationState, CryologerAnimations.WALL, ageInTicks);
-			this.animate(cryologer.chunkAnimationState, CryologerAnimations.CHUNK, ageInTicks);
-			if (cryologer.getCurrentAnimation() == cryologer.getAnimationState("idle")) {
-				this.right_arm.xRot = -0.75F;
-				this.right_arm.zRot = 0.0F;
-				this.right_arm.yRot = 0.0F;
-				this.left_arm.xRot = -0.75F;
-				this.left_arm.zRot = 0.0F;
-				this.left_arm.yRot = 0.0F;
-				this.arms.visible = true;
-				this.right_arm.visible = false;
-				this.left_arm.visible = false;
-			} else {
-				this.arms.visible = false;
-				this.right_arm.visible = true;
-				this.left_arm.visible = true;
-			}
-		}
-	}
+        this.cape.xRot = MathHelper.modelDegrees(10.0F)
+                + Mth.abs(Mth.cos(state.walkAnimationPos * 0.6662F) * 0.7F * state.walkAnimationSpeed / state.capeMotionScale);
+        this.keyframes.get(CryologerAnimations.IDLE).apply(state.idle, state.ageInTicks);
+        this.keyframes.get(CryologerAnimations.BREATH).apply(state.breath, state.ageInTicks);
+        this.keyframes.get(CryologerAnimations.HAIL).apply(state.hail, state.ageInTicks);
+        this.keyframes.get(CryologerAnimations.WALL).apply(state.wall, state.ageInTicks);
+        this.keyframes.get(CryologerAnimations.CHUNK).apply(state.chunk, state.ageInTicks);
+        if (state.armsFolded) {
+            this.right_arm.setRotation(-0.75F, 0.0F, 0.0F);
+            this.left_arm.setRotation(-0.75F, 0.0F, 0.0F);
+        }
+        this.arms.visible = state.armsFolded;
+        this.right_arm.visible = !state.armsFolded;
+        this.left_arm.visible = !state.armsFolded;
+    }
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
 		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
@@ -214,11 +151,6 @@ public class CryologerModel<T extends Mob> extends HierarchicalModel<T> implemen
 
 	public ModelPart getHead() {
 		return this.head;
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
 	}
 
 	private ModelPart getArm(HumanoidArm p_102923_) {
@@ -234,7 +166,7 @@ public class CryologerModel<T extends Mob> extends HierarchicalModel<T> implemen
 	}
 
 	@Override
-	public void translateToHand(HumanoidArm arm, PoseStack poseStack) {
+	public void translateToHand(IllagerCasterRenderState state, HumanoidArm arm, PoseStack poseStack) {
 		this.illager.translateAndRotate(poseStack);
 		this.upperBody.translateAndRotate(poseStack);
 		this.getArm(arm).translateAndRotate(poseStack);

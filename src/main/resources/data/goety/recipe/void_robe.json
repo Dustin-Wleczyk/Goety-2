@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "#c:ender_pearls",
+  "craftType": "end",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:occult_fabric",
+    "goety:occult_fabric",
+    "goety:occult_fabric",
+    "goety:magic_fabric",
+    "minecraft:dragon_breath",
+    "goety:void_block",
+    "#c:ender_pearls",
+    "minecraft:crying_obsidian"
+  ],
+  "result": {
+    "id": "goety:void_robe"
+  }
+}

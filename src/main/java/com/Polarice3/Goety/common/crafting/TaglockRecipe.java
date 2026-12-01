@@ -2,10 +2,9 @@ package com.Polarice3.Goety.common.crafting;
 
 import com.Polarice3.Goety.common.items.magic.TaglockKit;
 import com.google.common.collect.Lists;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CustomRecipe;
@@ -15,15 +14,15 @@ import net.minecraft.world.level.Level;
 import java.util.List;
 
 public class TaglockRecipe extends CustomRecipe {
-    public TaglockRecipe(ResourceLocation p_252125_, CraftingBookCategory p_249010_) {
-        super(p_252125_, p_249010_);
+    public TaglockRecipe(Identifier p_252125_, CraftingBookCategory p_249010_) {
+        super();
     }
 
     @Override
-    public boolean matches(CraftingContainer p_44002_, Level p_44003_) {
+    public boolean matches(CraftingInput p_44002_, Level p_44003_) {
         List<ItemStack> list = Lists.newArrayList();
 
-        for(int i = 0; i < p_44002_.getContainerSize(); ++i) {
+        for(int i = 0; i < p_44002_.size(); ++i) {
             ItemStack itemstack = p_44002_.getItem(i);
             if (!itemstack.isEmpty()) {
                 list.add(itemstack);
@@ -40,9 +39,9 @@ public class TaglockRecipe extends CustomRecipe {
     }
 
     @Override
-    public ItemStack assemble(CraftingContainer p_44001_, RegistryAccess p_267165_) {
+    public ItemStack assemble(CraftingInput p_44001_) {
         List<ItemStack> list = Lists.newArrayList();
-        for(int i = 0; i < p_44001_.getContainerSize(); ++i) {
+        for(int i = 0; i < p_44001_.size(); ++i) {
             ItemStack itemstack = p_44001_.getItem(i);
             if (!itemstack.isEmpty()) {
                 list.add(itemstack);
@@ -81,13 +80,12 @@ public class TaglockRecipe extends CustomRecipe {
         return ItemStack.EMPTY;
     }
 
-    @Override
     public boolean canCraftInDimensions(int p_43999_, int p_44000_) {
         return p_43999_ * p_44000_ >= 2;
     }
 
     @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<TaglockRecipe> getSerializer() {
         return null;
     }
 }

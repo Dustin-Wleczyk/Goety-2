@@ -3,79 +3,81 @@ package com.Polarice3.Goety.client.render;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.model.TidalSurgeModel;
 import com.Polarice3.Goety.common.entities.projectiles.AbstractWave;
-import com.Polarice3.Goety.utils.MathHelper;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
+import net.minecraft.util.ARGB;
 
-public class TidalSurgeRenderer<T extends AbstractWave> extends EntityRenderer<T> {
-    private static final ResourceLocation TEXTURE_0 = Goety.location("textures/entity/projectiles/tidal_surge/surge_0.png");
-    private static final ResourceLocation TEXTURE_1 = Goety.location("textures/entity/projectiles/tidal_surge/surge_1.png");
-    private static final ResourceLocation TEXTURE_2 = Goety.location("textures/entity/projectiles/tidal_surge/surge_2.png");
-    private static final ResourceLocation TEXTURE_3 = Goety.location("textures/entity/projectiles/tidal_surge/surge_3.png");
-    private static final ResourceLocation OVERLAY_TEXTURE_0 = Goety.location("textures/entity/projectiles/tidal_surge/overlay_0.png");
-    private static final ResourceLocation OVERLAY_TEXTURE_1 = Goety.location("textures/entity/projectiles/tidal_surge/overlay_1.png");
-    private static final ResourceLocation OVERLAY_TEXTURE_2 = Goety.location("textures/entity/projectiles/tidal_surge/overlay_2.png");
-    private static final ResourceLocation OVERLAY_TEXTURE_3 = Goety.location("textures/entity/projectiles/tidal_surge/overlay_3.png");
-    private final TidalSurgeModel<T> model;
+import java.util.List;
+import java.util.stream.IntStream;
 
-    public TidalSurgeRenderer(EntityRendererProvider.Context p_174008_) {
-        super(p_174008_);
-        this.model = new TidalSurgeModel<>(p_174008_.bakeLayer(ModModelLayer.TIDAL_SURGE));
+public class TidalSurgeRenderer<T extends AbstractWave> extends EntityRenderer<T, TidalSurgeRenderer.State> {
+    private static final List<RenderType> WAVE = waveFrames("surge");
+    private static final List<RenderType> OVERLAY = waveFrames("overlay");
+    private final TidalSurgeModel model;
+
+    public TidalSurgeRenderer(EntityRendererProvider.Context context) {
+        super(context);
+        this.model = new TidalSurgeModel(context.bakeLayer(ModModelLayer.TIDAL_SURGE));
     }
 
-    public void render(T entityIn, float entityYaw, float partialTicks, PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn) {
-        if(entityIn.isInvisible()){
-            return;
-        }
-        matrixStackIn.pushPose();
-        matrixStackIn.translate(0.0D, 1.5D, 0.0D);
-        matrixStackIn.mulPose(Axis.YN.rotationDegrees(Mth.lerp(partialTicks, entityIn.yRotO, entityIn.getYRot()) + 180.0F));
-        float ageInTicks = entityIn.activeWaveTicks + partialTicks;
-        float f = ageInTicks / 10.0F;
-        matrixStackIn.translate(0.0D, -0.1D + (1.0D - (f * 0.5F)) * -1.0D, -0.5D);
-        matrixStackIn.scale(((0.2F + f) * 0.9F), -1.0F, 1.0F);
-        this.model.setupAnim(entityIn, 0.0F, 0.0F, ageInTicks, 0.0F, 0.0F);
-        VertexConsumer waveConsumer = bufferIn.getBuffer(RenderType.entityTranslucent(getWaveTexture(entityIn.activeWaveTicks)));
-        int waterColorAt = entityIn.level.getBiome(entityIn.blockPosition()).get().getWaterColor();
-        float[] color = MathHelper.rgbFloat(waterColorAt);
-        this.model.renderToBuffer(matrixStackIn, waveConsumer, packedLightIn, OverlayTexture.NO_OVERLAY, color[0], color[1], color[2], 1.0F);
-        VertexConsumer overlayConsumer = bufferIn.getBuffer(RenderType.entityTranslucent(getOverlayTexture(entityIn.activeWaveTicks)));
-        float[] overlayColor = new float[]{Math.min(1.0F, color[0] + 0.5F), Math.min(1.0F, color[1] + 0.5F), Math.min(1.0F, color[2] + 0.5F)};
-        this.model.renderToBuffer(matrixStackIn, overlayConsumer, packedLightIn, OverlayTexture.NO_OVERLAY, overlayColor[0], overlayColor[1], overlayColor[2], 1.0F);
-        matrixStackIn.popPose();
-        super.render(entityIn, entityYaw, partialTicks, matrixStackIn, bufferIn, packedLightIn);
+    private static List<RenderType> waveFrames(String prefix) {
+        return IntStream.range(0, 4)
+                .mapToObj(frame -> RenderTypes.entityTranslucent(Goety.location("textures/entity/projectiles/tidal_surge/" + prefix + "_" + frame + ".png")))
+                .toList();
     }
 
     @Override
-    public ResourceLocation getTextureLocation(T entity) {
-        return this.getWaveTexture(entity.activeWaveTicks);
+    public State createRenderState() {
+        return new State();
     }
 
-    private ResourceLocation getWaveTexture(int tickCount) {
-        int j = (tickCount % 12) / 3;
-        return switch (j) {
-            case 0 -> TEXTURE_0;
-            case 1 -> TEXTURE_1;
-            case 2 -> TEXTURE_2;
-            default -> TEXTURE_3;
-        };
+    @Override
+    public void extractRenderState(T entity, State state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        state.extractRotation(entity, partialTicks);
+        state.waveAge = entity.activeWaveTicks + partialTicks;
+        state.waveScale = entity.getWaveScale();
+        state.slam = entity.getSlamAmount(partialTicks) * 1.4F;
+        state.frame = Math.floorMod(entity.activeWaveTicks, 12) / 3;
+        state.waterColor = ARGB.opaque(entity.level().getBiome(entity.blockPosition()).value().getWaterColor());
+        state.overlayColor = ARGB.color(
+                Math.min(255, ARGB.red(state.waterColor) + 128),
+                Math.min(255, ARGB.green(state.waterColor) + 128),
+                Math.min(255, ARGB.blue(state.waterColor) + 128));
     }
 
-    private ResourceLocation getOverlayTexture(int tickCount) {
-        int j = (tickCount % 12) / 3;
-        return switch (j) {
-            case 0 -> OVERLAY_TEXTURE_0;
-            case 1 -> OVERLAY_TEXTURE_1;
-            case 2 -> OVERLAY_TEXTURE_2;
-            default -> OVERLAY_TEXTURE_3;
-        };
+    @Override
+    public void submit(State state, PoseStack poses, SubmitNodeCollector queue, CameraRenderState camera) {
+        if (state.isInvisible) {
+            return;
+        }
+        poses.pushPose();
+        poses.translate(0.0, 1.5, 0.0);
+        poses.rotateDegrees(Axis.YN, state.yaw + 180.0F);
+        float grow = state.waveAge / 10.0F;
+        poses.translate(0.0, -0.1 + (1.0 - grow * 0.5) * -1.0, -0.5);
+        poses.scale((0.2F + grow) * 0.9F, -1.0F, 1.0F);
+        queue.submitModel(this.model, state, poses, WAVE.get(state.frame), state.lightCoords, OverlayTexture.NO_OVERLAY,
+                state.waterColor, null, state.outlineColor);
+        queue.order(1).submitModel(this.model, state, poses, OVERLAY.get(state.frame), state.lightCoords, OverlayTexture.NO_OVERLAY,
+                state.overlayColor, null, state.outlineColor);
+        poses.popPose();
+        super.submit(state, poses, queue, camera);
+    }
+
+    public static final class State extends ProjectileRotationState {
+        public float waveAge;
+        public float waveScale;
+        public float slam;
+        private int waterColor;
+        private int overlayColor;
+        private int frame;
     }
 }

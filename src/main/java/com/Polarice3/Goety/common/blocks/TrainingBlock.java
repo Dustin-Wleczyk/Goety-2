@@ -43,10 +43,10 @@ public abstract class TrainingBlock extends BaseEntityBlock {
         }
     }
 
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
         BlockEntity tileentity = pLevel.getBlockEntity(pPos);
         if (tileentity instanceof TrainingBlockEntity blockEntity && blockEntity.getPlayer() == pPlayer) {
-            ItemStack itemstack = pPlayer.getItemInHand(pHand);
+            ItemStack itemstack = heldStack;
             if (blockEntity.placeItem(itemstack)){
                 return InteractionResult.SUCCESS;
             } else if (itemstack.getItem() instanceof IWand){

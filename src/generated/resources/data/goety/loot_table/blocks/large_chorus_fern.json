@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "goety:large_chorus_fern",
+          "modifier": {
+            "add": false,
+            "count": 2,
+            "type": "minecraft:set_count"
+          }
+        }
+      ],
+      "rolls": 1,
+      "condition": {
+        "predicate": {
+          "items": [
+            "minecraft:shears"
+          ]
+        },
+        "type": "minecraft:match_tool"
+      }
+    }
+  ],
+  "random_sequence": "goety:blocks/large_chorus_fern"
+}

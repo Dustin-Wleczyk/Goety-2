@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:begging",
+  "width": 1,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.begging.title"
+  },
+  "author": {
+    "translate": "painting.goety.begging.author"
+  }
+}

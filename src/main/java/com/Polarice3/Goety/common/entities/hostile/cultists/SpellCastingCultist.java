@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.hostile.cultists;
 
+import net.minecraft.server.level.ServerLevel;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.boss.Apostle;
 import net.minecraft.nbt.CompoundTag;
@@ -26,23 +30,26 @@ public abstract class SpellCastingCultist extends Cultist{
         super(type, p_i48551_2_);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(SPELL, (byte)0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(SPELL, (byte)0);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
-        this.spellTicks = compound.getInt("SpellTicks");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
+        this.spellTicks = compound.getIntOr("SpellTicks", 0);
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putInt("SpellTicks", this.spellTicks);
+        saveOutput.store(compound);
     }
 
     public boolean isSpellcasting() {
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             return this.entityData.get(SPELL) > 0;
         } else {
             return this.spellTicks > 0;
@@ -55,11 +62,11 @@ public abstract class SpellCastingCultist extends Cultist{
     }
 
     protected SpellType getSpellType() {
-        return !this.level.isClientSide ? this.activeSpell : SpellType.getFromId(this.entityData.get(SPELL));
+        return !this.level().isClientSide() ? this.activeSpell : SpellType.getFromId(this.entityData.get(SPELL));
     }
 
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if (this.spellTicks > 0) {
             --this.spellTicks;
         }
@@ -68,7 +75,7 @@ public abstract class SpellCastingCultist extends Cultist{
 
     public void tick() {
         super.tick();
-        if (this.level.isClientSide && this.isSpellcasting() && this.isAlive()) {
+        if (this.level().isClientSide() && this.isSpellcasting() && this.isAlive()) {
             SpellType SpellcastingCultistEntity$spelltype = this.getSpellType();
             double d0 = SpellcastingCultistEntity$spelltype.particleSpeed[0];
             double d1 = SpellcastingCultistEntity$spelltype.particleSpeed[1];
@@ -78,14 +85,14 @@ public abstract class SpellCastingCultist extends Cultist{
                 float f1 = Mth.cos(f);
                 float f2 = Mth.sin(f);
                 if (this.getMainArm() == HumanoidArm.RIGHT){
-                    this.level.addParticle(ModParticleTypes.CULT_SPELL.get(), this.getX() + (double)f1 * 0.6D, this.getY() + 1.8D, this.getZ() + (double)f2 * 0.6D, d0, d1, d2);
+                    this.level().addParticle(ModParticleTypes.CULT_SPELL.get(), this.getX() + (double)f1 * 0.6D, this.getY() + 1.8D, this.getZ() + (double)f2 * 0.6D, d0, d1, d2);
                 } else {
-                    this.level.addParticle(ModParticleTypes.CULT_SPELL.get(), this.getX() - (double)f1 * 0.6D, this.getY() + 1.8D, this.getZ() - (double)f2 * 0.6D, d0, d1, d2);
+                    this.level().addParticle(ModParticleTypes.CULT_SPELL.get(), this.getX() - (double)f1 * 0.6D, this.getY() + 1.8D, this.getZ() - (double)f2 * 0.6D, d0, d1, d2);
                 }
             } else {
-                for (int i = 0; i < this.level.random.nextInt(35) + 10; ++i) {
-                    double d = this.level.random.nextGaussian() * 0.2D;
-                    this.level.addParticle(ModParticleTypes.CULT_SPELL.get(), this.getX(), this.getEyeY(), this.getZ(), d0, d1, d2);
+                for (int i = 0; i < this.level().getRandom().nextInt(35) + 10; ++i) {
+                    double d = this.level().getRandom().nextGaussian() * 0.2D;
+                    this.level().addParticle(ModParticleTypes.CULT_SPELL.get(), this.getX(), this.getEyeY(), this.getZ(), d0, d1, d2);
                 }
             }
         }

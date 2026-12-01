@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "planks",
+  "ingredients": [
+    "goety:snap_fungus"
+  ],
+  "result": {
+    "id": "goety:snap_warts",
+    "count": 4
+  }
+}

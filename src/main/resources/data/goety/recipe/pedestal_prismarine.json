@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "l",
+    "s",
+    "l"
+  ],
+  "key": {
+    "l": "minecraft:prismarine_brick_slab",
+    "s": "minecraft:prismarine_bricks"
+  },
+  "result": {
+    "id": "goety:pedestal_prismarine",
+    "count": 1
+  }
+}

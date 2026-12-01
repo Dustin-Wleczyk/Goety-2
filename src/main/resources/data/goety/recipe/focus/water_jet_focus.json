@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "swm",
+    "wew",
+    "mws"
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "w": "minecraft:water_bucket",
+    "s": "minecraft:soul_sand",
+    "m": "minecraft:magma_block"
+  },
+  "result": {
+    "id": "goety:water_jet_focus",
+    "count": 1
+  }
+}

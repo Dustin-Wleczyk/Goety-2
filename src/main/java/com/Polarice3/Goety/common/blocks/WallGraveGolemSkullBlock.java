@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import com.Polarice3.Goety.common.blocks.entities.GraveGolemSkullBlockEntity;
 import com.Polarice3.Goety.common.items.block.GraveGolemSkullItem;
 import com.google.common.collect.ImmutableMap;
@@ -14,11 +17,10 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.material.PushReaction;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -26,7 +28,7 @@ import javax.annotation.Nullable;
 import java.util.Map;
 
 public class WallGraveGolemSkullBlock extends BaseEntityBlock {
-    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     private static final Map<Direction, VoxelShape> AABBS = Maps.newEnumMap(ImmutableMap.of(
             Direction.NORTH, Block.box(4.0D, 4.0D, 8.0D, 12.0D, 11.0D, 16.0D),
             Direction.SOUTH, Block.box(4.0D, 4.0D, 0.0D, 12.0D, 11.0D, 8.0D),
@@ -34,14 +36,15 @@ public class WallGraveGolemSkullBlock extends BaseEntityBlock {
             Direction.WEST, Block.box(8.0D, 4.0D, 4.0D, 16.0D, 11.0D, 12.0D)));
 
     public WallGraveGolemSkullBlock() {
-        super(Properties.of()
-                .pushReaction(PushReaction.DESTROY)
+        super(ModBlocks.properties()
+                .overrideDescription("item.goety.grave_golem_skull")
+                .pushReaction(PushReaction.POPPED)
                 .strength(1.0F)
         );
         this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
     }
 
-    public ItemStack getCloneItemStack(BlockState state, HitResult target, BlockGetter world, BlockPos pos, Player player) {
+    public ItemStack getCloneItemStack(LevelReader world, BlockPos pos, BlockState state, boolean includeData, Player player) {
         ItemStack itemStack = new ItemStack(this);
         if (player.isCrouching()) {
             BlockEntity tileEntity = world.getBlockEntity(pos);
@@ -67,16 +70,12 @@ public class WallGraveGolemSkullBlock extends BaseEntityBlock {
         }
     }
 
-    public void playerDestroy(Level pLevel, Player pPlayer, BlockPos pPos, BlockState pState, @Nullable BlockEntity pTe, ItemStack pStack) {
+    public void playerDestroy(ServerLevel pLevel, ServerPlayer pPlayer, BlockPos pPos, BlockState pState, @Nullable BlockEntity pTe, ItemStack pStack) {
         ModBlocks.GRAVE_GOLEM_SKULL_BLOCK.get().playerDestroy(pLevel, pPlayer, pPos, pState, pTe, pStack);
     }
 
     public void setPlacedBy(Level pLevel, BlockPos pPos, BlockState pState, @Nullable LivingEntity pPlacer, ItemStack pStack) {
         ModBlocks.GRAVE_GOLEM_SKULL_BLOCK.get().setPlacedBy(pLevel, pPos, pState, pPlacer, pStack);
-    }
-
-    public String getDescriptionId() {
-        return this.asItem().getDescriptionId();
     }
 
     public VoxelShape getShape(BlockState p_58114_, BlockGetter p_58115_, BlockPos p_58116_, CollisionContext p_58117_) {

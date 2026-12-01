@@ -1,0 +1,20 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:necro_crown",
+  "craftType": "necroturgy",
+  "research": "forbidden",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:ingots/iron",
+    "#c:ingots/iron",
+    "#c:ingots/iron",
+    "goety:soul_emerald",
+    "goety:forbidden_piece",
+    "goety:forbidden_piece"
+  ],
+  "result": {
+    "id": "goety:nameless_crown"
+  }
+}

@@ -4,68 +4,59 @@ import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.model.BioMineModel;
 import com.Polarice3.Goety.common.entities.projectiles.BioMine;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
+import net.minecraft.resources.Identifier;
 
-public class BioMineRenderer<T extends BioMine> extends LayeredEntityRenderer<T, BioMineModel<T>> {
+import java.util.List;
+import java.util.stream.IntStream;
 
-    public BioMineRenderer(EntityRendererProvider.Context p_174289_) {
-        super(p_174289_, new BioMineModel<>(p_174289_.bakeLayer(ModModelLayer.BIOMINE)));
-        this.addLayer(new GlowLayer<>(this, new BioMineModel<>(p_174289_.bakeLayer(ModModelLayer.BIOMINE))));
-    }
+public class BioMineRenderer<T extends BioMine> extends LayeredEntityRenderer<T, ProjectileRotationState, BioMineModel> {
+    private static final List<Identifier> FRAMES = IntStream.range(0, 19)
+            .mapToObj(frame -> Goety.location("textures/entity/projectiles/biomine/" + frame + ".png"))
+            .toList();
+    private static final RenderType GLOW = RenderTypes.eyes(Goety.location("textures/entity/projectiles/biomine/glow.png"));
 
-    public void render(T pEntity, float pEntityYaw, float pPartialTicks, PoseStack pMatrixStack, MultiBufferSource pBuffer, int pPackedLight) {
-        pMatrixStack.pushPose();
-        pMatrixStack.scale(-1.0F, -1.0F, 1.0F);
-        pMatrixStack.translate(0.0D, -1.5D, 0.0D);
-        float f = Mth.rotLerp(pPartialTicks, pEntity.yRotO, pEntity.getYRot());
-        float f1 = Mth.lerp(pPartialTicks, pEntity.xRotO, pEntity.getXRot());
-        VertexConsumer ivertexbuilder = pBuffer.getBuffer(this.model.renderType(this.getTextureLocation(pEntity)));
-        this.model.setupAnim(f, f1);
-        this.model.renderToBuffer(pMatrixStack, ivertexbuilder, pPackedLight, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
-        pMatrixStack.popPose();
-        super.render(pEntity, pEntityYaw, pPartialTicks, pMatrixStack, pBuffer, pPackedLight);
+    public BioMineRenderer(EntityRendererProvider.Context context) {
+        super(context, new BioMineModel(context.bakeLayer(ModModelLayer.BIOMINE)));
+        this.addLayer(new RenderLayer<>(this) {
+            @Override
+            public void submit(PoseStack poses, SubmitNodeCollector queue, int light, ProjectileRotationState state, float yaw, float pitch) {
+                poses.pushPose();
+                placeMine(poses);
+                queue.order(1).submitModel(this.getParentModel(), state, poses, GLOW, light, OverlayTexture.NO_OVERLAY, state.outlineColor);
+                poses.popPose();
+            }
+        });
     }
 
     @Override
-    public ResourceLocation getTextureLocation(T entity) {
-        return Goety.location("textures/entity/projectiles/biomine/" + entity.level.getGameTime() % 19 + ".png");
+    public ProjectileRotationState createRenderState() {
+        return new ProjectileRotationState();
     }
 
-    public static class GlowLayer<T extends BioMine, M extends BioMineModel<T>> extends RenderLayer<T, M> {
-        private static final ResourceLocation TEXTURE = Goety.location("textures/entity/projectiles/biomine/glow.png");
-        protected M model;
+    @Override
+    public void extractRenderState(T entity, ProjectileRotationState state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        state.texture = FRAMES.get(Math.floorMod(entity.level().getGameTime(), FRAMES.size()));
+    }
 
-        public GlowLayer(RenderLayerParent<T, M> p_116967_, M model) {
-            super(p_116967_);
-            this.model = model;
-        }
+    @Override
+    public void submit(ProjectileRotationState state, PoseStack poses, SubmitNodeCollector queue, CameraRenderState camera) {
+        poses.pushPose();
+        placeMine(poses);
+        queue.submitModel(this.model, state, poses, this.model.renderType(state.texture), state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
+        poses.popPose();
+        super.submit(state, poses, queue, camera);
+    }
 
-        public void render(PoseStack p_116970_, MultiBufferSource p_116971_, int p_116972_, T pEntity, float p_116974_, float p_116975_, float pPartialTicks, float p_116977_, float p_116978_, float p_116979_) {
-            p_116970_.pushPose();
-            p_116970_.scale(-1.0F, -1.0F, 1.0F);
-            p_116970_.translate(0.0D, -1.5D, 0.0D);
-            float f = Mth.rotLerp(pPartialTicks, pEntity.yRotO, pEntity.getYRot());
-            float f1 = Mth.lerp(pPartialTicks, pEntity.xRotO, pEntity.getXRot());
-            VertexConsumer vertexconsumer = p_116971_.getBuffer(RenderType.eyes(TEXTURE));
-            this.model().setupAnim(f, f1);
-            this.model().renderToBuffer(p_116970_, vertexconsumer, p_116972_, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
-            p_116970_.popPose();
-        }
-
-        protected float xOffset(float p_117702_) {
-            return Mth.cos(p_117702_ * 0.02F) * 3.0F;
-        }
-
-        protected BioMineModel<T> model() {
-            return this.model;
-        }
+    private static void placeMine(PoseStack poses) {
+        poses.scale(-1.0F, -1.0F, 1.0F);
+        poses.translate(0.0, -1.5, 0.0);
     }
 }

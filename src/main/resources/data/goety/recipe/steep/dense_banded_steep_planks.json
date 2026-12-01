@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "goety:dense_steep_planks",
+    "goety:gale_fabric"
+  ],
+  "result": {
+    "id": "goety:dense_banded_steep_planks"
+  }
+}

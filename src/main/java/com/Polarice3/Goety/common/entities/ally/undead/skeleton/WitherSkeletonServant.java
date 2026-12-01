@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.ally.undead.skeleton;
 
+import net.minecraft.server.level.ServerLevel;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.utils.MobUtil;
@@ -15,18 +16,19 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.pathfinder.PathType;
 
 import javax.annotation.Nullable;
 
 public class WitherSkeletonServant extends AbstractSkeletonServant {
    public WitherSkeletonServant(EntityType<? extends WitherSkeletonServant> p_34166_, Level p_34167_) {
       super(p_34166_, p_34167_);
-      this.setPathfindingMalus(BlockPathTypes.LAVA, 8.0F);
+      this.setPathfindingMalus(PathType.LAVA, 8.0F);
    }
 
    public static AttributeSupplier.Builder setCustomAttributes() {
@@ -72,15 +74,17 @@ public class WitherSkeletonServant extends AbstractSkeletonServant {
       this.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
    }
 
-   protected void populateDefaultEquipmentEnchantments(RandomSource p_219157_, DifficultyInstance p_219158_) {
+   @Override
+   protected void populateDefaultEquipmentEnchantments(ServerLevelAccessor level, RandomSource p_219157_, DifficultyInstance p_219158_) {
    }
 
-   protected float getStandingEyeHeight(Pose p_34186_, EntityDimensions p_34187_) {
-      return 2.1F;
+   @Override
+   protected EntityDimensions getDefaultDimensions(Pose pose) {
+       return super.getDefaultDimensions(pose).withEyeHeight(2.1F);
    }
 
-   public boolean doHurtTarget(Entity p_34169_) {
-      if (!super.doHurtTarget(p_34169_)) {
+   public boolean doHurtTarget(ServerLevel attackLevel, Entity p_34169_) {
+      if (!super.doHurtTarget(attackLevel, p_34169_)) {
          return false;
       } else {
          if (p_34169_ instanceof LivingEntity) {
@@ -93,7 +97,7 @@ public class WitherSkeletonServant extends AbstractSkeletonServant {
 
    protected AbstractArrow getMobArrow(ItemStack p_34189_, float p_34190_) {
       AbstractArrow abstractarrow = super.getMobArrow(p_34189_, p_34190_);
-      abstractarrow.setSecondsOnFire(100);
+      abstractarrow.igniteForSeconds(100);
       return abstractarrow;
    }
 

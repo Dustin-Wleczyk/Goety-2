@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.magic.spells.geomancy;
 
+import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.api.magic.SpellType;
 import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import com.Polarice3.Goety.common.entities.util.ModFallingBlock;
@@ -20,6 +21,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
@@ -72,11 +74,11 @@ public class QuakingSpell extends Spell {
         return SpellType.GEOMANCY;
     }
 
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
-        list.add(ModEnchantments.RADIUS.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
+        list.add(ModEnchantments.RADIUS);
         return list;
     }
 
@@ -87,7 +89,7 @@ public class QuakingSpell extends Spell {
         float damage = SpellConfig.QuakingDamage.get().floatValue() * WandUtil.damageMultiply();
         if (WandUtil.enchantedFocus(caster)) {
             range += WandUtil.getRangeLevel(caster);
-            radius += WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster);
+            radius += WandUtil.getLevels(ModEnchantments.RADIUS, caster);
             damage += WandUtil.getPotencyLevel(caster);
         }
         damage += spellStat.getPotency();
@@ -147,28 +149,28 @@ public class QuakingSpell extends Spell {
         int hitX = Mth.floor(px);
         int hitZ = Mth.floor(pz);
         BlockPos blockPos = new BlockPos(hitX, hitY, hitZ);
-        BlockPos abovePos = new BlockPos(blockPos).above();
-        BlockState blockState = livingEntity.level.getBlockState(blockPos);
-        BlockState blockAbove = livingEntity.level.getBlockState(abovePos);
+        BlockPos abovePos = blockPos.immutable().above();
+        BlockState blockState = livingEntity.level().getBlockState(blockPos);
+        BlockState blockAbove = livingEntity.level().getBlockState(abovePos);
 
-        if (blockState != Blocks.AIR.defaultBlockState() && !blockState.hasBlockEntity() && !blockAbove.blocksMotion()) {
-            ModFallingBlock fallingBlock = new ModFallingBlock(livingEntity.level, Vec3.atCenterOf(blockPos.above()), blockState, (float) (0.2D + livingEntity.getRandom().nextGaussian() * 0.15D));
-            livingEntity.level.addFreshEntity(fallingBlock);
+        if (blockState != Blocks.AIR.defaultBlockState() && !blockState.hasBlockEntity() && !BlockFinder.blocksMotion(blockAbove)) {
+            ModFallingBlock fallingBlock = new ModFallingBlock(livingEntity.level(), Vec3.atCenterOf(blockPos.above()), blockState, (float) (0.2D + livingEntity.getRandom().nextGaussian() * 0.15D));
+            livingEntity.level().addFreshEntity(fallingBlock);
         }
         AABB selection = new AABB(px - 0.5D, minY, pz - 0.5D, px + 0.5D, maxY, pz + 0.5D);
-        List<LivingEntity> entities = livingEntity.level.getEntitiesOfClass(LivingEntity.class, selection);
+        List<LivingEntity> entities = livingEntity.level().getEntitiesOfClass(LivingEntity.class, selection);
         for (LivingEntity target : entities) {
             if (!MobUtil.areAllies(target, livingEntity) && target != livingEntity) {
-                boolean flag = target.hurt(livingEntity.damageSources().mobAttack(livingEntity), damage);
+                boolean flag = target.hurtOrSimulate(livingEntity.damageSources().mobAttack(livingEntity), damage);
                 if (flag) {
                     MobUtil.push(target, 0.0D, (double) (airborne * (float) distance) + livingEntity.getRandom().nextDouble() * 0.15D, 0.0D);
                 }
             }
         }
         if (distance % 4 == 0) {
-            livingEntity.level.playSound(null, blockPos.above(), ModSounds.WALL_ERUPT.get(), SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level.random.nextFloat() * 0.4F);
-            livingEntity.level.playSound(null, blockPos.above(), ModSounds.DIRT_DEBRIS.get(), SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level.random.nextFloat() * 0.4F);
-            livingEntity.level.playSound(null, blockPos.above(), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level.random.nextFloat() * 0.4F);
+            livingEntity.level().playSound(null, blockPos.above(), ModSounds.WALL_ERUPT.get(), SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level().getRandom().nextFloat() * 0.4F);
+            livingEntity.level().playSound(null, blockPos.above(), ModSounds.DIRT_DEBRIS.get(), SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level().getRandom().nextFloat() * 0.4F);
+            livingEntity.level().playSound(null, blockPos.above(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level().getRandom().nextFloat() * 0.4F);
         }
     }
 
@@ -192,30 +194,30 @@ public class QuakingSpell extends Spell {
             BlockPos blockPos = new BlockPos(hitX, hitY, hitZ);
 
             BlockState blockState;
-            for(blockState = livingEntity.level.getBlockState(blockPos); blockState.getRenderShape() != RenderShape.MODEL; blockState = livingEntity.level.getBlockState(blockPos)) {
+            for(blockState = livingEntity.level().getBlockState(blockPos); blockState.getRenderShape() != RenderShape.MODEL; blockState = livingEntity.level().getBlockState(blockPos)) {
                 blockPos = blockPos.below();
             }
-            BlockState blockAbove = livingEntity.level.getBlockState(blockPos.above());
+            BlockState blockAbove = livingEntity.level().getBlockState(blockPos.above());
 
-            if (blockState != Blocks.AIR.defaultBlockState() && !blockState.hasBlockEntity() && !blockAbove.blocksMotion()) {
-                ModFallingBlock fallingBlock = new ModFallingBlock(livingEntity.level, Vec3.atCenterOf(blockPos.above()), blockState, (float) (0.2D + livingEntity.getRandom().nextGaussian() * 0.15D));
-                livingEntity.level.addFreshEntity(fallingBlock);
+            if (blockState != Blocks.AIR.defaultBlockState() && !blockState.hasBlockEntity() && !BlockFinder.blocksMotion(blockAbove)) {
+                ModFallingBlock fallingBlock = new ModFallingBlock(livingEntity.level(), Vec3.atCenterOf(blockPos.above()), blockState, (float) (0.2D + livingEntity.getRandom().nextGaussian() * 0.15D));
+                livingEntity.level().addFreshEntity(fallingBlock);
             }
 
             if (distance % 4 == 0) {
-                livingEntity.level.playSound(null, blockPos.above(), ModSounds.WALL_ERUPT.get(), SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level.random.nextFloat() * 0.4F);
-                livingEntity.level.playSound(null, blockPos.above(), ModSounds.DIRT_DEBRIS.get(), SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level.random.nextFloat() * 0.4F);
-                livingEntity.level.playSound(null, blockPos.above(), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level.random.nextFloat() * 0.4F);
+                livingEntity.level().playSound(null, blockPos.above(), ModSounds.WALL_ERUPT.get(), SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level().getRandom().nextFloat() * 0.4F);
+                livingEntity.level().playSound(null, blockPos.above(), ModSounds.DIRT_DEBRIS.get(), SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level().getRandom().nextFloat() * 0.4F);
+                livingEntity.level().playSound(null, blockPos.above(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level().getRandom().nextFloat() * 0.4F);
             }
 
             AABB selection = new AABB(px - 0.5D, minY, pz - 0.5D, px + 0.5D, maxY, pz + 0.5D);
-            List<LivingEntity> entities = livingEntity.level.getEntitiesOfClass(LivingEntity.class, selection);
+            List<LivingEntity> entities = livingEntity.level().getEntitiesOfClass(LivingEntity.class, selection);
             for (LivingEntity target : entities) {
                 if (!MobUtil.areAllies(target, livingEntity) && target != livingEntity) {
-                    boolean flag = target.hurt(livingEntity.damageSources().mobAttack(livingEntity), damage);
+                    boolean flag = target.hurtOrSimulate(livingEntity.damageSources().mobAttack(livingEntity), damage);
                     if (flag) {
                         if (grab) {
-                            if (target.isDamageSourceBlocked(livingEntity.damageSources().mobAttack(livingEntity))) {
+                            if (MobUtil.wouldBlock(target, livingEntity.damageSources().mobAttack(livingEntity))) {
                                 MobUtil.disableShield(target);
                             }
                         } else {
@@ -246,7 +248,7 @@ public class QuakingSpell extends Spell {
             int hitX = Mth.floor(px);
             int hitZ = Mth.floor(pz);
             BlockPos pos = new BlockPos(hitX, hitY + height, hitZ);
-            BlockState block = caster.level.getBlockState(pos);
+            BlockState block = caster.level().getBlockState(pos);
 
             int maxDepth = 30;
             for (int depthCount = 0; depthCount < maxDepth; depthCount++) {
@@ -254,13 +256,13 @@ public class QuakingSpell extends Spell {
                     break;
                 }
                 pos = pos.below();
-                block = caster.level.getBlockState(pos);
+                block = caster.level().getBlockState(pos);
             }
 
             if (block.getRenderShape() != RenderShape.MODEL) {
                 block = Blocks.AIR.defaultBlockState();
             }
-            if (!caster.level.isClientSide) {
+            if (!caster.level().isClientSide()) {
                 spawnBlocks(caster, hitX, hitY + height, hitZ, (int) (caster.getY() - height), block, px, pz, mxy, distance, shieldbreakticks, damage);
             }
         }
@@ -273,11 +275,11 @@ public class QuakingSpell extends Spell {
 
         do {
             BlockPos blockpos1 = blockpos.below();
-            BlockState blockstate = caster.level.getBlockState(blockpos1);
-            if (blockstate.isFaceSturdy(caster.level, blockpos1, Direction.UP)) {
-                if (!caster.level.isEmptyBlock(blockpos)) {
-                    BlockState blockstate1 = caster.level.getBlockState(blockpos);
-                    VoxelShape voxelshape = blockstate1.getCollisionShape(caster.level, blockpos);
+            BlockState blockstate = caster.level().getBlockState(blockpos1);
+            if (blockstate.isFaceSturdy(caster.level(), blockpos1, Direction.UP)) {
+                if (!caster.level().isEmptyBlock(blockpos)) {
+                    BlockState blockstate1 = caster.level().getBlockState(blockpos);
+                    VoxelShape voxelshape = blockstate1.getCollisionShape(caster.level(), blockpos);
                     if (!voxelshape.isEmpty()) {
                         d0 = voxelshape.max(Direction.Axis.Y);
                     }
@@ -289,16 +291,16 @@ public class QuakingSpell extends Spell {
             blockpos = blockpos.below();
         } while(blockpos.getY() >= Mth.floor(lowestYCheck) - 1);
 
-        ModFallingBlock fallingBlock = new ModFallingBlock(caster.level, Vec3.atCenterOf(blockpos.above()), blockState, (float) (0.2D + caster.getRandom().nextGaussian() * 0.04D));
-        caster.level.addFreshEntity(fallingBlock);
+        ModFallingBlock fallingBlock = new ModFallingBlock(caster.level(), Vec3.atCenterOf(blockpos.above()), blockState, (float) (0.2D + caster.getRandom().nextGaussian() * 0.04D));
+        caster.level().addFreshEntity(fallingBlock);
 
         AABB selection = new AABB(px - 0.5, (double)blockpos.getY() + d0 -1, pz - 0.5, px + 0.5, (double)blockpos.getY() + d0 + mxy, pz + 0.5);
-        List<LivingEntity> hitbox = caster.level.getEntitiesOfClass(LivingEntity.class, selection);
+        List<LivingEntity> hitbox = caster.level().getEntitiesOfClass(LivingEntity.class, selection);
 
         for (LivingEntity entity : hitbox) {
             if (!MobUtil.areAllies(caster, entity)) {
-                boolean flag = entity.hurt(caster.damageSources().mobAttack(entity), damage);
-                if (entity.isDamageSourceBlocked(caster.damageSources().mobAttack(entity)) && shieldbreakticks > 0) {
+                boolean flag = entity.hurtOrSimulate(caster.damageSources().mobAttack(entity), damage);
+                if (MobUtil.wouldBlock(entity, caster.damageSources().mobAttack(entity)) && shieldbreakticks > 0) {
                     MobUtil.disableShield(entity);
                 }
                 if (flag) {
@@ -316,8 +318,8 @@ public class QuakingSpell extends Spell {
         double vecZ = Math.sin(theta);
         float f = Mth.cos(livingEntity.getYRot() * ((float)Math.PI / 180F)) ;
         float f1 = Mth.sin(livingEntity.getYRot() * ((float)Math.PI / 180F)) ;
-        livingEntity.level.playSound(null, livingEntity.getX() + distance * vecX + f * math, livingEntity.getY(), livingEntity.getZ() + distance * vecZ + f1 * math, ModSounds.WALL_ERUPT.get(), SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level.random.nextFloat() * 0.4F);
-        livingEntity.level.playSound(null, livingEntity.getX() + distance * vecX + f * math, livingEntity.getY(), livingEntity.getZ() + distance * vecZ + f1 * math, ModSounds.DIRT_DEBRIS.get(), SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level.random.nextFloat() * 0.4F);
-        livingEntity.level.playSound(null, livingEntity.getX() + distance * vecX + f * math, livingEntity.getY(), livingEntity.getZ() + distance * vecZ + f1 * math, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level.random.nextFloat() * 0.4F);
+        livingEntity.level().playSound(null, livingEntity.getX() + distance * vecX + f * math, livingEntity.getY(), livingEntity.getZ() + distance * vecZ + f1 * math, ModSounds.WALL_ERUPT.get(), SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level().getRandom().nextFloat() * 0.4F);
+        livingEntity.level().playSound(null, livingEntity.getX() + distance * vecX + f * math, livingEntity.getY(), livingEntity.getZ() + distance * vecZ + f1 * math, ModSounds.DIRT_DEBRIS.get(), SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level().getRandom().nextFloat() * 0.4F);
+        livingEntity.level().playSound(null, livingEntity.getX() + distance * vecX + f * math, livingEntity.getY(), livingEntity.getZ() + distance * vecZ + f1 * math, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0F, 0.8F + livingEntity.level().getRandom().nextFloat() * 0.4F);
     }
 }

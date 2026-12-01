@@ -5,8 +5,9 @@ import com.Polarice3.Goety.common.capabilities.soulenergy.ISoulEnergy;
 import com.Polarice3.Goety.config.MainConfig;
 import com.Polarice3.Goety.utils.LichdomHelper;
 import com.Polarice3.Goety.utils.SEHelper;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.ChatFormatting;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -15,7 +16,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
@@ -25,13 +26,13 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 public class UndeathPotionItem extends Item {
-    public UndeathPotionItem() {
-        super(new Properties()
+    public UndeathPotionItem(Properties properties) {
+        super(properties
                 .rarity(Rarity.EPIC)
                 .craftRemainder(Items.GLASS_BOTTLE)
-                .setNoRepair()
                 .stacksTo(1)
         );
     }
@@ -47,7 +48,7 @@ public class UndeathPotionItem extends Item {
                     if (isLich) {
                         player.heal(20.0F);
                     } else {
-                        if (serverWorld.getMoonBrightness() > 0.9F && serverWorld.isNight()) {
+                        if (serverWorld.getMoonBrightness(player.blockPosition()) > 0.9F && serverWorld.isDarkOutside()) {
                             if (soulEnergy.getSEActive() && soulEnergy.getArcaBlock() != null) {
                                 if (pEntityLiving instanceof ServerPlayer serverPlayer) {
                                     CriteriaTriggers.CONSUME_ITEM.trigger(serverPlayer, pStack);
@@ -56,18 +57,18 @@ public class UndeathPotionItem extends Item {
                                 lichdom.setLichdom(true);
                                 lichdom.setLichMode(true);
                                 LichdomHelper.sendLichUpdatePacket(player);
-                                player.displayClientMessage(Component.translatable("info.goety.lichdom.success"), true);
+                                player.sendOverlayMessage(Component.translatable("info.goety.lichdom.success"));
                                 player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 20, 1));
-                                player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 20, 1));
+                                player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 20, 1));
                                 player.playSound(SoundEvents.WITHER_DEATH, 1.0F, 0.5F);
                                 player.playSound(SoundEvents.ZOMBIE_VILLAGER_CURE, 1.0F, 0.5F);
                                 player.hurt(player.damageSources().wither(), 50.0F);
                             } else {
-                                player.displayClientMessage(Component.translatable("info.goety.lichdom.fail"), true);
+                                player.sendOverlayMessage(Component.translatable("info.goety.lichdom.fail"));
                                 player.hurt(player.damageSources().wither(), 50.0F);
                             }
                         } else {
-                            player.displayClientMessage(Component.translatable("info.goety.lichdom.fail"), true);
+                            player.sendOverlayMessage(Component.translatable("info.goety.lichdom.fail"));
                             player.hurt(player.damageSources().wither(), 50.0F);
                         }
                     }
@@ -76,33 +77,33 @@ public class UndeathPotionItem extends Item {
                     }
                 }
             } else {
-                player.displayClientMessage(Component.translatable("info.goety.lichdom.disable").withStyle(ChatFormatting.DARK_RED), false);
+                player.sendSystemMessage(Component.translatable("info.goety.lichdom.disable").withStyle(ChatFormatting.DARK_RED));
             }
         }
         return pStack.isEmpty() ? new ItemStack(Items.GLASS_BOTTLE) : pStack;
     }
 
-    public int getUseDuration(ItemStack pStack) {
+    public int getUseDuration(ItemStack pStack, LivingEntity user) {
         return 40;
     }
 
-    public UseAnim getUseAnimation(ItemStack pStack) {
-        return UseAnim.DRINK;
+    public ItemUseAnimation getUseAnimation(ItemStack pStack) {
+        return ItemUseAnimation.DRINK;
     }
 
     public SoundEvent getDrinkingSound() {
-        return SoundEvents.GENERIC_DRINK;
+        return SoundEvents.GENERIC_DRINK.value();
     }
 
     public SoundEvent getEatingSound() {
-        return SoundEvents.GENERIC_DRINK;
+        return SoundEvents.GENERIC_DRINK.value();
     }
 
-    public InteractionResultHolder<ItemStack> use(Level pLevel, Player pPlayer, InteractionHand pHand) {
-        if (!pLevel.isClientSide){
+    public InteractionResult use(Level pLevel, Player pPlayer, InteractionHand pHand) {
+        if (!pLevel.isClientSide()){
             ServerLevel serverWorld = (ServerLevel) pLevel;
-            for (int i = 0; i < pLevel.random.nextInt(35) + 10; ++i) {
-                double d = pLevel.random.nextGaussian() * 0.2D;
+            for (int i = 0; i < pLevel.getRandom().nextInt(35) + 10; ++i) {
+                double d = pLevel.getRandom().nextGaussian() * 0.2D;
                 serverWorld.sendParticles(ParticleTypes.SMOKE, pPlayer.getX(), pPlayer.getEyeY(), pPlayer.getZ(), 0, d, d, d, 0.5F);
             }
         }
@@ -110,10 +111,10 @@ public class UndeathPotionItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack p_41421_, @Nullable Level p_41422_, List<Component> p_41423_, TooltipFlag p_41424_) {
-        super.appendHoverText(p_41421_, p_41422_, p_41423_, p_41424_);
+    public void appendHoverText(ItemStack p_41421_, TooltipContext context, TooltipDisplay display, Consumer<Component> p_41423_, TooltipFlag p_41424_) {
+        super.appendHoverText(p_41421_, context, display, p_41423_, p_41424_);
         if (!MainConfig.LichEnable.get()){
-            p_41423_.add(Component.translatable("info.goety.lichdom.disable").withStyle(ChatFormatting.DARK_RED));
+            p_41423_.accept(Component.translatable("info.goety.lichdom.disable").withStyle(ChatFormatting.DARK_RED));
         }
     }
 }

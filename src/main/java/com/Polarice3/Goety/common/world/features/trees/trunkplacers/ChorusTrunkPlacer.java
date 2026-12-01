@@ -1,18 +1,19 @@
 package com.Polarice3.Goety.common.world.features.trees.trunkplacers;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.valueproviders.IntProvider;
+import net.minecraft.util.valueproviders.IntProviders;
 import net.minecraft.util.valueproviders.UniformInt;
-import net.minecraft.world.level.LevelSimulatedReader;
+import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.feature.configurations.TreeConfiguration;
+import net.minecraft.world.level.levelgen.feature.TreeFeature;
 import net.minecraft.world.level.levelgen.feature.foliageplacers.FoliagePlacer;
 import net.minecraft.world.level.levelgen.feature.trunkplacers.TrunkPlacer;
 import net.minecraft.world.level.levelgen.feature.trunkplacers.TrunkPlacerType;
@@ -24,19 +25,19 @@ import java.util.function.Function;
 
 //Basically CherryTrunkPlacer without placing Dirt below the tree.
 public class ChorusTrunkPlacer extends TrunkPlacer {
-    private static final Codec<UniformInt> BRANCH_START_CODEC = ExtraCodecs.validate(UniformInt.CODEC, (p_275181_) -> {
-        return p_275181_.getMaxValue() - p_275181_.getMinValue() < 1 ? DataResult.error(() -> {
+    private static final Codec<UniformInt> BRANCH_START_CODEC = UniformInt.MAP_CODEC.codec().validate((p_275181_) -> {
+        return p_275181_.maxInclusive() - p_275181_.minInclusive() < 1 ? DataResult.error(() -> {
             return "Need at least 2 blocks variation for the branch starts to fit both branches";
         }) : DataResult.success(p_275181_);
     });
-    public static final Codec<ChorusTrunkPlacer> CODEC = RecordCodecBuilder.create((p_273579_) -> {
-        return trunkPlacerParts(p_273579_).and(p_273579_.group(IntProvider.codec(1, 3).fieldOf("branch_count").forGetter((p_272644_) -> {
+    public static final MapCodec<ChorusTrunkPlacer> CODEC = RecordCodecBuilder.mapCodec((p_273579_) -> {
+        return trunkPlacerParts(p_273579_).and(p_273579_.group(IntProviders.codec(1, 3).fieldOf("branch_count").forGetter((p_272644_) -> {
             return p_272644_.branchCount;
-        }), IntProvider.codec(2, 16).fieldOf("branch_horizontal_length").forGetter((p_273612_) -> {
+        }), IntProviders.codec(2, 16).fieldOf("branch_horizontal_length").forGetter((p_273612_) -> {
             return p_273612_.branchHorizontalLength;
-        }), IntProvider.codec(-16, 0, BRANCH_START_CODEC).fieldOf("branch_start_offset_from_top").forGetter((p_272705_) -> {
+        }), IntProviders.validateCodec(-16, 0, BRANCH_START_CODEC).fieldOf("branch_start_offset_from_top").forGetter((p_272705_) -> {
             return p_272705_.branchStartOffsetFromTop;
-        }), IntProvider.codec(-16, 16).fieldOf("branch_end_offset_from_top").forGetter((p_273633_) -> {
+        }), IntProviders.codec(-16, 16).fieldOf("branch_end_offset_from_top").forGetter((p_273633_) -> {
             return p_273633_.branchEndOffsetFromTop;
         }))).apply(p_273579_, ChorusTrunkPlacer::new);
     });
@@ -51,7 +52,7 @@ public class ChorusTrunkPlacer extends TrunkPlacer {
         this.branchCount = p_272873_;
         this.branchHorizontalLength = p_272789_;
         this.branchStartOffsetFromTop = p_272917_;
-        this.secondBranchStartOffsetFromTop = UniformInt.of(p_272917_.getMinValue(), p_272917_.getMaxValue() - 1);
+        this.secondBranchStartOffsetFromTop = UniformInt.of(p_272917_.minInclusive(), p_272917_.maxInclusive() - 1);
         this.branchEndOffsetFromTop = p_272948_;
     }
 
@@ -59,7 +60,7 @@ public class ChorusTrunkPlacer extends TrunkPlacer {
         return ModTrunkPlacerTypes.CHORUS_TRUNK_PLACER.get();
     }
 
-    public List<FoliagePlacer.FoliageAttachment> placeTrunk(LevelSimulatedReader p_272827_, BiConsumer<BlockPos, BlockState> p_272650_, RandomSource p_272993_, int p_272990_, BlockPos p_273471_, TreeConfiguration p_273355_) {
+    public List<FoliagePlacer.FoliageAttachment> placeTrunk(WorldGenLevel p_272827_, BiConsumer<BlockPos, BlockState> p_272650_, RandomSource p_272993_, int p_272990_, BlockPos p_273471_, TreeFeature p_273355_) {
         int i = Math.max(0, p_272990_ - 1 + this.branchStartOffsetFromTop.sample(p_272993_));
         int j = Math.max(0, p_272990_ - 1 + this.secondBranchStartOffsetFromTop.sample(p_272993_));
         if (j >= i) {
@@ -100,7 +101,7 @@ public class ChorusTrunkPlacer extends TrunkPlacer {
         return list;
     }
 
-    private FoliagePlacer.FoliageAttachment generateBranch(LevelSimulatedReader p_272736_, BiConsumer<BlockPos, BlockState> p_273092_, RandomSource p_273449_, int p_272659_, BlockPos p_273743_, TreeConfiguration p_273027_, Function<BlockState, BlockState> p_273558_, Direction p_273712_, int p_272980_, boolean p_272719_, BlockPos.MutableBlockPos p_273496_) {
+    private FoliagePlacer.FoliageAttachment generateBranch(WorldGenLevel p_272736_, BiConsumer<BlockPos, BlockState> p_273092_, RandomSource p_273449_, int p_272659_, BlockPos p_273743_, TreeFeature p_273027_, Function<BlockState, BlockState> p_273558_, Direction p_273712_, int p_272980_, boolean p_272719_, BlockPos.MutableBlockPos p_273496_) {
         p_273496_.set(p_273743_).move(Direction.UP, p_272980_);
         int i = p_272659_ - 1 + this.branchEndOffsetFromTop.sample(p_273449_);
         boolean flag = p_272719_ || i < p_272980_;

@@ -1,6 +1,7 @@
 package com.Polarice3.Goety.common.blocks;
 
 import com.Polarice3.Goety.common.blocks.entities.PedestalBlockEntity;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -31,14 +32,11 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.extensions.IForgeBlock;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.common.extensions.IBlockExtension;
 
 import javax.annotation.Nullable;
 
-public class PedestalBlock extends BaseEntityBlock implements IForgeBlock, SimpleWaterloggedBlock {
+public class PedestalBlock extends BaseEntityBlock implements IBlockExtension, SimpleWaterloggedBlock {
     public static final VoxelShape SHAPE_BASE = Block.box(2.0D, 1.0D, 2.0D,
             14.0D, 2.0D, 14.0D);
     public static final VoxelShape SHAPE_PILLAR = Block.box(5.0D, 3.0D, 5.0D,
@@ -49,67 +47,51 @@ public class PedestalBlock extends BaseEntityBlock implements IForgeBlock, Simpl
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     public static final BooleanProperty OCCUPIED = BlockStateProperties.OCCUPIED;
 
-    public PedestalBlock() {
-        this(ModBlocks.ShadeStoneProperties().noOcclusion());
-    }
-
     public PedestalBlock(Properties properties) {
         super(properties);
         this.registerDefaultState(this.stateDefinition.any().setValue(WATERLOGGED, Boolean.FALSE).setValue(OCCUPIED, Boolean.FALSE));
     }
 
     @Override
-    public InteractionResult use(BlockState state, Level world, BlockPos pos, Player player,
-                                 InteractionHand hand, BlockHitResult hit) {
-        if (!world.isClientSide) {
-            ItemStack heldItem = player.getItemInHand(hand);
-            PedestalBlockEntity pedestal = (PedestalBlockEntity) world.getBlockEntity(pos);
-            if (pedestal != null) {
-                pedestal.getCapability(ForgeCapabilities.ITEM_HANDLER, hit.getDirection()).ifPresent(handler -> {
-                    if (!player.isShiftKeyDown() && !player.isCrouching()) {
-                        ItemStack itemStack = handler.getStackInSlot(0);
-                        if (itemStack.isEmpty()) {
-                            if (!pedestal.isLocked()) {
-                                if (!heldItem.isEmpty()) {
-                                    player.setItemInHand(hand, handler.insertItem(0, heldItem, false));
-                                    world.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 1, 1);
-                                }
-                            } else {
-                                world.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 1, 1);
-                            }
-                        } else {
-                            if (heldItem.isEmpty()) {
-                                player.setItemInHand(hand, handler.extractItem(0, 64, false));
-                            } else {
-                                ItemHandlerHelper.giveItemToPlayer(player, handler.extractItem(0, 64, false));
-                            }
-                            world.playSound(null, pos, SoundEvents.ITEM_FRAME_REMOVE_ITEM, SoundSource.BLOCKS, 1, 1);
-                        }
-                        pedestal.setChanged();
-                    }
-                });
+    protected InteractionResult useItemOn(ItemStack held, BlockState state, Level world, BlockPos pos,
+                                          Player player, InteractionHand hand, BlockHitResult hit) {
+        return this.interactWithInventory(state, world, pos, player, hand, hit);
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level world, BlockPos pos, Player player, BlockHitResult hit) {
+        return this.interactWithInventory(state, world, pos, player, InteractionHand.MAIN_HAND, hit);
+    }
+
+    private InteractionResult interactWithInventory(BlockState state, Level world, BlockPos pos, Player player,
+                                                   InteractionHand hand, BlockHitResult hit) {
+        if (!(world.getBlockEntity(pos) instanceof PedestalBlockEntity pedestal)) {
+            return super.useWithoutItem(state, world, pos, player, hit);
+        }
+        if (world instanceof ServerLevel level && !player.isShiftKeyDown() && !player.isCrouching()) {
+            if (!pedestal.getItem().isEmpty()) {
+                takeItem(level, pos, player, hand, pedestal);
+            } else if (pedestal.isLocked()) {
+                level.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 1.0F, 1.0F);
+            } else if (pedestal.insertItem(player.getItemInHand(hand), 1) == 1) {
+                player.getItemInHand(hand).shrink(1);
+                level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 1.0F, 1.0F);
             }
         }
         return InteractionResult.SUCCESS;
     }
 
-    public void onRemove(BlockState pState, Level pLevel, BlockPos pPos, BlockState pNewState, boolean pIsMoving) {
-        if (!pState.is(pNewState.getBlock())) {
-            BlockEntity tileentity = pLevel.getBlockEntity(pPos);
-            if (tileentity instanceof PedestalBlockEntity) {
-                tileentity.getCapability(ForgeCapabilities.ITEM_HANDLER).ifPresent(handler -> {
-                    dropInventoryItems(tileentity.getLevel(), tileentity.getBlockPos(), handler);
-                });
-            }
-
-            super.onRemove(pState, pLevel, pPos, pNewState, pIsMoving);
+    static void takeItem(ServerLevel level, BlockPos pos, Player player, InteractionHand hand, PedestalBlockEntity pedestal) {
+        ItemStack removed = pedestal.extractItem(Integer.MAX_VALUE);
+        if (removed.isEmpty()) {
+            return;
         }
-    }
-
-    public static void dropInventoryItems(Level worldIn, BlockPos pos, IItemHandler itemHandler) {
-        for (int i = 0; i < itemHandler.getSlots(); i++) {
-            Containers.dropItemStack(worldIn, pos.getX(), pos.getY(), pos.getZ(), itemHandler.getStackInSlot(i));
+        if (player.getItemInHand(hand).isEmpty()) {
+            player.setItemInHand(hand, removed);
+        } else if (!player.addItem(removed) && !removed.isEmpty()) {
+            Containers.dropItemStack(level, player.getX(), player.getY(), player.getZ(), removed);
         }
+        level.playSound(null, pos, SoundEvents.ITEM_FRAME_REMOVE_ITEM, SoundSource.BLOCKS, 1.0F, 1.0F);
     }
 
     public RenderShape getRenderShape(BlockState state) {
@@ -128,7 +110,7 @@ public class PedestalBlock extends BaseEntityBlock implements IForgeBlock, Simpl
         return SHAPE;
     }
 
-    public boolean isPathfindable(BlockState pState, BlockGetter pLevel, BlockPos pPos, PathComputationType pType) {
+    public boolean isPathfindable(BlockState pState, PathComputationType pType) {
         return false;
     }
 

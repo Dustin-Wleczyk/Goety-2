@@ -1,16 +1,17 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.SimpleParticleType;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
-public class DropParticle extends TextureSheetParticle {
-    protected DropParticle(ClientLevel level, double x, double y, double z) {
-        super(level, x, y, z, 0.0D, 0.0D, 0.0D);
+public class DropParticle extends SingleQuadParticle {
+    protected DropParticle(ClientLevel level, double x, double y, double z, SpriteSet sprites) {
+        super(level, x, y, z, 0.0D, 0.0D, 0.0D, sprites.first());
         this.xd *= (double)0.3F;
         this.yd = Math.random() * (double)0.2F + (double)0.1F;
         this.zd *= (double)0.3F;
@@ -19,8 +20,8 @@ public class DropParticle extends TextureSheetParticle {
         this.lifetime = (int)(8.0D / (Math.random() * 0.8D + 0.2D));
     }
 
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+    protected Layer getLayer() {
+        return Layer.OPAQUE;
     }
 
     public void tick() {
@@ -61,9 +62,9 @@ public class DropParticle extends TextureSheetParticle {
             this.sprite = p_108492_;
         }
 
-        public Particle createParticle(SimpleParticleType p_108503_, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed) {
-            DropParticle waterdropparticle = new DropParticle(pLevel, pX, pY, pZ);
-            waterdropparticle.pickSprite(this.sprite);
+        public Particle createParticle(SimpleParticleType p_108503_, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed, RandomSource providerRandom) {
+            DropParticle waterdropparticle = new DropParticle(pLevel, pX, pY, pZ, this.sprite);
+            waterdropparticle.setSprite(this.sprite.get(waterdropparticle.random));
             waterdropparticle.setColor((float) pXSpeed, (float) pYSpeed, (float) pZSpeed);
             return waterdropparticle;
         }

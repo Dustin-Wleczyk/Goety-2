@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
 import com.Polarice3.Goety.init.ModCauldronInteraction;
 import com.Polarice3.Goety.utils.BlockFinder;
 import net.minecraft.core.BlockPos;
@@ -17,7 +20,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
-import net.minecraft.world.phys.HitResult;
 
 public class VoidCauldronBlock extends AbstractCauldronBlock {
     public static final IntegerProperty LEVEL = BlockStateProperties.LEVEL_CAULDRON;
@@ -35,13 +37,14 @@ public class VoidCauldronBlock extends AbstractCauldronBlock {
         return p_153555_.getValue(LEVEL) == 3;
     }
 
-    public void entityInside(BlockState p_153506_, Level p_153507_, BlockPos p_153508_, Entity p_153509_) {
-        if (this.isEntityInsideContent(p_153506_, p_153508_, p_153509_) && p_153509_ instanceof LivingEntity livingEntity) {
+    public void entityInside(BlockState p_153506_, Level p_153507_, BlockPos p_153508_, Entity p_153509_, InsideBlockEffectApplier effectApplier, boolean isPrecise) {
+        if (p_153509_.getY() < p_153508_.getY() + this.getContentHeight(p_153506_)
+                && p_153509_.getBoundingBox().maxY > p_153508_.getY() + 0.25D && p_153509_ instanceof LivingEntity livingEntity) {
             BlockFinder.voidedEffect(p_153507_, livingEntity);
         }
     }
 
-    public int getAnalogOutputSignal(BlockState p_153530_, Level p_153531_, BlockPos p_153532_) {
+    public int getAnalogOutputSignal(BlockState p_153530_, Level p_153531_, BlockPos p_153532_, Direction direction) {
         return p_153530_.getValue(LEVEL);
     }
 
@@ -50,7 +53,7 @@ public class VoidCauldronBlock extends AbstractCauldronBlock {
     }
 
     @Override
-    public ItemStack getCloneItemStack(BlockState state, HitResult target, BlockGetter level, BlockPos pos, Player player) {
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData, Player player) {
         return new ItemStack(Items.CAULDRON);
     }
 }

@@ -1,25 +1,29 @@
 package com.Polarice3.Goety.client.render.block;
 
+import net.minecraft.world.phys.AABB;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.common.blocks.OminousStatueBlock;
 import com.Polarice3.Goety.common.blocks.entities.OminousStatueBlockEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
 
-public class OminousStatueRenderer implements BlockEntityRenderer<OminousStatueBlockEntity> {
-    public static final ResourceLocation TEXTURE = Goety.location("textures/entity/statue/ominous_statue.png");
+public class OminousStatueRenderer implements BlockEntityRenderer<OminousStatueBlockEntity, OminousStatueRenderer.State> {
+    public static final Identifier TEXTURE = Goety.location("textures/entity/statue/ominous_statue.png");
     private final ModelPart statue;
 
     public OminousStatueRenderer(BlockEntityRendererProvider.Context ctx) {
@@ -116,42 +120,51 @@ public class OminousStatueRenderer implements BlockEntityRenderer<OminousStatueB
         return LayerDefinition.create(meshdefinition, 64, 128);
     }
 
-    @Override
-    public void render(@Nullable OminousStatueBlockEntity pBlockEntity, float pPartialTicks, PoseStack pStack, MultiBufferSource pBuffer, int pLight, int pOverlay) {
-        pStack.pushPose();
-        pStack.scale(-1.0F, -1.0F, 1.0F);
-        pStack.translate(-0.5D, 0.0D, 0.5D);
-        if (pBlockEntity != null) {
-            Direction facing = pBlockEntity.getBlockState().getValue(OminousStatueBlock.FACING);
-            switch (facing) {
-                case NORTH:
-                default:
-                    break;
-                case EAST:
-                    pStack.mulPose(Axis.YP.rotationDegrees(90.0F));
-                    break;
-                case WEST:
-                    pStack.mulPose(Axis.YP.rotationDegrees(-90.0F));
-                    break;
-                case SOUTH:
-                    pStack.mulPose(Axis.YP.rotationDegrees(180.0F));
-            }
-        }
-
-        pStack.pushPose();
-        RenderType layer = RenderType.entityCutoutNoCullZOffset(TEXTURE);
-        VertexConsumer vertexConsumer = pBuffer.getBuffer(layer);
-        this.statue.render(pStack, vertexConsumer, pLight, pOverlay);
-        pStack.popPose();
-
-        pStack.popPose();
+    public static final class State extends BlockEntityRenderState {
+        Direction facing;
+        RenderType layer;
     }
 
-    public boolean shouldRenderOffScreen(OminousStatueBlockEntity p_112138_) {
+    @Override
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void extractRenderState(OminousStatueBlockEntity block, State state, float partialTick, Vec3 camera,
+                                   ModelFeatureRenderer.CrumblingOverlay crumbling) {
+        BlockEntityRenderer.super.extractRenderState(block, state, partialTick, camera, crumbling);
+        state.facing = block.getBlockState().getValue(OminousStatueBlock.FACING);
+        state.layer = RenderTypes.entityCutoutZOffset(TEXTURE);
+    }
+
+    @Override
+    public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        pose.pushPose();
+        pose.scale(-1.0F, -1.0F, 1.0F);
+        pose.translate(-0.5D, 0.0D, 0.5D);
+        switch (state.facing) {
+            case EAST -> pose.rotateDegrees(Axis.YP, 90.0F);
+            case WEST -> pose.rotateDegrees(Axis.YP, -90.0F);
+            case SOUTH -> pose.rotateDegrees(Axis.YP, 180.0F);
+            default -> {}
+        }
+        collector.submitModelPart(this.statue, pose, state.layer, state.lightCoords, OverlayTexture.NO_OVERLAY, null);
+        pose.popPose();
+    }
+
+    @Override
+    public boolean shouldRenderOffScreen() {
         return true;
     }
 
-    public boolean shouldRender(OminousStatueBlockEntity p_173531_, Vec3 p_173532_) {
-        return Vec3.atCenterOf(p_173531_.getBlockPos()).multiply(1.0D, 0.0D, 1.0D).closerThan(p_173532_.multiply(1.0D, 0.0D, 1.0D), (double)this.getViewDistance());
+    @Override
+    public boolean shouldRender(OminousStatueBlockEntity block, Vec3 camera) {
+        return Vec3.atCenterOf(block.getBlockPos()).multiply(1.0D, 0.0D, 1.0D)
+                .closerThan(camera.multiply(1.0D, 0.0D, 1.0D), this.getViewDistance());
+    }
+    @Override
+    public AABB getRenderBoundingBox(OminousStatueBlockEntity entity) {
+        return AABB.INFINITE;
     }
 }

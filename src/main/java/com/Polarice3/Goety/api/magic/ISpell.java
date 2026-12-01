@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.api.magic;
 
+import net.minecraft.world.level.MoonPhase;
+import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.core.particles.ColorParticleOption;
 import com.Polarice3.Goety.api.items.magic.IWand;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.items.curios.MagicRobeItem;
@@ -30,13 +33,14 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.*;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -57,7 +61,7 @@ public interface ISpell {
     default int SoulCalculation(LivingEntity caster){
         float cost = defaultSoulCost() * SoulCostUp(caster);
         BlockPos blockPos = caster.blockPosition();
-        Level level = caster.level;
+        Level level = caster.level();
         Holder<Biome> biomeHolder = level.getBiome(blockPos);
         boolean enable = SpellConfig.EnvironmentalCost.get();
         if (SoulDiscount(caster)){
@@ -68,7 +72,7 @@ public interface ISpell {
                 cost *= 1.0F - (ItemConfig.FrostRobeDiscount.get() / 100.0F);
             }
             if (enable) {
-                if (biomeHolder.get().coldEnoughToSnow(blockPos) || biomeHolder.is(ModTags.Biomes.FROST_DISCOUNT) || (level.isRainingAt(blockPos) && biomeHolder.get().coldEnoughToSnow(blockPos))) {
+                if (biomeHolder.value().coldEnoughToSnow(blockPos, level.getSeaLevel()) || biomeHolder.is(ModTags.Biomes.FROST_DISCOUNT) || (level.isRainingAt(blockPos) && biomeHolder.value().coldEnoughToSnow(blockPos, level.getSeaLevel()))) {
                     cost /= 1.5F;
                 } else if (biomeHolder.is(ModTags.Biomes.FROST_MARKUP)) {
                     cost *= 1.5F;
@@ -132,7 +136,7 @@ public interface ISpell {
                 cost /= 2;
             }
             if (enable) {
-                if (level.getMoonBrightness() > 0.9F || biomeHolder.is(ModTags.Biomes.NECROMANCY_DISCOUNT)
+                if (level.environmentAttributes().getValue(EnvironmentAttributes.MOON_PHASE, blockPos) == MoonPhase.FULL_MOON || biomeHolder.is(ModTags.Biomes.NECROMANCY_DISCOUNT)
                         || BlockFinder.findStructure(level, blockPos, ModTags.Structures.NECROMANCER_POWER)) {
                     cost /= 1.5F;
                 } else if (biomeHolder.is(ModTags.Biomes.NECROMANCY_MARKUP)) {
@@ -267,7 +271,7 @@ public interface ISpell {
         return true;
     }
 
-    List<Enchantment> acceptedEnchantments();
+    List<ResourceKey<Enchantment>> acceptedEnchantments();
 
     default SoundEvent loopSound(LivingEntity caster){
         return null;
@@ -279,7 +283,8 @@ public interface ISpell {
 
     @Nullable
     default ParticleOptions getParticle(LivingEntity caster){
-        return ParticleTypes.ENTITY_EFFECT;
+        ColorUtil color = this.particleColors(caster);
+        return ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, color.red() * 0.5F, color.green() * 0.5F, color.blue() * 0.5F);
     }
 
     default void useParticle(Level worldIn, LivingEntity caster, ItemStack stack){
@@ -328,7 +333,7 @@ public interface ISpell {
         Vec3 lookVec = caster.getViewVector(1.0F);
         Vec3 destVec = srcVec.add(lookVec.x * range, lookVec.y * range, lookVec.z * range);
         AABB axisalignedbb = caster.getBoundingBox().expandTowards(lookVec.scale(range)).inflate(radius, radius, radius);
-        return ProjectileUtil.getEntityHitResult(worldIn, caster, srcVec, destVec, axisalignedbb, entity -> entity instanceof LivingEntity && !entity.isSpectator() && entity.isPickable());
+        return ProjectileUtil.getEntityHitResult(worldIn, caster, srcVec, destVec, axisalignedbb, entity -> entity instanceof LivingEntity && !entity.isSpectator() && entity.isPickable(), 0.3F);
     }
 
     default boolean ReduceCastTime(LivingEntity caster){
@@ -358,7 +363,7 @@ public interface ISpell {
 
     @Nullable
     default MobEffectInstance summonDownEffect(LivingEntity caster){
-        return caster.getEffect(GoetyEffects.SUMMON_DOWN.get());
+        return caster.getEffect(GoetyEffects.SUMMON_DOWN);
     }
 
     default int SoulCostUp(LivingEntity caster){

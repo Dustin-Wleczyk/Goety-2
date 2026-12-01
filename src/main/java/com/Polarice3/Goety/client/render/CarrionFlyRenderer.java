@@ -2,39 +2,47 @@ package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.client.render.model.CarrionFlyModel;
+import com.Polarice3.Goety.client.render.model.CarrionFlyModel.State;
 import com.Polarice3.Goety.common.entities.neutral.CarrionFly;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.EyesLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 
-public class CarrionFlyRenderer extends MobRenderer<CarrionFly, CarrionFlyModel<CarrionFly>> {
-   private static final ResourceLocation TEXTURES = Goety.location("textures/entity/wight/carrion_fly.png");
+public class CarrionFlyRenderer extends MobRenderer<CarrionFly, State, CarrionFlyModel> {
+    private static final Identifier TEXTURES = Goety.location("textures/entity/wight/carrion_fly.png");
+    private static final RenderType EYES = RenderTypes.eyes(Goety.location("textures/entity/wight/carrion_fly_eyes.png"));
 
-   public CarrionFlyRenderer(EntityRendererProvider.Context p_173994_) {
-      super(p_173994_, new CarrionFlyModel<>(p_173994_.bakeLayer(ModModelLayer.FLY)), 0.3F);
-      this.addLayer(new FlyEyesLayer<>(this));
-   }
+    public CarrionFlyRenderer(EntityRendererProvider.Context context) {
+        super(context, new CarrionFlyModel(context.bakeLayer(ModModelLayer.FLY)), 0.3F);
+        this.addLayer(new EyesLayer<State, CarrionFlyModel>(this) {
+            @Override
+            public RenderType renderType() {
+                return EYES;
+            }
+        });
+    }
 
-   protected float getFlipDegrees(CarrionFly p_114352_) {
-      return 180.0F;
-   }
+    @Override
+    public State createRenderState() {
+        return new State();
+    }
 
-   public ResourceLocation getTextureLocation(CarrionFly p_114354_) {
-      return TEXTURES;
-   }
+    @Override
+    public void extractRenderState(CarrionFly entity, State state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.resting = entity.onGround() && entity.getDeltaMovement().lengthSqr() < 1.0E-7D;
+    }
 
-   public static class FlyEyesLayer<T extends CarrionFly, M extends CarrionFlyModel<T>> extends EyesLayer<T, M> {
-      private static final RenderType EYES = RenderType.eyes(Goety.location("textures/entity/wight/carrion_fly_eyes.png"));
+    @Override
+    protected float getFlipDegrees() {
+        return 180.0F;
+    }
 
-      public FlyEyesLayer(RenderLayerParent<T, M> p_117507_) {
-         super(p_117507_);
-      }
-
-      public RenderType renderType() {
-         return EYES;
-      }
-   }
+    @Override
+    public Identifier getTextureLocation(State state) {
+        return TEXTURES;
+    }
 }

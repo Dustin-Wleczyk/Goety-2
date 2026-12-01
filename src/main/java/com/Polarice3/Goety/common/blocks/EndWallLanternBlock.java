@@ -2,20 +2,21 @@ package com.Polarice3.Goety.common.blocks;
 
 import com.Polarice3.Goety.common.blocks.entities.EndLanternBlockEntity;
 import com.Polarice3.Goety.common.blocks.entities.ModBlockEntities;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -26,7 +27,7 @@ import java.util.List;
 import java.util.Map;
 
 public class EndWallLanternBlock extends BaseEntityBlock implements EndLanternEmitter {
-    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     private static final Map<Direction, VoxelShape> SHAPES = new EnumMap<>(Map.of(
             Direction.SOUTH, Block.box(4.0D, 0.0D, 0.0D, 12.0D, 16.0D, 14.0D),
             Direction.NORTH, Block.box(4.0D, 0.0D, 2.0D, 12.0D, 16.0D, 16.0D),
@@ -81,10 +82,11 @@ public class EndWallLanternBlock extends BaseEntityBlock implements EndLanternEm
     }
 
     @Override
-    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    public BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess scheduledTicks, BlockPos pos,
+            Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource shapeRandom) {
         return direction.getOpposite() == state.getValue(FACING) && !state.canSurvive(level, pos)
                 ? Blocks.AIR.defaultBlockState()
-                : super.updateShape(state, direction, neighborState, level, pos, neighborPos);
+                : super.updateShape(state, level, scheduledTicks, pos, direction, neighborPos, neighborState, shapeRandom);
     }
 
     @Override
@@ -115,6 +117,6 @@ public class EndWallLanternBlock extends BaseEntityBlock implements EndLanternEm
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? createTickerHelper(type, ModBlockEntities.END_LANTERN.get(), EndLanternBlockEntity::clientTick) : null;
+        return level.isClientSide() ? createTickerHelper(type, ModBlockEntities.END_LANTERN.get(), EndLanternBlockEntity::clientTick) : null;
     }
 }

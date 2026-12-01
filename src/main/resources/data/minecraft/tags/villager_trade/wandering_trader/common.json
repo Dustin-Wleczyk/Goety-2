@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "goety:wandering_trader/emerald_jade",
+    "goety:wandering_trader/emerald_windswept_sapling",
+    "goety:wandering_trader/emerald_pine_sapling"
+  ]
+}

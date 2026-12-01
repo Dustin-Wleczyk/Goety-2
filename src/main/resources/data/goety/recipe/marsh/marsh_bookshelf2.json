@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "XXX",
+    "###"
+  ],
+  "key": {
+    "#": "goety:marsh_planks",
+    "X": "minecraft:book"
+  },
+  "result": {
+    "id": "goety:marsh_bookshelf"
+  }
+}

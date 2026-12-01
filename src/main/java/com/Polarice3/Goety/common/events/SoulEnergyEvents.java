@@ -27,10 +27,9 @@ import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Prediction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -38,25 +37,24 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.monster.AbstractIllager;
+import net.minecraft.world.entity.monster.illager.AbstractIllager;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.living.LivingAttackEvent;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = Goety.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Goety.MOD_ID)
 public class SoulEnergyEvents {
 
     @SubscribeEvent
@@ -68,11 +66,19 @@ public class SoulEnergyEvents {
     }
 
     @SubscribeEvent
-    public static void onPlayerTick(TickEvent.PlayerTickEvent event){
-        Player player = event.player;
-        Level world = player.level;
+    public static void onPlayerTickPre(PlayerTickEvent.Pre event) {
+        onPlayerTick(event.getEntity(), false);
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTickPost(PlayerTickEvent.Post event) {
+        onPlayerTick(event.getEntity(), true);
+    }
+
+    private static void onPlayerTick(Player player, boolean post) {
+        Level world = player.level();
         ISoulEnergy soulEnergy = SEHelper.getCapability(player);
-        if (event.phase == TickEvent.Phase.END) {
+        if (post) {
             SEHelper.getFocusCoolDown(player).tick(player, world);
             if (player.onGround()){
                 if (SEHelper.getTicksInAir(player) > 0) {
@@ -99,8 +105,8 @@ public class SoulEnergyEvents {
                 }
             }
             if (!soulEnergy.getSEActive() && soulEnergy.getSoulEnergy() > 0) {
-                if (!world.isClientSide){
-                    player.addEffect(new MobEffectInstance(GoetyEffects.SOUL_HUNGER.get(), 60));
+                if (!world.isClientSide()){
+                    player.addEffect(new MobEffectInstance(GoetyEffects.SOUL_HUNGER, 60));
                     if (player.tickCount % 5 == 0) {
                         SEHelper.decreaseSESouls(player, 1);
                         SEHelper.sendSEUpdatePacket(player);
@@ -113,13 +119,13 @@ public class SoulEnergyEvents {
         }
         if (soulEnergy.getArcaBlock() != null){
             if (soulEnergy.getArcaBlockDimension() == world.dimension()) {
-                if (!world.isClientSide){
+                if (!world.isClientSide()){
                     ServerLevel serverWorld = (ServerLevel) world;
                     BlockPos blockPos = soulEnergy.getArcaBlock();
                     BlockEntity tileEntity = world.getBlockEntity(blockPos);
                     if (tileEntity instanceof ArcaBlockEntity arcaTile) {
                         if (arcaTile.getPlayer() == player) {
-                            RandomSource pRand = world.random;
+                            RandomSource pRand = world.getRandom();
                             if (pRand.nextInt(12) == 0) {
                                 for (int i = 0; i < 3; ++i) {
                                     int j = pRand.nextInt(2) * 2 - 1;
@@ -159,7 +165,7 @@ public class SoulEnergyEvents {
             if (soulEnergy.getCameraUUID() != null){
                 Entity entity = EntityFinder.getEntityByUuiD(soulEnergy.getCameraUUID());
                 if (entity == null || !entity.isAlive()
-                        || entity.level.dimension() != player.level.dimension()
+                        || entity.level().dimension() != player.level().dimension()
                         || player.isShiftKeyDown() || player.hurtTime > 0
                         || !player.isAlive()){
                     SEHelper.setCamera(player, null);
@@ -202,47 +208,34 @@ public class SoulEnergyEvents {
     }
 
     @SubscribeEvent
-    public static void onLivingAttack(LivingAttackEvent event){
-        LivingEntity livingEntity = event.getEntity();
-        if (livingEntity instanceof Player player){
-            if (SEHelper.getWardingLeft(player) > 0){
-                if (canWard(event.getSource())){
-                    SEHelper.damageWarding(player, (int) event.getAmount());
-                    event.setCanceled(true);
-                }
-            }
-        }
-    }
-
-    @SubscribeEvent
-    public static void onLivingHurt(LivingHurtEvent event){
-        LivingEntity livingEntity = event.getEntity();
-        if (livingEntity instanceof Player player){
-            if (SEHelper.getWardingLeft(player) > 0){
-                if (!canWard(event.getSource())){
-                    event.setAmount(event.getAmount() * 0.96F);
-                }
+    public static void onIncomingDamage(LivingIncomingDamageEvent event) {
+        if (event.getEntity() instanceof Player player && SEHelper.getWardingLeft(player) > 0) {
+            if (canWard(event.getSource())) {
+                SEHelper.damageWarding(player, (int) event.getAmount());
+                event.setCanceled(true);
+            } else {
+                event.setAmount(event.getAmount() * 0.96F);
             }
         }
     }
 
     @SubscribeEvent
     public static void onPlayerEntersWorld(PlayerEvent.PlayerLoggedInEvent event){
-        if (!event.getEntity().level.isClientSide) {
+        if (!event.getEntity().level().isClientSide()) {
             SEHelper.setCamera(event.getEntity(), null);
         }
     }
 
     @SubscribeEvent
     public static void onPlayerLeavesWorld(PlayerEvent.PlayerLoggedOutEvent event){
-        if (!event.getEntity().level.isClientSide) {
+        if (!event.getEntity().level().isClientSide()) {
             SEHelper.setCamera(event.getEntity(), null);
         }
     }
 
     @SubscribeEvent
     public static void onPlayerChangeDimensions(PlayerEvent.PlayerChangedDimensionEvent event){
-        if (!event.getEntity().level.isClientSide) {
+        if (!event.getEntity().level().isClientSide()) {
             SEHelper.setCamera(event.getEntity(), null);
         }
     }
@@ -250,7 +243,7 @@ public class SoulEnergyEvents {
     @SubscribeEvent
     public static void onPlayerStopTracking(PlayerEvent.StopTracking event){
         ISoulEnergy soulEnergy = SEHelper.getCapability(event.getEntity());
-        if (!event.getEntity().level.isClientSide) {
+        if (!event.getEntity().level().isClientSide()) {
             if (soulEnergy.getCameraUUID() != null){
                 Entity entity = EntityFinder.getEntityByUuiD(soulEnergy.getCameraUUID());
                 if (entity == event.getTarget()){
@@ -262,7 +255,7 @@ public class SoulEnergyEvents {
 
     @SubscribeEvent
     public static void onLivingInteract(PlayerInteractEvent.EntityInteract event){
-        if (!event.getLevel().isClientSide){
+        if (!event.getLevel().isClientSide()){
             if (event.getItemStack().getItem() instanceof GrudgeGrimoire) {
                 if (event.getTarget() instanceof Merchant && event.getTarget() instanceof LivingEntity living) {
                     event.getItemStack().getItem().interactLivingEntity(event.getItemStack(), event.getEntity(), living, event.getHand());
@@ -339,7 +332,7 @@ public class SoulEnergyEvents {
                 }
             }
             if (killer instanceof Wight wight){
-                if (wight.level instanceof ServerLevel serverLevel) {
+                if (wight.level() instanceof ServerLevel serverLevel) {
                     SEHelper.decreaseSoulsNoDiscount(player, 1000);
                     float healAmount = 50.0F * (Math.min(0.0F, SEHelper.getSoulAmountInt(player)) / 1000.0F);
                     wight.heal(healAmount);
@@ -352,7 +345,7 @@ public class SoulEnergyEvents {
             if (soulEnergy.getSEActive()){
                 if (soulEnergy.getArcaBlock() != null) {
                     if (MainConfig.ArcaUndying.get() || (MainConfig.ArcaLichUndying.get() && LichdomHelper.isLich(player))) {
-                        if (!player.level.isClientSide) {
+                        if (!player.level().isClientSide()) {
                             if (LichdomHelper.isLich(player)) {
                                 if (MainConfig.LichNoSERemove.get()){
                                     if (soulEnergy.getSoulEnergy() >= MainConfig.MaxSouls.get()){
@@ -368,9 +361,9 @@ public class SoulEnergyEvents {
                                     } else {
                                         if (MainConfig.LichModeSounds.get()) {
                                             Vec3 vec3 = player.position();
-                                            player.level.playSound(null, vec3.x, vec3.y, vec3.z, ModSounds.LICH_DEATH.get(), player.getSoundSource(), 1.0F, player.getVoicePitch());
+                                            player.level().playSound(null, vec3.x, vec3.y, vec3.z, ModSounds.LICH_DEATH.get(), player.getSoundSource(), 1.0F, player.getVoicePitch());
                                         }
-                                        if (player.level instanceof ServerLevel serverLevel){
+                                        if (player.level() instanceof ServerLevel serverLevel){
                                             ColorUtil colorUtil = new ColorUtil(0x36e416);
                                             serverLevel.sendParticles(new LichShockwaveParticleOption(colorUtil, 40, 20, 1, 100), player.getX(), player.getY() + 0.5F, player.getZ(), 0, 0, 0, 0, 0.5F);
                                         }
@@ -386,7 +379,7 @@ public class SoulEnergyEvents {
                                         player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 100, 1));
                                         player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 800, 0));
                                     } else {
-                                        player.addEffect(new MobEffectInstance(GoetyEffects.SOUL_HUNGER.get(), MathHelper.minutesToTicks(2), 4, false, false));
+                                        player.addEffect(new MobEffectInstance(GoetyEffects.SOUL_HUNGER, MathHelper.minutesToTicks(2), 4, false, false));
                                     }
                                     player.playSound(SoundEvents.WITHER_DEATH, 1.0F, 1.0F);
                                     ModNetwork.sendTo(player, new SPlayPlayerSoundPacket(SoundEvents.WITHER_DEATH, 1.0F, 1.0F));
@@ -409,7 +402,7 @@ public class SoulEnergyEvents {
                     }
                 }
             } else if (ITotem.UndyingEffect(player)){
-                if (!player.level.isClientSide) {
+                if (!player.level().isClientSide()) {
                     player.setHealth(1.0F);
                     player.removeAllEffects();
                     player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 900, 1));
@@ -427,9 +420,9 @@ public class SoulEnergyEvents {
 
     public static boolean revive(ItemStack itemStack, LivingEntity victim){
         if (!itemStack.isEmpty()) {
-            if (itemStack.getTag() != null) {
-                if (itemStack.getTag().getInt(ITotem.SOULS_AMOUNT) == ITotem.MAX_SOULS) {
-                    if (!victim.level.isClientSide) {
+            if (ISoulContainer.hasSoulData(itemStack)) {
+                if (ITotem.currentSouls(itemStack) == ITotem.MAX_SOULS) {
+                    if (!victim.level().isClientSide()) {
                         victim.setHealth(1.0F);
                         victim.removeAllEffects();
                         victim.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 900, 1));
@@ -438,13 +431,13 @@ public class SoulEnergyEvents {
                         if (victim instanceof Player) {
                             ModNetwork.sendTo((Player) victim, new TotemDeathPacket(victim.getUUID()));
                         } else {
-                            ServerLevel serverWorld = (ServerLevel) victim.level;
-                            serverWorld.getChunkSource().broadcast(victim, new ClientboundEntityEventPacket(victim, (byte)35));
+                            ServerLevel serverWorld = (ServerLevel) victim.level();
+                            serverWorld.broadcastEntityEvent(victim, (byte) 35);
                         }
                         ITotem.setSoulsAmount(itemStack, 0);
                         if (victim instanceof Mob){
                             itemStack.shrink(1);
-                            victim.spawnAtLocation(new ItemStack(ModItems.SPENT_TOTEM.get()));
+                            MobUtil.dropItem(victim, new ItemStack(ModItems.SPENT_TOTEM.get()));
                         }
                     }
                     return true;
@@ -469,18 +462,16 @@ public class SoulEnergyEvents {
         if (!itemStack.isEmpty()){
             boolean flag = !player1.getAbilities().instabuild && itemStack.getCount() == 1;
             if (flag) {
-                ArcaCompassItem.addPlayer(player, itemStack.getOrCreateTag());
+                ArcaCompassItem.addPlayer(player, itemStack);
             } else {
-                ItemStack itemstack1 = new ItemStack(ModItems.ARCA_COMPASS.get(), 1);
-                CompoundTag compoundtag = itemStack.getTag() != null ? itemStack.getTag().copy() : new CompoundTag();
-                itemstack1.setTag(compoundtag);
+                ItemStack itemstack1 = itemStack.copyWithCount(1);
                 if (!player1.getAbilities().instabuild) {
                     itemStack.shrink(1);
                 }
 
-                ArcaCompassItem.addPlayer(player, compoundtag);
+                ArcaCompassItem.addPlayer(player, itemstack1);
                 if (!player1.getInventory().add(itemstack1)) {
-                    player1.drop(itemstack1, false);
+                    player1.drop(itemstack1, false, Prediction.SERVER_ONLY);
                 }
             }
         }

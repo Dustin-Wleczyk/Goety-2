@@ -1,20 +1,20 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.projectiles.VoidShockBomb;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-public class VoidShockBombModel<T extends VoidShockBomb> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class VoidShockBombModel extends EntityModel<VoidShockBombModel.State> {
 	private final ModelPart bolt;
 	private final ModelPart outer;
 	private final ModelPart inner;
 
 	public VoidShockBombModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.bolt = root.getChild("bolt");
 		this.outer = this.bolt.getChild("outer");
 		this.inner = this.bolt.getChild("inner");
@@ -33,30 +33,21 @@ public class VoidShockBombModel<T extends VoidShockBomb> extends HierarchicalMod
 		return LayerDefinition.create(meshdefinition, 64, 64);
 	}
 
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		float delta = ageInTicks - entity.tickCount;
-		Vec3 prevV = new Vec3(entity.prevDeltaMovementX, entity.prevDeltaMovementY, entity.prevDeltaMovementZ);
-		Vec3 dv = prevV.add(entity.getDeltaMovement().subtract(prevV).scale(delta));
-		double d = Math.sqrt(dv.x * dv.x + dv.y * dv.y + dv.z * dv.z);
-		if (d != 0) {
-			double a = dv.y / d;
-			a = Math.max(-10, Math.min(1, a));
-			float pitch = -(float) Math.asin(a);
-			this.bolt.xRot = pitch + (float)Math.PI / 2f;
+    @Override
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        Vec3 velocity = state.velocity;
+        double speed = velocity.length();
+        if (speed > 0.0) {
+            this.bolt.xRot = (float) (Math.PI / 2 - Math.asin(Mth.clamp(velocity.y / speed, -1.0, 1.0)));
+        }
+        float innerSpin = state.ageInTicks * 20 * Mth.DEG_TO_RAD;
+        this.inner.setRotation(innerSpin, innerSpin, innerSpin);
+        float outerSpin = state.ageInTicks * -10 * Mth.DEG_TO_RAD;
+        this.outer.setRotation(outerSpin, outerSpin, outerSpin);
+    }
 
-		}
-		this.inner.yRot = ageInTicks * 20 * ((float)Math.PI / 180F);
-		this.inner.xRot = ageInTicks * 20  * ((float)Math.PI / 180F);
-		this.inner.zRot = ageInTicks  * 20  * ((float)Math.PI / 180F);
-
-		this.outer.yRot = ageInTicks * -10 * ((float)Math.PI / 180F);
-		this.outer.xRot = ageInTicks * -10  * ((float)Math.PI / 180F);
-		this.outer.zRot = ageInTicks  * -10  * ((float)Math.PI / 180F);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
+    public static class State extends EntityRenderState {
+        public Vec3 velocity = Vec3.ZERO;
+    }
 }

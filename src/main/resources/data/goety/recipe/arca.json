@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:cursed_cage",
+  "craftType": "forge",
+  "soulCost": 1,
+  "duration": 30,
+  "ingredients": [
+    "minecraft:recovery_compass",
+    "goety:soul_emerald",
+    "minecraft:respawn_anchor",
+    "#c:ender_pearls",
+    "minecraft:dark_prismarine",
+    "minecraft:lodestone",
+    "#c:obsidians/normal",
+    "#c:obsidians/normal"
+  ],
+  "result": {
+    "id": "goety:arca"
+  }
+}

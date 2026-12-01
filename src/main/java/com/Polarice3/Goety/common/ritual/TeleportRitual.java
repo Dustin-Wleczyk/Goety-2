@@ -14,7 +14,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.network.PacketDistributor;
 
 import java.util.List;
 
@@ -46,11 +45,11 @@ public class TeleportRitual extends Ritual {
             if (world instanceof ServerLevel serverLevel) {
                 serverLevel.sendParticles(ParticleTypes.PORTAL, blockPos.getX() + 0.5,
                         blockPos.getY() + 0.5, blockPos.getZ() + 0.5, 1, 0, 0, 0, 0);
-                ModNetwork.INSTANCE.send(PacketDistributor.ALL.noArg(), new SPlayWorldSoundPacket(BlockPos.containing(castingPlayer.xo, castingPlayer.yo, castingPlayer.zo), SoundEvents.ENDERMAN_TELEPORT, 1.0F, 1.0F));
-                ModNetwork.INSTANCE.send(PacketDistributor.ALL.noArg(), new SPlayWorldSoundPacket(blockPos1, SoundEvents.ENDERMAN_TELEPORT, 1.0F, 1.0F));
+                ModNetwork.sendToALL(new SPlayWorldSoundPacket(BlockPos.containing(castingPlayer.xo, castingPlayer.yo, castingPlayer.zo), SoundEvents.ENDERMAN_TELEPORT, 1.0F, 1.0F));
+                ModNetwork.sendToALL(new SPlayWorldSoundPacket(blockPos1, SoundEvents.ENDERMAN_TELEPORT, 1.0F, 1.0F));
             }
 
-            activationItem.shrink(1);
+            tileEntity.extractItem(1);
         }
     }
 }

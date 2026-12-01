@@ -1,9 +1,8 @@
 package com.Polarice3.Goety.common.world.processors;
 
 import com.Polarice3.Goety.common.blocks.ModBlocks;
-import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -18,7 +17,7 @@ import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 import javax.annotation.Nullable;
@@ -26,8 +25,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-public class HauntProcessor extends StructureProcessor {
-    public static final Codec<HauntProcessor> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+public class HauntProcessor implements StructureProcessor {
+    public static final MapCodec<HauntProcessor> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             BuiltInRegistries.BLOCK.byNameCodec().fieldOf("to_haunt").forGetter((processor) -> processor.toHaunt)
     ).apply(instance, HauntProcessor::new));
     private static final float CHANCE = 0.4F;
@@ -38,7 +37,8 @@ public class HauntProcessor extends StructureProcessor {
     }
 
     @Nullable
-    public StructureTemplate.StructureBlockInfo processBlock(LevelReader p_74016_, BlockPos p_74017_, BlockPos p_74018_, StructureTemplate.StructureBlockInfo p_74019_, StructureTemplate.StructureBlockInfo p_74020_, StructurePlaceSettings p_74021_) {
+    @Override
+    public StructureTemplate.StructureBlockInfo process(LevelReader p_74016_, BlockPos p_74017_, BlockPos p_74018_, StructureTemplate.StructureBlockInfo p_74019_, StructureTemplate.StructureBlockInfo p_74020_, StructurePlaceSettings p_74021_, StructureTemplate template) {
         RandomSource randomsource = p_74021_.getRandom(p_74020_.pos());
         BlockState blockstate = p_74020_.state();
         BlockPos blockpos = p_74020_.pos();
@@ -80,7 +80,7 @@ public class HauntProcessor extends StructureProcessor {
         return p_230265_.get(p_230264_.nextInt(p_230265_.size()));
     }
 
-    protected StructureProcessorType<?> getType() {
-        return ModProcessors.HAUNT_PROCESSOR.get();
+    public MapCodec<HauntProcessor> codec() {
+        return CODEC;
     }
 }

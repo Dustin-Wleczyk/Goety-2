@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "goety:highrock"
+  },
+  "result": {
+    "id": "goety:highrock_slab",
+    "count": 6
+  }
+}

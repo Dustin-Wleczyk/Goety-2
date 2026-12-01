@@ -4,8 +4,7 @@ import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.Polarice3.Goety.utils.MobUtil;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -18,7 +17,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.NotNull;
 
 public class WebShot extends ThrowableProjectile {
@@ -32,23 +30,24 @@ public class WebShot extends ThrowableProjectile {
     }
 
     public WebShot(LivingEntity p_37463_, Level p_37464_) {
-        super(ModEntityType.WEB_SHOT.get(), p_37463_, p_37464_);
+        super(ModEntityType.WEB_SHOT.get(), p_37463_.getX(), p_37463_.getEyeY() - 0.1F, p_37463_.getZ(), p_37464_);
+        this.setOwner(p_37463_);
     }
 
     protected void onHit(HitResult pResult) {
         super.onHit(pResult);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             Vec3 vec3 = this.position();
             if (pResult instanceof EntityHitResult entityHitResult){
                 vec3 = entityHitResult.getEntity().position();
             }
-            SpiderWeb spiderWeb = new SpiderWeb(ModEntityType.SPIDER_WEB.get(), this.level);
+            SpiderWeb spiderWeb = new SpiderWeb(ModEntityType.SPIDER_WEB.get(), this.level());
             if (this.getOwner() instanceof LivingEntity livingEntity) {
                 spiderWeb.setOwner(livingEntity);
             }
             spiderWeb.setLifeSpan(MathHelper.secondsToTicks(3));
             spiderWeb.setPos(vec3);
-            this.level.addFreshEntity(spiderWeb);
+            this.level().addFreshEntity(spiderWeb);
             this.discard();
         }
     }
@@ -73,7 +72,7 @@ public class WebShot extends ThrowableProjectile {
     }
 
     @Override
-    protected void defineSynchedData() {
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
     }
 
     @Override
@@ -82,10 +81,5 @@ public class WebShot extends ThrowableProjectile {
             super.makeStuckInBlock(p_33796_, p_33797_);
         }
 
-    }
-
-    @Override
-    public @NotNull Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

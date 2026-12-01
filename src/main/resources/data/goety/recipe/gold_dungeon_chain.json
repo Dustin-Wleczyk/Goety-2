@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#",
+    "S",
+    "#"
+  ],
+  "key": {
+    "#": "#c:nuggets/gold",
+    "S": "goety:pale_steel_ingot"
+  },
+  "result": {
+    "id": "goety:gold_dungeon_chain",
+    "count": 1
+  }
+}

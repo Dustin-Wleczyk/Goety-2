@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "goety:crypt_urn"
+        }
+      ],
+      "rolls": 1,
+      "condition": {
+        "predicate": {
+          "predicates": {
+            "minecraft:enchantments": [
+              {
+                "levels": {
+                  "min": 1
+                },
+                "enchantments": "minecraft:silk_touch"
+              }
+            ]
+          }
+        },
+        "type": "minecraft:match_tool"
+      }
+    }
+  ],
+  "random_sequence": "goety:blocks/crypt_urn"
+}

@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.ally.illager.raider;
 
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.api.entities.ally.illager.ILooter;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
@@ -15,16 +19,14 @@ import com.Polarice3.Goety.config.MobsConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.*;
-import com.mojang.logging.LogUtils;
-import com.mojang.serialization.DataResult;
-import com.mojang.serialization.Dynamic;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import com.Polarice3.Goety.mixin.VillagerAccess;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -45,16 +47,16 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.gossip.GossipType;
 import net.minecraft.world.entity.ai.village.ReputationEventType;
-import net.minecraft.world.entity.monster.Zombie;
-import net.minecraft.world.entity.monster.ZombieVillager;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.monster.zombie.ZombieVillager;
 import net.minecraft.world.entity.npc.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.entity.ai.gossip.GossipContainer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
@@ -64,17 +66,21 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.*;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.TierSortingRegistry;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerData;
+import net.minecraft.world.entity.npc.villager.VillagerDataHolder;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.npc.villager.VillagerType;
+import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
 
 import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 
 public class Prisoner extends RaiderServant implements VillagerDataHolder, ILooter {
-    private static final Logger LOGGER = LogUtils.getLogger();
     private static final EntityDataAccessor<Float> LOOK_ANGLE = SynchedEntityData.defineId(Prisoner.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> IS_TRADER = SynchedEntityData.defineId(Prisoner.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> IS_MINING = SynchedEntityData.defineId(Prisoner.class, EntityDataSerializers.BOOLEAN);
@@ -82,9 +88,10 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
     private static final EntityDataAccessor<VillagerData> DATA_VILLAGER_DATA = SynchedEntityData.defineId(Prisoner.class, EntityDataSerializers.VILLAGER_DATA);
     private final DynamicGameEventListener<GameEventListener> gameEventListener;
     @Nullable
-    private Tag gossips;
+    private GossipContainer gossips;
     @Nullable
-    private CompoundTag tradeOffers;
+    private MerchantOffers tradeOffers;
+    private boolean villagerDataFinalized;
     private int villagerXp;
     public int toMineTick;
     public int noBlockTick;
@@ -95,10 +102,10 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
     public boolean isChained;
     @Nullable
     public BlockPos chestPos;
-    public String chestDim = Level.OVERWORLD.location().toString();
+    public String chestDim = Level.OVERWORLD.identifier().toString();
     @Nullable
     public BlockPos dumpChestPos;
-    public String dumpChestDim = Level.OVERWORLD.location().toString();
+    public String dumpChestDim = Level.OVERWORLD.identifier().toString();
     private final SimpleContainer inventory = new SimpleContainer(8);
     public AnimationState miningAnimationState = new AnimationState();
 
@@ -113,8 +120,8 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                 return MobsConfig.PrisonerMiningRange.get() * 2;
             }
 
-            public boolean handleGameEvent(ServerLevel serverLevel, GameEvent p_282184_, GameEvent.Context p_283014_, Vec3 p_282350_) {
-                if (!Prisoner.this.isRemoved() && (Prisoner.this.getMainHandItem().is(ItemTags.PICKAXES) || Prisoner.this.getMainHandItem().getItem() instanceof PickaxeItem)) {
+            public boolean handleGameEvent(ServerLevel serverLevel, Holder<GameEvent> p_282184_, GameEvent.Context p_283014_, Vec3 p_282350_) {
+                if (!Prisoner.this.isRemoved() && Prisoner.this.getMainHandItem().is(ItemTags.PICKAXES)) {
                     if (p_282184_.is(ModTags.GameEvents.BLOCK_EVENTS)) {
                         Prisoner.this.updateList = 5;
                         return true;
@@ -177,27 +184,23 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
         this.goalSelector.addGoal(10, new LookAtPlayerGoal(this, Mob.class, 15.0F));
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(LOOK_ANGLE, 0.0F);
-        this.entityData.define(IS_TRADER, false);
-        this.entityData.define(IS_MINING, false);
-        this.entityData.define(HAS_LOOK, false);
-        this.entityData.define(DATA_VILLAGER_DATA, new VillagerData(VillagerType.PLAINS, VillagerProfession.NONE, 1));
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(LOOK_ANGLE, 0.0F);
+        builder.define(IS_TRADER, false);
+        builder.define(IS_MINING, false);
+        builder.define(HAS_LOOK, false);
+        builder.define(DATA_VILLAGER_DATA, new VillagerData(
+                BuiltInRegistries.VILLAGER_TYPE.getOrThrow(VillagerType.PLAINS),
+                BuiltInRegistries.VILLAGER_PROFESSION.getOrThrow(VillagerProfession.NONE), 1));
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
-        VillagerData.CODEC.encodeStart(NbtOps.INSTANCE, this.getVillagerData()).resultOrPartial(LOGGER::error).ifPresent((p_204072_) -> {
-            compound.put("VillagerData", p_204072_);
-        });
-        if (this.tradeOffers != null) {
-            compound.put("Offers", this.tradeOffers);
-        }
-
-        if (this.gossips != null) {
-            compound.put("Gossips", this.gossips);
-        }
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
+        saveOutput.store("VillagerData", VillagerData.CODEC, this.getVillagerData());
+        saveOutput.storeNullable("Offers", MerchantOffers.CODEC, this.tradeOffers);
+        saveOutput.storeNullable("Gossips", GossipContainer.CODEC, this.gossips);
 
         if (this.hasCustomLook()) {
             compound.putFloat("CustomLookAngle", this.getCustomLook());
@@ -208,51 +211,47 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
         compound.putBoolean("Trader", this.isTrader());
         compound.putBoolean("Mining", this.isMining());
         this.saveLooterData(compound);
-        this.writeInventoryToTag(compound);
+        this.writeInventoryToTag(saveOutput);
+        saveOutput.store(compound);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
-        if (compound.contains("VillagerData", 10)) {
-            DataResult<VillagerData> dataresult = VillagerData.CODEC.parse(new Dynamic<>(NbtOps.INSTANCE, compound.get("VillagerData")));
-            dataresult.resultOrPartial(LOGGER::error).ifPresent(this::setVillagerData);
-        }
-
-        if (compound.contains("Offers", 10)) {
-            this.tradeOffers = compound.getCompound("Offers");
-        }
-
-        if (compound.contains("Gossips", 9)) {
-            this.gossips = compound.getList("Gossips", 10);
-        }
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
+        saveInput.read("VillagerData", VillagerData.CODEC).ifPresent(data -> {
+            this.setVillagerData(data);
+            this.setVillagerDataFinalized(true);
+        });
+        this.tradeOffers = LegacySaveData.readMerchantOffers(saveInput).orElse(null);
+        this.gossips = saveInput.read("Gossips", GossipContainer.CODEC).orElse(null);
 
         if (compound.contains("CustomLookAngle")) {
-            this.setCustomLook(compound.getFloat("CustomLookAngle"));
+            this.setCustomLook(compound.getFloatOr("CustomLookAngle", 0.0F));
         }
 
-        if (compound.contains("Xp", 3)) {
-            this.villagerXp = compound.getInt("Xp");
+        if (EntitySaveData.contains(compound, "Xp", 3)) {
+            this.villagerXp = compound.getIntOr("Xp", 0);
         }
 
         if (compound.contains("MineTimes")) {
-            this.mineTimes = compound.getInt("MineTimes");
+            this.mineTimes = compound.getIntOr("MineTimes", 0);
         }
 
         if (compound.contains("Trader")) {
-            this.setIsTrader(compound.getBoolean("Trader"));
+            this.setIsTrader(compound.getBooleanOr("Trader", false));
         }
 
         if (compound.contains("Mining")) {
-            this.setMining(compound.getBoolean("Mining"));
+            this.setMining(compound.getBooleanOr("Mining", false));
         }
 
         this.readLooterData(compound);
-        this.readInventoryFromTag(compound);
+        this.readInventoryFromTag(saveInput);
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (IS_MINING.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 if (this.isMining()) {
                     this.miningAnimationState.startIfStopped(this.tickCount);
                 } else {
@@ -263,8 +262,9 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
         super.onSyncedDataUpdated(accessor);
     }
 
-    public double getMyRidingOffset() {
-        return 0.0D;
+    @Override
+    public Vec3 getVehicleAttachmentPoint(Entity vehicle) {
+        return new Vec3(0.0D, -(0.0D), 0.0D);
     }
 
     public SimpleContainer getInventory() {
@@ -273,7 +273,7 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
 
     public SlotAccess getSlot(int p_149995_) {
         int i = p_149995_ - 300;
-        return i >= 0 && i < this.inventory.getContainerSize() ? SlotAccess.forContainer(this.inventory, i) : super.getSlot(p_149995_);
+        return i >= 0 && i < this.inventory.getContainerSize() ? SlotAccess.of(() -> this.inventory.getItem(i), stack -> this.inventory.setItem(i, stack)) : super.getSlot(p_149995_);
     }
 
     @Nullable
@@ -317,10 +317,10 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
-        if (pReason != MobSpawnType.CONVERSION) {
-            this.setVillagerData(this.getVillagerData().setType(VillagerType.byBiome(pLevel.getBiome(this.blockPosition()))));
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
+        if (pReason != EntitySpawnReason.CONVERSION) {
+            this.finalizeVillagerType(pLevel, this.blockPosition());
         }
         return pSpawnData;
     }
@@ -361,25 +361,25 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
     }
 
     @Nullable
-    public Tag getGossips() {
+    public GossipContainer getGossips() {
         return this.gossips;
     }
 
     @Nullable
-    public CompoundTag getOffers() {
+    public MerchantOffers getOffers() {
         return this.tradeOffers;
     }
 
     @Override
     public void die(DamageSource pCause) {
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             Entity entity = pCause.getEntity();
             if (entity instanceof Zombie zombie) {
-                if ((zombie.level.getDifficulty() == Difficulty.NORMAL || zombie.level.getDifficulty() == Difficulty.HARD) && net.minecraftforge.event.ForgeEventFactory.canLivingConvert(this, EntityType.ZOMBIE_VILLAGER, (timer) -> {})) {
-                    if (!(zombie.level.getDifficulty() != Difficulty.HARD && this.random.nextBoolean())) {
-                        ZombieVillager zombievillager = this.convertTo(EntityType.ZOMBIE_VILLAGER, false);
+                if ((zombie.level().getDifficulty() == Difficulty.NORMAL || zombie.level().getDifficulty() == Difficulty.HARD) && net.neoforged.neoforge.event.EventHooks.canLivingConvert(this, EntityTypes.ZOMBIE_VILLAGER, (timer) -> {})) {
+                    if (!(zombie.level().getDifficulty() != Difficulty.HARD && this.random.nextBoolean())) {
+                        ZombieVillager zombievillager = MobUtil.convertMob(this, EntityTypes.ZOMBIE_VILLAGER, false);
                         if (zombievillager != null) {
-                            zombievillager.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(zombievillager.blockPosition()), MobSpawnType.CONVERSION, new Zombie.ZombieGroupData(false, true), (CompoundTag)null);
+                            zombievillager.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(zombievillager.blockPosition()), EntitySpawnReason.CONVERSION, new Zombie.ZombieGroupData(false, true));
                             zombievillager.setVillagerData(this.getVillagerData());
                             if (this.getGossips() != null) {
                                 zombievillager.setGossips(this.getGossips());
@@ -388,7 +388,7 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                                 zombievillager.setTradeOffers(this.getOffers());
                             }
                             zombievillager.setVillagerXp(this.getVillagerXp());
-                            net.minecraftforge.event.ForgeEventFactory.onLivingConvert(this, zombievillager);
+                            net.neoforged.neoforge.event.EventHooks.onLivingConvert(this, zombievillager);
                             if (!this.isSilent()) {
                                 serverLevel.levelEvent(null, 1026, this.blockPosition(), 0);
                             }
@@ -403,12 +403,12 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
     @Override
     public void tick() {
         super.tick();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             if (this.miningAnimationState.isStarted()) {
                 ++this.toMineTick;
                 if (this.toMineTick == 26) {
                     this.playSound(ModSounds.VILLAGER_CHOP.get());
-                    this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.VILLAGER_CHOP.get(), this.getSoundSource(), 1.0F, 1.0F, false);
+                    this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), ModSounds.VILLAGER_CHOP.get(), this.getSoundSource(), 1.0F, 1.0F, false);
                     ModNetwork.sendToServer(new CPrisonerMinePacket(this.getId()));
                 }
                 if (this.toMineTick >= 55) {
@@ -418,11 +418,11 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                 this.toMineTick = 0;
             }
         }
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.isFollowing()) {
-                this.level.broadcastEntityEvent(this, (byte) 4);
+                this.level().broadcastEntityEvent(this, (byte) 4);
             } else {
-                this.level.broadcastEntityEvent(this, (byte) 5);
+                this.level().broadcastEntityEvent(this, (byte) 5);
             }
             /*if (this.getTrueOwner() instanceof Raider raider && raider.getCurrentRaid() != null) {
                 if (raider.getCurrentRaid().isLoss() && raider.isRemoved()) {
@@ -444,10 +444,12 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                     double d1 = (player.getY() - this.getY()) / (double)f;
                     double d2 = (player.getZ() - this.getZ()) / (double)f;
                     this.setDeltaMovement(this.getDeltaMovement().add(Math.copySign(d0 * d0 * 0.4D, d0), Math.copySign(d1 * d1 * 0.4D, d1), Math.copySign(d2 * d2 * 0.4D, d2)));
-                    this.checkSlowFallDistance();
+                    if (this.hasEffect(MobEffects.SLOW_FALLING) || this.hasEffect(MobEffects.LEVITATION)) {
+                        this.resetFallDistance();
+                    }
                 }
             }
-            if (this.level instanceof ServerLevel serverLevel) {
+            if (this.level() instanceof ServerLevel serverLevel) {
                 if (this.noBlockTick > 0) {
                     --this.noBlockTick;
                 }
@@ -464,16 +466,16 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                         MobEffectInstance instance = this.getEffect(MobEffects.HUNGER);
                         if (instance != null) {
                             float chance = 0.005F * (float)(instance.getAmplifier() + 1);
-                            if (this.level.getRandom().nextFloat() <= chance) {
+                            if (this.level().getRandom().nextFloat() <= chance) {
                                 this.getHungry();
                             }
                         }
                     }
                     if (this.isHungry()) {
-                        this.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 5));
+                        this.addEffect(new MobEffectInstance(MobEffects.MINING_FATIGUE, 5));
                     }
                 }
-                if (this.getMainHandItem().is(ItemTags.PICKAXES) && this.getMainHandItem().getItem() instanceof PickaxeItem pickaxe) {
+                if (this.getMainHandItem().is(ItemTags.PICKAXES)) {
                     int range = MobsConfig.PrisonerMiningRange.get();
                     if (this.blockPosList.isEmpty() || this.updateList > 0) {
                         if (!this.blockPosList.isEmpty()) {
@@ -513,9 +515,9 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                         int swings = MobsConfig.PrisonerMiningSwings.get();
                         int addChance = 0;
                         if (swings > 1) {
-                            if (this.hasEffect(MobEffects.DIG_SPEED)) {
+                            if (this.hasEffect(MobEffects.HASTE)) {
                                 if (MobsConfig.PrisonerMiningHaste.get()) {
-                                    MobEffectInstance instance = this.getEffect(MobEffects.DIG_SPEED);
+                                    MobEffectInstance instance = this.getEffect(MobEffects.HASTE);
                                     if (instance != null) {
                                         int amp = instance.getAmplifier() + 1;
                                         int tempSwing = swings;
@@ -529,9 +531,9 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                                         swings = Math.max(1, swings - amp);
                                     }
                                 }
-                            } else if (this.hasEffect(MobEffects.DIG_SLOWDOWN)) {
+                            } else if (this.hasEffect(MobEffects.MINING_FATIGUE)) {
                                 if (MobsConfig.PrisonerMiningMiningFatigue.get()) {
-                                    MobEffectInstance instance = this.getEffect(MobEffects.DIG_SLOWDOWN);
+                                    MobEffectInstance instance = this.getEffect(MobEffects.MINING_FATIGUE);
                                     if (instance != null) {
                                         int amp = instance.getAmplifier() + 1;
                                         swings += amp;
@@ -563,8 +565,8 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                             }
                             if (blockPos != null) {
                                 BlockState blockState = serverLevel.getBlockState(blockPos);
-                                if (TierSortingRegistry.isCorrectTierForDrops(pickaxe.getTier(), blockState)) {
-                                    for (ItemStack itemStack : Block.getDrops(blockState, serverLevel, blockPos, this.level.getBlockEntity(blockPos), this, this.getMainHandItem())) {
+                                if (this.getMainHandItem().isCorrectToolForDrops(blockState)) {
+                                    for (ItemStack itemStack : Block.getDrops(blockState, serverLevel, blockPos, this.level().getBlockEntity(blockPos), this, this.getMainHandItem())) {
                                         this.getInventory().addItem(itemStack);
                                     }
                                 }
@@ -577,7 +579,7 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                                 if (addChance > 0) {
                                     hungerChance = Math.max(1.0F, hungerChance + (addChance / 10.0F));
                                 }
-                                if (this.level.getRandom().nextFloat() <= hungerChance) {
+                                if (this.level().getRandom().nextFloat() <= hungerChance) {
                                     this.getHungry();
                                 }
                             }
@@ -602,7 +604,7 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
     }
 
     public void updateDynamicGameEventListener(BiConsumer<DynamicGameEventListener<?>, ServerLevel> p_218348_) {
-        if (this.level instanceof ServerLevel serverlevel) {
+        if (this.level() instanceof ServerLevel serverlevel) {
             p_218348_.accept(this.gameEventListener, serverlevel);
         }
     }
@@ -676,13 +678,13 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
     }
 
     public boolean validFood(ItemStack itemStack) {
-        FoodProperties foodProperties = itemStack.getFoodProperties(this);
+        FoodProperties foodProperties = itemStack.get(DataComponents.FOOD);
         if (foodProperties == null) {
             return false;
-        } else if (foodProperties.isMeat() && foodProperties.getNutrition() <= 3) {
+        } else if (ItemHelper.isMeat(itemStack) && foodProperties.nutrition() <= 3) {
             return false;
         } else {
-            return foodProperties.getEffects().isEmpty() || itemStack.is(Items.ROTTEN_FLESH);
+            return !ItemHelper.hasFoodEffects(itemStack) || itemStack.is(Items.ROTTEN_FLESH);
         }
     }
 
@@ -692,10 +694,10 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
         Map<Item, Integer> foodPoints = new HashMap<>();
         for (int j = 0; j < i; ++j) {
             ItemStack itemStack = simplecontainer.getItem(j);
-            if (itemStack.getFoodProperties(this) != null){
-                FoodProperties foodProperties = itemStack.getFoodProperties(this);
+            if (itemStack.get(DataComponents.FOOD) != null){
+                FoodProperties foodProperties = itemStack.get(DataComponents.FOOD);
                 if (foodProperties != null && this.validFood(itemStack)){
-                    foodPoints.put(itemStack.getItem(), foodProperties.getNutrition());
+                    foodPoints.put(itemStack.getItem(), foodProperties.nutrition());
                 }
             }
         }
@@ -722,9 +724,19 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
     }
 
     @Override
+    public boolean getVillagerDataFinalized() {
+        return this.villagerDataFinalized;
+    }
+
+    @Override
+    public void setVillagerDataFinalized(boolean finalized) {
+        this.villagerDataFinalized = finalized;
+    }
+
+    @Override
     public void setVillagerData(VillagerData p_34376_) {
         VillagerData villagerdata = this.getVillagerData();
-        if (villagerdata.getProfession() != p_34376_.getProfession()) {
+        if (!villagerdata.profession().equals(p_34376_.profession())) {
             this.tradeOffers = null;
         }
 
@@ -760,12 +772,12 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
         this.entityData.set(IS_MINING, mining);
     }
 
-    public void setTradeOffers(CompoundTag p_34412_) {
-        this.tradeOffers = p_34412_;
+    public void setTradeOffers(@Nullable MerchantOffers offers) {
+        this.tradeOffers = offers == null ? null : offers.copy();
     }
 
-    public void setGossips(Tag p_34392_) {
-        this.gossips = p_34392_;
+    public void setGossips(@Nullable GossipContainer gossips) {
+        this.gossips = gossips == null ? null : gossips.copy();
     }
 
     public int getVillagerXp() {
@@ -843,12 +855,12 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
         return true;
     }
 
-    public boolean wantsToPickUp(ItemStack itemStack) {
+    public boolean wantsToPickUp(ServerLevel pickupLevel, ItemStack itemStack) {
         return (MobsConfig.PrisonerPickUpPickaxe.get() && itemStack.is(ItemTags.PICKAXES)) || (MobsConfig.PrisonerHunger.get() && this.validFood(itemStack));
     }
 
     @Override
-    public boolean hurt(DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
         if (MobsConfig.PrisonerUnshackleDamage.get()) {
             if (source.getEntity() != null) {
                 boolean flag = false;
@@ -865,7 +877,7 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                 }
                 if (flag) {
                     if ((this.getHealth() - amount) > 0.0F) {
-                        if (this.level.getRandom().nextFloat() <= (amount / this.getHealth())) {
+                        if (this.level().getRandom().nextFloat() <= (amount / this.getHealth())) {
                             Player player = null;
                             if (source.getEntity() instanceof Player player1) {
                                 player = player1;
@@ -876,18 +888,18 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                 }
             }
         }
-        return super.hurt(source, amount);
+        return super.hurtServer(damageLevel, source, amount);
     }
 
     public void unshackle(@Nullable Player player) {
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             int currentHunger = MiscCapHelper.getCustomFoodLevel(this);
             serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.CHAIN_BREAK, this.getSoundSource(), 1.0F, 2.0F);
             AbstractVillager villager;
             if (this.isTrader()) {
-                villager = this.convertTo(EntityType.WANDERING_TRADER, true);
+                villager = MobUtil.convertMob(this, EntityTypes.WANDERING_TRADER, true);
             } else {
-                villager = this.convertTo(EntityType.VILLAGER, true);
+                villager = MobUtil.convertMob(this, EntityTypes.VILLAGER, true);
             }
             if (villager == null) {
                 return;
@@ -895,24 +907,25 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
             for (EquipmentSlot equipmentslot : EquipmentSlot.values()) {
                 ItemStack itemstack = this.getItemBySlot(equipmentslot);
                 if (!itemstack.isEmpty()) {
-                    if (EnchantmentHelper.hasBindingCurse(itemstack)) {
+                    if (EnchantmentHelper.has(itemstack, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)) {
                         villager.getSlot(equipmentslot.getIndex() + 300).set(itemstack);
                     } else {
-                        double d0 = this.getEquipmentDropChance(equipmentslot);
+                        double d0 = this.getDropChances().byEquipment(equipmentslot);
                         if (d0 > 1.0D) {
-                            this.spawnAtLocation(itemstack);
+                            MobUtil.dropItem(this, itemstack);
                         }
                     }
                 }
             }
             if (villager instanceof Villager villager1) {
                 villager1.setVillagerData(this.getVillagerData());
+                villager1.setVillagerDataFinalized(true);
                 if (this.gossips != null) {
                     villager1.setGossips(this.gossips);
                 }
 
                 if (this.tradeOffers != null) {
-                    villager1.setOffers(new MerchantOffers(this.tradeOffers));
+                    villager1.setOffers(this.tradeOffers.copy());
                 }
                 villager1.setVillagerXp(this.villagerXp);
                 villager1.refreshBrain(serverLevel);
@@ -927,7 +940,7 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                     villager1.getGossips().add(player1.getUUID(), GossipType.MAJOR_NEGATIVE, 200);
                 }
                 //Set max to 11 to prevent Villager breeding exploit
-                villager1.foodLevel = Mth.clamp(currentHunger, 0, 11);
+                ((VillagerAccess) villager1).goety$setFoodLevel(Mth.clamp(currentHunger, 0, 11));
             } else if (villager instanceof WanderingTrader) {
                 if (player instanceof ServerPlayer
                         && player != this.getMasterOwner()
@@ -936,7 +949,7 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                     ServerParticleUtil.addParticlesAroundSelf(serverLevel, ParticleTypes.HAPPY_VILLAGER, villager);
                 }
                 if (this.getMasterOwner() instanceof Player player1) {
-                    villager.setLastHurtByPlayer(player1);
+                    villager.setLastHurtByPlayer(player1, LivingEntity.PLAYER_HURT_EXPERIENCE_TIME);
                 } else if (this.getMasterOwner() != null) {
                     villager.setLastHurtByMob(this.getMasterOwner());
                 }
@@ -954,15 +967,15 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                         if (player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty()) {
                             player.setItemInHand(InteractionHand.MAIN_HAND, offhand);
                         } else if (!player.addItem(offhand)) {
-                            this.spawnAtLocation(offhand);
+                            MobUtil.dropItem(this, offhand);
                         }
                     }
                 }
             }
-            ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.CHAIN.defaultBlockState()), villager);
-            villager.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(villager.blockPosition()), MobSpawnType.CONVERSION, (SpawnGroupData) null, (CompoundTag) null);
+            ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.IRON_CHAIN.defaultBlockState()), villager);
+            villager.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(villager.blockPosition()), EntitySpawnReason.CONVERSION, (SpawnGroupData) null);
             villager.setHealth(this.getHealth());
-            net.minecraftforge.event.ForgeEventFactory.onLivingConvert(this, villager);
+            net.neoforged.neoforge.event.EventHooks.onLivingConvert(this, villager);
         }
     }
 
@@ -975,8 +988,8 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
             this.unshackle(pPlayer);
             return InteractionResult.SUCCESS;
         } else if (this.getMasterOwner() != null && this.getMasterOwner() == pPlayer) {
-            if (MobsConfig.PrisonerMining.get() && (item instanceof PickaxeItem || itemInHand.is(ItemTags.PICKAXES))) {
-                this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC, 1.0F, 1.0F);
+            if (MobsConfig.PrisonerMining.get() && itemInHand.is(ItemTags.PICKAXES)) {
+                this.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), 1.0F, 1.0F);
                 this.setItemSlot(EquipmentSlot.MAINHAND, itemInHand.copyWithCount(1));
                 this.dropEquipment(EquipmentSlot.MAINHAND, mainHandItem);
                 this.setGuaranteedDrop(EquipmentSlot.MAINHAND);
@@ -998,12 +1011,12 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                 return InteractionResult.SUCCESS;
             } else if (pPlayer.getMainHandItem().is(ModItems.WAYSTONE.get())) {
                 if (WaystoneItem.isSameDimension(this, pPlayer.getMainHandItem())) {
-                    if (WaystoneItem.getBlockEntity(pPlayer.getMainHandItem(), this.level) instanceof ChestBlockEntity chestBlock && chestBlock.canOpen(pPlayer)) {
-                        if (!this.level.isClientSide) {
+                    if (WaystoneItem.getBlockEntity(pPlayer.getMainHandItem(), this.level()) instanceof ChestBlockEntity chestBlock && chestBlock.canOpen(pPlayer)) {
+                        if (!this.level().isClientSide()) {
                             BlockPos blockPos = WaystoneItem.getBlockPos(pPlayer.getMainHandItem());
                             if (blockPos != null) {
                                 this.playSound(SoundEvents.ARROW_HIT_PLAYER, 1.0F, 0.45F);
-                                if (this.level instanceof ServerLevel serverLevel) {
+                                if (this.level() instanceof ServerLevel serverLevel) {
                                     for (int i = 0; i < 7; ++i) {
                                         double d0 = this.random.nextGaussian() * 0.02D;
                                         double d1 = this.random.nextGaussian() * 0.02D;
@@ -1013,10 +1026,10 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                                 }
                                 if (chestBlock.getBlockState().is(ModTags.Blocks.RAIDING_CHESTS)) {
                                     this.setDumpChestPos(blockPos);
-                                    this.setDumpChestDim(this.level.dimension());
+                                    this.setDumpChestDim(this.level().dimension());
                                 } else {
                                     this.setChestPos(blockPos);
-                                    this.setChestDim(this.level.dimension());
+                                    this.setChestDim(this.level().dimension());
                                 }
                                 return InteractionResult.SUCCESS;
                             }
@@ -1106,11 +1119,11 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
             if (this.prisoner.isGuardingArea()) {
                 if (this.prisoner.distanceToSqr(this.prisoner.vec3BoundPos()) <= Mth.square(2.0D)) {
                     BlockPos blockPos = this.prisoner.getBoundPos();
-                    if (!BlockFinder.isPassableBlock(this.prisoner.level, blockPos)) {
+                    if (!BlockFinder.isPassableBlock(this.prisoner.level(), blockPos)) {
                         blockPos = blockPos.above();
                     }
-                    if (BlockFinder.isPassableBlock(this.prisoner.level, blockPos)) {
-                        this.prisoner.moveTo(blockPos, this.prisoner.getYRot(), this.prisoner.getXRot());
+                    if (BlockFinder.isPassableBlock(this.prisoner.level(), blockPos)) {
+                        this.prisoner.snapTo(blockPos, this.prisoner.getYRot(), this.prisoner.getXRot());
                     }
                 }
             }
@@ -1125,7 +1138,7 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
         @Override
         public void tick() {
             super.tick();
-            if (this.prisoner.level instanceof ServerLevel serverLevel) {
+            if (this.prisoner.level() instanceof ServerLevel serverLevel) {
                 if (this.prisoner.tickCount % 5 == 0) {
                     ColorUtil colorUtil = new ColorUtil(0xFFFB5A);
                     serverLevel.sendParticles(ModParticleTypes.RISING_SPIRAL.get(), this.prisoner.getRandomX(1.0D), this.prisoner.getEyeY(), this.prisoner.getRandomZ(1.0D), 0, colorUtil.red(), colorUtil.green(), colorUtil.blue(), 1.0F);
@@ -1211,7 +1224,7 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
 
         @Nullable
         public LivingEntity getThrowTarget() {
-            List<LivingEntity> list = this.prisoner.level.getEntitiesOfClass(LivingEntity.class, this.prisoner.getBoundingBox().inflate(16.0D));
+            List<LivingEntity> list = this.prisoner.level().getEntitiesOfClass(LivingEntity.class, this.prisoner.getBoundingBox().inflate(16.0D));
             list.sort(Comparator.comparingDouble(this.prisoner::distanceToSqr));
             LivingEntity target = null;
 
@@ -1332,7 +1345,7 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                         container.setItem(chestSlot, itemStack.copyAndClear());
                         container.setChanged();
                         break;
-                    } else if (ItemStack.isSameItemSameTags(chestItem, itemStack)) {
+                    } else if (ItemStack.isSameItemSameComponents(chestItem, itemStack)) {
                         int space = Math.min(container.getMaxStackSize(), chestItem.getMaxStackSize()) - chestItem.getCount();
                         if (space > 0) {
                             int amount = Math.min(space, itemStack.getCount());
@@ -1354,7 +1367,7 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
 
         public PrisonerGetPickChestGoal(T prisoner) {
             super(prisoner);
-            this.chestPredicate = itemStack -> itemStack.is(ItemTags.PICKAXES) || itemStack.getItem() instanceof PickaxeItem;
+            this.chestPredicate = itemStack -> itemStack.is(ItemTags.PICKAXES);
         }
 
         public boolean hasItemInInv() {
@@ -1369,7 +1382,7 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
             if (this.illager.getChestPos() == null) {
                 return false;
             }
-            if (this.illager.getChestLevel() != this.illager.level.dimension()) {
+            if (this.illager.getChestLevel() != this.illager.level().dimension()) {
                 return false;
             }
             if (this.illager.getBoundPos() != null){
@@ -1379,19 +1392,19 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                     }
                 }
             }
-            if (this.getChest(this.illager.level, this.illager.getChestPos()) == null) {
+            if (this.getChest(this.illager.level(), this.illager.getChestPos()) == null) {
                 return false;
             }
             if (!this.illager.getMainHandItem().isEmpty()) {
                 return false;
             }
-            if (!this.isChestRaidable(this.illager.level, this.illager.getChestPos())){
+            if (!this.isChestRaidable(this.illager.level(), this.illager.getChestPos())){
                 return false;
             }
             if (this.illager.isHungry()) {
                 return false;
             }
-            if (this.illager.level.getEntitiesOfClass(LivingEntity.class, this.illager.getBoundingBox().inflate(16.0F),
+            if (this.illager.level().getEntitiesOfClass(LivingEntity.class, this.illager.getBoundingBox().inflate(16.0F),
                     livingEntity ->
                             ((livingEntity instanceof IOwned owned
                                     && owned.getTrueOwner() == this.illager.getTrueOwner())
@@ -1436,13 +1449,13 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
                     }
                 }
             }
-            if (this.illager.getChestLevel() != this.illager.level.dimension()) {
+            if (this.illager.getChestLevel() != this.illager.level().dimension()) {
                 return false;
             }
             if (!this.illager.wantsMoreFood()) {
                 return false;
             }
-            if (!this.isChestRaidable(this.illager.level, this.illager.getChestPos())){
+            if (!this.isChestRaidable(this.illager.level(), this.illager.getChestPos())){
                 return false;
             }
             return super.canUse();
@@ -1501,11 +1514,11 @@ public class Prisoner extends RaiderServant implements VillagerDataHolder, ILoot
             super.tick();
             if (this.eatingTime <= 0) {
                 this.prisoner.eatUntilFull();
-                this.prisoner.level.gameEvent(this.prisoner, GameEvent.EAT, this.prisoner.position());
+                this.prisoner.level().gameEvent(this.prisoner, GameEvent.EAT, this.prisoner.position());
             } else {
                 --this.eatingTime;
                 if (this.eatingTime % 4 == 0) {
-                    this.prisoner.playSound(SoundEvents.GENERIC_EAT);
+                    this.prisoner.playSound(SoundEvents.GENERIC_EAT.value());
                 }
             }
             this.prisoner.getNavigation().stop();

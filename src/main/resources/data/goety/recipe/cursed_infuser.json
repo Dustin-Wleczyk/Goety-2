@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "lcl",
+    "bsb"
+  ],
+  "key": {
+    "l": "#c:gems/lapis",
+    "s": "minecraft:cauldron",
+    "b": "#minecraft:stone_bricks",
+    "c": "minecraft:coal_block"
+  },
+  "result": {
+    "id": "goety:cursed_infuser",
+    "count": 1
+  }
+}

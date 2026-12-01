@@ -16,8 +16,9 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.Fox;
+import net.minecraft.world.entity.animal.fox.Fox;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.EntityHitResult;
@@ -55,9 +56,9 @@ public class BanishSpell extends TouchSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.RANGE.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.RANGE);
         return list;
     }
 
@@ -66,11 +67,11 @@ public class BanishSpell extends TouchSpell {
         HitResult hitResult = this.entityResult(worldIn, caster, 3, 3.0F);
         if (hitResult instanceof EntityHitResult result){
             if (result.getEntity() instanceof LivingEntity living){
-                if (living.getMaxHealth() > SpellConfig.BanishMaxHealth.get() || living.getType().is(ModTags.EntityTypes.BANISH_IMMUNE) || MobUtil.hasEntityTypesConfig(SpellConfig.BanishBlackList.get(), living.getType())){
+                if (living.getMaxHealth() > SpellConfig.BanishMaxHealth.get() || living.getType().builtInRegistryHolder().is(ModTags.EntityTypes.BANISH_IMMUNE) || MobUtil.hasEntityTypesConfig(SpellConfig.BanishBlackList.get(), living.getType())){
                     this.playSound(worldIn, caster, ModSounds.SPELL_FAIL.get(), 1.0F, 1.0F);
                     return false;
                 }
-                net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(living, caster.getX(), caster.getY(), caster.getZ());
+                net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(living, caster.getX(), caster.getY(), caster.getZ());
                 if (event.isCanceled()) {
                     return false;
                 }
@@ -94,7 +95,7 @@ public class BanishSpell extends TouchSpell {
 
         for(int i = 0; i < range; ++i) {
             double d3 = target.getX() + (target.getRandom().nextDouble() - 0.5D) * range;
-            double d4 = Mth.clamp(target.getY() + (double)(RandomUtil.nextInt(target.getRandom(), range) - (range / 2)), (double)worldIn.getMinBuildHeight(), (double)(worldIn.getMinBuildHeight() + worldIn.getLogicalHeight() - 1));
+            double d4 = Mth.clamp(target.getY() + (double)(RandomUtil.nextInt(target.getRandom(), range) - (range / 2)), (double)worldIn.getMinY(), (double)(worldIn.getMinY() + worldIn.getLogicalHeight() - 1));
             double d5 = target.getZ() + (target.getRandom().nextDouble() - 0.5D) * range;
             if (target.isPassenger()) {
                 target.stopRiding();
@@ -103,7 +104,7 @@ public class BanishSpell extends TouchSpell {
             Vec3 vec3 = new Vec3(d3, d4, d5);
 
             if (caster.distanceToSqr(vec3) > (range / 4.0D)) {
-                if (target.randomTeleport(d3, d4, d5, true)) {
+                if (target.randomTeleport(d3, d4, d5, true, state -> false)) {
                     worldIn.gameEvent(GameEvent.TELEPORT, vec3, GameEvent.Context.of(target));
                     SoundEvent soundevent = target instanceof Fox ? SoundEvents.FOX_TELEPORT : SoundEvents.CHORUS_FRUIT_TELEPORT;
                     worldIn.playSound(null, d0, d1, d2, soundevent, SoundSource.PLAYERS, 1.0F, 1.0F);

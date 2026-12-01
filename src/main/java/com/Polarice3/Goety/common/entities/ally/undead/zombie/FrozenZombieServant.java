@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.ally.undead.zombie;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ally.Summoned;
 import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.init.ModSounds;
@@ -17,7 +20,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.monster.RangedAttackMob;
-import net.minecraft.world.entity.projectile.Snowball;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -52,14 +55,17 @@ public class FrozenZombieServant extends ZombieServant implements RangedAttackMo
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.FrozenZombieServantDamage.get());
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("throwCooldown", this.throwCooldown);
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        this.throwCooldown = pCompound.getInt("throwCooldown");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        this.throwCooldown = pCompound.getIntOr("throwCooldown", 0);
     }
 
     protected SoundEvent getAmbientSound() {
@@ -84,7 +90,7 @@ public class FrozenZombieServant extends ZombieServant implements RangedAttackMo
 
     @Override
     public void performRangedAttack(LivingEntity p_33317_, float p_33318_) {
-        Snowball snowball = new Snowball(this.level, this);
+        Snowball snowball = new Snowball(this.level(), this, new ItemStack(Items.SNOWBALL));
         Vec3 vec3 = p_33317_.getDeltaMovement();
         double d0 = p_33317_.getX() + vec3.x - this.getX();
         double d1 = p_33317_.getY() + vec3.y  - this.getEyeY();
@@ -93,7 +99,7 @@ public class FrozenZombieServant extends ZombieServant implements RangedAttackMo
         snowball.setXRot(snowball.getXRot() - -20.0F);
         snowball.shoot(d0, d1 + d3 * 0.2D, d2, 0.95F, 8.0F);
         this.playSound(SoundEvents.SNOWBALL_THROW, 1.0F, 0.4F / (this.getRandom().nextFloat() * 0.4F + 0.8F));
-        this.level.addFreshEntity(snowball);
+        this.level().addFreshEntity(snowball);
         this.throwCooldown = MathHelper.secondsToTicks(3);
     }
 

@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.nbt.CompoundTag;
@@ -9,6 +12,8 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.InterpolationHandler;
+import net.minecraft.world.entity.SteppedInterpolationHandler;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.Level;
@@ -44,25 +49,28 @@ public abstract class AbstractWave extends SpellEntity {
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.getEntityData().define(SLAMMING, false);
-        this.getEntityData().define(LIFESPAN, 10);
-        this.getEntityData().define(WAITING_TICKS, 0);
-        this.getEntityData().define(Y_ROT, 0.0F);
-        this.getEntityData().define(WAVE_SCALE, 1.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(SLAMMING, false);
+        builder.define(LIFESPAN, 10);
+        builder.define(WAITING_TICKS, 0);
+        builder.define(Y_ROT, 0.0F);
+        builder.define(WAVE_SCALE, 1.0F);
     }
 
-    public void readAdditionalSaveData(CompoundTag compoundTag) {
-        super.readAdditionalSaveData(compoundTag);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compoundTag = EntitySaveData.read(saveInput);
         if (compoundTag.contains("Lifespan")) {
-            this.setLifespan(compoundTag.getInt("Lifespan"));
+            this.setLifespan(compoundTag.getIntOr("Lifespan", 0));
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag compoundTag) {
-        super.addAdditionalSaveData(compoundTag);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compoundTag = new CompoundTag();
         compoundTag.putInt("Lifespan", this.getLifespan());
+        saveOutput.store(compoundTag);
     }
 
     public float getStepHeight() {
@@ -115,7 +123,7 @@ public abstract class AbstractWave extends SpellEntity {
 
     public void spawnParticleAt(float yOffset, float zOffset, float xOffset, ParticleOptions particleType) {
         Vec3 vec3 = new Vec3(xOffset, yOffset, zOffset).yRot((float) Math.toRadians(-this.getYRot()));
-        this.level.addParticle(particleType, this.getX() + vec3.x, this.getY() + vec3.y, this.getZ() + vec3.z, this.getDeltaMovement().x, 0.1F, this.getDeltaMovement().z);
+        this.level().addParticle(particleType, this.getX() + vec3.x, this.getY() + vec3.y, this.getZ() + vec3.z, this.getDeltaMovement().x, 0.1F, this.getDeltaMovement().z);
     }
 
     protected void playStepSound(BlockPos pos, BlockState state) {
@@ -136,12 +144,12 @@ public abstract class AbstractWave extends SpellEntity {
         if (this.isShrink) {
             this.shrinkingTick();
         }
-        if (!this.isNoGravity() && !this.isInWaterOrBubble()) {
+        if (!this.isNoGravity() && !this.isInWater()) {
             this.setDeltaMovement(this.getDeltaMovement().add(0.0D, (double) -0.04F, 0.0D));
         }
         float f = Math.min(this.activeWaveTicks / 10.0F, 1.0F);
         Vec3 directionVec = new Vec3(0, 0, f * f * 0.2F).yRot((float) Math.toRadians(-this.getYRot()));
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             if (this.lSteps > 0) {
                 double d5 = this.getX() + (this.lx - this.getX()) / (double) this.lSteps;
                 double d6 = this.getY() + (this.ly - this.getY()) / (double) this.lSteps;
@@ -157,7 +165,7 @@ public abstract class AbstractWave extends SpellEntity {
             this.reapplyPosition();
             this.setRot(this.getYRot(), this.getXRot());
         }
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.attackEntities(getSlamAmount(1.0F) * 2.0F + 1.0F + this.getWaveScale());
         }
         Vec3 vec3 = this.getDeltaMovement().scale(0.9F).add(directionVec);
@@ -171,7 +179,7 @@ public abstract class AbstractWave extends SpellEntity {
 
     public boolean isWaitingTick() {
         if (this.getWaitingTicks() > 0) {
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 this.setWaitingTicks(this.getWaitingTicks() - 1);
             }
             this.setInvisible(true);
@@ -211,21 +219,15 @@ public abstract class AbstractWave extends SpellEntity {
     }
 
     @Override
-    public void lerpTo(double x, double y, double z, float yr, float xr, int steps, boolean b) {
-        this.lx = x;
-        this.ly = y;
-        this.lz = z;
-        this.lyr = yr;
-        this.lxr = xr;
-        this.lSteps = steps;
-        this.setDeltaMovement(this.lxd, this.lyd, this.lzd);
+    protected InterpolationHandler createInterpolationHandler() {
+        return SteppedInterpolationHandler.create(this);
     }
 
     @Override
-    public void lerpMotion(double lerpX, double lerpY, double lerpZ) {
-        this.lxd = lerpX;
-        this.lyd = lerpY;
-        this.lzd = lerpZ;
+    public void lerpMotion(Vec3 movement) {
+        this.lxd = movement.x;
+        this.lyd = movement.y;
+        this.lzd = movement.z;
         this.setDeltaMovement(this.lxd, this.lyd, this.lzd);
     }
 

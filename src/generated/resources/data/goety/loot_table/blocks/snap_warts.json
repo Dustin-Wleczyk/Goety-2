@@ -1,0 +1,37 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "goety:snap_fungus",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "goety:snap_warts",
+            "state": {
+              "age": "2"
+            }
+          }
+        },
+        {
+          "type": "minecraft:item",
+          "name": "goety:snap_warts",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "goety:snap_warts",
+            "state": {
+              "age": "1"
+            }
+          }
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "goety:blocks/snap_warts",
+  "modifier": {
+    "type": "minecraft:explosion_decay"
+  }
+}

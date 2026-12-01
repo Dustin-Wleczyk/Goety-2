@@ -1,0 +1,20 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:wind_core",
+  "craftType": "deep",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:storage_blocks/lapis",
+    "minecraft:phantom_membrane",
+    "goety:ectoplasm",
+    "#c:slime_balls",
+    "minecraft:water_bucket",
+    "minecraft:nautilus_shell",
+    "#c:gems/prismarine"
+  ],
+  "result": {
+    "id": "goety:tidal_focus"
+  }
+}

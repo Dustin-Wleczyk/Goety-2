@@ -1,15 +1,13 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.neutral.BlazeServant;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 
-public class InfernoModel<T extends Entity> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class InfernoModel extends EntityModel<InfernoModel.State> {
 	private final ModelPart head;
 	private final ModelPart middle_rods;
 	private final ModelPart extra_rods;
@@ -18,7 +16,7 @@ public class InfernoModel<T extends Entity> extends HierarchicalModel<T> {
 	private final ModelPart circle2;
 
 	public InfernoModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.head = root.getChild("head");
 		this.middle_rods = root.getChild("middle_rods");
 		this.extra_rods = root.getChild("extra_rods");
@@ -69,8 +67,10 @@ public class InfernoModel<T extends Entity> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		float f0 = entity instanceof BlazeServant blaze && blaze.isCharged() ? 10.0F : 1.0F;
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		float ageInTicks = state.ageInTicks;
+		float f0 = state.charged ? 10.0F : 1.0F;
 		float f = ageInTicks * (float)Math.PI * 0.03F;
 		float f1 = (Mth.sin(ageInTicks / 5.0F) / 4.0F);
 		float f2 = (Mth.cos(ageInTicks / 5.0F) / 4.0F);
@@ -90,14 +90,14 @@ public class InfernoModel<T extends Entity> extends HierarchicalModel<T> {
 		this.circle1.yRot = f3;
 		this.circle1.zRot = f2;
 
-		this.bottom_rod.xRot = Math.min(limbSwingAmount / 0.3F, 1.0F);
+		this.bottom_rod.xRot = Math.min(state.walkAnimationSpeed / 0.3F, 1.0F);
 
-		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.head.xRot = headPitch * ((float)Math.PI / 180F);
+		this.head.yRot = state.yRot * ((float)Math.PI / 180F);
+		this.head.xRot = state.xRot * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
+    public static final class State extends LivingEntityRenderState {
+        public boolean charged;
+        public boolean upgraded;
+    }
 }

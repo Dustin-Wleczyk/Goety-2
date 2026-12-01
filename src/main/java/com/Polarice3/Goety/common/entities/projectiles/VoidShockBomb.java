@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.config.SpellConfig;
@@ -7,8 +10,6 @@ import com.Polarice3.Goety.utils.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -22,7 +23,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
 public class VoidShockBomb extends SpellThrowableProjectile {
     public double prevDeltaMovementX, prevDeltaMovementY, prevDeltaMovementZ;
@@ -41,21 +41,24 @@ public class VoidShockBomb extends SpellThrowableProjectile {
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("GrowTicks")){
-            this.growTick = pCompound.getInt("GrowTicks");
+            this.growTick = pCompound.getIntOr("GrowTicks", 0);
         }
         if (pCompound.contains("BaseDamage")){
-            this.baseDamage = pCompound.getFloat("BaseDamage");
+            this.baseDamage = pCompound.getFloatOr("BaseDamage", 0.0F);
         }
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("GrowTicks", this.growTick);
         pCompound.putFloat("BaseDamage", this.baseDamage);
+        saveOutput.store(pCompound);
     }
 
     public void setBaseDamage(float baseDamage) {
@@ -64,35 +67,35 @@ public class VoidShockBomb extends SpellThrowableProjectile {
 
     protected void onHit(HitResult result) {
         super.onHit(result);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.growTick <= 0) {
                 Entity entity = this.getOwner();
                 Vec3 vec30 = Vec3.atCenterOf(this.blockPosition());
                 if (entity instanceof LivingEntity livingEntity) {
                     if (result instanceof BlockHitResult blockHitResult){
                         BlockPos blockpos = blockHitResult.getBlockPos().relative(blockHitResult.getDirection());
-                        if (BlockFinder.canBeReplaced(this.level, blockpos)) {
+                        if (BlockFinder.canBeReplaced(this.level(), blockpos)) {
                             vec30 = Vec3.atCenterOf(blockpos);
                         }
                     } else if (result instanceof EntityHitResult entityHitResult){
                         Entity entity1 = entityHitResult.getEntity();
                         vec30 = Vec3.atCenterOf(entity1.blockPosition());
                     }
-                    MagicFire magicFire = new MagicFire(this.level, vec30, livingEntity);
-                    if (this.level.addFreshEntity(magicFire)) {
+                    MagicFire magicFire = new MagicFire(this.level(), vec30, livingEntity);
+                    if (this.level().addFreshEntity(magicFire)) {
                         for (Direction direction : Direction.values()) {
                             if (direction.getAxis().isHorizontal()) {
-                                MagicFire magicFire1 = new MagicFire(this.level, Vec3.atCenterOf(magicFire.blockPosition().relative(direction)), livingEntity);
-                                this.level.addFreshEntity(magicFire1);
+                                MagicFire magicFire1 = new MagicFire(this.level(), Vec3.atCenterOf(magicFire.blockPosition().relative(direction)), livingEntity);
+                                this.level().addFreshEntity(magicFire1);
                             }
                         }
                     }
                 }
                 this.playSound(SoundEvents.DRAGON_FIREBALL_EXPLODE, 1.5F, 0.75F);
                 for (int i = 0; i < 8; ++i) {
-                    VoidShock voidShock = new VoidShock(ModEntityType.VOID_SHOCK.get(), this.level);
+                    VoidShock voidShock = new VoidShock(ModEntityType.VOID_SHOCK.get(), this.level());
                     voidShock.setPos(this.getX(), this.getY(), this.getZ());
-                    Vec3 vec3 = this.position().add(this.level.getRandom().nextInt(-3, 3), this.level.getRandom().nextInt(3, 6), this.level.getRandom().nextInt(-3, 3));
+                    Vec3 vec3 = this.position().add(this.level().getRandom().nextInt(-3, 3), this.level().getRandom().nextInt(3, 6), this.level().getRandom().nextInt(-3, 3));
                     voidShock.signalTo(vec3, MathHelper.secondsToTicks(2) + (i * 5));
                     voidShock.setBaseDamage(this.baseDamage);
                     voidShock.setExtraDamage(this.getExtraDamage());
@@ -102,12 +105,12 @@ public class VoidShockBomb extends SpellThrowableProjectile {
                             voidShock.setTarget(mob.getTarget());
                         }
                     }
-                    this.level.addFreshEntity(voidShock);
+                    this.level().addFreshEntity(voidShock);
                 }
-                this.level.broadcastEntityEvent(this, (byte) 6);
+                this.level().broadcastEntityEvent(this, (byte) 6);
                 this.growTick = 1;
                 float damage = this.baseDamage + this.getExtraDamage();
-                new SpellExplosion(this.level, this, this.damageSources().indirectMagic(this, this.getOwner()), this.getX(), this.getY(), this.getZ(), 2.0F, damage);
+                new SpellExplosion(this.level(), this, this.damageSources().indirectMagic(this, this.getOwner()), this.getX(), this.getY(), this.getZ(), 2.0F, damage);
             }
         }
 
@@ -117,14 +120,14 @@ public class VoidShockBomb extends SpellThrowableProjectile {
         super.onHitEntity(result);
         Entity shooter = this.getOwner();
         Entity entity = result.getEntity();
-        if (!this.level.isClientSide && !MobUtil.areAllies(shooter, entity)) {
+        if (!this.level().isClientSide() && !MobUtil.areAllies(shooter, entity)) {
             boolean flag;
             float damage = this.baseDamage + this.getExtraDamage();
             if (shooter instanceof LivingEntity livingentity) {
-                flag = entity.hurt(this.damageSources().indirectMagic(this, livingentity), damage);
+                flag = entity.hurtOrSimulate(this.damageSources().indirectMagic(this, livingentity), damage);
                 if (flag) {
                     if (entity.isAlive()) {
-                        this.doEnchantDamageEffects(livingentity, entity);
+                        MobUtil.applyPostAttackEnchantments(this.level(), entity, this.damageSources().indirectMagic(this, livingentity));
                     }
                 }
             } else {
@@ -142,11 +145,11 @@ public class VoidShockBomb extends SpellThrowableProjectile {
 
         this.setYRot(-((float) Mth.atan2(this.getDeltaMovement().x, this.getDeltaMovement().z)) * (180F / (float)Math.PI)) ;
 
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.growTick >= 1){
                 this.setDeltaMovement(Vec3.ZERO);
                 ++this.growTick;
-                this.level.broadcastEntityEvent(this, (byte) 8);
+                this.level().broadcastEntityEvent(this, (byte) 8);
                 if (this.growTick >= 5){
                     this.discard();
                 }
@@ -195,12 +198,7 @@ public class VoidShockBomb extends SpellThrowableProjectile {
     }
 
     @Override
-    protected float getGravity() {
+    protected double getDefaultGravity() {
         return 0.025F;
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

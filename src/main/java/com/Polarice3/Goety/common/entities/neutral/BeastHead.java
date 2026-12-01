@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ModDamageSource;
@@ -51,15 +55,18 @@ public class BeastHead extends Owned {
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        this.life = pCompound.getInt("life");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        this.life = pCompound.getIntOr("life", 0);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("life", this.life);
+        saveOutput.store(pCompound);
     }
 
     @Override
@@ -74,7 +81,7 @@ public class BeastHead extends Owned {
         return false;
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         return pSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
     }
 
@@ -87,9 +94,9 @@ public class BeastHead extends Owned {
         this.setNoGravity(true);
 
         ++this.life;
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (!this.sentSpawnEvent) {
-                this.level.broadcastEntityEvent(this, (byte)4);
+                this.level().broadcastEntityEvent(this, (byte)4);
                 this.sentSpawnEvent = true;
             }
             if (this.life < 30) {
@@ -116,20 +123,20 @@ public class BeastHead extends Owned {
                 this.setYRot(this.keepYRot);
                 this.setXRot(this.keepXRot);
                 if (!this.sentAttackEvent) {
-                    this.level.broadcastEntityEvent(this, (byte)5);
+                    this.level().broadcastEntityEvent(this, (byte)5);
                     this.sentAttackEvent = true;
                 }
                 if (this.chargePos != null) {
                     this.setDeltaMovement(this.chargePos);
                 }
                 if (this.life <= 40) {
-                    for (LivingEntity livingEntity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(1.0D))) {
+                    for (LivingEntity livingEntity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(1.0D))) {
                         if (!this.hitEntities.contains(livingEntity) && !MobUtil.areAllies(this.getOwner() != null ? this.getOwner() : this, livingEntity) && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(livingEntity)) {
                             DamageSource damageSource = this.damageSources().mobAttack(this);
                             if (this.getOwner() != null){
                                 damageSource = ModDamageSource.summonAttack(this, this.getOwner());
                             }
-                            if (livingEntity.hurt(damageSource, AttributesConfig.BlackBeastDamage.get().floatValue())) {
+                            if (livingEntity.hurtOrSimulate(damageSource, AttributesConfig.BlackBeastDamage.get().floatValue())) {
                                 this.hitEntities.add(livingEntity);
                             }
                         }

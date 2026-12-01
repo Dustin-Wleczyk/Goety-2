@@ -17,7 +17,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -65,15 +65,15 @@ public final class PlinthHooks {
         if (!mob.getPersistentData().contains(TAG_PLINTH)) {
             return null;
         }
-        CompoundTag tag = mob.getPersistentData().getCompound(TAG_PLINTH);
+        CompoundTag tag = mob.getPersistentData().getCompoundOrEmpty(TAG_PLINTH);
         if (!tag.contains(TAG_POS) || !tag.contains(TAG_DIM)) {
             return null;
         }
-        ResourceLocation dimension = ResourceLocation.tryParse(tag.getString(TAG_DIM));
+        Identifier dimension = Identifier.tryParse(tag.getStringOr(TAG_DIM, ""));
         if (dimension == null) {
             return null;
         }
-        return GlobalPos.of(ResourceKey.create(Registries.DIMENSION, dimension), BlockPos.of(tag.getLong(TAG_POS)));
+        return GlobalPos.of(ResourceKey.create(Registries.DIMENSION, dimension), BlockPos.of(tag.getLongOr(TAG_POS, 0L)));
     }
 
     public static void setPlinth(Mob mob, GlobalPos plinth) {
@@ -82,10 +82,10 @@ public final class PlinthHooks {
         if (!tag.contains(TAG_PLINTH)) {
             data = new CompoundTag();
         } else {
-            data = tag.getCompound(TAG_PLINTH);
+            data = tag.getCompoundOrEmpty(TAG_PLINTH);
         }
         data.putLong(TAG_POS, plinth.pos().asLong());
-        data.putString(TAG_DIM, plinth.dimension().location().toString());
+        data.putString(TAG_DIM, plinth.dimension().identifier().toString());
         data.putBoolean(TAG_RESTING, false);
         tag.put(TAG_PLINTH, data);
     }
@@ -97,7 +97,7 @@ public final class PlinthHooks {
     }
 
     public static boolean isResting(Entity entity) {
-        return entity instanceof Mob mob && mob.getPersistentData().contains(TAG_PLINTH) && mob.getPersistentData().getCompound(TAG_PLINTH).getBoolean(TAG_RESTING);
+        return entity instanceof Mob mob && mob.getPersistentData().contains(TAG_PLINTH) && mob.getPersistentData().getCompoundOrEmpty(TAG_PLINTH).getBooleanOr(TAG_RESTING, false);
     }
 
     private static void setResting(Mob mob, boolean resting) {
@@ -106,32 +106,35 @@ public final class PlinthHooks {
         if (!tag.contains(TAG_PLINTH)) {
             data = new CompoundTag();
         } else {
-            data = tag.getCompound(TAG_PLINTH);
+            data = tag.getCompoundOrEmpty(TAG_PLINTH);
         }
         data.putBoolean(TAG_RESTING, resting);
         tag.put(TAG_PLINTH, data);
     }
 
     public static boolean recentlyWoke(Mob mob) {
-        CompoundTag data = mob.getPersistentData().getCompound(TAG_PLINTH);
-        return data.contains(TAG_WOKE) && mob.level.getGameTime() - data.getLong(TAG_WOKE) < RETURN_DELAY;
+        CompoundTag data = mob.getPersistentData().getCompoundOrEmpty(TAG_PLINTH);
+        return data.contains(TAG_WOKE) && mob.level().getGameTime() - data.getLongOr(TAG_WOKE, 0L) < RETURN_DELAY;
     }
 
     public static boolean isFrozen(Entity entity) {
         if (!(entity instanceof Mob mob) || !canRest(mob) || !mob.isNoAi()) {
             return false;
         }
-        return mob.level.isClientSide || isResting(mob);
+        return mob.level().isClientSide() || isResting(mob);
     }
 
     public static void freezeClient(Mob mob) {
-        LivingEntityAccessor accessor = (LivingEntityAccessor) mob;
-        if (accessor.goety$getLerpSteps() > 0) {
-            mob.setPos(accessor.goety$getLerpX(), accessor.goety$getLerpY(), accessor.goety$getLerpZ());
-            mob.setYRot((float) accessor.goety$getLerpYRot());
-            accessor.goety$setLerpSteps(0);
+        var interpolation = mob.getInterpolation();
+        if (interpolation.hasActiveInterpolation()) {
+            var target = interpolation.target();
+            if (target != null) {
+                mob.setPos(target.position());
+                mob.setYRot(target.yRot());
+            }
+            interpolation.cancel();
         }
-        accessor.goety$setLerpHeadSteps(0);
+        ((LivingEntityAccessor) mob).goety$setLerpHeadSteps(0);
         mob.xo = mob.getX();
         mob.yo = mob.getY();
         mob.zo = mob.getZ();
@@ -146,16 +149,16 @@ public final class PlinthHooks {
         mob.xRotO = 0.0F;
         mob.tickCount = 0;
         CompoundTag data = mob.getPersistentData();
-        if (!data.getBoolean(TAG_FROZEN)) {
+        if (!data.getBooleanOr(TAG_FROZEN, false)) {
             mob.walkAnimation.setSpeed(0.0F);
-            mob.walkAnimation.update(0.0F, 1.0F);
+            mob.walkAnimation.update(0.0F, 1.0F, 1.0F);
             data.putBoolean(TAG_FROZEN, true);
         }
     }
 
     public static void thawClient(Mob mob) {
         CompoundTag data = mob.getPersistentData();
-        if (data.getBoolean(TAG_FROZEN)) {
+        if (data.getBooleanOr(TAG_FROZEN, false)) {
             data.remove(TAG_FROZEN);
         }
     }
@@ -207,14 +210,14 @@ public final class PlinthHooks {
             return InteractionResult.PASS;
         }
         GlobalPos globalPos = WaystoneItem.getPosition(stack);
-        if (globalPos == null || globalPos.dimension() != player.level.dimension()) {
+        if (globalPos == null || globalPos.dimension() != player.level().dimension()) {
             return InteractionResult.PASS;
         }
-        PlinthBlockEntity plinth = plinthAt(player.level, globalPos.pos());
+        PlinthBlockEntity plinth = plinthAt(player.level(), globalPos.pos());
         if (plinth == null) {
             return InteractionResult.PASS;
         }
-        BlockPos center = squareCenter(player.level, globalPos.pos(), mob);
+        BlockPos center = squareCenter(player.level(), globalPos.pos(), mob);
         boolean complete = center != null;
         if (complete) {
             globalPos = GlobalPos.of(globalPos.dimension(), center);
@@ -226,15 +229,15 @@ public final class PlinthHooks {
             servant.setWandering(false);
             servant.setStaying(false);
         }
-        player.displayClientMessage(Component.translatable(complete ? "info.goety.plinth.bind" : "info.goety.plinth.too_small", entity.getDisplayName(), footprint(mob)), true);
+        player.sendOverlayMessage(Component.translatable(complete ? "info.goety.plinth.bind" : "info.goety.plinth.too_small", entity.getDisplayName(), footprint(mob)));
         player.playSound(SoundEvents.ARROW_HIT_PLAYER, 1.0F, 0.45F);
         return InteractionResult.SUCCESS;
     }
 
     private static void leaveCurrentPlinth(Mob mob) {
         GlobalPos current = getPlinth(mob);
-        if (current != null && current.dimension() == mob.level.dimension()) {
-            PlinthBlockEntity plinth = plinthAt(mob.level, current.pos());
+        if (current != null && current.dimension() == mob.level().dimension()) {
+            PlinthBlockEntity plinth = plinthAt(mob.level(), current.pos());
             if (plinth != null && mob.getUUID().equals(plinth.getOccupant())) {
                 plinth.setOccupant(null);
             }
@@ -374,7 +377,7 @@ public final class PlinthHooks {
         float yRot = state.hasProperty(PlinthBlock.FACING) ? state.getValue(PlinthBlock.FACING).toYRot() : mob.getYRot();
         mob.getNavigation().stop();
         mob.setDeltaMovement(Vec3.ZERO);
-        mob.moveTo(center.x, center.y, center.z, yRot, 0.0F);
+        mob.snapTo(center.x, center.y, center.z, yRot, 0.0F);
         setRotation(mob, yRot);
         if (mob instanceof Summoned summoned) {
             summoned.overrideSetTarget(null);
@@ -406,13 +409,13 @@ public final class PlinthHooks {
         mob.setNoAi(false);
         mob.setSilent(false);
         setResting(mob, false);
-        CompoundTag data = mob.getPersistentData().getCompound(TAG_PLINTH);
-        data.putLong(TAG_WOKE, mob.level.getGameTime());
+        CompoundTag data = mob.getPersistentData().getCompoundOrEmpty(TAG_PLINTH);
+        data.putLong(TAG_WOKE, mob.level().getGameTime());
         mob.getPersistentData().put(TAG_PLINTH, data);
         if (target != null) {
             setTarget(mob, target);
         }
-        mob.level.playSound(null, mob.blockPosition(), SoundEvents.STONE_BREAK, SoundSource.BLOCKS, 0.8F, 0.7F);
+        mob.level().playSound(null, mob.blockPosition(), SoundEvents.STONE_BREAK, SoundSource.BLOCKS, 0.8F, 0.7F);
     }
 
     private static void setTarget(Mob mob, LivingEntity target) {
@@ -432,7 +435,7 @@ public final class PlinthHooks {
         List<LivingEntity> candidates = level.getEntitiesOfClass(LivingEntity.class, new AABB(plinth.getBlockPos()).inflate(radius), EntitySelector.NO_CREATIVE_OR_SPECTATOR);
         for (LivingEntity candidate : candidates) {
             double distance = candidate.distanceToSqr(center);
-            if (distance <= radius * (double) radius && distance < best && isEnemy(occupant, candidate, radius)) {
+            if (distance <= radius * (double) radius && distance < best && isEnemy(level, occupant, candidate, radius)) {
                 nearest = candidate;
                 best = distance;
             }
@@ -440,15 +443,15 @@ public final class PlinthHooks {
         return nearest;
     }
 
-    public static boolean isEnemy(Mob occupant, LivingEntity candidate, double radius) {
+    private static boolean isEnemy(ServerLevel serverLevel, Mob occupant, LivingEntity candidate, double radius) {
         if (candidate == occupant || !candidate.isAlive() || isResting(candidate)) {
             return false;
         }
         return TargetingConditions.forCombat()
                 .range(radius)
                 .ignoreLineOfSight()
-                .selector(target -> MobUtil.isOwnedTargetable(occupant, target))
-                .test(occupant, candidate)
+                .selector((target, level) -> MobUtil.isOwnedTargetable(occupant, target))
+                .test(serverLevel, occupant, candidate)
                 && occupant.hasLineOfSight(candidate);
     }
 

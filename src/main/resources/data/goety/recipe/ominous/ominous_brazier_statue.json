@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "goety:ominous_statue",
+    "goety:ominous_stone_brazier"
+  ],
+  "result": {
+    "id": "goety:ominous_brazier_statue"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:stellar_focus",
+  "craftType": "end",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:ender_pearls",
+    "goety:void_echo",
+    "goety:void_bucket",
+    "goety:void_echo"
+  ],
+  "result": {
+    "id": "goety:void_flash_focus"
+  }
+}

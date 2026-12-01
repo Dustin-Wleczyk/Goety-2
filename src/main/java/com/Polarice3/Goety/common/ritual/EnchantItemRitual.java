@@ -3,106 +3,83 @@ package com.Polarice3.Goety.common.ritual;
 import com.Polarice3.Goety.common.blocks.entities.DarkAltarBlockEntity;
 import com.Polarice3.Goety.common.crafting.RitualRecipe;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BookItem;
-import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.items.IItemHandler;
 
 import java.util.List;
-import java.util.Map;
 
-public class EnchantItemRitual extends Ritual{
-
+public class EnchantItemRitual extends Ritual {
     public EnchantItemRitual(RitualRecipe recipe) {
         super(recipe);
     }
 
+    @Override
     public boolean isValid(Level world, BlockPos darkAltarPos, DarkAltarBlockEntity tileEntity,
-                           Player castingPlayer, ItemStack activationItem,
-                           List<Ingredient> remainingAdditionalIngredients) {
-        return this.recipe.getEnchantment() != null
-                && (activationItem.canApplyAtEnchantingTable(this.recipe.getEnchantment())
-                || this.recipe.getEnchantment().canEnchant(activationItem)
-                || activationItem.getItem() instanceof BookItem
-                || activationItem.getItem() instanceof EnchantedBookItem)
-                && compatibleEnchant(activationItem)
+                           Player castingPlayer, ItemStack activationItem, List<Ingredient> remainingAdditionalIngredients) {
+        Holder<Enchantment> enchantment = this.recipe.getEnchantmentHolder();
+        return enchantment != null
+                && (enchantment.value().isSupportedItem(activationItem) || isBook(activationItem))
+                && this.compatibleEnchant(activationItem)
                 && this.areAdditionalIngredientsFulfilled(world, darkAltarPos, castingPlayer, remainingAdditionalIngredients);
     }
 
+    @Override
     public boolean identify(Level world, BlockPos darkAltarPos, Player player, ItemStack activationItem) {
-        return this.recipe.getEnchantment() != null
+        return this.recipe.getEnchantmentHolder() != null
                 && this.areAdditionalIngredientsFulfilled(world, darkAltarPos, player, this.recipe.getIngredients());
     }
 
-    public int getLevelCost(ItemStack activationItem){
-        Map<Enchantment, Integer> map = EnchantmentHelper.getEnchantments(activationItem);
-        if (activationItem.isEnchanted()){
-            if (map.containsKey(this.recipe.getEnchantment())){
-                return this.recipe.getXPLevelCost() * (map.get(this.recipe.getEnchantment()) + 1);
-            }
-        }
-        return this.recipe.getXPLevelCost();
+    public int getLevelCost(ItemStack activationItem) {
+        Holder<Enchantment> enchantment = this.recipe.getEnchantmentHolder();
+        int existingLevel = EnchantmentHelper.getEnchantmentsForCrafting(activationItem).getLevel(enchantment);
+        return this.recipe.getXPLevelCost() * (existingLevel + 1);
     }
 
-    public boolean compatibleEnchant(ItemStack activationItem){
-        Map<Enchantment, Integer> map = EnchantmentHelper.getEnchantments(activationItem);
-        if (activationItem.isEnchanted()){
-            return EnchantmentHelper.isEnchantmentCompatible(map.keySet(), this.recipe.getEnchantment())
-                    || activationItem.getItem() instanceof BookItem
-                    || activationItem.getItem() instanceof EnchantedBookItem
-                    || map.containsKey(this.recipe.getEnchantment());
-        } else {
-            return true;
-        }
+    public boolean compatibleEnchant(ItemStack activationItem) {
+        Holder<Enchantment> enchantment = this.recipe.getEnchantmentHolder();
+        var existing = EnchantmentHelper.getEnchantmentsForCrafting(activationItem);
+        return isBook(activationItem) || existing.getLevel(enchantment) > 0
+                || existing.keySet().stream().allMatch(other -> Enchantment.areCompatible(other, enchantment));
+    }
+
+    private static boolean isBook(ItemStack stack) {
+        return stack.is(Items.BOOK) || stack.is(Items.ENCHANTED_BOOK);
     }
 
     @Override
     public void finish(Level world, BlockPos blockPos, DarkAltarBlockEntity tileEntity,
                        Player castingPlayer, ItemStack activationItem) {
         super.finish(world, blockPos, tileEntity, castingPlayer, activationItem);
-
-        for(int i = 0; i < 20; ++i) {
-            double d0 = (double)blockPos.getX() + world.random.nextDouble();
-            double d1 = (double)blockPos.getY() + world.random.nextDouble();
-            double d2 = (double)blockPos.getZ() + world.random.nextDouble();
-            world.addParticle(ParticleTypes.POOF, d0, d1, d2, 0, 0, 0);
+        if (world instanceof ServerLevel server) {
+            server.sendParticles(ParticleTypes.POOF, blockPos.getX() + 0.5, blockPos.getY() + 0.5,
+                    blockPos.getZ() + 0.5, 20, 0.25, 0.25, 0.25, 0.0);
         }
 
-        Map<Enchantment, Integer> map = EnchantmentHelper.getEnchantments(activationItem);
-        ItemStack result = activationItem;
-        EnchantmentInstance enchantmentInstance = new EnchantmentInstance(this.recipe.getEnchantment(), 1);
-        if (result.getItem() instanceof BookItem){
-            result = EnchantedBookItem.createForEnchantment(enchantmentInstance);
-            activationItem.shrink(1);
-            IItemHandler handler = tileEntity.itemStackHandler.orElseThrow(RuntimeException::new);
-            handler.insertItem(0, result, false);
+        Holder<Enchantment> enchantment = this.recipe.getEnchantmentHolder();
+        if (enchantment == null || activationItem.isEmpty()) {
+            return;
+        }
+
+        boolean plainBook = activationItem.is(Items.BOOK);
+        ItemStack result = plainBook ? activationItem.transmuteCopy(Items.ENCHANTED_BOOK, 1) : activationItem;
+        int previousLevel = EnchantmentHelper.getEnchantmentsForCrafting(result).getLevel(enchantment);
+        int resultLevel = Math.min(previousLevel + 1, enchantment.value().getMaxLevel());
+        EnchantmentHelper.updateEnchantments(result, enchantments -> enchantments.set(enchantment, resultLevel));
+        result.onCraftedBy(castingPlayer, 1);
+
+        if (plainBook) {
+            tileEntity.extractItem(1);
+            tileEntity.storeRitualResult(result);
         } else {
-            if (map.containsKey(this.recipe.getEnchantment())) {
-                for (Enchantment enchantment : map.keySet()) {
-                    if (enchantment != null && this.recipe.getEnchantment() == enchantment) {
-                        int j2 = map.get(enchantment) + 1;
-                        if (j2 > enchantment.getMaxLevel()) {
-                            j2 = enchantment.getMaxLevel();
-                        }
-                        map.put(enchantment, j2);
-                        EnchantmentHelper.setEnchantments(map, result);
-                    }
-                }
-            } else {
-                if (result.getItem() instanceof EnchantedBookItem){
-                    EnchantedBookItem.addEnchantment(result, enchantmentInstance);
-                } else {
-                    result.enchant(this.recipe.getEnchantment(), 1);
-                }
-            }
+            tileEntity.replaceRitualItem(result);
         }
-        result.onCraftedBy(world, castingPlayer, 1);
     }
 }

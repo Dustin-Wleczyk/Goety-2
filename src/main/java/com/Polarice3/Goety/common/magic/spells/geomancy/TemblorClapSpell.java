@@ -18,6 +18,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 
 import java.util.ArrayList;
@@ -56,10 +57,10 @@ public class TemblorClapSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RADIUS.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RADIUS);
         return list;
     }
 
@@ -69,7 +70,7 @@ public class TemblorClapSpell extends Spell {
         float damage = SpellConfig.TemblorClapDamage.get().floatValue() * WandUtil.damageMultiply();
         float maxDamage = SpellConfig.TemblorClapMaxDamage.get().floatValue() * WandUtil.damageMultiply();
         if (WandUtil.enchantedFocus(caster)){
-            radius += WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster);
+            radius += WandUtil.getLevels(ModEnchantments.RADIUS, caster);
             potency += WandUtil.getPotencyLevel(caster) / 2.0F;
         }
         damage += potency;
@@ -97,7 +98,7 @@ public class TemblorClapSpell extends Spell {
             public void explodeHurt(Entity target, DamageSource damageSource, double x, double y, double z, double seen, float actualDamage) {
                 if (target instanceof LivingEntity target1){
                     super.explodeHurt(target, damageSource, x, y, z, seen, actualDamage);
-                    target1.addEffect(new MobEffectInstance(GoetyEffects.STUNNED.get(), MathHelper.secondsToTicks(3)));
+                    target1.addEffect(new MobEffectInstance(GoetyEffects.STUNNED, MathHelper.secondsToTicks(3)));
                 }
             }
         };

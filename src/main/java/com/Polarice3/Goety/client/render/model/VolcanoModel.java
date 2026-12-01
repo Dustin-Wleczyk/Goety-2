@@ -1,17 +1,16 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.neutral.AbstractMonolith;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.Polarice3.Goety.client.render.VolcanoRenderer;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class VolcanoModel<T extends AbstractMonolith> extends EntityModel<T> {
+public class VolcanoModel extends EntityModel<VolcanoRenderer.State> {
 	private final ModelPart volcano;
 
 	public VolcanoModel(ModelPart root) {
+		super(root);
 		this.volcano = root.getChild("volcano");
 	}
 
@@ -46,17 +45,9 @@ public class VolcanoModel<T extends AbstractMonolith> extends EntityModel<T> {
 		return LayerDefinition.create(meshdefinition, 128, 128);
 	}
 
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		if (entity.isEmerging() || entity.isDescending()) {
-			this.volcano.y = entity.localEmergingTime() - limbSwing;
-		} else {
-			this.volcano.y = 0;
-		}
-	}
-
-	@Override
-	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-		volcano.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-	}
+    @Override
+    public void setupAnim(VolcanoRenderer.State state) {
+        super.setupAnim(state);
+        this.volcano.y = state.heightOffset;
+    }
 }

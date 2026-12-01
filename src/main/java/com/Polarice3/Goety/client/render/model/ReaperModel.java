@@ -5,17 +5,19 @@ import net.minecraft.client.animation.AnimationChannel;
 import net.minecraft.client.animation.AnimationDefinition;
 import net.minecraft.client.animation.Keyframe;
 import net.minecraft.client.animation.KeyframeAnimations;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class ReaperModel<T extends AbstractReaper> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class ReaperModel extends EntityModel<ReaperModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
     private final ModelPart head;
 
     public ReaperModel(ModelPart root) {
-		this.root = root;
+		super(root);
         ModelPart ghost = root.getChild("Ghost");
 		this.head = ghost.getChild("head");
 	}
@@ -80,20 +82,21 @@ public class ReaperModel<T extends AbstractReaper> extends HierarchicalModel<T> 
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
+        float ageInTicks = state.ageInTicks;
+        float netHeadYaw = state.yRot;
+        float headPitch = state.xRot;
 		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
-		this.animate(entity.idleAnimationState, IDLE, ageInTicks);
-		this.animateWalk(WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
-		this.animate(entity.attackAnimationState, ATTACK, ageInTicks);
-		this.animate(entity.deathAnimationState, DEATH, ageInTicks);
+		this.keyframes.get(IDLE).apply(state.idle, ageInTicks);
+		this.keyframes.get(WALK).applyWalk(limbSwing, limbSwingAmount, 2.5F, 20.0F);
+		this.keyframes.get(ATTACK).apply(state.attack, ageInTicks);
+		this.keyframes.get(DEATH).apply(state.death, ageInTicks);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
 
 	public static final AnimationDefinition IDLE = AnimationDefinition.Builder.withLength(4.0F).looping()
 			.addAnimation("Ghost", new AnimationChannel(AnimationChannel.Targets.POSITION,
@@ -280,4 +283,11 @@ public class ReaperModel<T extends AbstractReaper> extends HierarchicalModel<T> 
 					new Keyframe(0.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, 0.0F), AnimationChannel.Interpolations.CATMULLROM)
 			))
 			.build();
+    public static final class State extends LivingEntityRenderState {
+        public final AnimationState idle = new AnimationState();
+        public final AnimationState attack = new AnimationState();
+        public final AnimationState death = new AnimationState();
+        public boolean bands;
+        public int deathTicks;
+    }
 }

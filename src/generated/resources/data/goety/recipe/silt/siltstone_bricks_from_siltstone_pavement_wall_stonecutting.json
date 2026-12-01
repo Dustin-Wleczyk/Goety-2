@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "goety:siltstone_bricks",
+  "result": {
+    "id": "goety:siltstone_pavement_wall"
+  }
+}

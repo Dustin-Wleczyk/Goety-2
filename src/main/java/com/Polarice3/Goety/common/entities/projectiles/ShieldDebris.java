@@ -51,13 +51,13 @@ public class ShieldDebris extends ModFireball {
         if (this.tickCount >= MathHelper.secondsToTicks(10)){
             this.discard();
         }
-        if (this.level.isClientSide || (entity == null || !entity.isRemoved()) && this.level.hasChunkAt(this.blockPosition())) {
+        if (this.level().isClientSide() || (entity == null || !entity.isRemoved()) && this.level().hasChunkAt(this.blockPosition())) {
             Vec3 vec3 = this.getDeltaMovement();
             double d0 = this.getX() - vec3.x;
             double d1 = this.getY() - vec3.y;
             double d2 = this.getZ() - vec3.z;
-            if (this.level.random.nextFloat() <= 0.05F){
-                this.level.addParticle(ModParticleTypes.BIG_FIRE.get(), d0, d1 + 0.15D, d2, 0.0D, 0.0D, 0.0D);
+            if (this.level().getRandom().nextFloat() <= 0.05F){
+                this.level().addParticle(ModParticleTypes.BIG_FIRE.get(), d0, d1 + 0.15D, d2, 0.0D, 0.0D, 0.0D);
             }
         }
     }
@@ -66,12 +66,12 @@ public class ShieldDebris extends ModFireball {
     protected void onHit(HitResult hitResult) {
         super.onHit(hitResult);
         this.playSound(ModSounds.SHIELD_DEBRIS_IMPACT.get());
-        if (this.level instanceof ServerLevel serverLevel){
-            ParticleOptions particleOptions = new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Items.BLAZE_ROD));
+        if (this.level() instanceof ServerLevel serverLevel){
+            ParticleOptions particleOptions = new ItemParticleOption(ParticleTypes.ITEM, Items.BLAZE_ROD);
             for(int i = 0; i < 10; ++i) {
-                double d0 = serverLevel.random.nextGaussian() * 0.02D;
-                double d1 = serverLevel.random.nextGaussian() * 0.02D;
-                double d2 = serverLevel.random.nextGaussian() * 0.02D;
+                double d0 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                double d1 = serverLevel.getRandom().nextGaussian() * 0.02D;
+                double d2 = serverLevel.getRandom().nextGaussian() * 0.02D;
                 double d3 = hitResult.getLocation().x + (2.0D * this.random.nextDouble() - 1.0D);
                 double d4 = this.random.nextDouble();
                 double d5 = hitResult.getLocation().z + (2.0D * this.random.nextDouble() - 1.0D);

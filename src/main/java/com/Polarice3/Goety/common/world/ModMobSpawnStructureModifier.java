@@ -1,35 +1,43 @@
 package com.Polarice3.Goety.common.world;
 
 import com.Polarice3.Goety.Goety;
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.level.levelgen.structure.Structure;
-import net.minecraftforge.common.world.ModifiableStructureInfo;
-import net.minecraftforge.common.world.StructureModifier;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.common.world.ModifiableStructureInfo;
+import net.neoforged.neoforge.common.world.StructureModifier;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+
+import java.util.function.Supplier;
 
 /**
  * Based of codes by @AlexModGuy
  */
 public class ModMobSpawnStructureModifier implements StructureModifier {
-    private static final RegistryObject<Codec<? extends StructureModifier >> SERIALIZER = RegistryObject.create(new ResourceLocation(Goety.MOD_ID, "mob_structure_spawns"), ForgeRegistries.Keys.STRUCTURE_MODIFIER_SERIALIZERS, Goety.MOD_ID);
+    private static final DeferredRegister<MapCodec<? extends StructureModifier>> SERIALIZERS =
+            DeferredRegister.create(NeoForgeRegistries.Keys.STRUCTURE_MODIFIER_SERIALIZERS, Goety.MOD_ID);
+    private static final Supplier<MapCodec<? extends StructureModifier>> SERIALIZER =
+            SERIALIZERS.register("mob_structure_spawns", () -> MapCodec.unit(ModMobSpawnStructureModifier::new));
+
+    public static void register(IEventBus bus) {
+        SERIALIZERS.register(bus);
+    }
 
     public ModMobSpawnStructureModifier() {
     }
 
-    public void modify(Holder<Structure> structure, Phase phase, ModifiableStructureInfo.StructureInfo.Builder builder) {
+    @Override
+    public void modify(RegistryAccess registries, Holder<Structure> structure, Phase phase, ModifiableStructureInfo.StructureInfo.Builder builder) {
         if (phase == Phase.ADD) {
             ModLevelRegistry.addStructureSpawns(structure, builder);
         }
     }
 
-    public Codec<? extends StructureModifier > codec() {
-        return (Codec)SERIALIZER.get();
-    }
-
-    public static Codec<ModMobSpawnStructureModifier> makeCodec() {
-        return Codec.unit(ModMobSpawnStructureModifier::new);
+    @Override
+    public MapCodec<? extends StructureModifier> codec() {
+        return SERIALIZER.get();
     }
 }

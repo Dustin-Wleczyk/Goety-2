@@ -21,6 +21,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
 
@@ -60,10 +61,10 @@ public class DischargeSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RADIUS.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RADIUS);
         return list;
     }
 
@@ -73,7 +74,7 @@ public class DischargeSpell extends Spell {
         float damage = SpellConfig.DischargeDamage.get().floatValue() * WandUtil.damageMultiply();
         float maxDamage = SpellConfig.DischargeMaxDamage.get().floatValue() * WandUtil.damageMultiply();
         if (WandUtil.enchantedFocus(caster)){
-            radius += WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster);
+            radius += WandUtil.getLevels(ModEnchantments.RADIUS, caster);
             potency += WandUtil.getPotencyLevel(caster) / 2.0F;
         }
         damage += potency;
@@ -107,8 +108,8 @@ public class DischargeSpell extends Spell {
                         chance += 0.25F;
                         chainDamage = actualDamage;
                     }
-                    if (worldIn.random.nextFloat() <= chance){
-                        target1.addEffect(new MobEffectInstance(GoetyEffects.SPASMS.get(), MathHelper.secondsToTicks(5)));
+                    if (worldIn.getRandom().nextFloat() <= chance){
+                        target1.addEffect(new MobEffectInstance(GoetyEffects.SPASMS, MathHelper.secondsToTicks(5)));
                     }
                     if (rightStaff(staff)){
                         WandUtil.chainLightning(target1, caster, 6.0D, chainDamage);

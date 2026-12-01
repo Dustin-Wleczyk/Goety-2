@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "minecraft:armor_stand",
+  "craftType": "necroturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "research": "haunting",
+  "ingredients": [
+    "#goety:shade_stone",
+    "goety:haunted_planks",
+    "goety:haunted_planks",
+    "goety:haunted_planks",
+    "goety:ectoplasm"
+  ],
+  "result": {
+    "id": "goety:haunted_armor_stand"
+  }
+}

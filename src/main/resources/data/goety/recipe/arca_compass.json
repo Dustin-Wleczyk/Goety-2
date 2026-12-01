@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " o ",
+    "ere",
+    " n "
+  ],
+  "key": {
+    "r": "minecraft:recovery_compass",
+    "o": "#c:obsidians/normal",
+    "e": "#c:ender_pearls",
+    "n": "#c:ingots/netherite"
+  },
+  "result": {
+    "id": "goety:arca_compass",
+    "count": 1
+  }
+}

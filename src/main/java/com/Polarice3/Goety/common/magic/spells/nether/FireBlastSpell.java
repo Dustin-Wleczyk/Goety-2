@@ -18,6 +18,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
 
@@ -57,11 +58,11 @@ public class FireBlastSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RADIUS.get());
-        list.add(ModEnchantments.BURNING.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RADIUS);
+        list.add(ModEnchantments.BURNING);
         return list;
     }
 
@@ -71,10 +72,10 @@ public class FireBlastSpell extends Spell {
         float maxDamage = SpellConfig.FireBlastMaxDamage.get().floatValue() * WandUtil.damageMultiply();
         int burning = spellStat.getBurning();
         if (WandUtil.enchantedFocus(caster)){
-            radius += WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster);
+            radius += WandUtil.getLevels(ModEnchantments.RADIUS, caster);
             damage += WandUtil.getPotencyLevel(caster) / 2.0F;
             maxDamage += WandUtil.getPotencyLevel(caster) / 2.0F;
-            burning += WandUtil.getLevels(ModEnchantments.BURNING.get(), caster);
+            burning += WandUtil.getLevels(ModEnchantments.BURNING, caster);
         }
         damage += spellStat.getPotency();
         maxDamage += spellStat.getPotency();
@@ -113,12 +114,12 @@ public class FireBlastSpell extends Spell {
                     super.explodeHurt(target, damageSource, x, y, z, seen, actualDamage);
                     if (!target.fireImmune()) {
                         int i = finalBurning + 1;
-                        target1.setSecondsOnFire(5 * i);
+                        target1.igniteForSeconds(5 * i);
                     }
                 }
             }
         };
-        this.playSound(worldIn, caster, SoundEvents.GENERIC_EXPLODE, 2.0F, 1.0F);
+        this.playSound(worldIn, caster, SoundEvents.GENERIC_EXPLODE.value(), 2.0F, 1.0F);
         this.playSound(worldIn, caster, ModSounds.HELL_BLAST_IMPACT.get(), 2.0F, 1.0F);
     }
 }

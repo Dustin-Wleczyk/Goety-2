@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "goety:indented_gold_slab",
+          "modifier": [
+            {
+              "add": false,
+              "count": 2,
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "goety:indented_gold_slab",
+                "state": {
+                  "type": "double"
+                }
+              },
+              "type": "minecraft:set_count"
+            },
+            {
+              "type": "minecraft:explosion_decay"
+            }
+          ]
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "goety:blocks/indented_gold_slab"
+}

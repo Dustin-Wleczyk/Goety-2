@@ -7,16 +7,16 @@ import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.ArmedModel;
 import net.minecraft.client.model.HeadedModel;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 
-public class BoundIllagerAnimatedModel<T extends AbstractBoundIllager> extends HierarchicalModel<T> implements ArmedModel, HeadedModel, HierarchicalArmor {
-	private final ModelPart root;
+public class BoundIllagerAnimatedModel extends EntityModel<BoundIllagerAnimatedModel.State> implements ArmedModel<BoundIllagerAnimatedModel.State>, HeadedModel, HierarchicalArmor {
 	private final ModelPart illager;
 	private final ModelPart body;
 	private final ModelPart head;
@@ -29,7 +29,7 @@ public class BoundIllagerAnimatedModel<T extends AbstractBoundIllager> extends H
 	public HumanoidModel.ArmPose rightArmPose = HumanoidModel.ArmPose.EMPTY;
 
 	public BoundIllagerAnimatedModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.illager = root.getChild("illager");
 		this.body = this.illager.getChild("body");
 		this.head = this.body.getChild("head");
@@ -68,11 +68,13 @@ public class BoundIllagerAnimatedModel<T extends AbstractBoundIllager> extends H
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		this.head.yRot = netHeadYaw * ((float) Math.PI / 180F);
-		this.head.xRot = headPitch * ((float) Math.PI / 180F);
-		if (this.riding) {
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		float limbSwing = state.walkAnimationPos;
+		float limbSwingAmount = state.walkAnimationSpeed;
+		this.head.yRot = state.yRot * ((float) Math.PI / 180F);
+		this.head.xRot = state.xRot * ((float) Math.PI / 180F);
+		if (state.isPassenger) {
 			this.RightArm.xRot = (-(float) Math.PI / 5F);
 			this.RightArm.yRot = 0.0F;
 			this.RightArm.zRot = 0.0F;
@@ -83,19 +85,10 @@ public class BoundIllagerAnimatedModel<T extends AbstractBoundIllager> extends H
 			this.RightArm.zRot = 0.0F;
 			this.LeftArm.xRot = Mth.cos(limbSwing * 0.6662F) * 2.0F * limbSwingAmount * 0.5F;
         }
-		float f = 1.0F;
-		if (entity.getFallFlyingTicks() > 4) {
-			f = (float)entity.getDeltaMovement().lengthSqr();
-			f = f / 0.2F;
-			f = f * f * f;
-		}
-		if (f < 1.0F) {
-			f = 1.0F;
-		}
-		this.cape.xRot = MathHelper.modelDegrees(10.0F) + Mth.abs(Mth.cos(limbSwing * 0.6662F) * 0.7F * limbSwingAmount / f);
+		this.cape.xRot = MathHelper.modelDegrees(10.0F) + Mth.abs(Mth.cos(limbSwing * 0.6662F) * 0.7F * limbSwingAmount / Math.max(state.speedValue, 1.0F));
         this.LeftArm.yRot = 0.0F;
         this.LeftArm.zRot = 0.0F;
-        AbstractBoundIllager.BoundArmPose armPose = entity.getArmPose();
+        AbstractBoundIllager.BoundArmPose armPose = state.armPose;
 		boolean flag = armPose == AbstractBoundIllager.BoundArmPose.CROSSED;
 		this.arms.visible = flag;
 		this.LeftArm.visible = !flag;
@@ -106,17 +99,12 @@ public class BoundIllagerAnimatedModel<T extends AbstractBoundIllager> extends H
 		}
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
-
 	private ModelPart getArm(HumanoidArm p_102923_) {
 		return p_102923_ == HumanoidArm.LEFT ? this.LeftArm : this.RightArm;
 	}
 
 	@Override
-	public void translateToHand(HumanoidArm p_102925_, PoseStack p_102926_) {
+	public void translateToHand(State state, HumanoidArm p_102925_, PoseStack p_102926_) {
 		this.illager.translateAndRotate(p_102926_);
 		this.body.translateAndRotate(p_102926_);
 		this.getArm(p_102925_).translateAndRotate(p_102926_);
@@ -171,5 +159,9 @@ public class BoundIllagerAnimatedModel<T extends AbstractBoundIllager> extends H
 
 	public Iterable<ModelPart> headPartArmors() {
 		return ImmutableList.of(this.head);
+	}
+
+	public static class State extends HumanoidRenderState {
+		public AbstractBoundIllager.BoundArmPose armPose;
 	}
 }

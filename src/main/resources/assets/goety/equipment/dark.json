@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "goety:dark"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "goety:dark"
+      }
+    ]
+  }
+}

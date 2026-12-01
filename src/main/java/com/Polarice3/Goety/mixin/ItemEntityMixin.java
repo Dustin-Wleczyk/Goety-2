@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.mixin;
 
+import net.minecraft.server.level.ServerLevel;
+
 import com.Polarice3.Goety.utils.BrewUtils;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
@@ -25,8 +27,8 @@ public abstract class ItemEntityMixin extends Entity {
         super(p_19870_, p_19871_);
     }
 
-    @Inject(at = @At("HEAD"), method = "hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z", cancellable = true)
-    private void hurt(DamageSource source, float amount, CallbackInfoReturnable<Boolean> callback) {
+    @Inject(at = @At("HEAD"), method = "hurtServer", cancellable = true)
+    private void hurt(ServerLevel level, DamageSource source, float amount, CallbackInfoReturnable<Boolean> callback) {
         if (source.is(DamageTypeTags.IS_FIRE) && BrewUtils.getFireProof(this.getItem())) {
             callback.setReturnValue(false);
         }

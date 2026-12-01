@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "goety:marble",
+    "#c:gems/lapis"
+  ],
+  "result": {
+    "id": "goety:slate_glazed_marble",
+    "count": 1
+  }
+}

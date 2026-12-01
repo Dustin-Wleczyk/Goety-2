@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:saturn",
+  "width": 1,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.saturn.title"
+  },
+  "author": {
+    "translate": "painting.goety.saturn.author"
+  }
+}

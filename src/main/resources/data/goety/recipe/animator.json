@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:cursed_cage",
+  "craftType": "forge",
+  "soulCost": 5,
+  "duration": 30,
+  "ingredients": [
+    "goety:magic_emerald",
+    "goety:animation_core",
+    "#c:ender_pearls",
+    "#c:storage_blocks/redstone",
+    "minecraft:ender_eye",
+    "goety:ectoplasm",
+    "goety:soul_candlestick",
+    "minecraft:crying_obsidian"
+  ],
+  "result": {
+    "id": "goety:animator"
+  }
+}

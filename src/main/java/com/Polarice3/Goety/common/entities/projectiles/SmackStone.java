@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.MobUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.config.SpellConfig;
@@ -44,25 +48,28 @@ public class SmackStone extends SpellThrowableProjectile {
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_DAMAGE, SpellConfig.SmackStoneDamage.get().floatValue() * WandUtil.damageMultiply());
-        this.entityData.define(DATA_FIERY, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_DAMAGE, SpellConfig.SmackStoneDamage.get().floatValue() * WandUtil.damageMultiply());
+        builder.define(DATA_FIERY, 0);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putFloat("Damage", this.getDamage());
         pCompound.putInt("Fiery", this.getFiery());
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("Damage")) {
-            this.setDamage(pCompound.getFloat("Damage"));
+            this.setDamage(pCompound.getFloatOr("Damage", 0.0F));
         }
         if (pCompound.contains("Fiery")) {
-            this.setFiery(pCompound.getInt("Fiery"));
+            this.setFiery(pCompound.getIntOr("Fiery", 0));
         }
     }
 
@@ -85,7 +92,7 @@ public class SmackStone extends SpellThrowableProjectile {
     @Override
     public void tick() {
         super.tick();
-        if (this.level().isClientSide) {
+        if (this.level().isClientSide()) {
             if (this.tickCount > 2) {
                 Vec3 oldPos = new Vec3(this.xOld, this.yOld + this.getBbHeight() / 2, this.zOld);
                 this.trail.update(oldPos);
@@ -95,7 +102,7 @@ public class SmackStone extends SpellThrowableProjectile {
 
     protected void onHitEntity(EntityHitResult p_37404_) {
         super.onHitEntity(p_37404_);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             Entity target = p_37404_.getEntity();
             Entity owner = this.getOwner();
             float baseDamage = this.getDamage();
@@ -103,19 +110,19 @@ public class SmackStone extends SpellThrowableProjectile {
             if (!target.onGround()) {
                 baseDamage *= 2.0F;
             }
-            boolean flag = target.hurt(target.damageSources().thrown(this, this.getOwner()), baseDamage);
+            boolean flag = target.hurtOrSimulate(target.damageSources().thrown(this, this.getOwner()), baseDamage);
             if (owner instanceof LivingEntity livingentity) {
                 if (flag) {
                     if (target.isAlive()) {
-                        this.doEnchantDamageEffects(livingentity, target);
+                        MobUtil.applyPostAttackEnchantments(this.level(), target, target.damageSources().thrown(this, this.getOwner()));
                     }
                 }
             }
 
             if (flag && target instanceof LivingEntity livingEntity) {
-                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.PLUNGE.get(), MathHelper.secondsToTicks(5)));
+                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.PLUNGE, MathHelper.secondsToTicks(5)));
                 if (this.getFiery() > 0) {
-                    livingEntity.setSecondsOnFire(5 * (this.getFiery() + 1));
+                    livingEntity.igniteForSeconds(5 * (this.getFiery() + 1));
                 }
             }
 
@@ -124,7 +131,7 @@ public class SmackStone extends SpellThrowableProjectile {
 
     protected void onHit(HitResult p_37406_) {
         super.onHit(p_37406_);
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             this.playSound(SoundEvents.BASALT_BREAK, 1.0F, 2.0F);
             BlockState blockState = Blocks.COBBLESTONE.defaultBlockState();
             if (this.getFiery() > 0) {

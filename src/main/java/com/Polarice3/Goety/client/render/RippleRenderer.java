@@ -4,23 +4,23 @@ import com.Polarice3.Goety.common.entities.projectiles.Ripple;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.ParticleStatus;
+import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.client.particle.Particle;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class RippleRenderer extends EntityRenderer<Ripple> {
-    public static final List<Ripple> QUEUE = new ArrayList<>();
+public class RippleRenderer extends EntityRenderer<Ripple, RippleRenderer.State> {
     public static final float SEGMENT_LENGTH = 0.3F;
     public static final int ELECTRIC_FRAMES = 4;
     public static final float ELECTRIC_TILING = 1.2F;
@@ -30,32 +30,38 @@ public class RippleRenderer extends EntityRenderer<Ripple> {
         this.shadowRadius = 0.0F;
     }
 
-    @Override
-    public void render(Ripple ripple, float yaw, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int light) {
-        if (ripple.getStyle() != Ripple.RippleStyle.NONE && !QUEUE.contains(ripple)) {
-            QUEUE.add(ripple);
-        }
+    public static final class State extends EntityRenderState {
+        private Vec3 position;
+        private float arc;
+        private float yaw;
+        private int flicker;
+        private List<WaveBand> bands = List.of();
+    }
+
+    private record WaveBand(Pass pass, Ripple.Band band, float radius, float alpha, int salt) {
     }
 
     @Override
-    public ResourceLocation getTextureLocation(Ripple ripple) {
-        return InventoryMenu.BLOCK_ATLAS;
+    public State createRenderState() {
+        return new State();
     }
 
-    public static void drawRipple(Ripple ripple, float partialTicks, PoseStack poseStack, VertexConsumer consumer, Vec3 cam, Pass pass) {
+    @Override
+    protected AABB getBoundingBoxForCulling(Ripple ripple, float partialTick) {
+        return ripple.getRippleBounds();
+    }
+
+    @Override
+    public void extractRenderState(Ripple ripple, State state, float partialTicks) {
+        super.extractRenderState(ripple, state, partialTicks);
         Ripple.RippleStyle style = ripple.getStyle();
         Ripple.Band[] bands = style.bands(ripple);
-        if (bands.length == 0) {
-            return;
-        }
+        state.position = ripple.position();
+        state.arc = ripple.getAngle();
+        state.yaw = ripple.getFacingYaw();
         float age = ripple.getAge(partialTicks);
-        int flicker = (int) (age / Math.max(1, style.flickerTicks));
-
-        poseStack.pushPose();
-        poseStack.translate(ripple.getX() - cam.x, ripple.getY() - cam.y, ripple.getZ() - cam.z);
-        Matrix4f pose = poseStack.last().pose();
-        Vec3 camLocal = cam.subtract(ripple.getX(), ripple.getY(), ripple.getZ());
-
+        state.flicker = (int) (age / Math.max(1, style.flickerTicks));
+        List<WaveBand> visible = new ArrayList<>();
         int[] range = ripple.getActiveWaveRange(age);
         for (int wave = range[0]; wave <= range[1]; ++wave) {
             float progress = ripple.getWaveProgress(wave, age);
@@ -67,19 +73,45 @@ public class RippleRenderer extends EntityRenderer<Ripple> {
             if (radius < 0.05F || alpha <= 0.003F) {
                 continue;
             }
-            for (int b = 0; b < bands.length; ++b) {
-                if (Pass.of(bands[b]) == pass) {
-                    drawBand(ripple, bands[b], radius, alpha, flicker, wave * 31 + b * 7, pose, consumer, camLocal);
-                }
+            for (int index = 0; index < bands.length; ++index) {
+                Ripple.Band band = bands[index];
+                visible.add(new WaveBand(Pass.of(band), band, radius, alpha, wave * 31 + index * 7));
             }
         }
-        poseStack.popPose();
+        state.bands = List.copyOf(visible);
     }
 
-    private static void drawBand(Ripple ripple, Ripple.Band band, float radius, float alpha, int flicker, int salt, Matrix4f pose, VertexConsumer consumer, Vec3 camLocal) {
-        float arc = ripple.getAngle();
+    @Override
+    public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        super.submit(state, pose, collector, camera);
+        if (state.bands.isEmpty()) {
+            return;
+        }
+        Vec3 cameraLocal = camera.pos.subtract(state.position);
+        pose.pushPose();
+        pose.translate(state.position.x - state.x, state.position.y - state.y, state.position.z - state.z);
+        for (Pass pass : Pass.values()) {
+            var type = switch (pass) {
+                case TRANSLUCENT -> ModRenderType.RIPPLE_TRANSLUCENT;
+                case ADDITIVE -> ModRenderType.RIPPLE_ADDITIVE;
+                case ELECTRIC -> ModRenderType.RIPPLE_ELECTRIC;
+            };
+            collector.submitCustomGeometry(pose, type, (matrix, vertices) -> {
+                for (WaveBand band : state.bands) {
+                    if (band.pass == pass) {
+                        drawBand(state.arc, state.yaw, band.band, band.radius, band.alpha, state.flicker,
+                                band.salt, matrix.pose(), vertices, cameraLocal);
+                    }
+                }
+            });
+        }
+        pose.popPose();
+    }
+
+    private static void drawBand(float arc, float yawCenter, Ripple.Band band, float radius, float alpha,
+                                 int flicker, int salt, Matrix4f pose, VertexConsumer consumer, Vec3 camLocal) {
         boolean closed = arc >= 360.0F;
-        float startYaw = closed ? 0.0F : ripple.getFacingYaw() - arc * 0.5F;
+        float startYaw = closed ? 0.0F : yawCenter - arc * 0.5F;
         float length = radius * arc * Mth.DEG_TO_RAD;
         int segments = Mth.clamp(Mth.ceil(length / SEGMENT_LENGTH), 12, 360);
 
@@ -166,17 +198,15 @@ public class RippleRenderer extends EntityRenderer<Ripple> {
 
     private static void vertex(VertexConsumer consumer, Matrix4f pose, float[] p, int argb, float alpha) {
         float a = ((argb >>> 24) & 255) / 255.0F * alpha;
-        consumer.vertex(pose, p[0], p[1], p[2])
-                .color((argb >> 16) & 255, (argb >> 8) & 255, argb & 255, Mth.clamp((int) (a * 255.0F), 0, 255))
-                .endVertex();
+        consumer.addVertex(pose, p[0], p[1], p[2])
+                .setColor((argb >> 16) & 255, (argb >> 8) & 255, argb & 255, Mth.clamp((int) (a * 255.0F), 0, 255));
     }
 
     private static void vertexUV(VertexConsumer consumer, Matrix4f pose, float[] p, int argb, float alpha, float u, float v) {
         float a = ((argb >>> 24) & 255) / 255.0F * alpha;
-        consumer.vertex(pose, p[0], p[1], p[2])
-                .color((argb >> 16) & 255, (argb >> 8) & 255, argb & 255, Mth.clamp((int) (a * 255.0F), 0, 255))
-                .uv(u, v)
-                .endVertex();
+        consumer.addVertex(pose, p[0], p[1], p[2])
+                .setColor((argb >> 16) & 255, (argb >> 8) & 255, argb & 255, Mth.clamp((int) (a * 255.0F), 0, 255))
+                .setUv(u, v);
     }
 
     private static float noise(int i, int segments, int spacing, int time, int salt, boolean smooth) {
@@ -211,8 +241,8 @@ public class RippleRenderer extends EntityRenderer<Ripple> {
             return;
         }
         float density = ripple.getParticleDensity() * (status == ParticleStatus.DECREASED ? 0.4F : 1.0F);
-        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
-        RandomSource random = ripple.level.getRandom();
+        Vec3 cam = mc.gameRenderer.mainCamera().position();
+        RandomSource random = ripple.level().getRandom();
         float age = ripple.getAge(0.0F);
         float arc = ripple.getAngle();
 

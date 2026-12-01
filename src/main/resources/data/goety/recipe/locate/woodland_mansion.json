@@ -1,0 +1,29 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:locate",
+  "activation_item": "minecraft:map",
+  "craftType": "divination",
+  "entity_to_sacrifice": {
+    "tag": "goety:chickens",
+    "display_name": "entity.minecraft.chicken"
+  },
+  "structure_to_locate": {
+    "tag": "minecraft:on_woodland_mansion_maps",
+    "display_name": "filled_map.mansion"
+  },
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:dark_oak_sapling",
+    "minecraft:iron_axe",
+    "minecraft:dark_oak_sapling",
+    "goety:dark_fabric",
+    "minecraft:dark_oak_sapling",
+    "goety:magic_fabric",
+    "minecraft:dark_oak_sapling",
+    "goety:soul_emerald"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

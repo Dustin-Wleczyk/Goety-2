@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "$$$",
+    "###"
+  ],
+  "key": {
+    "$": "#goety:slab_deepslate_craft",
+    "#": "#goety:full_deepslate_craft"
+  },
+  "result": {
+    "id": "goety:deepslate_sarcophagus"
+  }
+}

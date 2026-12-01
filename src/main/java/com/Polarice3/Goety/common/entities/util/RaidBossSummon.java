@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.util;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.TeleportInShockwaveParticleOption;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.hostile.illagers.HostileRedstoneMonstrosity;
@@ -22,12 +25,12 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 
 import java.util.List;
 
@@ -40,24 +43,27 @@ public class RaidBossSummon extends Raider {
         super(p_37839_, p_37840_);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(NEARBY_ILLAGERS, false);
-        this.entityData.define(ACTIVE, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(NEARBY_ILLAGERS, false);
+        builder.define(ACTIVE, false);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_213281_1_) {
-        super.addAdditionalSaveData(p_213281_1_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_213281_1_ = new CompoundTag();
         if (this.isActive()) {
             p_213281_1_.putBoolean("active", true);
         }
         p_213281_1_.putInt("LifeTick", this.lifeTick);
+        saveOutput.store(p_213281_1_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_70037_1_) {
-        super.readAdditionalSaveData(p_70037_1_);
-        this.setActive(p_70037_1_.getBoolean("active"));
-        this.lifeTick = p_70037_1_.getInt("LifeTick");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_70037_1_ = EntitySaveData.read(saveInput);
+        this.setActive(p_70037_1_.getBooleanOr("active", false));
+        this.lifeTick = p_70037_1_.getIntOr("LifeTick", 0);
     }
 
     @Override
@@ -115,7 +121,7 @@ public class RaidBossSummon extends Raider {
     }
 
     @Override
-    public void applyRaidBuffs(int p_37844_, boolean p_37845_) {
+    public void applyRaidBuffs(ServerLevel raidLevel, int p_37844_, boolean p_37845_) {
 
     }
 
@@ -129,41 +135,41 @@ public class RaidBossSummon extends Raider {
 
         this.setDeltaMovement(Vec3.ZERO);
 
-        if (this.level.getDifficulty() == Difficulty.PEACEFUL) {
+        if (this.level().getDifficulty() == Difficulty.PEACEFUL) {
             this.discard();
         }
 
-        List<Raider> list = this.level.getEntitiesOfClass(Raider.class, this.getBoundingBox().inflate(100.0),
+        List<Raider> list = this.level().getEntitiesOfClass(Raider.class, this.getBoundingBox().inflate(100.0),
                 (raider) -> raider.hasActiveRaid()
                         && !(raider instanceof RaidBossSummon)
-                        && !raider.getType().is(Tags.EntityTypes.BOSSES)
-                        && !raider.getType().is(ModTags.EntityTypes.RAID_BOSS));
+                        && !raider.getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES)
+                        && !raider.getType().builtInRegistryHolder().is(ModTags.EntityTypes.RAID_BOSS));
         if (this.hasActiveRaid()) {
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide()) {
                 this.setIllagersNearby(!list.isEmpty());
 
                 if (!this.isActive()) {
                     if (this.tickCount % 20 == 0) {
                         if (!this.areIllagersNearby()) {
-                            Player player = this.level.getNearestPlayer(this, 100.0D);
+                            Player player = this.level().getNearestPlayer(this, 100.0D);
                             if (player != null) {
-                                BlockPos blockPos = BlockFinder.SummonRadius(player.blockPosition(), this, this.level, 16);
-                                this.moveTo(Vec3.atBottomCenterOf(blockPos));
+                                BlockPos blockPos = BlockFinder.SummonRadius(player.blockPosition(), this, this.level(), 16);
+                                this.snapTo(Vec3.atBottomCenterOf(blockPos));
                             }
                             MobUtil.moveDownToGround(this);
                             this.setActive(true);
                         }
                     }
                 } else {
-                    if (this.level instanceof ServerLevel serverWorld) {
+                    if (this.level() instanceof ServerLevel serverWorld) {
                         ++this.lifeTick;
                         HostileRedstoneMonstrosity redstoneMonstrosity = null;
                         if (this.lifeTick == 1) {
-                            Player player = this.level.getNearestPlayer(this, 100.0D);
+                            Player player = this.level().getNearestPlayer(this, 100.0D);
                             if (player != null) {
-                                redstoneMonstrosity = new HostileRedstoneMonstrosity(ModEntityType.HOSTILE_REDSTONE_MONSTROSITY.get(), this.level);
-                                BlockPos blockPos = BlockFinder.SummonRadius(player.blockPosition(), redstoneMonstrosity, this.level, 16);
-                                this.moveTo(Vec3.atBottomCenterOf(blockPos));
+                                redstoneMonstrosity = new HostileRedstoneMonstrosity(ModEntityType.HOSTILE_REDSTONE_MONSTROSITY.get(), this.level());
+                                BlockPos blockPos = BlockFinder.SummonRadius(player.blockPosition(), redstoneMonstrosity, this.level(), 16);
+                                this.snapTo(Vec3.atBottomCenterOf(blockPos));
                             }
                             MobUtil.moveDownToGround(this);
                             this.playSound(ModSounds.BOSS_SUMMON.get(), 16.0F, 1.0F);
@@ -185,17 +191,17 @@ public class RaidBossSummon extends Raider {
                                     }
                                 }
                                 if (redstoneMonstrosity == null) {
-                                    redstoneMonstrosity = new HostileRedstoneMonstrosity(ModEntityType.HOSTILE_REDSTONE_MONSTROSITY.get(), this.level);
+                                    redstoneMonstrosity = new HostileRedstoneMonstrosity(ModEntityType.HOSTILE_REDSTONE_MONSTROSITY.get(), this.level());
                                 }
-                                redstoneMonstrosity.finalizeSpawn(serverWorld, serverWorld.getCurrentDifficultyAt(this.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+                                redstoneMonstrosity.finalizeSpawn(serverWorld, serverWorld.getCurrentDifficultyAt(this.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
                                 redstoneMonstrosity.setCanJoinRaid(true);
                                 redstoneMonstrosity.setCurrentRaid(this.getCurrentRaid());
                                 redstoneMonstrosity.setWave(this.getCurrentRaid().getGroupsSpawned());
                                 redstoneMonstrosity.setTicksOutsideRaid(0);
                                 redstoneMonstrosity.setPos(this.position());
-                                this.getCurrentRaid().addWaveMob(this.getCurrentRaid().getGroupsSpawned(), redstoneMonstrosity, true);
+                                this.getCurrentRaid().addWaveMob(serverWorld, this.getCurrentRaid().getGroupsSpawned(), redstoneMonstrosity, true);
                                 if (serverWorld.addFreshEntity(redstoneMonstrosity)) {
-                                    this.getCurrentRaid().removeFromRaid(this, true);
+                                    this.getCurrentRaid().removeFromRaid(serverWorld, this, true);
                                     this.discard();
                                 }
                             }
@@ -208,15 +214,14 @@ public class RaidBossSummon extends Raider {
             }
         }
 
-        if (this.hasActiveRaid() && this.getCurrentRaid() != null && this.getCurrentRaid().isOver()) {
-            this.getCurrentRaid().removeFromRaid(this, true);
-            if (!this.level.isClientSide) {
-                this.discard();
-            }
+        if (this.level() instanceof ServerLevel serverLevel
+                && this.hasActiveRaid() && this.getCurrentRaid() != null && this.getCurrentRaid().isOver()) {
+            this.getCurrentRaid().removeFromRaid(serverLevel, this, true);
+            this.discard();
         }
         if (this.getCurrentRaid() == null) {
             if (this.tickCount % 100 == 0) {
-                if (!this.level.isClientSide) {
+                if (!this.level().isClientSide()) {
                     this.discard();
                 }
             }
@@ -224,7 +229,7 @@ public class RaidBossSummon extends Raider {
     }
 
     @Override
-    public boolean hurt(DamageSource p_37849_, float p_37850_) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_37849_, float p_37850_) {
         return p_37849_.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
     }
 }

@@ -1,0 +1,22 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "#goety:ominous_metal_block",
+  "craftType": "forge",
+  "soulCost": 1,
+  "duration": 10,
+  "research": "terminus",
+  "ingredients": [
+    "goety:magic_emerald",
+    "goety:cursed_metal_block",
+    "goety:command_focus",
+    "#c:storage_blocks/copper",
+    "goety:animation_core",
+    "#c:storage_blocks/redstone",
+    "#c:obsidians/normal",
+    "goety:cursed_metal_block"
+  ],
+  "result": {
+    "id": "goety:monstrous_core"
+  }
+}

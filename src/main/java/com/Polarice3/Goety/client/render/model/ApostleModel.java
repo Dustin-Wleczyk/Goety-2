@@ -6,7 +6,7 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class ApostleModel<T extends Apostle> extends CultistModel<T> {
+public class ApostleModel extends CultistModel {
     public ModelPart halo;
     public ModelPart halo1;
     public ModelPart hat2;
@@ -34,11 +34,11 @@ public class ApostleModel<T extends Apostle> extends CultistModel<T> {
     }
 
     @Override
-    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch){
-        super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
-        this.nose.visible = !entity.isSecondPhase();
+    public void setupAnim(State state){
+        super.setupAnim(state);
+        this.nose.visible = !state.secondPhase;
         this.hat.visible = false;
-        this.halo1.zRot = ageInTicks * 0.01F;
-        this.hat2.visible = !(entity.isSecondPhase() && MobUtil.healthIsHalved(entity));
+        this.halo1.zRot = state.ageInTicks * 0.01F;
+        this.hat2.visible = !(state.secondPhase && state.healthHalved);
     }
 }

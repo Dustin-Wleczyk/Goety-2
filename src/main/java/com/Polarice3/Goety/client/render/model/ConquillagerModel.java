@@ -1,25 +1,16 @@
 package com.Polarice3.Goety.client.render.model;
 
 
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Iterables;
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.AnimationUtils;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.monster.AbstractIllager;
-import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.monster.illager.AbstractIllager;
 import net.minecraft.world.item.ProjectileWeaponItem;
-import net.minecraft.world.item.UseAnim;
 
-public class ConquillagerModel<T extends AbstractIllager> extends HumanoidModel<T> {
+public class ConquillagerModel extends HumanoidModel<IllagerArmorRenderState> {
 	public final ModelPart clothes;
 	public final ModelPart hat2;
 
@@ -35,7 +26,6 @@ public class ConquillagerModel<T extends AbstractIllager> extends HumanoidModel<
 
 		PartDefinition head = partdefinition.addOrReplaceChild("head", CubeListBuilder.create().texOffs(0, 0).addBox(-4.0F, -10.0F, -4.0F, 8.0F, 10.0F, 8.0F, new CubeDeformation(0.0F)), PartPose.offset(0.0F, 0.0F, 0.0F));
 
-		partdefinition.addOrReplaceChild("hat", CubeListBuilder.create(), PartPose.ZERO);
 
 		PartDefinition leftbeard = head.addOrReplaceChild("leftbeard", CubeListBuilder.create().texOffs(32, 14).mirror().addBox(-0.25F, -0.85F, -1.25F, 5.0F, 2.0F, 0.0F, new CubeDeformation(0.0F)).mirror(false), PartPose.offsetAndRotation(1.0F, -3.0F, -3.0F, 0.0F, 0.0F, 0.0873F));
 
@@ -74,15 +64,16 @@ public class ConquillagerModel<T extends AbstractIllager> extends HumanoidModel<
 	}
 
 	@Override
-	protected Iterable<ModelPart> bodyParts() {
-		return Iterables.concat(super.bodyParts(), ImmutableList.of(this.clothes));
-	}
-
-	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+	public void setupAnim(IllagerArmorRenderState state) {
+		this.resetPose();
+		float limbSwing = state.walkAnimationPos;
+		float limbSwingAmount = state.walkAnimationSpeed;
+		float ageInTicks = state.ageInTicks;
+		float netHeadYaw = state.yRot;
+		float headPitch = state.xRot;
 		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
-		if (this.riding) {
+		if (state.isPassenger) {
 			this.rightArm.xRot = (-(float)Math.PI / 5F);
 			this.rightArm.yRot = 0.0F;
 			this.rightArm.zRot = 0.0F;
@@ -112,19 +103,19 @@ public class ConquillagerModel<T extends AbstractIllager> extends HumanoidModel<
 			this.leftLeg.zRot = 0.0F;
 		}
 
-		AbstractIllager.IllagerArmPose abstractprotectorentity$armpose = entity.getArmPose();
-		switch (abstractprotectorentity$armpose){
+		AbstractIllager.IllagerArmPose armPose = state.armPose;
+		switch (armPose){
 			case CROSSED:
 				this.rightArm.xRot = 0;
 				this.leftArm.xRot = 0;
 				break;
 			case ATTACKING:
-				if (!entity.getMainHandItem().isEmpty() && !(entity.getMainHandItem().getItem() instanceof ProjectileWeaponItem)) {
-					AnimationUtils.swingWeaponDown(this.rightArm, this.leftArm, entity, this.attackTime, ageInTicks);
+				if (!state.getMainHandItemStack().isEmpty() && !(state.getMainHandItemStack().getItem() instanceof ProjectileWeaponItem)) {
+					AnimationUtils.swingWeaponDown(this.rightArm, this.leftArm, state.mainArm, state.swingAnimation, ageInTicks);
 				}
 				break;
 			case CROSSBOW_CHARGE:
-				AnimationUtils.animateCrossbowCharge(this.rightArm, this.leftArm, entity, true);
+				AnimationUtils.animateCrossbowCharge(this.rightArm, this.leftArm, state.maxCrossbowChargeDuration, state.ticksUsingItem, true);
 				break;
 			case CROSSBOW_HOLD:
 				AnimationUtils.animateCrossbowHold(this.rightArm, this.leftArm, this.head, true);
@@ -141,61 +132,7 @@ public class ConquillagerModel<T extends AbstractIllager> extends HumanoidModel<
 				this.rightArm.yRot = 0.0F;
 				this.leftArm.yRot = 0.0F;
 		}
-		boolean flag2 = entity.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem
-				|| entity.getItemBySlot(EquipmentSlot.LEGS).getItem() instanceof ArmorItem;
-		this.clothes.visible = !flag2;
-		boolean flag3 = entity.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof ArmorItem;
-		this.hat2.visible = !flag3;
-	}
-
-	public boolean isAggressive(T entityIn) {
-		return entityIn.isAggressive();
-	}
-
-	public void prepareMobModel(T entityIn, float limbSwing, float limbSwingAmount, float partialTick) {
-		this.rightArmPose = ArmPose.EMPTY;
-		this.leftArmPose = ArmPose.EMPTY;
-		if (entityIn.getMainArm() == HumanoidArm.RIGHT) {
-			this.RightArmPoses(InteractionHand.MAIN_HAND, entityIn);
-			this.LeftArmPoses(InteractionHand.OFF_HAND, entityIn);
-		} else {
-			this.RightArmPoses(InteractionHand.OFF_HAND, entityIn);
-			this.LeftArmPoses(InteractionHand.MAIN_HAND, entityIn);
-		}
-		super.prepareMobModel(entityIn, limbSwing, limbSwingAmount, partialTick);
-	}
-
-	private void RightArmPoses (InteractionHand hand, T entityIn){
-		ItemStack itemstack = entityIn.getItemInHand(hand);
-		UseAnim useAction = itemstack.getUseAnimation();
-		if (entityIn.getArmPose() != AbstractIllager.IllagerArmPose.CROSSED){
-			this.rightArmPose = ArmPose.EMPTY;
-			if (!itemstack.isEmpty()) {
-				this.rightArmPose = ArmPose.ITEM;
-			}
-		}
-	}
-
-	private void LeftArmPoses (InteractionHand hand, T entityIn){
-		ItemStack itemstack = entityIn.getItemInHand(hand);
-		UseAnim useAction = itemstack.getUseAnimation();
-		if (entityIn.getArmPose() != AbstractIllager.IllagerArmPose.CROSSED){
-			this.leftArmPose = ArmPose.EMPTY;
-			if (!itemstack.isEmpty()) {
-				this.leftArmPose = ArmPose.ITEM;
-			}
-		}
-	}
-
-	private ModelPart getthisArm(HumanoidArm p_191216_1_) {
-		return p_191216_1_ == HumanoidArm.LEFT ? this.leftArm : this.rightArm;
-	}
-
-	public ModelPart getHead() {
-		return this.head;
-	}
-
-	public void translateToHand(HumanoidArm sideIn, PoseStack matrixStackIn) {
-		this.getthisArm(sideIn).translateAndRotate(matrixStackIn);
+		this.clothes.visible = !state.armoredChest && !state.armoredLegs;
+		this.hat2.visible = !state.armoredHead;
 	}
 }

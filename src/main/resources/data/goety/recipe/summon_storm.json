@@ -1,0 +1,16 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:summon",
+  "activation_item": "minecraft:netherrack",
+  "craftType": "sky",
+  "entity_to_summon": "goety:storm_util",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:clock",
+    "#c:mushrooms"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

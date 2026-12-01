@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.magic.spells.storm;
 
+import com.Polarice3.Goety.mixin.LivingEntityAccessor;
 import com.Polarice3.Goety.api.magic.SpellType;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
@@ -18,6 +19,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -54,10 +56,10 @@ public class BoltingSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.VELOCITY.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.VELOCITY);
         return list;
     }
 
@@ -67,16 +69,16 @@ public class BoltingSpell extends Spell {
         double velocity = spellStat.getVelocity();
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            velocity += WandUtil.getLevels(ModEnchantments.VELOCITY.get(), caster);
+            velocity += WandUtil.getLevels(ModEnchantments.VELOCITY, caster);
         }
-        caster.hurtMarked = true;
+        caster.syncVelocity = true;
         caster.setOnGround(false);
         Vec3 vector3d = caster.getLookAngle();
         double power = rightStaff(staff) ? 3.5D : 2.5D;
         double d0 = power + (velocity / 4.0D);
         vector3d = vector3d.multiply(d0, d0, d0);
         caster.setDeltaMovement(vector3d.x, vector3d.y, vector3d.z);
-        caster.hasImpulse = true;
+        caster.needsSync = true;
         caster.fallDistance = 0;
         TimedEvents.submitTask("goety:bolting", new BoltingDashTask(caster.getUUID(), worldIn, this.rightStaff(staff), potency));
         this.playSound(worldIn, caster, ModSounds.HEAVY_WOOSH.get(), 3.0F, 1.0F);
@@ -101,7 +103,7 @@ public class BoltingSpell extends Spell {
         public void startTask() {
             if (this.level.getEntity(this.owner) instanceof LivingEntity living) {
                 MiscCapHelper.setCustomSpinTexture(living, ConstantPaths.boltingDash());
-                living.setLivingEntityFlag(4, true);
+                ((LivingEntityAccessor) living).goety$setLivingEntityFlag(4, true);
                 for (int i = 0; i < 4; ++i){
                     ServerParticleUtil.windParticle(this.level, new ColorUtil(ChatFormatting.YELLOW), 2.0F, (float) ((2.0D * Math.random() - 1.0D) * 0.5D), living.getId(), living.position());
                 }
@@ -115,7 +117,7 @@ public class BoltingSpell extends Spell {
             ++this.ticks;
             if (this.level.getEntity(this.owner) instanceof LivingEntity living) {
                 living.fallDistance = 0;
-                living.invulnerableTime = 20;
+                living.setInvulnerableTime(20);
                 double radius = 1.0D;
                 if (this.staff){
                     radius += 0.25D;
@@ -134,15 +136,15 @@ public class BoltingSpell extends Spell {
                         if (entity instanceof LivingEntity target) {
                             if (!MobUtil.areAllies(living, entity) && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(entity) && entity.isAttackable()){
                                 float baseDamage = SpellConfig.BoltingDamage.get().floatValue() * WandUtil.damageMultiply();
-                                if (target.hurt(ModDamageSource.directShock(living), baseDamage + this.damage)){
+                                if (target.hurtOrSimulate(ModDamageSource.directShock(living), baseDamage + this.damage)){
                                     float chance = this.staff ? 0.25F : 0.05F;
                                     float chainDamage = this.damage / 2.0F;
                                     if (this.level.isThundering() && this.level.isRainingAt(target.blockPosition())){
                                         chance += 0.25F;
                                         chainDamage = this.damage;
                                     }
-                                    if (this.level.random.nextFloat() <= chance){
-                                        target.addEffect(new MobEffectInstance(GoetyEffects.SPASMS.get(), MathHelper.secondsToTicks(5)));
+                                    if (this.level.getRandom().nextFloat() <= chance){
+                                        target.addEffect(new MobEffectInstance(GoetyEffects.SPASMS, MathHelper.secondsToTicks(5)));
                                     }
                                     if (this.staff){
                                         WandUtil.chainLightning(target, living, 2.0D, chainDamage);
@@ -168,7 +170,7 @@ public class BoltingSpell extends Spell {
                 }
 
                 if (flag){
-                    living.setLivingEntityFlag(4, false);
+                    ((LivingEntityAccessor) living).goety$setLivingEntityFlag(4, false);
                     MiscCapHelper.setCustomSpinTexture(living, null);
                 }
             } else {
@@ -180,7 +182,7 @@ public class BoltingSpell extends Spell {
         @Override
         public void endTask() {
             if (this.level.getEntity(this.owner) instanceof LivingEntity living) {
-                living.setLivingEntityFlag(4, false);
+                ((LivingEntityAccessor) living).goety$setLivingEntityFlag(4, false);
                 MiscCapHelper.setCustomSpinTexture(living, null);
             }
         }

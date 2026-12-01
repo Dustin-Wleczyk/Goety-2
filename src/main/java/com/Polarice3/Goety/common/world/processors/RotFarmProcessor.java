@@ -1,7 +1,6 @@
 package com.Polarice3.Goety.common.world.processors;
 
 import com.Polarice3.Goety.common.blocks.ModBlocks;
-import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
@@ -10,23 +9,24 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 import javax.annotation.Nullable;
 
-public class RotFarmProcessor extends StructureProcessor {
-    public static final Codec<RotFarmProcessor> CODEC = Codec.unit(RotFarmProcessor::new);
+public class RotFarmProcessor implements StructureProcessor {
+    public static final MapCodec<RotFarmProcessor> CODEC = MapCodec.unit(RotFarmProcessor::new);
 
     @Nullable
-    public StructureTemplate.StructureBlockInfo processBlock(LevelReader p_74016_, BlockPos p_74017_, BlockPos p_74018_, StructureTemplate.StructureBlockInfo p_74019_, StructureTemplate.StructureBlockInfo p_74020_, StructurePlaceSettings p_74021_) {
+    @Override
+    public StructureTemplate.StructureBlockInfo process(LevelReader p_74016_, BlockPos p_74017_, BlockPos p_74018_, StructureTemplate.StructureBlockInfo p_74019_, StructureTemplate.StructureBlockInfo p_74020_, StructurePlaceSettings p_74021_, StructureTemplate template) {
         RandomSource randomsource = p_74021_.getRandom(p_74020_.pos());
         BlockState blockstate = p_74020_.state();
         BlockPos blockpos = p_74020_.pos();
         BlockState blockstate1 = null;
-        if (blockstate.is(BlockTags.CROPS) || blockstate.getBlock() instanceof StemGrownBlock || blockstate.getBlock() instanceof StemBlock) {
+        if (blockstate.is(BlockTags.CROPS) || blockstate.is(Blocks.PUMPKIN) || blockstate.is(Blocks.MELON) || blockstate.getBlock() instanceof StemBlock) {
             blockstate1 = this.replaceCrops(randomsource);
-        } else if (blockstate.getBlock() instanceof FarmBlock) {
+        } else if (blockstate.getBlock() instanceof FarmlandBlock) {
             blockstate1 = this.replaceFarmland(randomsource);
         } else if (blockstate.getBlock() instanceof SaplingBlock) {
             blockstate1 = this.replaceSapling(randomsource);
@@ -61,7 +61,7 @@ public class RotFarmProcessor extends StructureProcessor {
         return blockState;
     }
 
-    protected StructureProcessorType<?> getType() {
-        return ModProcessors.ROT_FARM_PROCESSOR.get();
+    public MapCodec<RotFarmProcessor> codec() {
+        return CODEC;
     }
 }

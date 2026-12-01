@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:frost_breath_focus",
+  "craftType": "frost",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:ectoplasm",
+    "#c:gems/diamond",
+    "minecraft:tnt",
+    "minecraft:blue_ice",
+    "minecraft:powder_snow_bucket",
+    "minecraft:ghast_tear"
+  ],
+  "result": {
+    "id": "goety:frost_nova_focus"
+  }
+}

@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.util.ARGB;
+import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.client.particles.CircleExplodeParticleOption;
 import com.Polarice3.Goety.client.particles.DustCloudParticleOption;
@@ -13,12 +17,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
@@ -32,7 +34,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.joml.Vector3f;
 
 public class HellBlast extends WaterHurtingProjectile {
@@ -55,13 +56,13 @@ public class HellBlast extends WaterHurtingProjectile {
         super(ModEntityType.HELL_BLAST.get(), pX, pY, pZ, pAccelX, pAccelY, pAccelZ, pWorld);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_DAMAGE, 6.0F);
-        this.entityData.define(DATA_EXTRA_DAMAGE, 0.0F);
-        this.entityData.define(DATA_RADIUS, 1.5F);
-        this.entityData.define(DATA_TYPE_ID, 0);
-        this.entityData.define(DATA_FIERY, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_DAMAGE, 6.0F);
+        builder.define(DATA_EXTRA_DAMAGE, 0.0F);
+        builder.define(DATA_RADIUS, 1.5F);
+        builder.define(DATA_TYPE_ID, 0);
+        builder.define(DATA_FIERY, 0);
     }
 
     public void tick() {
@@ -79,13 +80,13 @@ public class HellBlast extends WaterHurtingProjectile {
     @Override
     public void trailParticle() {
         Entity entity = this.getOwner();
-        if (this.level.isClientSide || (entity == null || !entity.isRemoved()) && this.level.hasChunkAt(this.blockPosition())) {
+        if (this.level().isClientSide() || (entity == null || !entity.isRemoved()) && this.level().hasChunkAt(this.blockPosition())) {
             Vec3 vec3 = this.getDeltaMovement();
             double d0 = this.getX() - vec3.x;
             double d1 = this.getY() - vec3.y;
             double d2 = this.getZ() - vec3.z;
-            if (this.level.random.nextFloat() <= 0.05F){
-                this.level.addParticle(ModParticleTypes.BIG_FIRE.get(), d0, d1 + 0.15D, d2, 0.0D, 0.0D, 0.0D);
+            if (this.level().getRandom().nextFloat() <= 0.05F){
+                this.level().addParticle(ModParticleTypes.BIG_FIRE.get(), d0, d1 + 0.15D, d2, 0.0D, 0.0D, 0.0D);
             }
         }
     }
@@ -124,7 +125,7 @@ public class HellBlast extends WaterHurtingProjectile {
 
     protected void onHitEntity(EntityHitResult pResult) {
         super.onHitEntity(pResult);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             Entity entity = pResult.getEntity();
             Entity entity1 = this.getOwner();
             float damage = this.getDamage();
@@ -135,63 +136,63 @@ public class HellBlast extends WaterHurtingProjectile {
             }
             entity.hurt(ModDamageSource.hellfire(this, entity1), damage + enchantment);
             if (entity1 instanceof LivingEntity) {
-                this.doEnchantDamageEffects((LivingEntity)entity1, entity);
+                MobUtil.applyPostAttackEnchantments(this.level(), entity, ModDamageSource.hellfire(this, entity1));
             }
             if (flaming != 0){
-                entity.setSecondsOnFire(5 * flaming);
+                entity.igniteForSeconds(5 * flaming);
             }
         }
     }
 
     protected void onHit(HitResult pResult) {
         super.onHit(pResult);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             Entity entity = this.getOwner();
             Vec3 vec3 = Vec3.atCenterOf(this.blockPosition());
             if (entity instanceof LivingEntity livingEntity) {
                 if (pResult instanceof BlockHitResult blockHitResult){
                     BlockPos blockpos = blockHitResult.getBlockPos().relative(blockHitResult.getDirection());
-                    if (BlockFinder.canBeReplaced(this.level, blockpos)) {
+                    if (BlockFinder.canBeReplaced(this.level(), blockpos)) {
                         vec3 = Vec3.atCenterOf(blockpos);
                     }
                 } else if (pResult instanceof EntityHitResult entityHitResult){
                     Entity entity1 = entityHitResult.getEntity();
                     vec3 = Vec3.atCenterOf(entity1.blockPosition());
                 }
-                Hellfire hellfire = new Hellfire(this.level, vec3, livingEntity);
-                if (this.level.addFreshEntity(hellfire)) {
+                Hellfire hellfire = new Hellfire(this.level(), vec3, livingEntity);
+                if (this.level().addFreshEntity(hellfire)) {
                     for (Direction direction : Direction.values()) {
                         if (direction.getAxis().isHorizontal()) {
-                            Hellfire hellfire1 = new Hellfire(this.level, Vec3.atCenterOf(hellfire.blockPosition().relative(direction)), livingEntity);
-                            this.level.addFreshEntity(hellfire1);
+                            Hellfire hellfire1 = new Hellfire(this.level(), Vec3.atCenterOf(hellfire.blockPosition().relative(direction)), livingEntity);
+                            this.level().addFreshEntity(hellfire1);
                         }
                     }
                 }
             }
-            new SpellExplosion(this.level, this.getOwner() != null ? this.getOwner() : this, ModDamageSource.hellfire(this, this.getOwner()), vec3.x, vec3.y, vec3.z, this.getRadius(), 0){
+            new SpellExplosion(this.level(), this.getOwner() != null ? this.getOwner() : this, ModDamageSource.hellfire(this, this.getOwner()), vec3.x, vec3.y, vec3.z, this.getRadius(), 0){
                 @Override
                 public void explodeHurt(Entity target, DamageSource damageSource, double x, double y, double z, double seen, float actualDamage) {
                     super.explodeHurt(target, damageSource, x, y, z, seen, actualDamage);
                     if (damageSource.getDirectEntity() instanceof HellBlast hellBlast){
                         if (hellBlast.getFiery() > 0){
-                            entity.setSecondsOnFire(5 * hellBlast.getFiery());
+                            entity.igniteForSeconds(5 * hellBlast.getFiery());
                         }
                     }
                 }
             };
-            if (this.level instanceof ServerLevel serverLevel){
+            if (this.level() instanceof ServerLevel serverLevel){
                 ServerParticleUtil.addParticlesAroundSelf(serverLevel, ModParticleTypes.BIG_FIRE.get(), this);
                 ColorUtil colorUtil = new ColorUtil(0xdd9c16);
                 serverLevel.sendParticles(new CircleExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, 4, 1), vec3.x, BlockFinder.moveDownToGround(this), vec3.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
                 serverLevel.sendParticles(new CircleExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, 5, 1), vec3.x, BlockFinder.moveDownToGround(this), vec3.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-                DustCloudParticleOption cloudParticleOptions = new DustCloudParticleOption(new Vector3f(Vec3.fromRGB24(0x7a6664).toVector3f()), 1.0F);
-                DustCloudParticleOption cloudParticleOptions2 = new DustCloudParticleOption(new Vector3f(Vec3.fromRGB24(0xeca294).toVector3f()), 1.0F);
+                DustCloudParticleOption cloudParticleOptions = new DustCloudParticleOption(ARGB.vector3fFromRGB24(0x7a6664), 1.0F);
+                DustCloudParticleOption cloudParticleOptions2 = new DustCloudParticleOption(ARGB.vector3fFromRGB24(0xeca294), 1.0F);
                 for (int i = 0; i < 2; ++i) {
                     ServerParticleUtil.circularParticles(serverLevel, cloudParticleOptions, vec3.x, this.getY() + 0.25D, vec3.z, 0, 0.14D, 0, this.getRadius() * 2);
                 }
                 ServerParticleUtil.circularParticles(serverLevel, cloudParticleOptions2, vec3.x, this.getY() + 0.25D, vec3.z, 0, 0.14D, 0, this.getRadius() * 2);
             }
-            this.playSound(SoundEvents.GENERIC_EXPLODE, 4.0F, 1.0F);
+            this.playSound(SoundEvents.GENERIC_EXPLODE.value(), 4.0F, 1.0F);
             this.playSound(ModSounds.HELL_BLAST_IMPACT.get(), 4.0F, 1.0F);
             this.discard();
         }
@@ -221,33 +222,36 @@ public class HellBlast extends WaterHurtingProjectile {
         return ModParticleTypes.NONE.get();
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("Animation", this.getAnimation());
         pCompound.putInt("Fiery", this.getFiery());
         pCompound.putFloat("Radius", this.getRadius());
         pCompound.putFloat("Damage", this.getDamage());
         pCompound.putFloat("ExtraDamage", this.getExtraDamage());
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        this.setAnimation(pCompound.getInt("Animation"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        this.setAnimation(pCompound.getIntOr("Animation", 0));
         if (pCompound.contains("Fiery")) {
-            this.setFiery(pCompound.getInt("Fiery"));
+            this.setFiery(pCompound.getIntOr("Fiery", 0));
         }
         if (pCompound.contains("Radius")) {
-            this.setRadius(pCompound.getFloat("Radius"));
+            this.setRadius(pCompound.getFloatOr("Radius", 0.0F));
         }
         if (pCompound.contains("Damage")) {
-            this.setDamage(pCompound.getFloat("Damage"));
+            this.setDamage(pCompound.getFloatOr("Damage", 0.0F));
         }
-        if (pCompound.contains("ExtraDamage", 99)) {
-            this.setExtraDamage(pCompound.getFloat("ExtraDamage"));
+        if (EntitySaveData.contains(pCompound, "ExtraDamage", 99)) {
+            this.setExtraDamage(pCompound.getFloatOr("ExtraDamage", 0.0F));
         }
     }
 
-    public ResourceLocation getResourceLocation() {
+    public Identifier getResourceLocation() {
         return HellblastTextures.TEXTURES.getOrDefault(this.getAnimation(), HellblastTextures.TEXTURES.get(0));
     }
 
@@ -271,12 +275,7 @@ public class HellBlast extends WaterHurtingProjectile {
         return false;
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         return false;
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

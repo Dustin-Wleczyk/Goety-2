@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.neutral.ender;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.MagicSmokeParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
@@ -87,28 +90,31 @@ public class AbstractBlastling extends AbstractEnderling implements RangedAttack
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.BlastlingDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ANIM_STATE, 0);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("FleeCool")) {
-            this.fleeCool = compound.getInt("FleeCool");
+            this.fleeCool = compound.getIntOr("FleeCool", 0);
         }
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putInt("FleeCool", this.fleeCool);
+        saveOutput.store(compound);
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> p_33609_) {
         if (ANIM_STATE.equals(p_33609_)) {
-            if (this.level.isClientSide) {
+            if (this.level().isClientSide()) {
                 switch (this.entityData.get(ANIM_STATE)) {
                     case 0:
                         this.stopAllAnimations();
@@ -215,13 +221,13 @@ public class AbstractBlastling extends AbstractEnderling implements RangedAttack
     @Override
     public void tick() {
         super.tick();
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             if (!this.isHiding()) {
                 ColorUtil colorUtil = new ColorUtil(0xf169e9);
                 Vec3 vec3 = this.getHorizontalLookAngle();
                 if (this.tickCount % 2 == 0) {
-                    this.level.addParticle(new MagicSmokeParticleOption(0xf4cdf6, 0xae00bc, 10 + this.level.getRandom().nextInt(10), 0.35F), this.getX() + (vec3.x / 2.0D), this.getEyeY() + 0.35F, this.getZ() + (vec3.z / 2.0D), 0.0D, 0.01D, 0.0D);
-                    this.level.addParticle(ModParticleTypes.SMALL_STATION_CULT_SPELL.get(), this.getX() + (vec3.x / 2.0D), this.getEyeY() + 0.35F, this.getZ() + (vec3.z / 2.0D), colorUtil.red(), colorUtil.green(), colorUtil.blue());
+                    this.level().addParticle(new MagicSmokeParticleOption(0xf4cdf6, 0xae00bc, 10 + this.level().getRandom().nextInt(10), 0.35F), this.getX() + (vec3.x / 2.0D), this.getEyeY() + 0.35F, this.getZ() + (vec3.z / 2.0D), 0.0D, 0.01D, 0.0D);
+                    this.level().addParticle(ModParticleTypes.SMALL_STATION_CULT_SPELL.get(), this.getX() + (vec3.x / 2.0D), this.getEyeY() + 0.35F, this.getZ() + (vec3.z / 2.0D), colorUtil.red(), colorUtil.green(), colorUtil.blue());
                 }
             }
             this.idleAnimationState.animateWhen(!this.walkAnimation.isMoving() && this.getCurrentAnimation() == 0, this.tickCount);
@@ -317,11 +323,11 @@ public class AbstractBlastling extends AbstractEnderling implements RangedAttack
         double d3 = targetX - d0;
         double d4 = targetY - this.getEyeY();
         double d5 = targetZ - d2;
-        EnderGoo enderGoo = new EnderGoo(this, d3, d4, d5, this.level);
+        EnderGoo enderGoo = new EnderGoo(this, d3, d4, d5, this.level());
         enderGoo.setPos(d0, this.getY(0.75D), d2);
         enderGoo.setYRot(this.getYRot());
         enderGoo.setXRot(this.getXRot());
-        this.level.addFreshEntity(enderGoo);
+        this.level().addFreshEntity(enderGoo);
     }
 
     private double getHeadX(boolean leftArm) {

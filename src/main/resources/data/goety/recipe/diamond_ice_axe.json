@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " dc",
+    " sd",
+    "s  "
+  ],
+  "key": {
+    "d": "#c:gems/diamond",
+    "c": "goety:pale_steel_ingot",
+    "s": "#c:rods/wooden"
+  },
+  "result": {
+    "id": "goety:diamond_ice_axe"
+  }
+}

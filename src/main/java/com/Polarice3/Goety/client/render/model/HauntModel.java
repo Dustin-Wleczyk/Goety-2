@@ -1,17 +1,16 @@
 package com.Polarice3.Goety.client.render.model;
 
+import com.Polarice3.Goety.client.render.HauntRenderer;
 import com.Polarice3.Goety.common.entities.ally.undead.Haunt;
 import com.Polarice3.Goety.utils.MathHelper;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.AnimationUtils;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
 
-public class HauntModel<T extends Haunt> extends HierarchicalModel<T> {
+public class HauntModel extends EntityModel<HauntRenderer.State> {
 	private final ModelPart haunt;
 	private final ModelPart rightArm;
 	private final ModelPart leftArm;
@@ -19,6 +18,7 @@ public class HauntModel<T extends Haunt> extends HierarchicalModel<T> {
 	private final ModelPart tail1;
 
 	public HauntModel(ModelPart root) {
+		super(root.getChild("haunt"));
 		this.haunt = root.getChild("haunt");
 		this.rightArm = this.haunt.getChild("right_arm");
 		this.leftArm = this.haunt.getChild("left_arm");
@@ -46,21 +46,18 @@ public class HauntModel<T extends Haunt> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float pLimbSwingAmount, float pAgeInTicks, float netHeadYaw, float headPitch) {
-		float f = pAgeInTicks * 0.0025F;
+	public void setupAnim(HauntRenderer.State state) {
+		super.setupAnim(state);
+		float f = state.ageInTicks * 0.0025F;
 		this.haunt.y = Mth.sin(f * 40.0F) + 22.0F;
-		float f4 = Math.min(pLimbSwingAmount / 0.3F, 1.0F);
-		this.haunt.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.haunt.xRot = headPitch * ((float)Math.PI / 180F);
+		float f4 = Math.min(state.walkAnimationSpeed / 0.3F, 1.0F);
+		this.haunt.yRot = state.yRot * ((float)Math.PI / 180F);
+		this.haunt.xRot = state.xRot * ((float)Math.PI / 180F);
 		this.tail.xRot = f4 * MathHelper.modelDegrees(22.5F);
-		this.tail.xRot += Mth.cos(pAgeInTicks * 0.09F) * 0.1F + 0.1F;
+		this.tail.xRot += Mth.cos(state.ageInTicks * 0.09F) * 0.1F + 0.1F;
 		this.tail1.xRot = f4 * MathHelper.modelDegrees(40.0F);
-		this.tail1.xRot += Mth.cos(pAgeInTicks * 0.09F) * 0.1F + 0.1F;
-		animateArms(this.leftArm, this.rightArm, this.isAggressive(entity), this.attackTime, pAgeInTicks);
-	}
-
-	public boolean isAggressive(T entityIn) {
-		return entityIn.isAggressive();
+		this.tail1.xRot += Mth.cos(state.ageInTicks * 0.09F) * 0.1F + 0.1F;
+		animateArms(this.leftArm, this.rightArm, state.aggressive, state.attackTime, state.ageInTicks);
 	}
 
 	public static void animateArms(ModelPart p_102103_, ModelPart p_102104_, boolean isAggressive, float p_102106_, float p_102107_) {
@@ -78,13 +75,5 @@ public class HauntModel<T extends Haunt> extends HierarchicalModel<T> {
 		AnimationUtils.bobArms(p_102104_, p_102103_, p_102107_);
 	}
 
-	@Override
-	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-		this.haunt.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-	}
 
-	@Override
-	public ModelPart root() {
-		return this.haunt;
-	}
 }

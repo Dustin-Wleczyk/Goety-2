@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:flame_capture",
+  "craftType": "forge",
+  "soulCost": 10,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:respawn_anchor",
+    "goety:troop_focus",
+    "goety:recall_focus",
+    "#c:obsidians/normal"
+  ],
+  "result": {
+    "id": "goety:esoteric_tesseract"
+  }
+}

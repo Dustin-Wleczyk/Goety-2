@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.level.LevelReader;
 import com.Polarice3.Goety.common.items.WaystoneItem;
 import com.Polarice3.Goety.common.items.magic.TaglockKit;
 import com.Polarice3.Goety.common.network.ModNetwork;
@@ -25,7 +26,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -41,38 +41,38 @@ public class PaleCrystalBallBlock extends Block {
     public static final VoxelShape SHAPE = Shapes.or(SHAPE_BASE, SHAPE_BASE_2, SHAPE_CRYSTAL);
 
     public PaleCrystalBallBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.METAL)
                 .strength(3.0F, 6.0F)
                 .sound(SoundType.GLASS)
                 .noOcclusion());
     }
 
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
-        if (!pLevel.isClientSide) {
-            if (pPlayer.getItemInHand(pHand).getItem() instanceof TaglockKit && TaglockKit.hasEntity(pPlayer.getItemInHand(pHand))){
-                ItemStack itemStack = pPlayer.getItemInHand(pHand);
-                Entity entity = TaglockKit.getEntity(pPlayer.getItemInHand(pHand));
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
+        if (!pLevel.isClientSide()) {
+            if (heldStack.getItem() instanceof TaglockKit && TaglockKit.hasEntity(heldStack)){
+                ItemStack itemStack = heldStack;
+                Entity entity = TaglockKit.getEntity(heldStack);
                 if (entity != null && entity.distanceToSqr(Vec3.atCenterOf(pPos)) <= Mth.square(1024.0F) && TaglockKit.isSameDimension(pPlayer, itemStack) && pLevel.isLoaded(entity.blockPosition()) && (pLevel.getNearestPlayer(entity, 80.0D) != null || entity instanceof Player)) {
-                    SEHelper.setCamera(pPlayer, TaglockKit.getEntity(pPlayer.getItemInHand(pHand)));
+                    SEHelper.setCamera(pPlayer, TaglockKit.getEntity(heldStack));
                     ModNetwork.sendTo(pPlayer, new SPlayPlayerSoundPacket(ModSounds.END_WALK.get(), 1.0F, 0.5F));
                     pLevel.playSound(pPlayer, pPlayer.blockPosition(), ModSounds.END_WALK.get(), SoundSource.PLAYERS, 1.0F, 0.5F);
                 } else {
-                    pPlayer.displayClientMessage(Component.translatable("info.goety.taglock.difDimension"), true);
+                    pPlayer.sendOverlayMessage(Component.translatable("info.goety.taglock.difDimension"));
                 }
-            } else if (pPlayer.getItemInHand(pHand).getItem() instanceof WaystoneItem && WaystoneItem.hasBlock(pPlayer.getItemInHand(pHand))){
-                ItemStack itemStack = pPlayer.getItemInHand(pHand);
-                GlobalPos globalPos = WaystoneItem.getPosition(pPlayer.getItemInHand(pHand));
+            } else if (heldStack.getItem() instanceof WaystoneItem && WaystoneItem.hasBlock(heldStack)){
+                ItemStack itemStack = heldStack;
+                GlobalPos globalPos = WaystoneItem.getPosition(heldStack);
                 if (globalPos != null && globalPos.pos().distToCenterSqr(Vec3.atCenterOf(pPos)) <= Mth.square(1024.0F) && WaystoneItem.isSameDimension(pPlayer, itemStack) && pLevel.isLoaded(globalPos.pos())) {
                     SEHelper.setCamera(pPlayer, null, globalPos.pos());
                     ModNetwork.sendTo(pPlayer, new SPlayPlayerSoundPacket(ModSounds.END_WALK.get(), 1.0F, 0.5F));
                     pLevel.playSound(pPlayer, pPlayer.blockPosition(), ModSounds.END_WALK.get(), SoundSource.PLAYERS, 1.0F, 0.5F);
                 } else {
-                    pPlayer.displayClientMessage(Component.translatable("info.goety.waystone.difDimension"), true);
+                    pPlayer.sendOverlayMessage(Component.translatable("info.goety.waystone.difDimension"));
                 }
             }
         }
-        return InteractionResult.sidedSuccess(pLevel.isClientSide);
+        return (pLevel.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
     }
 
     public RenderShape getRenderShape(BlockState state) {
@@ -92,11 +92,11 @@ public class PaleCrystalBallBlock extends Block {
     }
 
     @Override
-    public ItemStack getCloneItemStack(BlockState state, HitResult target, BlockGetter level, BlockPos pos, Player player) {
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData, Player player) {
         return new ItemStack(ModBlocks.PALE_CRYSTAL_BALL.get());
     }
 
-    public boolean isPathfindable(BlockState p_48799_, BlockGetter p_48800_, BlockPos p_48801_, PathComputationType p_48802_) {
+    public boolean isPathfindable(BlockState p_48799_, PathComputationType p_48802_) {
         return false;
     }
 }

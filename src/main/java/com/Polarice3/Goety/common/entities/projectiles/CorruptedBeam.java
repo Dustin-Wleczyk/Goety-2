@@ -23,7 +23,7 @@ public class CorruptedBeam extends AbstractBeam {
 
     public void damageEntities(Set<LivingEntity> entities){
         for (LivingEntity entity : entities) {
-            entity.invulnerableTime = 10;
+            entity.setInvulnerableTime(10);
             Vec3 deltaMovement = entity.getDeltaMovement();
             float damage = SpellConfig.CorruptedBeamDamage.get().floatValue() * WandUtil.damageMultiply();
             damage += this.extraDamage;

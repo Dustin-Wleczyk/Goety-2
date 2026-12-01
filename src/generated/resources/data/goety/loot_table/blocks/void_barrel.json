@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "goety:void_barrel",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "goety:void_barrel",
+            "state": {
+              "half": "lower",
+              "lit": "false"
+            }
+          }
+        }
+      ],
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
+    }
+  ],
+  "random_sequence": "goety:blocks/void_barrel"
+}

@@ -1,19 +1,18 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.PikerAnimations;
-import com.Polarice3.Goety.common.entities.ally.illager.PikerServant;
-import com.Polarice3.Goety.common.entities.hostile.illagers.Piker;
 import net.minecraft.client.model.HeadedModel;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.AnimationState;
 
-public class PikerModel<T extends Mob> extends HierarchicalModel<T> implements HeadedModel {
-	private final ModelPart root;
+public class PikerModel extends EntityModel<PikerModel.State> implements HeadedModel {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart illager;
 	private final ModelPart head;
 	private final ModelPart leftArm;
@@ -21,7 +20,7 @@ public class PikerModel<T extends Mob> extends HierarchicalModel<T> implements H
 	private final ModelPart leftLeg;
 
 	public PikerModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.illager = root.getChild("illager");
 		this.head = this.illager.getChild("head");
 		this.leftArm = this.illager.getChild("left_arm");
@@ -210,93 +209,57 @@ public class PikerModel<T extends Mob> extends HierarchicalModel<T> implements H
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (entity instanceof Piker piker) {
-			if (!piker.isDeadOrDying()){
-				this.animateHeadLookTarget(netHeadYaw, headPitch);
-				if (piker.isMeleeAttacking()) {
-					this.animateWalk(limbSwing, limbSwingAmount);
-				}
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		float swing = state.walkAnimationPos;
+		float speed = state.walkAnimationSpeed;
+		if (!state.deadOrDying) {
+			this.head.yRot = state.yRot * ((float)Math.PI / 180F);
+			this.head.xRot = state.xRot * ((float)Math.PI / 180F);
+			if (state.meleeAttacking) {
+				this.animateWalk(swing, speed);
 			}
-			Vec3 velocity = piker.getDeltaMovement();
-			float groundSpeed = Mth.sqrt((float) ((velocity.x * velocity.x) + (velocity.z * velocity.z)));
-			if (piker.aggressiveMode){
-				this.animate(piker.idleAnimationState, PikerAnimations.IDLE, ageInTicks);
-			} else {
-				this.animate(piker.idleAnimationState, PikerAnimations.IDLE_PASSIVE, ageInTicks);
-			}
-			if (this.riding){
-				this.rightLeg.xRot = -1.4137167F;
-				this.rightLeg.yRot = ((float)Math.PI / 10F);
-				this.rightLeg.zRot = 0.07853982F;
-				this.leftLeg.xRot = -1.4137167F;
-				this.leftLeg.yRot = (-(float)Math.PI / 10F);
-				this.leftLeg.zRot = -0.07853982F;
-			} else {
-				if (piker.aggressiveMode){
-					this.animate(piker.walkAnimationState, PikerAnimations.WALK, ageInTicks, groundSpeed * 10);
-				} else {
-					this.animate(piker.walkAnimationState, PikerAnimations.WALK_PASSIVE, ageInTicks);
-					this.leftArm.xRot = Mth.cos(limbSwing * 0.6662F) * 2.0F * limbSwingAmount * 0.5F;
-					this.leftArm.yRot = 0.0F;
-					this.leftArm.zRot = 0.0F;
-					this.animateWalk(limbSwing, limbSwingAmount);
-				}
-			}
-			this.animate(piker.attackAnimationState, PikerAnimations.ATTACK, ageInTicks);
-		} else if (entity instanceof PikerServant piker) {
-			if (!piker.isDeadOrDying()){
-				this.animateHeadLookTarget(netHeadYaw, headPitch);
-				if (piker.isMeleeAttacking()) {
-					this.animateWalk(limbSwing, limbSwingAmount);
-				}
-			}
-			Vec3 velocity = piker.getDeltaMovement();
-			float groundSpeed = Mth.sqrt((float) ((velocity.x * velocity.x) + (velocity.z * velocity.z)));
-			if (piker.aggressiveMode){
-				this.animate(piker.idleAnimationState, PikerAnimations.IDLE, ageInTicks);
-			} else {
-				this.animate(piker.idleAnimationState, PikerAnimations.IDLE_PASSIVE, ageInTicks);
-			}
-			if (this.riding){
-				this.rightLeg.xRot = -1.4137167F;
-				this.rightLeg.yRot = ((float)Math.PI / 10F);
-				this.rightLeg.zRot = 0.07853982F;
-				this.leftLeg.xRot = -1.4137167F;
-				this.leftLeg.yRot = (-(float)Math.PI / 10F);
-				this.leftLeg.zRot = -0.07853982F;
-			} else {
-				if (piker.aggressiveMode){
-					this.animate(piker.walkAnimationState, PikerAnimations.WALK, ageInTicks, groundSpeed * 10);
-				} else {
-					this.animate(piker.walkAnimationState, PikerAnimations.WALK_PASSIVE, ageInTicks);
-					this.leftArm.xRot = Mth.cos(limbSwing * 0.6662F) * 2.0F * limbSwingAmount * 0.5F;
-					this.leftArm.yRot = 0.0F;
-					this.leftArm.zRot = 0.0F;
-					this.animateWalk(limbSwing, limbSwingAmount);
-				}
-			}
-			this.animate(piker.attackAnimationState, PikerAnimations.ATTACK, ageInTicks);
 		}
+		this.keyframes.get(state.aggressive ? PikerAnimations.IDLE : PikerAnimations.IDLE_PASSIVE)
+				.apply(state.idle, state.ageInTicks);
+		if (state.riding) {
+			this.rightLeg.xRot = -1.4137167F;
+			this.rightLeg.yRot = (float)Math.PI / 10F;
+			this.rightLeg.zRot = 0.07853982F;
+			this.leftLeg.xRot = -1.4137167F;
+			this.leftLeg.yRot = -(float)Math.PI / 10F;
+			this.leftLeg.zRot = -0.07853982F;
+		} else if (state.aggressive) {
+			this.keyframes.get(PikerAnimations.WALK).apply(state.walk, state.ageInTicks, state.groundSpeed * 10.0F);
+		} else {
+			this.keyframes.get(PikerAnimations.WALK_PASSIVE).apply(state.walk, state.ageInTicks);
+			this.leftArm.xRot = Mth.cos(swing * 0.6662F) * 2.0F * speed * 0.5F;
+			this.leftArm.yRot = 0.0F;
+			this.leftArm.zRot = 0.0F;
+			this.animateWalk(swing, speed);
+		}
+		this.keyframes.get(PikerAnimations.ATTACK).apply(state.attack, state.ageInTicks);
 	}
 
-	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
-		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.head.xRot = headPitch * ((float)Math.PI / 180F);
+	private void animateWalk(float swing, float speed) {
+		this.rightLeg.xRot = Mth.cos(swing * 0.6662F) * 1.4F * speed * 0.5F;
+		this.leftLeg.xRot = Mth.cos(swing * 0.6662F + (float)Math.PI) * 1.4F * speed * 0.5F;
 	}
 
-	private void animateWalk(float limbSwing, float limbSwingAmount){
-		this.rightLeg.xRot = Mth.cos(limbSwing * 0.6662F) * 1.4F * limbSwingAmount * 0.5F;
-		this.leftLeg.xRot = Mth.cos(limbSwing * 0.6662F + (float)Math.PI) * 1.4F * limbSwingAmount * 0.5F;
-	}
-
+	@Override
 	public ModelPart getHead() {
 		return this.head;
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public static class State extends LivingEntityRenderState {
+		public final AnimationState idle = new AnimationState();
+		public final AnimationState walk = new AnimationState();
+		public final AnimationState attack = new AnimationState();
+		public boolean deadOrDying;
+		public boolean meleeAttacking;
+		public boolean aggressive;
+		public boolean riding;
+		public float groundSpeed;
+		public Identifier texture;
 	}
 }

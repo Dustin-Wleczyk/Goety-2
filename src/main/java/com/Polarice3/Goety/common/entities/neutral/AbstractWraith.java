@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import net.minecraft.tags.BlockTags;
+
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.client.particles.TeleportInShockwaveParticleOption;
 import com.Polarice3.Goety.client.particles.TeleportShockwaveParticleOption;
@@ -43,8 +49,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 
 import javax.annotation.Nullable;
 import java.util.function.Predicate;
@@ -87,7 +92,7 @@ public class AbstractWraith extends Summoned {
 
     public void targetSelectGoal(){
         this.targetSelector.addGoal(1, new SummonTargetGoal(this, false, false));
-        this.targetSelector.addGoal(1, new NaturalAttackGoal<>(this, Mob.class, true, mob -> mob.getType().getDescriptionId().contains("netherexp") && mob.getType().getDescriptionId().contains("carcass") && mob.getBbWidth() < 2.2F));
+        this.targetSelector.addGoal(1, new NaturalAttackGoal<>(this, Mob.class, true, (mob, level) -> mob.getType().getDescriptionId().contains("netherexp") && mob.getType().getDescriptionId().contains("carcass") && mob.getBbWidth() < 2.2F));
     }
 
     public static AttributeSupplier.Builder setCustomAttributes() {
@@ -96,7 +101,7 @@ public class AbstractWraith extends Summoned {
                 .add(Attributes.ARMOR, AttributesConfig.WraithArmor.get())
                 .add(Attributes.FOLLOW_RANGE, 16.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.25F)
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 1.0F)
+                .add(Attributes.STEP_HEIGHT, 1.6D)
                 .add(Attributes.ATTACK_DAMAGE, AttributesConfig.WraithDamage.get());
     }
 
@@ -106,26 +111,29 @@ public class AbstractWraith extends Summoned {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.WraithDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_INTERESTED_ID, false);
-        this.entityData.define(FLAGS, (byte)0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_INTERESTED_ID, false);
+        builder.define(FLAGS, (byte)0);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("fireTick", this.fireTick);
         pCompound.putInt("fireCooldown", this.fireCooldown);
         pCompound.putInt("teleportTime2", this.teleportTime2);
         pCompound.putInt("teleportCooldown", this.teleportCooldown);
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        this.fireTick = pCompound.getInt("fireTick");
-        this.fireCooldown = pCompound.getInt("fireCooldown");
-        this.teleportTime2 = pCompound.getInt("teleportTime2");
-        this.teleportCooldown = pCompound.getInt("teleportCooldown");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        this.fireTick = pCompound.getIntOr("fireTick", 0);
+        this.fireCooldown = pCompound.getIntOr("fireCooldown", 0);
+        this.teleportTime2 = pCompound.getIntOr("teleportTime2", 0);
+        this.teleportCooldown = pCompound.getIntOr("teleportCooldown", 0);
     }
 
     @Override
@@ -186,9 +194,6 @@ public class AbstractWraith extends Summoned {
         return this.entityData.get(DATA_INTERESTED_ID);
     }
 
-    public MobType getMobType() {
-        return MobType.UNDEAD;
-    }
 
     protected SoundEvent getAmbientSound() {
         return ModSounds.WRAITH_AMBIENT.get();
@@ -235,12 +240,12 @@ public class AbstractWraith extends Summoned {
         return false;
     }
 
-    protected boolean isAffectedByFluids() {
+    public boolean isAffectedByFluids() {
         return false;
     }
 
     protected float getBlockSpeedFactor() {
-        return this.onSoulSpeedBlock() ? 1.0F : super.getBlockSpeedFactor();
+        return this.getBlockStateOn().is(BlockTags.SOUL_SPEED_BLOCKS) ? 1.0F : super.getBlockSpeedFactor();
     }
 
     @Deprecated
@@ -302,13 +307,13 @@ public class AbstractWraith extends Summoned {
 
         if (this.postTeleportTime > 0){
             if (this.postTeleportTime == 36){
-                if (this.level instanceof ServerLevel serverLevel){
+                if (this.level() instanceof ServerLevel serverLevel){
                     serverLevel.sendParticles(new TeleportShockwaveParticleOption(8, 4, 10), this.getX(), this.getY() + 0.5F, this.getZ(), 0, 0, 0, 0, 0.5F);
                 }
             }
             --this.postTeleportTime;
         } else {
-            this.level.broadcastEntityEvent(this, (byte) 7);
+            this.level().broadcastEntityEvent(this, (byte) 7);
         }
 
         if (this.isAlive()) {
@@ -319,11 +324,11 @@ public class AbstractWraith extends Summoned {
     }
 
     public void teleportAI(){
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             if (this.isTeleporting()) {
                 --this.teleportTime;
                 if (this.teleportTime == 2){
-                    if (this.level instanceof ServerLevel serverLevel){
+                    if (this.level() instanceof ServerLevel serverLevel){
                         serverLevel.sendParticles(new TeleportInShockwaveParticleOption(), this.getX(), this.getY() + 0.5F, this.getZ(), 0, 0, 0, 0, 0.5F);
                     }
                 }
@@ -355,7 +360,7 @@ public class AbstractWraith extends Summoned {
     }
 
     public void attackAI(){
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.isPostTeleporting()){
                 this.getNavigation().stop();
             }
@@ -429,10 +434,10 @@ public class AbstractWraith extends Summoned {
     }
 
     public void magicFire(LivingEntity livingEntity){
-        if (this.level.random.nextFloat() <= 0.05F) {
-            WandUtil.spawnCrossIceBouquet(this.level, livingEntity.position(), this);
+        if (this.level().getRandom().nextFloat() <= 0.05F) {
+            WandUtil.spawnCrossIceBouquet(this.level(), livingEntity.position(), this);
         } else {
-            WandUtil.spawnIceBouquet(this.level, livingEntity.position(), this);
+            WandUtil.spawnIceBouquet(this.level(), livingEntity.position(), this);
         }
     }
 
@@ -454,21 +459,24 @@ public class AbstractWraith extends Summoned {
     }
 
     public boolean canTeleport(){
-        net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(this, this.getX(), this.getY(), this.getZ());
+        if (this.level().isClientSide()) {
+            return false;
+        }
+        net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(this, this.getX(), this.getY(), this.getZ());
         return !event.isCanceled() && !this.isStaying() && this.teleportCooldown <= 0 && !this.isPostTeleporting();
     }
 
     protected void teleport() {
-        if (!this.level.isClientSide() && this.isAlive() && this.getTarget() != null) {
+        if (!this.level().isClientSide() && this.isAlive() && this.getTarget() != null) {
             if (this.getSensing().hasLineOfSight(this.getTarget())) {
                 for (int i = 0; i < 128; ++i) {
                     double d3 = this.getTarget().getX() + (this.getRandom().nextDouble() - 0.5D) * 20.0F;
                     double d4 = this.getTarget().getY();
                     double d5 = this.getTarget().getZ() + (this.getRandom().nextDouble() - 0.5D) * 20.0F;
                     BlockPos blockPos1 = BlockPos.containing(d3, d4, d5);
-                    if (MobUtil.isFireImmune(this) || !BlockFinder.hasSunlight(this.level, blockPos1)) {
+                    if (MobUtil.isFireImmune(this) || !BlockFinder.hasSunlight(this.level(), blockPos1)) {
                         if (BlockFinder.canSeeBlock(this.getTarget(), blockPos1)) {
-                            if (this.randomTeleport(d3, d4, d5, false)) {
+                            if (this.randomTeleport(d3, d4, d5, false, state -> false)) {
                                 this.teleportHits();
                                 this.setIsTeleporting(false);
                                 MobUtil.instaLook(this, this.getTarget());
@@ -494,7 +502,7 @@ public class AbstractWraith extends Summoned {
             double d1 = this.getX() + (this.random.nextDouble() - 0.5D) * 8.0D - vector3d.x * d0;
             double d2 = this.getY() + (double)(this.random.nextInt(16) - 8) - vector3d.y * d0;
             double d3 = this.getZ() + (this.random.nextDouble() - 0.5D) * 8.0D - vector3d.z * d0;
-            if (this.randomTeleport(d1, d2, d3, false)) {
+            if (this.randomTeleport(d1, d2, d3, false, state -> false)) {
                 this.teleportHits();
                 this.teleportCooldown = 100;
                 this.setIsTeleporting(false);
@@ -506,12 +514,12 @@ public class AbstractWraith extends Summoned {
 
     public void teleportHits(){
         this.postTeleportTime = 38;
-        this.level.broadcastEntityEvent(this, (byte) 6);
-        this.level.broadcastEntityEvent(this, (byte) 100);
-        this.level.broadcastEntityEvent(this, (byte) 101);
-        this.level.gameEvent(GameEvent.TELEPORT, this.position(), GameEvent.Context.of(this));
+        this.level().broadcastEntityEvent(this, (byte) 6);
+        this.level().broadcastEntityEvent(this, (byte) 100);
+        this.level().broadcastEntityEvent(this, (byte) 101);
+        this.level().gameEvent(GameEvent.TELEPORT, this.position(), GameEvent.Context.of(this));
         if (!this.isSilent()) {
-            this.level.playSound(null, this.prevX, this.prevY, this.prevZ, this.getTeleportInSound(), this.getSoundSource(), 1.0F, 1.0F);
+            this.level().playSound(null, this.prevX, this.prevY, this.prevZ, this.getTeleportInSound(), this.getSoundSource(), 1.0F, 1.0F);
             this.playSound(this.getTeleportOutSound(), 1.0F, 1.0F);
         }
     }
@@ -519,9 +527,9 @@ public class AbstractWraith extends Summoned {
     public void startFiring(){
         if (!this.isFiring()) {
             this.setIsFiring(true);
-            this.level.broadcastEntityEvent(this, (byte) 4);
+            this.level().broadcastEntityEvent(this, (byte) 4);
             this.firingParticles();
-            if (this.level instanceof ServerLevel serverLevel){
+            if (this.level() instanceof ServerLevel serverLevel){
                 serverLevel.sendParticles(new TeleportShockwaveParticleOption(8, 4, 10), this.getX(), this.getY() + 0.5F, this.getZ(), 0, 0, 0, 0, 0.5F);
             }
             this.playAttackSound();
@@ -529,7 +537,7 @@ public class AbstractWraith extends Summoned {
     }
 
     public void firingParticles(){
-        this.level.broadcastEntityEvent(this, (byte) 100);
+        this.level().broadcastEntityEvent(this, (byte) 100);
     }
 
     public void playAttackSound(){
@@ -539,7 +547,7 @@ public class AbstractWraith extends Summoned {
     public void stopFiring(){
         if (this.isFiring()) {
             this.setIsFiring(false);
-            this.level.broadcastEntityEvent(this, (byte) 5);
+            this.level().broadcastEntityEvent(this, (byte) 5);
         }
     }
 
@@ -573,13 +581,13 @@ public class AbstractWraith extends Summoned {
                 double d1 = this.getX() + (this.random.nextDouble() - 0.5D) * (double)this.getBbWidth() * 2.0D;
                 double d2 = this.getY() + (this.random.nextDouble() + 0.5D);
                 double d3 = this.getZ() + (this.random.nextDouble() - 0.5D) * (double)this.getBbWidth() * 2.0D;
-                this.level.addParticle(this.getFireParticles(), d1, d2, d3, 0.0D, 0.0D, 0.0D);
-                this.level.addParticle(this.getBurstParticles(), d1, d2, d3, 0.0D, 0.0D, 0.0D);
+                this.level().addParticle(this.getFireParticles(), d1, d2, d3, 0.0D, 0.0D, 0.0D);
+                this.level().addParticle(this.getBurstParticles(), d1, d2, d3, 0.0D, 0.0D, 0.0D);
             }
         }
         if (pId == 101){
             if (!this.isSilent()) {
-                this.level.playSound(null, this.prevX, this.prevY, this.prevZ, this.getTeleportInSound(), this.getSoundSource(), 1.0F, 1.0F);
+                this.level().playSound(null, this.prevX, this.prevY, this.prevZ, this.getTeleportInSound(), this.getSoundSource(), 1.0F, 1.0F);
                 this.playSound(this.getTeleportOutSound(), 1.0F, 1.0F);
             }
         }
@@ -596,7 +604,7 @@ public class AbstractWraith extends Summoned {
             double d0 = this.random.nextGaussian() * 0.02D;
             double d1 = this.random.nextGaussian() * 0.02D;
             double d2 = this.random.nextGaussian() * 0.02D;
-            this.level.addParticle(pParticleData, this.getRandomX(1.0D), this.getRandomY() + 1.0D, this.getRandomZ(1.0D), d0, d1, d2);
+            this.level().addParticle(pParticleData, this.getRandomX(1.0D), this.getRandomY() + 1.0D, this.getRandomZ(1.0D), d0, d1, d2);
         }
 
     }
@@ -644,7 +652,7 @@ public class AbstractWraith extends Summoned {
                 }
                 this.playSound(ModSounds.WRAITH_AMBIENT.get(), 1.0F, 1.25F);
                 this.heal(2.0F);
-                if (this.level instanceof ServerLevel serverLevel) {
+                if (this.level() instanceof ServerLevel serverLevel) {
                     for (int i = 0; i < 7; ++i) {
                         double d0 = this.random.nextGaussian() * 0.02D;
                         double d1 = this.random.nextGaussian() * 0.02D;
@@ -652,14 +660,14 @@ public class AbstractWraith extends Summoned {
                         serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                     }
                 }
-                pPlayer.swing(pHand);
+                pPlayer.swing(pHand, SwingAnimation.DEFAULT, false);
                 return InteractionResult.SUCCESS;
             } else if ((itemstack.isEmpty() || itemstack == ItemStack.EMPTY) && !this.isInterested()) {
                 InteractionResult actionresulttype = super.mobInteract(pPlayer, pHand);
                 if (!actionresulttype.consumesAction()) {
                     this.setIsInterested(true);
                     this.interestTime = 40;
-                    this.level.broadcastEntityEvent(this, (byte) 102);
+                    this.level().broadcastEntityEvent(this, (byte) 102);
                     this.playSound(ModSounds.WRAITH_AMBIENT.get(), 1.0F, 2.0F);
                     this.heal(1.0F);
                     return InteractionResult.SUCCESS;

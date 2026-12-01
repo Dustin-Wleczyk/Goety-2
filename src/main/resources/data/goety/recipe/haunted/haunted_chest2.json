@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "# #",
+    "###"
+  ],
+  "key": {
+    "#": "goety:haunted_planks"
+  },
+  "result": {
+    "id": "goety:haunted_chest"
+  }
+}

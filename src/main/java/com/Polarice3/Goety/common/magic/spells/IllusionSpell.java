@@ -23,7 +23,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -75,13 +75,13 @@ public class IllusionSpell extends Spell {
                 if (caster instanceof Player player) {
                     ModNetwork.sendTo(player, new SSetPlayerOwnerPacket(summonedentity));
                 }
-                Vec3 vec3 = BlockFinder.SummonRadius(caster.blockPosition(), summonedentity, worldIn).getCenter();
+                Vec3 vec3 = Vec3.atCenterOf(BlockFinder.SummonRadius(caster.blockPosition(), summonedentity, worldIn));
                 summonedentity.setPos(vec3);
                 summonedentity.setUndeadClone(undead);
                 summonedentity.setLimitedLife(undead ? MathHelper.secondsToTicks(2.875F) : 1200);
                 summonedentity.setPersistenceRequired();
                 summonedentity.setUpgraded(CuriosFinder.hasIllusionRobe(caster));
-                summonedentity.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(BlockFinder.SummonRadius(caster.blockPosition(), summonedentity, worldIn)), MobSpawnType.MOB_SUMMONED, null, null);
+                summonedentity.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(BlockFinder.SummonRadius(caster.blockPosition(), summonedentity, worldIn)), EntitySpawnReason.MOB_SUMMONED, null);
                 if (undead) {
                     summonedentity.setItemSlot(EquipmentSlot.MAINHAND, staff.copy());
                 }

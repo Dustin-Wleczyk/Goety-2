@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:cursed_infuser",
+  "craftType": "forge",
+  "soulCost": 5,
+  "duration": 30,
+  "ingredients": [
+    "minecraft:anvil",
+    "minecraft:soul_campfire",
+    "goety:shade_stone_chiseled",
+    "goety:shadow_essence",
+    "goety:shade_stone_chiseled",
+    "goety:shadow_essence",
+    "goety:shadow_essence",
+    "goety:shadow_essence"
+  ],
+  "result": {
+    "id": "goety:soul_mender"
+  }
+}

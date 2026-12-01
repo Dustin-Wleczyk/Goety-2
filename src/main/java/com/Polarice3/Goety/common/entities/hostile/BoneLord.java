@@ -1,5 +1,12 @@
 package com.Polarice3.Goety.common.entities.hostile;
 
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.core.UUIDUtil;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.init.ModEntityDataSerializers;
 import com.Polarice3.Goety.api.entities.ICustomAttributes;
 import com.Polarice3.Goety.common.items.ModItems;
 import com.Polarice3.Goety.config.AttributesConfig;
@@ -22,7 +29,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
-import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -33,7 +40,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
@@ -43,7 +50,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public class BoneLord extends AbstractSkeleton implements ICustomAttributes {
-    private static final EntityDataAccessor<Optional<UUID>> SKULL_LORD = SynchedEntityData.defineId(BoneLord.class, EntityDataSerializers.OPTIONAL_UUID);
+    private static final EntityDataAccessor<Optional<UUID>> SKULL_LORD = SynchedEntityData.defineId(BoneLord.class, ModEntityDataSerializers.OPTIONAL_UUID.get());
     protected static final EntityDataAccessor<Integer> SKULL_LORD_CLIENT_ID = SynchedEntityData.defineId(BoneLord.class, EntityDataSerializers.INT);
 
     public BoneLord(EntityType<? extends AbstractSkeleton> type, Level p_i48555_2_) {
@@ -82,20 +89,17 @@ public class BoneLord extends AbstractSkeleton implements ICustomAttributes {
         this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModItems.CURSED_PALADIN_HELMET.get()));
     }
 
-    protected void populateDefaultEquipmentEnchantments(DifficultyInstance pDifficulty) {
+    @Override
+    protected void populateDefaultEquipmentEnchantments(ServerLevelAccessor spawnLevel, RandomSource random, DifficultyInstance pDifficulty) {
         if (pDifficulty.getDifficulty() != Difficulty.PEACEFUL && pDifficulty.getDifficulty() != Difficulty.EASY) {
             for (EquipmentSlot equipmentslottype : EquipmentSlot.values()) {
-                if (equipmentslottype.getType() == EquipmentSlot.Type.ARMOR) {
+                if (equipmentslottype.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
                     ItemStack itemstack = this.getItemBySlot(equipmentslottype);
                     if (!itemstack.isEmpty()) {
-                        Map<Enchantment, Integer> map = EnchantmentHelper.getEnchantments(itemstack);
-                        switch (pDifficulty.getDifficulty()) {
-                            case NORMAL:
-                                map.putIfAbsent(Enchantments.ALL_DAMAGE_PROTECTION, 2);
-                            case HARD:
-                                map.putIfAbsent(Enchantments.ALL_DAMAGE_PROTECTION, 3);
+                        var protection = spawnLevel.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.PROTECTION);
+                        if (itemstack.getEnchantmentLevel(protection) == 0) {
+                            itemstack.enchant(protection, pDifficulty.getDifficulty() == Difficulty.HARD ? 3 : 2);
                         }
-                        EnchantmentHelper.setEnchantments(map, itemstack);
                         this.setItemSlot(equipmentslottype, itemstack);
                     }
                 }
@@ -103,7 +107,7 @@ public class BoneLord extends AbstractSkeleton implements ICustomAttributes {
             if (pDifficulty.getDifficulty() == Difficulty.HARD){
                 ItemStack itemstack = this.getItemBySlot(EquipmentSlot.MAINHAND);
                 if (!itemstack.isEmpty()){
-                    this.setItemSlot(EquipmentSlot.MAINHAND, EnchantmentHelper.enchantItem(this.random, this.getMainHandItem(), 30, false));
+                    this.setItemSlot(EquipmentSlot.MAINHAND, EnchantmentHelper.enchantItem(random, itemstack, 30, spawnLevel.registryAccess(), Optional.empty()));
                 }
             }
         }
@@ -116,7 +120,7 @@ public class BoneLord extends AbstractSkeleton implements ICustomAttributes {
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.getSkullLord() == null || this.getSkullLord().isDeadOrDying()) {
                 if (this.tickCount % 100 == 0 && this.tickCount > 100) {
                     this.discard();
@@ -135,7 +139,7 @@ public class BoneLord extends AbstractSkeleton implements ICustomAttributes {
                     }
                 }
                 if (this.isInWall()) {
-                    this.moveTo(this.getSkullLord().position());
+                    this.snapTo(this.getSkullLord().position());
                 }
                 if (this.getSkullLord().getTarget() != null) {
                     this.setTarget(this.getSkullLord().getTarget());
@@ -148,29 +152,30 @@ public class BoneLord extends AbstractSkeleton implements ICustomAttributes {
         return false;
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         if (pSource.getEntity() == this.getSkullLord()){
             return false;
         } else {
-            return super.hurt(pSource, pAmount);
+            return super.hurtServer(damageLevel, pSource, pAmount);
         }
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
         this.populateDefaultEquipmentSlots(pLevel.getRandom(), pDifficulty);
-        this.populateDefaultEquipmentEnchantments(pDifficulty);
+        this.populateDefaultEquipmentEnchantments(pLevel, this.random, pDifficulty);
         this.setCanPickUpLoot(false);
         for(EquipmentSlot equipmentslottype : EquipmentSlot.values()) {
             this.setDropChance(equipmentslottype, 0.0F);
         }
-        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
     }
 
-    public boolean isAlliedTo(Entity entityIn) {
-        if (super.isAlliedTo(entityIn)) {
+    @Override
+    protected boolean considersEntityAsAlly(Entity entityIn) {
+        if (super.considersEntityAsAlly(entityIn)) {
             return true;
-        } else if (entityIn instanceof Monster monster && monster.getMobType() == MobType.UNDEAD) {
+        } else if (entityIn instanceof Monster monster && MobUtil.isUndead(monster)) {
             return this.getTeam() == null && entityIn.getTeam() == null;
         } else {
             return false;
@@ -185,7 +190,7 @@ public class BoneLord extends AbstractSkeleton implements ICustomAttributes {
     }
 
     @Override
-    public boolean ignoreExplosion() {
+    public boolean ignoreExplosion(Explosion explosion) {
         return true;
     }
 
@@ -205,41 +210,44 @@ public class BoneLord extends AbstractSkeleton implements ICustomAttributes {
         return SoundEvents.SKELETON_STEP;
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(SKULL_LORD, Optional.empty());
-        this.entityData.define(SKULL_LORD_CLIENT_ID, -1);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(SKULL_LORD, Optional.empty());
+        builder.define(SKULL_LORD_CLIENT_ID, -1);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        if (pCompound.hasUUID("skullLord")) {
-            this.setSkullLordUUID(pCompound.getUUID("skullLord"));
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
+        if (pCompound.read("skullLord", UUIDUtil.CODEC).isPresent()) {
+            this.setSkullLordUUID(pCompound.read("skullLord", UUIDUtil.CODEC).orElseThrow());
         }
         if (pCompound.contains("SkullLordClient")){
-            this.setSkullLordClientId(pCompound.getInt("SkullLordClient"));
+            this.setSkullLordClientId(pCompound.getIntOr("SkullLordClient", 0));
         }
         this.setConfigurableAttributes();
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         if (this.getSkullLordUUID() != null) {
-            pCompound.putUUID("skullLord", this.getSkullLordUUID());
+            pCompound.store("skullLord", UUIDUtil.CODEC, this.getSkullLordUUID());
         }
         if (this.getSkullLordClientId() > -1) {
             pCompound.putInt("SkullLordClient", this.getSkullLordClientId());
         }
+        saveOutput.store(pCompound);
     }
 
     @Nullable
     public SkullLord getSkullLord() {
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             UUID uuid = this.getSkullLordUUID();
             return EntityFinder.getLivingEntityByUuiD(uuid) instanceof SkullLord skullLord ? skullLord : null;
         } else {
             int id = this.getSkullLordClientId();
-            return id <= -1 ? null : this.level.getEntity(id) instanceof SkullLord skullLord ? skullLord : null;
+            return id <= -1 ? null : this.level().getEntity(id) instanceof SkullLord skullLord ? skullLord : null;
         }
     }
 
@@ -267,7 +275,7 @@ public class BoneLord extends AbstractSkeleton implements ICustomAttributes {
 
     @Override
     public void die(DamageSource p_21014_) {
-        if (this.level instanceof ServerLevel){
+        if (this.level() instanceof ServerLevel){
             if (this.getSkullLord() != null){
                 if (p_21014_.getEntity() instanceof Mob mob && mob.getTarget() == this){
                     mob.setTarget(this.getSkullLord());
@@ -316,14 +324,14 @@ public class BoneLord extends AbstractSkeleton implements ICustomAttributes {
 
         public void start() {
             this.timeToRecalcPath = 0;
-            this.oldWaterCost = this.boneLord.getPathfindingMalus(BlockPathTypes.WATER);
-            this.boneLord.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
+            this.oldWaterCost = this.boneLord.getPathfindingMalus(PathType.WATER);
+            this.boneLord.setPathfindingMalus(PathType.WATER, 0.0F);
         }
 
         public void stop() {
             this.owner = null;
             this.navigation.stop();
-            this.boneLord.setPathfindingMalus(BlockPathTypes.WATER, this.oldWaterCost);
+            this.boneLord.setPathfindingMalus(PathType.WATER, this.oldWaterCost);
         }
 
         public void tick() {

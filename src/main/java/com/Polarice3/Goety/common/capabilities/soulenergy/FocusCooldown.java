@@ -4,15 +4,17 @@ import com.Polarice3.Goety.common.network.ModNetwork;
 import com.Polarice3.Goety.common.network.server.SFocusCooldownPacket;
 import com.Polarice3.Goety.common.network.server.SFocusSpecificCooldownPacket;
 import com.google.common.collect.Maps;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.Iterator;
 import java.util.Map;
@@ -25,10 +27,11 @@ public class FocusCooldown {
     public final Map<String, CooldownInstance> cooldownsSpecific = Maps.newHashMap();
 
     public static String keyOf(ItemStack stack) {
-        ResourceLocation location = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        Identifier location = BuiltInRegistries.ITEM.getKey(stack.getItem());
         if (location != null) {
             String base = location.toString();
-            return stack.getTag() != null ? base + stack.getTag() : base;
+            CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+            return data == null ? base : base + data.copyTag();
         }
         return "minecraft:air";
     }
@@ -67,7 +70,7 @@ public class FocusCooldown {
                 entry.getValue().decreaseTime();
                 if (entry.getValue().time <= 0) {
                     iterator.remove();
-                    if (!level.isClientSide) {
+                    if (!level.isClientSide()) {
                         this.onCooldownEnded(player, entry.getKey());
                     }
                 }
@@ -81,7 +84,7 @@ public class FocusCooldown {
                 entry.getValue().decreaseTime();
                 if (entry.getValue().time <= 0) {
                     iterator.remove();
-                    if (!level.isClientSide) {
+                    if (!level.isClientSide()) {
                         this.onSpecificCooldownEnded(player, entry.getKey());
                     }
                 }
@@ -91,35 +94,35 @@ public class FocusCooldown {
 
     public void addCooldown(Player player, Level level, Item item, int coolDown) {
         this.cooldowns.put(item, new CooldownInstance(coolDown));
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             this.onCooldownStarted(player, item, coolDown);
         }
     }
 
     public void addSpecificCooldown(Player player, Level level, ItemStack itemStack, int coolDown) {
         this.cooldownsSpecific.put(keyOf(itemStack), new CooldownInstance(coolDown));
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             this.onSpecificCooldownStarted(player, itemStack, coolDown);
         }
     }
 
     public void removeCooldown(Player player, Level level, Item item) {
         this.cooldowns.remove(item);
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             this.onCooldownEnded(player, item);
         }
     }
 
     public void removeSpecificCooldown(Player player, Level level, ItemStack itemStack) {
         this.cooldownsSpecific.remove(keyOf(itemStack));
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             this.onSpecificCooldownEnded(player, itemStack);
         }
     }
 
     public void removeSpecificCooldown(Player player, Level level, String string) {
         this.cooldownsSpecific.remove(string);
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             this.onSpecificCooldownEnded(player, string);
         }
     }
@@ -165,6 +168,7 @@ public class FocusCooldown {
             if (isOnCooldown(item)) {
                 CompoundTag compoundTag = new CompoundTag();
                 compoundTag.putInt("Item", Item.getId(item));
+                compoundTag.store("ItemId", Identifier.CODEC, BuiltInRegistries.ITEM.getKey(item));
                 compoundTag.putInt("Time", cooldown.time);
                 compoundTag.putInt("TotalTime", cooldown.totalTime);
                 listTag.add(compoundTag);
@@ -187,10 +191,14 @@ public class FocusCooldown {
     public void load(ListTag listTag){
         if (listTag != null) {
             listTag.forEach(tag -> {
-                CompoundTag compoundTag = (CompoundTag) tag;
-                Item item = Item.byId(compoundTag.getInt("Item"));
-                int startTime = compoundTag.getInt("Time");
-                int endTime = compoundTag.getInt("TotalTime");
+                if (!(tag instanceof CompoundTag compoundTag)) {
+                    return;
+                }
+                Item item = compoundTag.read("ItemId", Identifier.CODEC)
+                        .map(BuiltInRegistries.ITEM::getValue)
+                        .orElseGet(() -> Item.byId(compoundTag.getIntOr("Item", 0)));
+                int startTime = compoundTag.getIntOr("Time", 0);
+                int endTime = compoundTag.getIntOr("TotalTime", 0);
                 cooldowns.put(item, new CooldownInstance(startTime, endTime));
             });
         }
@@ -199,13 +207,24 @@ public class FocusCooldown {
     public void loadSpecifics(ListTag listTag){
         if (listTag != null) {
             listTag.forEach(tag -> {
-                CompoundTag compoundTag = (CompoundTag) tag;
-                String key = compoundTag.getString("Key");
-                int startTime = compoundTag.getInt("Time");
-                int endTime = compoundTag.getInt("TotalTime");
+                if (!(tag instanceof CompoundTag compoundTag)) {
+                    return;
+                }
+                String key = compoundTag.getStringOr("Key", "");
+                int startTime = compoundTag.getIntOr("Time", 0);
+                int endTime = compoundTag.getIntOr("TotalTime", 0);
                 cooldownsSpecific.put(key, new CooldownInstance(startTime, endTime));
             });
         }
+    }
+
+    FocusCooldown copy() {
+        FocusCooldown copy = new FocusCooldown();
+        this.cooldowns.forEach((key, cooldown) ->
+                copy.cooldowns.put(key, new CooldownInstance(cooldown.time, cooldown.totalTime)));
+        this.cooldownsSpecific.forEach((key, cooldown) ->
+                copy.cooldownsSpecific.put(key, new CooldownInstance(cooldown.time, cooldown.totalTime)));
+        return copy;
     }
 
     public static class CooldownInstance {

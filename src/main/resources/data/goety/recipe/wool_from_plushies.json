@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#goety:plushie"
+  ],
+  "result": {
+    "id": "minecraft:white_wool",
+    "count": 3
+  }
+}

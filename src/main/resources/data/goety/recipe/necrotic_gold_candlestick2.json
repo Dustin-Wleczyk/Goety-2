@@ -1,0 +1,12 @@
+{
+  "type": "goety:brazier",
+  "soulCost": 750,
+  "ingredients": [
+    "goety:grave_dust",
+    "minecraft:sculk",
+    "goety:gold_candlestick"
+  ],
+  "result": {
+    "id": "goety:necrotic_gold_candlestick"
+  }
+}

@@ -1,9 +1,9 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
-import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
@@ -15,7 +15,7 @@ public class WraithParticle extends ReversibleParticle {
     private final SpriteSet sprites;
 
     private WraithParticle(ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed, SpriteSet pSprites) {
-        super(pLevel, pX, pY, pZ, 0.5D - RANDOM.nextDouble(), pYSpeed, 0.5D - RANDOM.nextDouble());
+        super(pLevel, pX, pY, pZ, 0.5D - RANDOM.nextDouble(), pYSpeed, 0.5D - RANDOM.nextDouble(), pSprites.first());
         this.sprites = pSprites;
         this.yd *= (double)0.2F;
         if (pXSpeed == 0.0D && pZSpeed == 0.0D) {
@@ -29,8 +29,8 @@ public class WraithParticle extends ReversibleParticle {
         this.setSpriteFromAge(pSprites);
     }
 
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    protected Layer getLayer() {
+        return Layer.TRANSLUCENT;
     }
 
     public void tick() {
@@ -59,10 +59,10 @@ public class WraithParticle extends ReversibleParticle {
         }
     }
 
-    public int getLightColor(float pPartialTick) {
+    public int getLightCoords(float pPartialTick) {
         float f = ((float)this.age + pPartialTick) / (float)this.lifetime;
         f = Mth.clamp(f, 0.0F, 1.0F);
-        int i = super.getLightColor(pPartialTick);
+        int i = super.getLightCoords(pPartialTick);
         int j = i & 255;
         int k = i >> 16 & 255;
         j = j + (int)(f * 15.0F * 16.0F);
@@ -80,7 +80,7 @@ public class WraithParticle extends ReversibleParticle {
             this.sprite = pSprites;
         }
 
-        public Particle createParticle(SimpleParticleType pType, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed) {
+        public Particle createParticle(SimpleParticleType pType, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed, RandomSource providerRandom) {
             return new WraithParticle(pLevel, pX, pY, pZ, pXSpeed, pYSpeed, pZSpeed, this.sprite);
         }
     }
@@ -92,7 +92,7 @@ public class WraithParticle extends ReversibleParticle {
             this.sprite = p_106827_;
         }
 
-        public Particle createParticle(SimpleParticleType pType, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed) {
+        public Particle createParticle(SimpleParticleType pType, ClientLevel pLevel, double pX, double pY, double pZ, double pXSpeed, double pYSpeed, double pZSpeed, RandomSource providerRandom) {
             WraithParticle fireParticle = new WraithParticle(pLevel, pX, pY, pZ, pXSpeed, pYSpeed, pZSpeed, this.sprite);
             fireParticle.reversed = pLevel.getRandom().nextBoolean();
             return fireParticle;

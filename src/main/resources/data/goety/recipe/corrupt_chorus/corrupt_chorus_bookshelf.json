@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "XBX",
+    "###"
+  ],
+  "key": {
+    "#": "goety:corrupt_chorus_planks",
+    "B": "minecraft:bookshelf",
+    "X": "minecraft:book"
+  },
+  "result": {
+    "id": "goety:corrupt_chorus_bookshelf",
+    "count": 2
+  }
+}

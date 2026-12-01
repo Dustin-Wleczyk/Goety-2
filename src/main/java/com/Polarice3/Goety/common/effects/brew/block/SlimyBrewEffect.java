@@ -13,7 +13,7 @@ import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -45,16 +45,16 @@ public class SlimyBrewEffect extends BrewEffect {
 
         for (int i = 0; i < j; ++i) {
             int radius = 4 + pAreaOfEffect;
-            int x = pPos.getX() - (radius / 2) + pLevel.random.nextInt(radius) + 1;
+            int x = pPos.getX() - (radius / 2) + pLevel.getRandom().nextInt(radius) + 1;
             int y = pPos.getY() + radius;
-            int z = pPos.getZ() - (radius / 2) + pLevel.random.nextInt(radius) + 1;
-            makeSlimes(pLevel, BlockFinder.SummonPosition(pSource.level, pSource, x, y, z), pSource, lifetime);
+            int z = pPos.getZ() - (radius / 2) + pLevel.getRandom().nextInt(radius) + 1;
+            makeSlimes(pLevel, BlockFinder.SummonPosition(pSource.level(), pSource, x, y, z), pSource, lifetime);
         }
     }
 
     private static void makeSlimes(Level pLevel, BlockPos pPos, LivingEntity pSource, int lifetime) {
-        if(!pLevel.isClientSide) {
-            SlimeServant summoned = ModEntityType.SLIME_SERVANT.get().create(pLevel);
+        if(!pLevel.isClientSide()) {
+            SlimeServant summoned = ModEntityType.SLIME_SERVANT.get().create(pLevel, EntitySpawnReason.MOB_SUMMONED);
             if (summoned != null) {
                 Player player = null;
                 if (pSource instanceof Player player1){
@@ -62,7 +62,7 @@ public class SlimyBrewEffect extends BrewEffect {
                 }
                 EntityType<?> entityType = summoned.getVariant(player, pLevel, pPos);
                 if (entityType != null) {
-                    Entity entity = entityType.create(pLevel);
+                    Entity entity = entityType.create(pLevel, EntitySpawnReason.MOB_SUMMONED);
                     if (entity instanceof SlimeServant summoned1){
                         summoned = summoned1;
                     } else {
@@ -80,7 +80,7 @@ public class SlimyBrewEffect extends BrewEffect {
                         summoned.setTrueOwner(pSource);
                     }
                     if (pLevel instanceof ServerLevel serverLevel) {
-                        summoned.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(pPos), MobSpawnType.MOB_SUMMONED, null, null);
+                        summoned.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(pPos), EntitySpawnReason.MOB_SUMMONED, null);
                     }
                     summoned.setSize(1, true);
                     summoned.setPersistenceRequired();

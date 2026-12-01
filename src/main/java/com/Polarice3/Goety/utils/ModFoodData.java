@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.utils;
 
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.LivingEntity;
@@ -27,11 +28,10 @@ public class ModFoodData {
     }
 
     public void eat(ItemStack itemStack, @Nullable LivingEntity entity) {
-        if (itemStack.isEdible()) {
-            FoodProperties foodproperties = itemStack.getFoodProperties(entity);
-            if (foodproperties != null) {
-                this.eat(foodproperties.getNutrition(), foodproperties.getSaturationModifier());
-            }
+        FoodProperties food = itemStack.get(DataComponents.FOOD);
+        if (food != null) {
+            this.foodLevel = Math.min(food.nutrition() + this.foodLevel, 20);
+            this.saturationLevel = Math.min(this.saturationLevel + food.saturation(), this.foodLevel);
         }
     }
 
@@ -78,12 +78,12 @@ public class ModFoodData {
     }
 
     public void readAdditionalSaveData(CompoundTag p_38716_) {
-        if (p_38716_.contains("foodLevel", 99)) {
-            this.foodLevel = p_38716_.getInt("foodLevel");
-            this.tickTimer = p_38716_.getInt("foodTickTimer");
-            this.saturationLevel = p_38716_.getFloat("foodSaturationLevel");
-            this.exhaustionLevel = p_38716_.getFloat("foodExhaustionLevel");
-            this.shouldStarve = p_38716_.getBoolean("shouldStarve");
+        if (p_38716_.getInt("foodLevel").isPresent()) {
+            this.foodLevel = p_38716_.getIntOr("foodLevel", 20);
+            this.tickTimer = p_38716_.getIntOr("foodTickTimer", 0);
+            this.saturationLevel = p_38716_.getFloatOr("foodSaturationLevel", 0.0F);
+            this.exhaustionLevel = p_38716_.getFloatOr("foodExhaustionLevel", 0.0F);
+            this.shouldStarve = p_38716_.getBooleanOr("shouldStarve", false);
         }
 
     }

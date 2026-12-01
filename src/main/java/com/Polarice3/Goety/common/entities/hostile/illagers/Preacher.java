@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.hostile.illagers;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ai.FollowMobClassGoal;
 import com.Polarice3.Goety.config.AttributesConfig;
@@ -69,21 +72,24 @@ public class Preacher extends HuntingIllagerEntity{
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ARMOR), AttributesConfig.PreacherArmor.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("Cooldown")){
-            this.healCool = pCompound.getInt("Cooldown");
+            this.healCool = pCompound.getIntOr("Cooldown", 0);
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("Cooldown", this.healCool);
+        saveOutput.store(pCompound);
     }
 
     public List<AnimationState> getAnimations(){
@@ -106,7 +112,7 @@ public class Preacher extends HuntingIllagerEntity{
 
     public void tick() {
         super.tick();
-        if (this.level.isClientSide){
+        if (this.level().isClientSide()){
             if (this.isAlive()){
                 if (!this.isHealing()) {
                     this.healAnimationState.stop();
@@ -132,7 +138,7 @@ public class Preacher extends HuntingIllagerEntity{
             this.healTick = 0;
         }
 
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             if (this.healCool > 0){
                 --this.healCool;
             }
@@ -162,7 +168,7 @@ public class Preacher extends HuntingIllagerEntity{
     public void setHealing(boolean attacking) {
         this.setFlag(1, attacking);
         this.healTick = 0;
-        this.level.broadcastEntityEvent(this, (byte) 5);
+        this.level().broadcastEntityEvent(this, (byte) 5);
     }
 
     protected SoundEvent getAmbientSound() {
@@ -187,7 +193,7 @@ public class Preacher extends HuntingIllagerEntity{
     }
 
     @Override
-    public void applyRaidBuffs(int p_37844_, boolean p_37845_) {
+    public void applyRaidBuffs(ServerLevel raidLevel, int p_37844_, boolean p_37845_) {
 
     }
 
@@ -243,14 +249,14 @@ public class Preacher extends HuntingIllagerEntity{
 
         protected void findTarget() {
             TargetingConditions targetConditions = TargetingConditions.forNonCombat().range(this.getFollowDistance()).selector(
-                    p_26058_ -> p_26058_ instanceof Raider illager
+                    (p_26058_, level) -> p_26058_ instanceof Raider illager
                             && p_26058_.getClass() != this.preacher.getClass()
                             && p_26058_.getHealth() < p_26058_.getMaxHealth()
                             && p_26058_.isAlive()
                             && !(p_26058_ instanceof Tormentor)
                             && this.preacher.hasLineOfSight(illager)
                             && illager.getTarget() != this.preacher);
-            this.target = this.preacher.level.getNearestEntity(this.preacher.level.getEntitiesOfClass(Raider.class, this.getTargetSearchArea(this.getFollowDistance()), (p_148152_) -> {
+            this.target = getServerLevel(this.preacher).getNearestEntity(this.preacher.level().getEntitiesOfClass(Raider.class, this.getTargetSearchArea(this.getFollowDistance()), (p_148152_) -> {
                 return true;
             }), targetConditions, this.preacher, this.preacher.getX(), this.preacher.getEyeY(), this.preacher.getZ());
         }
@@ -258,7 +264,7 @@ public class Preacher extends HuntingIllagerEntity{
         @Override
         public void start() {
             super.start();
-            this.preacher.level.broadcastEntityEvent(this.preacher, (byte) 4);
+            this.preacher.level().broadcastEntityEvent(this.preacher, (byte) 4);
             this.preacher.setHealing(true);
             this.preacher.playSound(this.preacher.getCastingSoundEvent(), this.preacher.getSoundVolume(), this.preacher.getVoicePitch());
         }
@@ -271,9 +277,9 @@ public class Preacher extends HuntingIllagerEntity{
                 MobUtil.instaLook(this.preacher, this.target);
                 if (this.preacher.healTick == 10){
                     this.target.heal(AttributesConfig.PreacherHeal.get().floatValue());
-                    if (!this.preacher.level.isClientSide) {
-                        ServerLevel serverWorld = (ServerLevel) this.preacher.level;
-                        for (int i = 0; i < serverWorld.random.nextInt(10) + 10; ++i) {
+                    if (!this.preacher.level().isClientSide()) {
+                        ServerLevel serverWorld = (ServerLevel) this.preacher.level();
+                        for (int i = 0; i < serverWorld.getRandom().nextInt(10) + 10; ++i) {
                             serverWorld.sendParticles(ModParticleTypes.HEAL_EFFECT_2.get(), this.target.getRandomX(1.5D), this.target.getRandomY(), this.target.getRandomZ(1.5D), 0, 0.0F, 1.0F, 0.0F, 1.0F);
                         }
                         this.target.playSound(ModSounds.HEAL_SPELL.get(), this.preacher.getSoundVolume(), this.preacher.getVoicePitch());

@@ -1,18 +1,15 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.ModSpiderAnimations;
-import com.Polarice3.Goety.common.entities.ally.spider.BoneSpiderServant;
-import com.Polarice3.Goety.common.entities.hostile.BoneSpider;
-import com.Polarice3.Goety.common.entities.hostile.WebSpider;
-import net.minecraft.client.model.HierarchicalModel;
+import com.Polarice3.Goety.client.render.GoetySpiderRenderer.State;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
 
-public class ModSpiderModel<T extends Entity> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class ModSpiderModel extends EntityModel<State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart spider;
 	private final ModelPart neck;
 	private final ModelPart body;
@@ -27,7 +24,7 @@ public class ModSpiderModel<T extends Entity> extends HierarchicalModel<T> {
 	private final ModelPart leftFrontLeg;
 
 	public ModSpiderModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.spider = root.getChild("spider");
 		this.neck = this.spider.getChild("neck");
 		this.body = this.neck.getChild("body");
@@ -114,27 +111,14 @@ public class ModSpiderModel<T extends Entity> extends HierarchicalModel<T> {
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.head.xRot = headPitch * ((float)Math.PI / 180F);
-		boolean flag = true;
-		if (entity instanceof BoneSpiderServant boneSpiderServant){
-			flag = !boneSpiderServant.attackAnimationState.isStarted();
-			this.animate(boneSpiderServant.attackAnimationState, ModSpiderAnimations.BONE_SPIT, ageInTicks);
-		}
-		if (entity instanceof BoneSpider boneSpider){
-			flag = !boneSpider.attackAnimationState.isStarted();
-			this.animate(boneSpider.attackAnimationState, ModSpiderAnimations.BONE_SPIT, ageInTicks);
-		}
-		if (entity instanceof WebSpider webSpider){
-			if (webSpider.isWebShooting()) {
-				this.body.xRot = ((float) Math.PI / 6F);
-			} else {
-				this.body.xRot = 0.0F;
-			}
-		}
-		if (flag) {
+	public void setupAnim(State state) {
+        super.setupAnim(state);
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
+        this.head.yRot = state.yRot * Mth.DEG_TO_RAD;
+        this.head.xRot = state.xRot * Mth.DEG_TO_RAD;
+        this.keyframes.get(ModSpiderAnimations.BONE_SPIT).apply(state.attack, state.ageInTicks);
+        if (!state.attack.isStarted()) {
 			this.rightHindLeg.zRot = (-(float) Math.PI / 4F);
 			this.leftHindLeg.zRot = ((float) Math.PI / 4F);
 			this.rightMiddleHindLeg.zRot = -0.58119464F;
@@ -176,9 +160,5 @@ public class ModSpiderModel<T extends Entity> extends HierarchicalModel<T> {
 			this.rightFrontLeg.zRot += f10;
 			this.leftFrontLeg.zRot += -f10;
 		}
-	}
-
-	public ModelPart root() {
-		return this.root;
 	}
 }

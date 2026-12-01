@@ -2,62 +2,67 @@ package com.Polarice3.Goety.client.render.layer;
 
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.api.items.INamelessDyeable;
+import com.Polarice3.Goety.client.render.DoppelgangerRenderer.State;
 import com.Polarice3.Goety.client.render.ModModelLayer;
 import com.Polarice3.Goety.client.render.model.NecroCapeModel;
 import com.Polarice3.Goety.common.entities.ally.Doppelganger;
 import com.Polarice3.Goety.common.items.ModItems;
-import com.Polarice3.Goety.utils.ColorUtil;
 import com.Polarice3.Goety.utils.CuriosFinder;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.EntityModelSet;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
-public class NamelessSetLayer<T extends Doppelganger> extends RenderLayer<T, PlayerModel<T>> {
-    private static final ResourceLocation TEXTURES = Goety.location("textures/models/curios/nameless_cape.png");
-    private final NecroCapeModel<T> crownModel;
-    private final NecroCapeModel<T> capeModel;
+public class NamelessSetLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
+    private static final String ROOT = "textures/models/curios/nameless_cape";
+    private static final Identifier TEXTURE = Goety.location(ROOT + ".png");
+    private static final Identifier COLORLESS = Goety.location(ROOT + "_colorless.png");
+    private static final Identifier TINT = Goety.location(ROOT + "_colorless_layer.png");
+    private final NecroCapeModel<AvatarRenderState> crownModel;
+    private final NecroCapeModel<AvatarRenderState> capeModel;
 
-    public NamelessSetLayer(RenderLayerParent<T, PlayerModel<T>> p_i50919_1_, EntityModelSet p_174555_) {
-        super(p_i50919_1_);
-        this.crownModel = new NecroCapeModel<>(p_174555_.bakeLayer(ModModelLayer.NAMELESS_CROWN));
-        this.capeModel = new NecroCapeModel<>(p_174555_.bakeLayer(ModModelLayer.NECRO_CAPE));
+    public NamelessSetLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent, EntityModelSet models) {
+        super(parent);
+        this.crownModel = new NecroCapeModel<>(models.bakeLayer(ModModelLayer.NAMELESS_CROWN));
+        this.capeModel = new NecroCapeModel<>(models.bakeLayer(ModModelLayer.NECRO_CAPE));
+    }
+
+    public static void extract(Doppelganger entity, State state) {
+        state.undeadClone = entity.isUndeadClone();
+        state.crownColor = -1;
+        state.namelessCapeColor = -1;
+        if (state.undeadClone && entity.getTrueOwner() instanceof Player player) {
+            state.crownColor = color(CuriosFinder.findCurio(player, ModItems.NAMELESS_CROWN.get()));
+            state.namelessCapeColor = color(CuriosFinder.findCurio(player, ModItems.NAMELESS_CAPE.get()));
+        }
+    }
+
+    private static int color(ItemStack stack) {
+        return stack.getItem() instanceof INamelessDyeable item && item.hasCustomColor(stack) ? item.getColor(stack) : -1;
     }
 
     @Override
-    public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, T entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-        if (entitylivingbaseIn.isUndeadClone()) {
-            int crownColor = -1;
-            int capeColor = -1;
-            ResourceLocation crownTexture = TEXTURES;
-            ResourceLocation capeTexture = TEXTURES;
-            if (entitylivingbaseIn.getTrueOwner() instanceof Player player) {
-                ItemStack crown = CuriosFinder.findCurio(player, ModItems.NAMELESS_CROWN.get());
-                ItemStack cape = CuriosFinder.findCurio(player, ModItems.NAMELESS_CAPE.get());
-                if (crown.getItem() instanceof INamelessDyeable dyeable && dyeable.hasCustomColor(crown)) {
-                    crownTexture = Goety.location("textures/models/curios/nameless_cape_colorless.png");
-                    crownColor = dyeable.getColor(crown);
-                }
-                if (cape.getItem() instanceof INamelessDyeable dyeable && dyeable.hasCustomColor(cape)) {
-                    capeTexture = Goety.location("textures/models/curios/nameless_cape_colorless.png");
-                    capeColor = dyeable.getColor(cape);
-                }
-            }
-            coloredCutoutModelCopyLayerRender(this.getParentModel(), this.crownModel, crownTexture, matrixStackIn, bufferIn, packedLightIn, entitylivingbaseIn, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, partialTicks, 1.0F, 1.0F, 1.0F);
-            coloredCutoutModelCopyLayerRender(this.getParentModel(), this.capeModel, capeTexture, matrixStackIn, bufferIn, packedLightIn, entitylivingbaseIn, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, partialTicks, 1.0F, 1.0F, 1.0F);
-            if (crownColor > -1) {
-                ColorUtil colorUtil = new ColorUtil(crownColor);
-                coloredCutoutModelCopyLayerRender(this.getParentModel(), this.crownModel, Goety.location("textures/models/curios/nameless_cape_colorless_layer.png"), matrixStackIn, bufferIn, 15728640, entitylivingbaseIn, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, partialTicks, colorUtil.red, colorUtil.green, colorUtil.blue);
-            }
-            if (capeColor > -1) {
-                ColorUtil colorUtil = new ColorUtil(capeColor);
-                coloredCutoutModelCopyLayerRender(this.getParentModel(), this.capeModel, Goety.location("textures/models/curios/nameless_cape_colorless_layer.png"), matrixStackIn, bufferIn, 15728640, entitylivingbaseIn, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, partialTicks, colorUtil.red, colorUtil.green, colorUtil.blue);
-            }
+    public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, AvatarRenderState avatar, float yRot, float xRot) {
+        State state = (State) avatar;
+        if (state.undeadClone && !state.isInvisible) {
+            this.submitPiece(this.crownModel, state.crownColor, state, pose, nodes, light);
+            this.submitPiece(this.capeModel, state.namelessCapeColor, state, pose, nodes, light);
+        }
+    }
+
+    private void submitPiece(NecroCapeModel<AvatarRenderState> model, int color, State state,
+                             PoseStack pose, SubmitNodeCollector nodes, int light) {
+        renderColoredCutoutModel(model, color == -1 ? TEXTURE : COLORLESS, pose, nodes, light, state, -1, 2);
+        if (color != -1) {
+            renderColoredCutoutModel(model, TINT, pose, nodes, LightCoordsUtil.FULL_SKY, state, ARGB.opaque(color), 3);
         }
     }
 }

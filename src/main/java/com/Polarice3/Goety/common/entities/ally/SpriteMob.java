@@ -69,8 +69,8 @@ public class SpriteMob extends SummonedFlying {
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         this.setSpriteSpawn();
         return pSpawnData;
     }
@@ -85,7 +85,7 @@ public class SpriteMob extends SummonedFlying {
 
     public void tick() {
         super.tick();
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             if (this.tickCount % 5 == 0 || this.attackTime > 0) {
                 serverLevel.sendParticles(ModParticleTypes.SPELL_ELECTRIC.get(), this.getRandomX(0.5D), this.getRandomY(), this.getRandomZ(0.5D), 1, 0.0D, 0.0D, 0.0D, 0.0D);
             }
@@ -117,7 +117,7 @@ public class SpriteMob extends SummonedFlying {
     public void die(DamageSource pCause) {
         super.die(pCause);
         this.playSound(SoundEvents.GLASS_BREAK, this.getSoundVolume(), this.getVoicePitch());
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             ColorUtil colorUtil = new ColorUtil(0xfef597);
             serverLevel.sendParticles(new SphereExplodeParticleOption(colorUtil, 1.0F, 1), this.getX(), this.getY(), this.getZ(), 1, 0, 0, 0, 0);
             for (int i = 0; i < 16; ++i) {
@@ -174,7 +174,7 @@ public class SpriteMob extends SummonedFlying {
 
             for(int i = 1; i < p_220673_2_; ++i) {
                 aabb = aabb.move(p_220673_1_);
-                if (!this.spriteMob.level.noCollision(this.spriteMob, aabb)) {
+                if (!this.spriteMob.level().noCollision(this.spriteMob, aabb)) {
                     return false;
                 }
             }
@@ -258,7 +258,7 @@ public class SpriteMob extends SummonedFlying {
             }
             if (toLookAt == null) {
                 if (this.spriteMob.getRandom().nextFloat() < 0.02F) {
-                    toLookAt = this.spriteMob.level.getNearestEntity(this.spriteMob.level.getEntitiesOfClass(LivingEntity.class, this.spriteMob.getBoundingBox().inflate(8.0F, 3.0D, 8.0F), (p_148124_) -> true), TargetingConditions.forNonCombat().range(8.0F), this.spriteMob, this.spriteMob.getX(), this.spriteMob.getEyeY(), this.spriteMob.getZ());
+                    toLookAt = getServerLevel(this.spriteMob).getNearestEntity(this.spriteMob.level().getEntitiesOfClass(LivingEntity.class, this.spriteMob.getBoundingBox().inflate(8.0F, 3.0D, 8.0F), (p_148124_) -> true), TargetingConditions.forNonCombat().range(8.0F), this.spriteMob, this.spriteMob.getX(), this.spriteMob.getEyeY(), this.spriteMob.getZ());
                 }
             }
             if (toLookAt == null) {

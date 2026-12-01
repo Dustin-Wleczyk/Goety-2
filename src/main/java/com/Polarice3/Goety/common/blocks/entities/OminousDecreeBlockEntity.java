@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.api.blocks.entities.IBarrack;
 import com.Polarice3.Goety.api.entities.ITrainable;
@@ -12,11 +13,13 @@ import com.Polarice3.Goety.common.entities.ally.illager.raider.RaiderServant;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.SEHelper;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.network.Connection;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -25,8 +28,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -89,12 +93,12 @@ public class OminousDecreeBlockEntity extends OwnedBlockEntity {
     }
 
     private static boolean producesSpellCaster(EntityType<? extends Mob> entityType, Level level) {
-        return SPELL_CASTER_CACHE.computeIfAbsent(entityType, entityType1 -> entityType1.create(level) instanceof SpellcasterIllagerServant);
+        return SPELL_CASTER_CACHE.computeIfAbsent(entityType, entityType1 -> entityType1.create(level, EntitySpawnReason.LOAD) instanceof SpellcasterIllagerServant);
     }
 
     public void tick() {
         if (this.level != null) {
-            if (!this.level.isClientSide) {
+            if (!this.level.isClientSide()) {
                 if (this.level.getGameTime() % 20 == 0 && this.glowTick <= 0) {
                     if (this.getDecreePos() != null) {
                         if (this.getDecreePos().dimension() == this.level.dimension()) {
@@ -229,7 +233,7 @@ public class OminousDecreeBlockEntity extends OwnedBlockEntity {
         if (entityType == null) {
             this.entityType = new CompoundTag();
         } else {
-            ResourceLocation location = ForgeRegistries.ENTITY_TYPES.getKey(entityType);
+            Identifier location = BuiltInRegistries.ENTITY_TYPE.getKey(entityType);
             this.entityType.putString("id", location != null ? location.toString() : "minecraft:pig");
         }
     }
@@ -238,7 +242,7 @@ public class OminousDecreeBlockEntity extends OwnedBlockEntity {
         if (tag == null) {
             this.entityType = new CompoundTag();
         } else {
-            ResourceLocation resourcelocation = ResourceLocation.tryParse(tag.getString("id"));
+            Identifier resourcelocation = Identifier.tryParse(tag.getStringOr("id", ""));
             this.entityType.putString("id", resourcelocation != null ? resourcelocation.toString() : "minecraft:pig");
         }
     }
@@ -249,10 +253,7 @@ public class OminousDecreeBlockEntity extends OwnedBlockEntity {
 
     @Nullable
     public EntityType<?> getEntityType() {
-        if (EntityType.by(this.getEntityTypeTag()).isPresent()) {
-            return EntityType.by(this.getEntityTypeTag()).get();
-        }
-        return null;
+        return this.entityType.read("id", EntityType.CODEC).orElse(null);
     }
 
     public void markUpdated() {
@@ -262,39 +263,46 @@ public class OminousDecreeBlockEntity extends OwnedBlockEntity {
         }
     }
 
-    public void readNetwork(CompoundTag tag) {
-        super.readNetwork(tag);
-        if (tag.contains("showBlock")) {
-            this.showBlock = tag.getBoolean("showBlock");
-        }
-        if (tag.contains("DecreePosition")) {
-            Optional<GlobalPos> optional = GlobalPos.CODEC.parse(NbtOps.INSTANCE, tag.get("DecreePosition")).resultOrPartial(Goety.LOGGER::error);
-            optional.ifPresent(this::setDecreePos);
-        }
-        if (tag.contains("EntityType")) {
-            this.entityType = tag.getCompound("EntityType");
-        }
-        if (tag.contains("Range")) {
-            this.setRange(tag.getDouble("Range"));
-        }
-        if (tag.contains("Mode")) {
-            this.setMode(tag.getString("Mode"));
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        this.showBlock = input.getBooleanOr("showBlock", false);
+        this.decreePos = input.read("DecreePosition", GlobalPos.CODEC).orElse(null);
+        this.entityType = input.read("EntityType", CompoundTag.CODEC).orElseGet(CompoundTag::new);
+        this.range = input.getDoubleOr("Range", 4.0D);
+        this.mode = DecreeMode.ALL;
+        String name = input.getStringOr("Mode", this.mode.getName());
+        for (DecreeMode savedMode : DecreeMode.values()) {
+            if (savedMode.getName().equals(name)) {
+                this.mode = savedMode;
+                break;
+            }
         }
     }
 
-    public CompoundTag writeNetwork(CompoundTag tag) {
-        CompoundTag tag1 = super.writeNetwork(tag);
-        tag1.putBoolean("showBlock", this.showBlock);
-        if (this.getDecreePos() != null) {
-            Optional<GlobalPos> globalPos = Optional.of(this.getDecreePos());
-            globalPos.flatMap((p_219745_) -> GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, p_219745_).resultOrPartial(Goety.LOGGER::error)).ifPresent((p_219756_) -> {
-                tag.put("DecreePosition", p_219756_);
-            });
-        }
-        tag1.put("EntityType", this.entityType);
-        tag1.putDouble("Range", this.getRange());
-        tag1.putString("Mode", this.getMode().getName());
-        return tag1;
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.putBoolean("showBlock", this.showBlock);
+        output.storeNullable("DecreePosition", GlobalPos.CODEC, this.getDecreePos());
+        output.store("EntityType", CompoundTag.CODEC, this.entityType);
+        output.putDouble("Range", this.getRange());
+        output.putString("Mode", this.getMode().getName());
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return this.saveCustomOnly(registries);
+    }
+
+    @Override
+    public void onDataPacket(Connection connection, ValueInput input) {
+        this.loadAdditional(input);
+    }
+
+    @Override
+    public void handleUpdateTag(ValueInput input) {
+        this.loadAdditional(input);
     }
 
     public enum DecreeMode {

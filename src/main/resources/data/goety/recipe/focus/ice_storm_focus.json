@@ -1,0 +1,18 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:ice_spike_focus",
+  "craftType": "frost",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:wind_core",
+    "goety:jade",
+    "minecraft:powder_snow_bucket",
+    "minecraft:phantom_membrane",
+    "goety:ectoplasm"
+  ],
+  "result": {
+    "id": "goety:ice_storm_focus"
+  }
+}

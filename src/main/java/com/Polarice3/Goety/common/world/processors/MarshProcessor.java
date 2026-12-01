@@ -1,7 +1,6 @@
 package com.Polarice3.Goety.common.world.processors;
 
 import com.Polarice3.Goety.common.blocks.ModBlocks;
-import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -15,7 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 import javax.annotation.Nullable;
@@ -24,8 +23,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public class MarshProcessor extends StructureProcessor {
-    public static final Codec<MarshProcessor> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+public class MarshProcessor implements StructureProcessor {
+    public static final MapCodec<MarshProcessor> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             BuiltInRegistries.BLOCK.byNameCodec().fieldOf("to_marsh").forGetter((processor) -> processor.toMarsh)
     ).apply(instance, MarshProcessor::new));
     private static final float CHANCE = 0.4F;
@@ -36,7 +35,8 @@ public class MarshProcessor extends StructureProcessor {
     }
 
     @Nullable
-    public StructureTemplate.StructureBlockInfo processBlock(LevelReader level, BlockPos offset, BlockPos pos, StructureTemplate.StructureBlockInfo blockInfo, StructureTemplate.StructureBlockInfo relativeBlockInfo, StructurePlaceSettings settings) {
+    @Override
+    public StructureTemplate.StructureBlockInfo process(LevelReader level, BlockPos offset, BlockPos pos, StructureTemplate.StructureBlockInfo blockInfo, StructureTemplate.StructureBlockInfo relativeBlockInfo, StructurePlaceSettings settings, StructureTemplate template) {
         return relativeBlockInfo;
     }
 
@@ -97,7 +97,7 @@ public class MarshProcessor extends StructureProcessor {
         return p_230265_.get(p_230264_.nextInt(p_230265_.size()));
     }
 
-    protected StructureProcessorType<?> getType() {
-        return ModProcessors.MARSH_PROCESSOR.get();
+    public MapCodec<MarshProcessor> codec() {
+        return CODEC;
     }
 }

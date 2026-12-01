@@ -1,0 +1,6 @@
+{
+  "type": "goety:cursed_infuser_recipes",
+  "ingredient": "minecraft:calcite",
+  "result": "goety:marble",
+  "cookingTime": 20
+}

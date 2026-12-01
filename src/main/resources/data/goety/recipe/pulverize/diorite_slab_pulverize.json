@@ -1,0 +1,10 @@
+{
+  "type": "goety:pulverize",
+  "ingredient": {
+    "neoforge:ingredient_type": "neoforge:compound",
+    "children": [
+      "minecraft:polished_diorite_slab"
+    ]
+  },
+  "block_result": "minecraft:diorite_slab"
+}

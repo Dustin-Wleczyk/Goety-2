@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:fire_breath_focus",
+  "craftType": "adept_nether",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:storage_blocks/coal",
+    "#c:rods/blaze",
+    "minecraft:tnt",
+    "minecraft:lava_bucket",
+    "#c:storage_blocks/coal",
+    "#c:rods/blaze",
+    "minecraft:lava_bucket",
+    "minecraft:ghast_tear"
+  ],
+  "result": {
+    "id": "goety:fire_blast_focus"
+  }
+}

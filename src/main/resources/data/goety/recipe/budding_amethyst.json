@@ -1,0 +1,15 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "#c:storage_blocks/amethyst",
+  "craftType": "geoturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:lava_bucket",
+    "#c:gems/diamond"
+  ],
+  "result": {
+    "id": "minecraft:budding_amethyst"
+  }
+}

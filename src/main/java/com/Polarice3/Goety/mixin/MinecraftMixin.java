@@ -40,11 +40,11 @@ public class MinecraftMixin {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         if (player != null) {
-            if (player.hasEffect(GoetyEffects.TREMOR_SENSE.get())
+            if (player.hasEffect(GoetyEffects.TREMOR_SENSE)
                     && pEntity instanceof LivingEntity livingEntity
                     && player.onGround()
                     && livingEntity.onGround()) {
-                MobEffectInstance instance = player.getEffect(GoetyEffects.TREMOR_SENSE.get());
+                MobEffectInstance instance = player.getEffect(GoetyEffects.TREMOR_SENSE);
                 if (instance != null) {
                     float amp = (instance.getAmplifier() + 1.0F) / 2.0F;
                     if (player.distanceTo(livingEntity) <= 32.0F * amp) {
@@ -54,12 +54,12 @@ public class MinecraftMixin {
             }
             if (pEntity instanceof LivingEntity livingEntity) {
                 if (WandUtil.findFocus(player).getItem() instanceof CommandFocus) {
-                    LivingEntity servant = CommandFocus.getServantClient(player.level, WandUtil.findFocus(player));
+                    LivingEntity servant = CommandFocus.getServantClient(player.level(), WandUtil.findFocus(player));
                     if (servant != null && servant == livingEntity){
                         cir.setReturnValue(true);
                     }
                 } else if (WandUtil.findFocus(player).getItem() instanceof OrderFocus) {
-                    List<LivingEntity> list = OrderFocus.getServantsClient(player.level, WandUtil.findFocus(player));
+                    List<LivingEntity> list = OrderFocus.getServantsClient(player.level(), WandUtil.findFocus(player));
                     if (!list.isEmpty()) {
                         if (list.contains(livingEntity)) {
                             cir.setReturnValue(true);
@@ -76,7 +76,7 @@ public class MinecraftMixin {
                     }
                 }
                 if (player.isHolding(ModItems.COMMAND_HORN.get())) {
-                    if (CommandHorn.getEntities(player.level, player).contains(livingEntity)) {
+                    if (CommandHorn.getEntities(player.level(), player).contains(livingEntity)) {
                         cir.setReturnValue(true);
                     }
                 }

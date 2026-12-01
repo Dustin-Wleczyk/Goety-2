@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.level.redstone.Orientation;
 import com.Polarice3.Goety.common.blocks.entities.SculkGrowerBlockEntity;
 import com.Polarice3.Goety.config.MainConfig;
 import com.Polarice3.Goety.utils.BlockFinder;
@@ -27,7 +28,7 @@ public class SculkGrowerBlock extends EnchanteableBlock {
     public static final BooleanProperty CHARGED = BooleanProperty.create("charged");
 
     public SculkGrowerBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.COLOR_BLACK)
                 .strength(3.0F, 3.0F)
                 .sound(SoundType.SCULK_CATALYST)
@@ -42,8 +43,8 @@ public class SculkGrowerBlock extends EnchanteableBlock {
         p_222115_.add(LIT, POWERED, CHARGED);
     }
 
-    public void neighborChanged(BlockState p_55666_, Level p_55667_, BlockPos p_55668_, Block p_55669_, BlockPos p_55670_, boolean p_55671_) {
-        if (!p_55667_.isClientSide) {
+    public void neighborChanged(BlockState p_55666_, Level p_55667_, BlockPos p_55668_, Block p_55669_, @Nullable Orientation orientation, boolean p_55671_) {
+        if (!p_55667_.isClientSide()) {
             boolean flag = p_55666_.getValue(POWERED);
             boolean flag1 = p_55667_.hasNeighborSignal(p_55668_);
             if (flag1 != flag) {
@@ -62,7 +63,7 @@ public class SculkGrowerBlock extends EnchanteableBlock {
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState blockState, BlockEntityType<T> blockEntityType) {
         return (world, pos, state, blockEntity) -> {
-            if (!world.isClientSide) {
+            if (!world.isClientSide()) {
                 if (blockEntity instanceof SculkGrowerBlockEntity blockEntity1) {
                     if (MainConfig.SculkGrowerContinue.get()) {
                         if (state.getValue(POWERED) || blockEntity1.getGrowCharges() > 0) {

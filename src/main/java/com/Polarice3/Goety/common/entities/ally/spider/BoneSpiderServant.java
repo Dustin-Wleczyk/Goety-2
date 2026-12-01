@@ -54,9 +54,9 @@ public class BoneSpiderServant extends SpiderServant implements RangedAttackMob 
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.BoneSpiderServantDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ANIM_STATE, 0);
     }
 
     public void setAnimationState(String input) {
@@ -81,7 +81,7 @@ public class BoneSpiderServant extends SpiderServant implements RangedAttackMob 
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         this.attackAnimationState.stop();
@@ -122,20 +122,20 @@ public class BoneSpiderServant extends SpiderServant implements RangedAttackMob 
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             AttributeInstance modifiableattributeinstance = this.getAttribute(Attributes.MOVEMENT_SPEED);
             if (this.getCurrentAnimation() == this.getAnimationState(ATTACK)){
                 this.getNavigation().stop();
                 if (modifiableattributeinstance != null) {
                     if (this.getAttribute(Attributes.MOVEMENT_SPEED) != null) {
-                        modifiableattributeinstance.removeModifier(STOP_MODIFIER);
+                        modifiableattributeinstance.removeModifier(STOP_MODIFIER.id());
                         modifiableattributeinstance.addTransientModifier(STOP_MODIFIER);
                     }
                 }
             } else {
                 if (modifiableattributeinstance != null) {
-                    if (modifiableattributeinstance.hasModifier(STOP_MODIFIER)) {
-                        modifiableattributeinstance.removeModifier(STOP_MODIFIER);
+                    if (modifiableattributeinstance.hasModifier(STOP_MODIFIER.id())) {
+                        modifiableattributeinstance.removeModifier(STOP_MODIFIER.id());
                     }
                 }
             }
@@ -148,24 +148,25 @@ public class BoneSpiderServant extends SpiderServant implements RangedAttackMob 
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_32259_, DifficultyInstance p_32260_, MobSpawnType p_32261_, @Nullable SpawnGroupData p_32262_, @Nullable CompoundTag p_32263_) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_32259_, DifficultyInstance p_32260_, EntitySpawnReason p_32261_, @Nullable SpawnGroupData p_32262_) {
         return p_32262_;
     }
 
-    protected float getStandingEyeHeight(Pose p_32265_, EntityDimensions p_32266_) {
-        return 0.45F;
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        return super.getDefaultDimensions(pose).withEyeHeight(0.45F);
     }
 
     @Override
     public void performRangedAttack(LivingEntity target, float p_33318_) {
-        BoneShard boneShard = new BoneShard(this, this.level);
+        BoneShard boneShard = new BoneShard(this, this.level());
         double d0 = target.getX() - this.getX();
         double d1 = target.getY(0.3333333333333333D) - boneShard.getY();
         double d2 = target.getZ() - this.getZ();
         double d3 = Mth.sqrt((float) (d0 * d0 + d2 * d2));
-        boneShard.setBaseDamage(boneShard.getBaseDamage() + AttributesConfig.BoneSpiderServantRangeDamage.get());
-        boneShard.shoot(d0, d1 + d3 * (double) 0.2F, d2, 1.6F, (float) (14 - this.level.getDifficulty().getId() * 4));
-        this.level.addFreshEntity(boneShard);
+        boneShard.setBaseDamage(MobUtil.arrowBaseDamage(boneShard) + AttributesConfig.BoneSpiderServantRangeDamage.get());
+        boneShard.shoot(d0, d1 + d3 * (double) 0.2F, d2, 1.6F, (float) (14 - this.level().getDifficulty().getId() * 4));
+        this.level().addFreshEntity(boneShard);
     }
 
     static class ShootBoneGoal extends Goal {

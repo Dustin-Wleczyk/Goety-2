@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "minecraft:glass_pane",
+  "craftType": "geoturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:ingots/gold",
+    "goety:ectoplasm",
+    "#c:leathers",
+    "#c:leathers"
+  ],
+  "result": {
+    "id": "goety:targeting_monocle"
+  }
+}

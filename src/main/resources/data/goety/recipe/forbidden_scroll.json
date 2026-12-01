@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": "goety:forbidden_fragment"
+  },
+  "result": {
+    "id": "goety:forbidden_scroll",
+    "count": 1
+  }
+}

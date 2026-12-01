@@ -19,6 +19,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -80,11 +81,11 @@ public class FireBreathSpell extends BreathingSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
-        list.add(ModEnchantments.BURNING.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
+        list.add(ModEnchantments.BURNING);
         return list;
     }
 
@@ -108,17 +109,17 @@ public class FireBreathSpell extends BreathingSpell {
         int range = spellStat.getRange();
         if (WandUtil.enchantedFocus(caster)) {
             potency += WandUtil.getPotencyLevel(caster);
-            burning += WandUtil.getLevels(ModEnchantments.BURNING.get(), caster);
+            burning += WandUtil.getLevels(ModEnchantments.BURNING, caster);
             range += WandUtil.getRangeLevel(caster);
         }
         float damage = this.damage + potency;
-        if (!worldIn.isClientSide) {
+        if (!worldIn.isClientSide()) {
             if (this.rightStaff(staff)) {
                 damage *= 2.0F;
                 if (SpellConfig.DragonFireGriefing.get()) {
                     float flameRange = range * ((float) Math.PI / 180.0F);
                     for (int i = 0; i < 3; i++) {
-                        Vec3 cast = caster.getLookAngle().normalize().xRot(worldIn.random.nextFloat() * flameRange * 2 - flameRange).yRot(worldIn.random.nextFloat() * flameRange * 2 - flameRange);
+                        Vec3 cast = caster.getLookAngle().normalize().xRot(worldIn.getRandom().nextFloat() * flameRange * 2 - flameRange).yRot(worldIn.getRandom().nextFloat() * flameRange * 2 - flameRange);
                         HitResult hitResult = worldIn.clip(new ClipContext(caster.getEyePosition(), caster.getEyePosition().add(cast.scale(10)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));
                         if (hitResult.getType() == HitResult.Type.BLOCK) {
                             Vec3 pos = hitResult.getLocation().subtract(cast.scale(0.5D));
@@ -139,8 +140,8 @@ public class FireBreathSpell extends BreathingSpell {
                     if (CuriosFinder.hasNetherRobe(caster)){
                         damageSource = ModDamageSource.magicFireBreath(caster, caster);
                     }
-                    if (target.hurt(damageSource, damage)){
-                        target.setSecondsOnFire(5 * burning);
+                    if (target.hurtOrSimulate(damageSource, damage)){
+                        target.igniteForSeconds(5 * burning);
                     }
                 }
             }

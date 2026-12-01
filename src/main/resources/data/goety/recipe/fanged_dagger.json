@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sf ",
+    " c ",
+    "  r"
+  ],
+  "key": {
+    "s": "goety:savage_tooth",
+    "f": "goety:venomous_fang",
+    "c": "goety:cursed_ingot",
+    "r": "#c:rods/wooden"
+  },
+  "result": {
+    "id": "goety:fanged_dagger"
+  }
+}

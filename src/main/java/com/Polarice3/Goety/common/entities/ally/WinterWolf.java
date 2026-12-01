@@ -4,6 +4,7 @@ import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
 import com.Polarice3.Goety.utils.CuriosFinder;
 import com.Polarice3.Goety.utils.MathHelper;
+import net.minecraft.core.Holder;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -23,10 +24,10 @@ public class WinterWolf extends BlackWolf{
     public void curseTarget(Entity entity) {
         if (entity instanceof LivingEntity livingEntity) {
             int amp = 0;
-            MobEffect effect = MobEffects.MOVEMENT_SLOWDOWN;
+            Holder<MobEffect> effect = MobEffects.SLOWNESS;
             if (CuriosFinder.hasFrostRobes(this.getMasterOwner())){
-                if (!entity.getType().is(EntityTypeTags.FREEZE_IMMUNE_ENTITY_TYPES)) {
-                    effect = GoetyEffects.FREEZING.get();
+                if (!entity.getType().builtInRegistryHolder().is(EntityTypeTags.FREEZE_IMMUNE_ENTITY_TYPES)) {
+                    effect = GoetyEffects.FREEZING;
                 } else {
                     amp += 1;
                 }

@@ -78,63 +78,63 @@ public class AbstractCairnNecromancer extends AbstractNecromancer{
     @Override
     public void performRangedAttack(@NotNull LivingEntity p_33317_, float p_33318_) {
         if (this.getNecroLevel() <= 0) {
-            IceSpike iceSpike = new IceSpike(this, this.level);
+            IceSpike iceSpike = new IceSpike(this, this.level());
             double d0 = p_33317_.getX() - this.getX();
             double d1 = p_33317_.getY(0.3333333333333333D) - iceSpike.getY();
             double d2 = p_33317_.getZ() - this.getZ();
             double d3 = Mth.sqrt((float) (d0 * d0 + d2 * d2));
             iceSpike.shoot(d0, d1 + d3 * (double)0.2F, d2, 1.6F, 1.0F);
-            if (this.level.addFreshEntity(iceSpike)){
+            if (this.level().addFreshEntity(iceSpike)){
                 this.playSound(ModSounds.ICE_SPIKE_CAST.get());
-                this.swing(InteractionHand.MAIN_HAND);
+                this.swing(InteractionHand.MAIN_HAND, this.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation());
             }
         } else {
             for (int i = -this.getNecroLevel(); i <= this.getNecroLevel(); i++) {
                 Vec3 vector3d = this.getViewVector(1.0F);
-                IceSpike iceSpike = new IceSpike(this, this.level);
+                IceSpike iceSpike = new IceSpike(this, this.level());
                 iceSpike.shoot(vector3d.x + (i / 10.0F), vector3d.y, vector3d.z + (i / 10.0F), 1.6F, 1.0F);
-                if (this.level.addFreshEntity(iceSpike)) {
+                if (this.level().addFreshEntity(iceSpike)) {
                     this.playSound(ModSounds.ICE_SPIKE_CAST.get());
-                    this.swing(InteractionHand.MAIN_HAND);
+                    this.swing(InteractionHand.MAIN_HAND, this.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation());
                 }
             }
         }
     }
 
     public Summoned getDefaultSummon(){
-        return new SkeletonServant(ModEntityType.STRAY_SERVANT.get(), this.level);
+        return new SkeletonServant(ModEntityType.STRAY_SERVANT.get(), this.level());
     }
 
     public Summoned getSummon(){
         Summoned summoned = getDefaultSummon();
-        if (this.getSummonList().stream().anyMatch(entityType -> entityType.is(ModTags.EntityTypes.ZOMBIE_SERVANTS))) {
-            if (this.level.random.nextBoolean()) {
-                summoned = new FrozenZombieServant(ModEntityType.FROZEN_ZOMBIE_SERVANT.get(), this.level);
+        if (this.getSummonList().stream().anyMatch(entityType -> entityType.builtInRegistryHolder().is(ModTags.EntityTypes.ZOMBIE_SERVANTS))) {
+            if (this.level().getRandom().nextBoolean()) {
+                summoned = new FrozenZombieServant(ModEntityType.FROZEN_ZOMBIE_SERVANT.get(), this.level());
             }
         }
-        if (this.getSummonList().stream().anyMatch(entityType -> entityType.is(ModTags.EntityTypes.SKELETON_SERVANTS))) {
-            if (this.level.random.nextBoolean()) {
-                summoned = new StrayServant(ModEntityType.STRAY_SERVANT.get(), this.level);
+        if (this.getSummonList().stream().anyMatch(entityType -> entityType.builtInRegistryHolder().is(ModTags.EntityTypes.SKELETON_SERVANTS))) {
+            if (this.level().getRandom().nextBoolean()) {
+                summoned = new StrayServant(ModEntityType.STRAY_SERVANT.get(), this.level());
             }
         }
         if (this.getSummonList().contains(ModEntityType.WRAITH_SERVANT.get())) {
-            if (this.level.random.nextFloat() <= 0.05F) {
-                summoned = new BorderWraithServant(ModEntityType.BORDER_WRAITH_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextFloat() <= 0.05F) {
+                summoned = new BorderWraithServant(ModEntityType.BORDER_WRAITH_SERVANT.get(), this.level());
             }
         }
         if (this.getSummonList().contains(ModEntityType.REAPER_SERVANT.get())) {
-            if (this.level.random.nextFloat() <= 0.05F) {
-                summoned = new ReaperServant(ModEntityType.REAPER_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextFloat() <= 0.05F) {
+                summoned = new ReaperServant(ModEntityType.REAPER_SERVANT.get(), this.level());
             }
         }
         if (this.getSummonList().contains(ModEntityType.VANGUARD_SERVANT.get())){
-            if (this.level.random.nextFloat() <= 0.15F) {
-                summoned = new VanguardServant(ModEntityType.VANGUARD_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextFloat() <= 0.15F) {
+                summoned = new VanguardServant(ModEntityType.VANGUARD_SERVANT.get(), this.level());
             }
         }
         if (this.getSummonList().contains(ModEntityType.BLACKGUARD_SERVANT.get())) {
-            if (this.level.random.nextFloat() <= 0.05F) {
-                summoned = new BlackguardServant(ModEntityType.BLACKGUARD_SERVANT.get(), this.level);
+            if (this.level().getRandom().nextFloat() <= 0.05F) {
+                summoned = new BlackguardServant(ModEntityType.BLACKGUARD_SERVANT.get(), this.level());
             }
         }
         return summoned;
@@ -142,38 +142,38 @@ public class AbstractCairnNecromancer extends AbstractNecromancer{
 
     @Override
     public boolean summonVariants() {
-        return this.level.isWaterAt(this.blockPosition());
+        return this.level().isWaterAt(this.blockPosition());
     }
 
     public class SummonServantSpell extends SummoningSpellGoal {
 
         public boolean canUse() {
             Predicate<Entity> predicate = entity -> entity.isAlive() && entity instanceof IOwned owned && owned.getTrueOwner() == AbstractCairnNecromancer.this;
-            int i = AbstractCairnNecromancer.this.level.getEntitiesOfClass(LivingEntity.class, AbstractCairnNecromancer.this.getBoundingBox().inflate(64.0D, 16.0D, 64.0D)
+            int i = AbstractCairnNecromancer.this.level().getEntitiesOfClass(LivingEntity.class, AbstractCairnNecromancer.this.getBoundingBox().inflate(64.0D, 16.0D, 64.0D)
                     , predicate).size();
             return super.canUse() && i < 6;
         }
 
         protected void castSpell(){
-            if (AbstractCairnNecromancer.this.level instanceof ServerLevel serverLevel) {
+            if (AbstractCairnNecromancer.this.level() instanceof ServerLevel serverLevel) {
                 for (int i1 = 0; i1 < 2; ++i1) {
                     Summoned summonedentity = AbstractCairnNecromancer.this.getSummon();
                     BlockPos blockPos = BlockFinder.SummonRadius(AbstractCairnNecromancer.this.blockPosition(), summonedentity, serverLevel);
                     summonedentity.setTrueOwner(AbstractCairnNecromancer.this);
-                    summonedentity.moveTo(blockPos, 0.0F, 0.0F);
+                    summonedentity.snapTo(blockPos, 0.0F, 0.0F);
                     MobUtil.moveDownToGround(summonedentity);
                     if (MobsConfig.NecromancerSummonsLife.get()) {
                         summonedentity.setLimitedLife(MobUtil.getSummonLifespan(serverLevel));
                     }
                     summonedentity.setPersistenceRequired();
-                    summonedentity.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(AbstractCairnNecromancer.this.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+                    summonedentity.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(AbstractCairnNecromancer.this.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
                     if (BlockFinder.findStructure(serverLevel, AbstractCairnNecromancer.this, ModTags.Structures.CRYPT)) {
                         for(EquipmentSlot equipmentslottype : EquipmentSlot.values()) {
-                            if (equipmentslottype.getType() == EquipmentSlot.Type.ARMOR) {
+                            if (equipmentslottype.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
                                 ItemStack itemstack = summonedentity.getItemBySlot(equipmentslottype);
                                 if (itemstack.isEmpty()) {
                                     Item item = cursedKnightArmor(equipmentslottype);
-                                    if (item != null && serverLevel.random.nextFloat() <= 0.25F) {
+                                    if (item != null && serverLevel.getRandom().nextFloat() <= 0.25F) {
                                         summonedentity.setItemSlot(equipmentslottype, new ItemStack(item));
                                     }
                                 }

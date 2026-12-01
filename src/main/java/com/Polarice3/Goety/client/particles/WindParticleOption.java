@@ -1,19 +1,19 @@
 package com.Polarice3.Goety.client.particles;
 
 import com.Polarice3.Goety.utils.ColorUtil;
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 
 import java.util.Locale;
 
 public class WindParticleOption implements ParticleOptions {
-    public static final Codec<WindParticleOption> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final MapCodec<WindParticleOption> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.FLOAT.fieldOf("red").forGetter(d -> d.red),
             Codec.FLOAT.fieldOf("green").forGetter(d -> d.green),
             Codec.FLOAT.fieldOf("blue").forGetter(d -> d.blue),
@@ -22,29 +22,14 @@ public class WindParticleOption implements ParticleOptions {
             Codec.INT.fieldOf("life").forGetter(d -> d.life),
             Codec.INT.fieldOf("ownerId").forGetter(d -> d.ownerId)
     ).apply(instance, WindParticleOption::new));
-    public static final Deserializer<WindParticleOption> DESERIALIZER = new Deserializer<WindParticleOption>() {
-        public WindParticleOption fromCommand(ParticleType<WindParticleOption> particleTypeIn, StringReader reader) throws CommandSyntaxException {
-            reader.expect(' ');
-            float red = reader.readFloat();
-            reader.expect(' ');
-            float green = reader.readFloat();
-            reader.expect(' ');
-            float blue = reader.readFloat();
-            reader.expect(' ');
-            float width = reader.readFloat();
-            reader.expect(' ');
-            float height = reader.readFloat();
-            reader.expect(' ');
-            int life = reader.readInt();
-            reader.expect(' ');
-            int ownerId = reader.readInt();
-            return new WindParticleOption(red, green, blue, width, height, life, ownerId);
-        }
 
-        public WindParticleOption fromNetwork(ParticleType<WindParticleOption> particleTypeIn, FriendlyByteBuf buffer) {
-            return new WindParticleOption(buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readInt(), buffer.readInt());
-        }
-    };
+
+    static final StreamCodec<RegistryFriendlyByteBuf, WindParticleOption> STREAM_CODEC =
+            StreamCodec.ofMember(WindParticleOption::writeToNetwork, WindParticleOption::readFromNetwork);
+
+    private static WindParticleOption readFromNetwork(RegistryFriendlyByteBuf buffer) {
+        return new WindParticleOption(buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readInt(), buffer.readInt());
+    }
     private final float red;
     private final float green;
     private final float blue;
@@ -93,7 +78,7 @@ public class WindParticleOption implements ParticleOptions {
         this.ownerId = ownerId;
     }
 
-    public void writeToNetwork(FriendlyByteBuf buffer) {
+    public void writeToNetwork(RegistryFriendlyByteBuf buffer) {
         buffer.writeFloat(this.red);
         buffer.writeFloat(this.green);
         buffer.writeFloat(this.blue);

@@ -7,6 +7,7 @@ import com.Polarice3.Goety.common.items.block.OminousIdolBlockItem;
 import com.Polarice3.Goety.config.MainConfig;
 import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.utils.EntityFinder;
+import com.Polarice3.Goety.utils.LinkedServantData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.ServerLevel;
@@ -44,30 +45,26 @@ public class OminousIdolBlockEntity extends OwnedBlockEntity {
 
     public void tick(){
         if (this.level != null) {
-            if (this.level instanceof ServerLevel) {
+            if (this.level instanceof ServerLevel serverLevel) {
                 if (!this.uuids.isEmpty()) {
                     this.chunkLoadBlock();
-                    this.uuids.removeIf(uuid -> {
-                        Entity entity = EntityFinder.getLivingEntityByUuiD(uuid);
-                        if (!(entity instanceof RaiderServant illagerServant)){
-                            this.markUpdated();
+                    this.illagers.removeIf(raider -> raider.isRemoved() || !raider.isAlive() || !this.uuids.contains(raider.getUUID()));
+                    if (this.uuids.removeIf(uuid -> {
+                        Entity entity = EntityFinder.getEntityByUuiD(serverLevel, uuid);
+                        if (entity == null) {
+                            return false;
+                        }
+                        if (!(entity instanceof RaiderServant raider) || !raider.isAlive()
+                                || (raider.getIdol() != null && raider.getIdol() != this)) {
+                            this.illagers.remove(entity);
                             return true;
-                        } else if (illagerServant.isRemoved() || !illagerServant.isAlive() || (illagerServant.getIdol() != null && illagerServant.getIdol() != this)) {
-                            this.illagers.remove(illagerServant);
-                            this.markUpdated();
-                            return true;
+                        }
+                        if (!this.illagers.contains(raider)) {
+                            this.illagers.add(raider);
                         }
                         return false;
-                    });
-                    for (UUID uuid : this.uuids) {
-                        if (uuid != null) {
-                            Entity entity = EntityFinder.getLivingEntityByUuiD(uuid);
-                            if (entity instanceof RaiderServant illagerServant) {
-                                if (!this.illagers.contains(illagerServant)) {
-                                    this.illagers.add(illagerServant);
-                                }
-                            }
-                        }
+                    })) {
+                        this.markUpdated();
                     }
                     if (!this.getIllagers().isEmpty()) {
                         for (RaiderServant raider : this.getIllagers()) {
@@ -87,7 +84,7 @@ public class OminousIdolBlockEntity extends OwnedBlockEntity {
                 if (!this.ids.isEmpty()) {
                     this.isEmpty = false;
                     if (this.ids.removeIf(integer -> {
-                        Entity entity = this.level.getEntity(integer);
+                        Entity entity = serverLevel.getEntity(integer);
                         if (entity instanceof RaiderServant raider) {
                             return !raider.isAlive() || raider.isRemoved();
                         } else {
@@ -111,13 +108,22 @@ public class OminousIdolBlockEntity extends OwnedBlockEntity {
     }
 
     public void addIllager(RaiderServant raider){
-        if (!this.uuids.contains(raider.getUUID())) {
-            this.uuids.add(raider.getUUID());
+        addIllagerId(raider.getUUID());
+    }
+
+    public void addIllagerId(UUID id) {
+        if (!this.uuids.contains(id)) {
+            this.uuids.add(id);
+            this.markUpdated();
         }
     }
 
-    public void removeIllager(RaiderServant raider){
-        this.uuids.remove(raider.getUUID());
+    public void removeIllager(RaiderServant raider) {
+        if (this.uuids.remove(raider.getUUID())) {
+            this.illagers.remove(raider);
+            this.ids.remove(Integer.valueOf(raider.getId()));
+            this.markUpdated();
+        }
     }
 
     public boolean hasSpace() {
@@ -171,68 +177,24 @@ public class OminousIdolBlockEntity extends OwnedBlockEntity {
     @Override
     public void readNetwork(CompoundTag tag) {
         super.readNetwork(tag);
-        if (tag.contains(ILLAGER_LIST)){
-            ListTag list = tag.getList(ILLAGER_LIST, Tag.TAG_STRING);
-            for(int i = 0; i < list.size(); ++i) {
-                UUID uuid = UUID.fromString(list.getString(i));
-                if (!this.uuids.contains(uuid)) {
-                    this.uuids.add(uuid);
-                }
-            }
+        this.uuids.clear();
+        this.uuids.addAll(LinkedServantData.read(tag, ILLAGER_LIST));
+        this.ids.clear();
+        ListTag clientIds = tag.getListOrEmpty(CLIENT_ID_LIST);
+        for (int i = 0; i < clientIds.size(); i++) {
+            clientIds.getInt(i).filter(id -> !this.ids.contains(id)).ifPresent(this.ids::add);
         }
-        if (!this.ids.isEmpty()) {
-            this.ids.clear();
-        }
-        if (tag.contains(CLIENT_ID_LIST)){
-            ListTag list = tag.getList(CLIENT_ID_LIST, Tag.TAG_INT);
-            for(int i = 0; i < list.size(); ++i) {
-                if (this.ids.isEmpty() || !this.ids.contains(list.getInt(i))) {
-                    this.ids.add(list.getInt(i));
-                }
-            }
-        }
+        this.clientCount = this.ids.size();
     }
 
     @Override
     public CompoundTag writeNetwork(CompoundTag tag) {
         super.writeNetwork(tag);
-        List<String> list = new ArrayList<>();
-        List<Integer> list2 = new ArrayList<>();
-        if (tag.contains(ILLAGER_LIST)) {
-            for (int i = 0; i < tag.getList(ILLAGER_LIST, Tag.TAG_STRING).size(); ++i) {
-                list.add(tag.getList(ILLAGER_LIST, Tag.TAG_STRING).getString(i));
-            }
-        }
-        if (!this.uuids.isEmpty()) {
-            for (UUID uuid : this.uuids) {
-                if (!list.contains(uuid.toString())) {
-                    ListTag nbttaglist = new ListTag();
-                    if (tag.contains(ILLAGER_LIST)) {
-                        nbttaglist = tag.getList(ILLAGER_LIST, Tag.TAG_STRING);
-                    }
-
-                    nbttaglist.add(StringTag.valueOf(uuid.toString()));
-                    tag.put(ILLAGER_LIST, nbttaglist);
-                }
-            }
-        }
-        if (tag.contains(CLIENT_ID_LIST)) {
-            for (int i = 0; i < tag.getList(CLIENT_ID_LIST, Tag.TAG_INT).size(); ++i) {
-                list2.add(tag.getList(CLIENT_ID_LIST, Tag.TAG_INT).getInt(i));
-            }
-        }
+        LinkedServantData.write(tag, ILLAGER_LIST, this.uuids);
         if (!this.ids.isEmpty()) {
-            for (Integer integer : this.ids) {
-                if (!list2.contains(integer)) {
-                    ListTag nbttaglist = new ListTag();
-                    if (tag.contains(CLIENT_ID_LIST)) {
-                        nbttaglist = tag.getList(CLIENT_ID_LIST, Tag.TAG_INT);
-                    }
-
-                    nbttaglist.add(IntTag.valueOf(integer));
-                    tag.put(CLIENT_ID_LIST, nbttaglist);
-                }
-            }
+            ListTag list = new ListTag();
+            this.ids.stream().distinct().map(IntTag::valueOf).forEach(list::add);
+            tag.put(CLIENT_ID_LIST, list);
         }
         return tag;
     }

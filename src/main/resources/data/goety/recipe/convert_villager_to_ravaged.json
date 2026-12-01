@@ -1,0 +1,27 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:convert_tamed",
+  "activation_item": "goety:hunger_core",
+  "craftType": "magic",
+  "entity_to_convert": {
+    "tag": "goety:villagers",
+    "display_name": "entity.minecraft.villager"
+  },
+  "entity_to_convert_into": "goety:ravaged",
+  "soulCost": 5,
+  "duration": 30,
+  "research": "ravaging",
+  "ingredients": [
+    "goety:savage_tooth",
+    "#c:gems/lapis",
+    "goety:savage_tooth",
+    "minecraft:rotten_flesh",
+    "goety:venomous_fang",
+    "minecraft:phantom_membrane",
+    "minecraft:rotten_flesh",
+    "goety:jade"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

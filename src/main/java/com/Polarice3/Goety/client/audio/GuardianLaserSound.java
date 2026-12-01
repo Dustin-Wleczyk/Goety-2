@@ -39,7 +39,7 @@ public class GuardianLaserSound extends AbstractTickableSoundInstance {
             this.y = (float)this.livingEntity.getY();
             this.z = (float)this.livingEntity.getZ();
             int count = livingEntity.getUseItemRemainingTicks();
-            int CastTime = livingEntity.getUseItem().getUseDuration() - count;
+            int CastTime = livingEntity.getUseItem().getUseDuration(livingEntity) - count;
             float f = CastTime / (float) SpellConfig.PrismaBeamDuration.get();
             this.volume = 0.0F + 1.0F * f * f;
             this.pitch = 0.7F + 0.5F * f;

@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:animation_core",
+  "craftType": "expert_nether",
+  "soulCost": 5,
+  "duration": 10,
+  "research": "bygone",
+  "ingredients": [
+    "goety:fireball_focus",
+    "minecraft:lava_bucket",
+    "minecraft:nether_wart",
+    "goety:cursed_ingot",
+    "minecraft:lava_bucket"
+  ],
+  "result": {
+    "id": "goety:blazing_focus"
+  }
+}

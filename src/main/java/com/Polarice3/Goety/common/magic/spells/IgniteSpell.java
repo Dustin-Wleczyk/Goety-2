@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.magic.spells;
 
+import net.minecraft.world.entity.ai.attributes.Attributes;
+
 import com.Polarice3.Goety.api.magic.ITouchSpell;
 import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import com.Polarice3.Goety.common.magic.BlockSpell;
@@ -17,8 +19,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraftforge.common.ForgeMod;
+import net.neoforged.neoforge.common.NeoForgeMod;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,15 +43,15 @@ public class IgniteSpell extends BlockSpell implements ITouchSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.BURNING.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.BURNING);
         return list;
     }
 
     public InteractionResult interact(ServerLevel worldIn, LivingEntity caster){
-        double d0 = caster.getAttributeValue(ForgeMod.BLOCK_REACH.get());
-        double entityReach = caster.getAttributeValue(ForgeMod.ENTITY_REACH.get());
+        double d0 = caster.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE);
+        double entityReach = caster.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE);
         return Items.FIRE_CHARGE.useOn(new UseOnContext(worldIn, null, caster.getUsedItemHand(), new ItemStack(Items.FIRE_CHARGE), MobUtil.rayTrace(caster, Math.max(d0, entityReach), false)));
     }
 
@@ -64,6 +67,6 @@ public class IgniteSpell extends BlockSpell implements ITouchSpell {
     @Override
     public void touchResult(ServerLevel worldIn, LivingEntity caster, LivingEntity target, ItemStack staff, SpellStat spellStat) {
         this.playSound(worldIn, target, SoundEvents.FIRECHARGE_USE);
-        target.setSecondsOnFire(SpellConfig.IgniteFireSeconds.get() + spellStat.getBurning() + WandUtil.getLevels(ModEnchantments.BURNING.get(), caster));
+        target.igniteForSeconds(SpellConfig.IgniteFireSeconds.get() + spellStat.getBurning() + WandUtil.getLevels(ModEnchantments.BURNING, caster));
     }
 }

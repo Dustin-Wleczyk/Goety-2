@@ -37,7 +37,7 @@ public interface IBreathing {
 
             Vec3 randomVec = new Vec3(entityLiving.getRandom().nextDouble() * 2.0D * angle - angle, entityLiving.getRandom().nextDouble() * 2.0D * angle - angle, entityLiving.getRandom().nextDouble() * 2.0D * angle - angle).normalize();
             Vec3 result = (look.normalize().scale(3.0D).add(randomVec)).normalize().scale(velocity);
-            if (entityLiving.level instanceof ServerLevel serverLevel){
+            if (entityLiving.level() instanceof ServerLevel serverLevel){
                 ServerParticleUtil.sendAlwaysVisibleParticles(serverLevel, particleOptions, px + dx, py + dy, pz + dz, 0, result.x, result.y, result.z, 1.0F);
             }
         }

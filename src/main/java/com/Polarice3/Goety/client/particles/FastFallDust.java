@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
@@ -9,17 +10,17 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 import javax.annotation.Nullable;
 
-public class FastFallDust extends TextureSheetParticle {
+public class FastFallDust extends SingleQuadParticle {
     private final float rotSpeed;
     private final SpriteSet sprites;
 
     public FastFallDust(ClientLevel p_106610_, double p_106611_, double p_106612_, double p_106613_, float p_106614_, float p_106615_, float p_106616_, SpriteSet p_106617_) {
-        super(p_106610_, p_106611_, p_106612_, p_106613_);
+        super(p_106610_, p_106611_, p_106612_, p_106613_, p_106617_.first());
         this.sprites = p_106617_;
         this.rCol = p_106614_;
         this.gCol = p_106615_;
@@ -33,8 +34,8 @@ public class FastFallDust extends TextureSheetParticle {
         this.roll = (float)Math.random() * ((float)Math.PI * 2F);
     }
 
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+    protected Layer getLayer() {
+        return Layer.OPAQUE;
     }
 
     public float getQuadSize(float p_106631_) {
@@ -70,13 +71,14 @@ public class FastFallDust extends TextureSheetParticle {
         }
 
         @Nullable
-        public Particle createParticle(BlockParticleOption p_106636_, ClientLevel p_106637_, double p_106638_, double p_106639_, double p_106640_, double p_106641_, double p_106642_, double p_106643_) {
+        public Particle createParticle(BlockParticleOption p_106636_, ClientLevel p_106637_, double p_106638_, double p_106639_, double p_106640_, double p_106641_, double p_106642_, double p_106643_, RandomSource providerRandom) {
             BlockState blockstate = p_106636_.getState();
             if (!blockstate.isAir() && blockstate.getRenderShape() == RenderShape.INVISIBLE) {
                 return null;
             } else {
                 BlockPos blockpos = BlockPos.containing(p_106638_, p_106639_, p_106640_);
-                int i = Minecraft.getInstance().getBlockColors().getColor(blockstate, p_106637_, blockpos);
+                var tint = Minecraft.getInstance().getBlockColors().getTintSource(blockstate, 0);
+                int i = tint == null ? -1 : tint.colorAsTerrainParticle(blockstate, p_106637_, blockpos);
                 if (blockstate.getBlock() instanceof FallingBlock) {
                     i = ((FallingBlock)blockstate.getBlock()).getDustColor(blockstate, p_106637_, blockpos);
                 }

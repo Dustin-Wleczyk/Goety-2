@@ -1,21 +1,17 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.api.entities.IEnchanter;
 import com.Polarice3.Goety.client.render.animation.EnchanterAnimations;
 import com.Polarice3.Goety.client.render.layer.HierarchicalArmor;
-import com.Polarice3.Goety.common.entities.ally.illager.EnchanterServant;
 import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import com.Polarice3.Goety.client.render.EnchanterRenderer;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.item.ArmorItem;
 
-public class EnchanterModel<T extends Mob & IEnchanter> extends HierarchicalModel<T> implements HierarchicalArmor {
-	private final ModelPart root;
+public class EnchanterModel extends EntityModel<EnchanterRenderer.State> implements HierarchicalArmor {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart illager;
 	private final ModelPart upperBody;
 	private final ModelPart head;
@@ -40,7 +36,7 @@ public class EnchanterModel<T extends Mob & IEnchanter> extends HierarchicalMode
 	private final ModelPart book_page_4;
 
 	public EnchanterModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.illager = root.getChild("illager");
 		this.upperBody = this.illager.getChild("upperBody");
 		this.head = this.upperBody.getChild("head");
@@ -119,12 +115,12 @@ public class EnchanterModel<T extends Mob & IEnchanter> extends HierarchicalMode
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
+	public void setupAnim(EnchanterRenderer.State state) {
+		super.setupAnim(state);
+		if (!state.deadOrDying){
+			this.animateHeadLookTarget(state.yRot, state.xRot);
 		}
-		if (this.riding){
+		if (state.riding){
 			this.right_leg.xRot = -1.4137167F;
 			this.right_leg.yRot = ((float)Math.PI / 10F);
 			this.right_leg.zRot = 0.07853982F;
@@ -132,32 +128,24 @@ public class EnchanterModel<T extends Mob & IEnchanter> extends HierarchicalMode
 			this.left_leg.yRot = (-(float)Math.PI / 10F);
 			this.left_leg.zRot = -0.07853982F;
 		} else {
-			this.animateWalk(EnchanterAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
+			this.keyframes.get(EnchanterAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.5F, 20.0F);
 		}
-		if (entity instanceof EnchanterServant servant) {
-			this.animate(servant.idleAnimationState, EnchanterAnimations.IDLE, ageInTicks);
-			this.animate(servant.attackAnimationState, EnchanterAnimations.ATTACK, ageInTicks);
-			this.animate(servant.enchantAnimationState, EnchanterAnimations.ENCHANT, ageInTicks);
-			this.animate(servant.noveltyAnimationState, EnchanterAnimations.NOVELTY, ageInTicks);
-		}
-		if (!(entity.isCurrentAnimation(IEnchanter.ENCHANT) || entity.isCurrentAnimation(IEnchanter.NOVELTY))) {
+		this.keyframes.get(EnchanterAnimations.IDLE).apply(state.idle, state.ageInTicks);
+		this.keyframes.get(EnchanterAnimations.ATTACK).apply(state.attack, state.ageInTicks);
+		this.keyframes.get(EnchanterAnimations.ENCHANT).apply(state.enchant, state.ageInTicks);
+		this.keyframes.get(EnchanterAnimations.NOVELTY).apply(state.novelty, state.ageInTicks);
+		if (!state.casting) {
 			this.right_arm.xRot = -0.75F;
 			this.left_arm.xRot = -0.75F;
 		}
-		this.right_arm.visible = entity.showArms();
-		this.left_arm.visible = entity.showArms();
-		boolean flag2 = entity.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem;
-		this.clothes.visible = !flag2;
+		this.right_arm.visible = state.showArms;
+		this.left_arm.visible = state.showArms;
+		this.clothes.visible = state.chestplate.isEmpty();
 	}
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
 		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
 	}
 
 	@Override

@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ai.LookAtTargetGoal;
 import com.Polarice3.Goety.common.entities.ai.SummonTargetGoal;
@@ -92,22 +95,25 @@ public class PoisonQuillVine extends AbstractVine{
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.PoisonQuillVineDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ANIM_STATE, 0);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag p_31485_) {
-        super.addAdditionalSaveData(p_31485_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_31485_ = new CompoundTag();
         p_31485_.putInt("Animation", this.getCurrentAnimation());
+        saveOutput.store(p_31485_);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag p_31474_) {
-        super.readAdditionalSaveData(p_31474_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_31474_ = EntitySaveData.read(saveInput);
         if (p_31474_.contains("Animation")){
-            this.setAnimationState(p_31474_.getInt("Animation"));
+            this.setAnimationState(p_31474_.getIntOr("Animation", 0));
         }
     }
 
@@ -183,7 +189,7 @@ public class PoisonQuillVine extends AbstractVine{
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         break;
@@ -234,9 +240,9 @@ public class PoisonQuillVine extends AbstractVine{
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
-        if (pReason != MobSpawnType.MOB_SUMMONED){
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
+        if (pReason != EntitySpawnReason.MOB_SUMMONED){
             this.setPerpetual(true);
         }
         this.setAnimationState(HOLD);
@@ -307,7 +313,7 @@ public class PoisonQuillVine extends AbstractVine{
     }
 
     public void shootQuill(@NotNull LivingEntity target) {
-        PoisonQuill quill = new PoisonQuill(this.level, this);
+        PoisonQuill quill = new PoisonQuill(this.level(), this);
         Vec3 vector3d = this.getViewVector( 1.0F);
         quill.setPos(this.getX() + vector3d.x,
                 this.getEyeY(),
@@ -317,7 +323,7 @@ public class PoisonQuillVine extends AbstractVine{
         double d2 = target.getZ() - this.getZ();
         double d3 = Mth.sqrt((float) (d0 * d0 + d2 * d2));
         quill.shoot(d0, d1 + d3 * (double)0.2F, d2, 1.6F, 1.0F);
-        if (this.level.addFreshEntity(quill)){
+        if (this.level().addFreshEntity(quill)){
             this.playSound(ModSounds.POISON_QUILL_VINE_SHOOT.get());
         }
     }
@@ -337,7 +343,7 @@ public class PoisonQuillVine extends AbstractVine{
             this.refreshDimensions();
         }
         super.aiStep();
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             if (this.isCurrentAnimation(TARGET)){
                 if (this.getTarget() == null){
                     this.setAnimationState(CLOSE);
@@ -399,7 +405,7 @@ public class PoisonQuillVine extends AbstractVine{
         }
     }
 
-    public EntityDimensions getDimensions(Pose p_33113_) {
+    protected EntityDimensions getDefaultDimensions(Pose p_33113_) {
         float i = (this.getAge() / this.localEmergingTime());
         EntityDimensions entitydimensions = this.getType().getDimensions();
         return entitydimensions.scale(1, i);

@@ -5,130 +5,171 @@ import com.Polarice3.Goety.common.capabilities.lichdom.LichUpdatePacket;
 import com.Polarice3.Goety.common.capabilities.misc.MiscCapUpdatePacket;
 import com.Polarice3.Goety.common.capabilities.soulenergy.SEUpdatePacket;
 import com.Polarice3.Goety.common.capabilities.witchbarter.WBUpdatePacket;
-import com.Polarice3.Goety.common.network.client.*;
+import com.Polarice3.Goety.common.network.client.CActivateCurioKeyPacket;
+import com.Polarice3.Goety.common.network.client.CAddCatalystKeyPacket;
+import com.Polarice3.Goety.common.network.client.CAddWitchFuelKeyPacket;
+import com.Polarice3.Goety.common.network.client.CAutoRideablePacket;
+import com.Polarice3.Goety.common.network.client.CBagKeyPacket;
+import com.Polarice3.Goety.common.network.client.CBeamPacket;
+import com.Polarice3.Goety.common.network.client.CBoEStrikePacket;
+import com.Polarice3.Goety.common.network.client.CBroomCollisionPacket;
+import com.Polarice3.Goety.common.network.client.CDismissServantsPacket;
+import com.Polarice3.Goety.common.network.client.CExtractPotionKeyPacket;
+import com.Polarice3.Goety.common.network.client.CLichKissPacket;
+import com.Polarice3.Goety.common.network.client.CMagnetPacket;
+import com.Polarice3.Goety.common.network.client.CMultiJumpPacket;
+import com.Polarice3.Goety.common.network.client.CPrisonerMinePacket;
+import com.Polarice3.Goety.common.network.client.CRavagerRoarPacket;
+import com.Polarice3.Goety.common.network.client.CScytheStrikePacket;
+import com.Polarice3.Goety.common.network.client.CSelectTesseractServantPacket;
+import com.Polarice3.Goety.common.network.client.CSetDeltaMovement;
+import com.Polarice3.Goety.common.network.client.CSetLichMode;
+import com.Polarice3.Goety.common.network.client.CSetLichNightVisionMode;
+import com.Polarice3.Goety.common.network.client.CStopAttackPacket;
+import com.Polarice3.Goety.common.network.client.CTargetPlayerPacket;
+import com.Polarice3.Goety.common.network.client.CTramplerPacket;
+import com.Polarice3.Goety.common.network.client.CWandKeyPacket;
+import com.Polarice3.Goety.common.network.client.CWitchRobePacket;
 import com.Polarice3.Goety.common.network.client.brew.CBrewBagKeyPacket;
 import com.Polarice3.Goety.common.network.client.brew.CThrowBrewKeyPacket;
 import com.Polarice3.Goety.common.network.client.focus.CAddFocusToBagPacket;
 import com.Polarice3.Goety.common.network.client.focus.CAddFocusToInventoryPacket;
 import com.Polarice3.Goety.common.network.client.focus.CSwapFocusPacket;
 import com.Polarice3.Goety.common.network.client.focus.CSwapFocusTwoPacket;
-import com.Polarice3.Goety.common.network.server.*;
-import net.minecraft.resources.ResourceLocation;
+import com.Polarice3.Goety.common.network.server.SAddBrewParticlesPacket;
+import com.Polarice3.Goety.common.network.server.SApostleSmitePacket;
+import com.Polarice3.Goety.common.network.server.SFocusCooldownPacket;
+import com.Polarice3.Goety.common.network.server.SFocusSpecificCooldownPacket;
+import com.Polarice3.Goety.common.network.server.SFungusExplosionPacket;
+import com.Polarice3.Goety.common.network.server.SInstaLookAtPacket;
+import com.Polarice3.Goety.common.network.server.SInstaLookPacket;
+import com.Polarice3.Goety.common.network.server.SLightningBoltPacket;
+import com.Polarice3.Goety.common.network.server.SLightningPacket;
+import com.Polarice3.Goety.common.network.server.SLootingExplosionPacket;
+import com.Polarice3.Goety.common.network.server.SPlayEffectLoopSoundPacket;
+import com.Polarice3.Goety.common.network.server.SPlayEntitySoundPacket;
+import com.Polarice3.Goety.common.network.server.SPlayFollowSoundPacket;
+import com.Polarice3.Goety.common.network.server.SPlayLoopSoundPacket;
+import com.Polarice3.Goety.common.network.server.SPlayPlayerSoundPacket;
+import com.Polarice3.Goety.common.network.server.SPlayWorldSoundPacket;
+import com.Polarice3.Goety.common.network.server.SPlayerRotationPacket;
+import com.Polarice3.Goety.common.network.server.SPurifyEffectPacket;
+import com.Polarice3.Goety.common.network.server.SRCGlowPacket;
+import com.Polarice3.Goety.common.network.server.SRemoveEffectPacket;
+import com.Polarice3.Goety.common.network.server.SRepositionPacket;
+import com.Polarice3.Goety.common.network.server.SSetPlayerOwnerPacket;
+import com.Polarice3.Goety.common.network.server.SSoulChangePacket;
+import com.Polarice3.Goety.common.network.server.SSoulExplodePacket;
+import com.Polarice3.Goety.common.network.server.SStaffParticlePacket;
+import com.Polarice3.Goety.common.network.server.STentacleRangePacket;
+import com.Polarice3.Goety.common.network.server.SThunderBoltPacket;
+import com.Polarice3.Goety.common.network.server.SUpdateBossBar;
+import com.Polarice3.Goety.common.network.server.TotemDeathPacket;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraftforge.network.NetworkDirection;
-import net.minecraftforge.network.NetworkRegistry;
-import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.network.simple.SimpleChannel;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-import java.util.Optional;
-
+@EventBusSubscriber(modid = Goety.MOD_ID)
 public class ModNetwork {
-    public static SimpleChannel INSTANCE;
-    private static int id = 0;
-
-    public static int nextID() {
-        return id++;
+    @SubscribeEvent
+    public static void registerPayloads(RegisterPayloadHandlersEvent event) {
+        var registrar = event.registrar("1.0");
+        registrar.playToClient(EntityUpdatePacket.TYPE, EntityUpdatePacket.CODEC);
+        registrar.playToClient(SEUpdatePacket.TYPE, SEUpdatePacket.CODEC);
+        registrar.playToClient(LichUpdatePacket.TYPE, LichUpdatePacket.CODEC);
+        registrar.playToClient(MiscCapUpdatePacket.TYPE, MiscCapUpdatePacket.CODEC);
+        registrar.playToServer(CWandKeyPacket.TYPE, CWandKeyPacket.CODEC, CWandKeyPacket::consume);
+        registrar.playToServer(CBagKeyPacket.TYPE, CBagKeyPacket.CODEC, CBagKeyPacket::consume);
+        registrar.playToServer(CStopAttackPacket.TYPE, CStopAttackPacket.CODEC, CStopAttackPacket::consume);
+        registrar.playToServer(CWitchRobePacket.TYPE, CWitchRobePacket.CODEC, CWitchRobePacket::consume);
+        registrar.playToServer(CAddWitchFuelKeyPacket.TYPE, CAddWitchFuelKeyPacket.CODEC, CAddWitchFuelKeyPacket::consume);
+        registrar.playToServer(CAddCatalystKeyPacket.TYPE, CAddCatalystKeyPacket.CODEC, CAddCatalystKeyPacket::consume);
+        registrar.playToServer(CExtractPotionKeyPacket.TYPE, CExtractPotionKeyPacket.CODEC, CExtractPotionKeyPacket::consume);
+        registrar.playToServer(CRavagerRoarPacket.TYPE, CRavagerRoarPacket.CODEC, CRavagerRoarPacket::consume);
+        registrar.playToServer(CAutoRideablePacket.TYPE, CAutoRideablePacket.CODEC, CAutoRideablePacket::consume);
+        registrar.playToServer(CScytheStrikePacket.TYPE, CScytheStrikePacket.CODEC, CScytheStrikePacket::consume);
+        registrar.playToServer(CBoEStrikePacket.TYPE, CBoEStrikePacket.CODEC, CBoEStrikePacket::consume);
+        registrar.playToServer(CLichKissPacket.TYPE, CLichKissPacket.CODEC, CLichKissPacket::consume);
+        registrar.playToServer(CMagnetPacket.TYPE, CMagnetPacket.CODEC, CMagnetPacket::consume);
+        registrar.playToServer(CSetLichMode.TYPE, CSetLichMode.CODEC, CSetLichMode::consume);
+        registrar.playToServer(CSetLichNightVisionMode.TYPE, CSetLichNightVisionMode.CODEC, CSetLichNightVisionMode::consume);
+        registrar.playToServer(CBeamPacket.TYPE, CBeamPacket.CODEC, CBeamPacket::consume);
+        registrar.playToServer(CTargetPlayerPacket.TYPE, CTargetPlayerPacket.CODEC, CTargetPlayerPacket::consume);
+        registrar.playToServer(CSwapFocusPacket.TYPE, CSwapFocusPacket.CODEC, CSwapFocusPacket::consume);
+        registrar.playToServer(CSwapFocusTwoPacket.TYPE, CSwapFocusTwoPacket.CODEC, CSwapFocusTwoPacket::consume);
+        registrar.playToServer(CAddFocusToBagPacket.TYPE, CAddFocusToBagPacket.CODEC, CAddFocusToBagPacket::consume);
+        registrar.playToServer(CAddFocusToInventoryPacket.TYPE, CAddFocusToInventoryPacket.CODEC, CAddFocusToInventoryPacket::consume);
+        registrar.playToServer(CBrewBagKeyPacket.TYPE, CBrewBagKeyPacket.CODEC, CBrewBagKeyPacket::consume);
+        registrar.playToServer(CThrowBrewKeyPacket.TYPE, CThrowBrewKeyPacket.CODEC, CThrowBrewKeyPacket::consume);
+        registrar.playToServer(CSelectTesseractServantPacket.TYPE, CSelectTesseractServantPacket.CODEC, CSelectTesseractServantPacket::consume);
+        registrar.playToServer(CMultiJumpPacket.TYPE, CMultiJumpPacket.CODEC, CMultiJumpPacket::consume);
+        registrar.playToServer(CSetDeltaMovement.TYPE, CSetDeltaMovement.CODEC, CSetDeltaMovement::consume);
+        registrar.playToServer(CTramplerPacket.TYPE, CTramplerPacket.CODEC, CTramplerPacket::consume);
+        registrar.playToServer(CPrisonerMinePacket.TYPE, CPrisonerMinePacket.CODEC, CPrisonerMinePacket::consume);
+        registrar.playToServer(CActivateCurioKeyPacket.TYPE, CActivateCurioKeyPacket.CODEC, CActivateCurioKeyPacket::consume);
+        registrar.playToServer(CDismissServantsPacket.TYPE, CDismissServantsPacket.CODEC, CDismissServantsPacket::consume);
+        registrar.playToServer(CBroomCollisionPacket.TYPE, CBroomCollisionPacket.CODEC, CBroomCollisionPacket::consume);
+        registrar.playToClient(TotemDeathPacket.TYPE, TotemDeathPacket.CODEC);
+        registrar.playToClient(SPlayPlayerSoundPacket.TYPE, SPlayPlayerSoundPacket.CODEC);
+        registrar.playToClient(SPlayWorldSoundPacket.TYPE, SPlayWorldSoundPacket.CODEC);
+        registrar.playToClient(SPlayEntitySoundPacket.TYPE, SPlayEntitySoundPacket.CODEC);
+        registrar.playToClient(SPlayFollowSoundPacket.TYPE, SPlayFollowSoundPacket.CODEC);
+        registrar.playToClient(SPlayLoopSoundPacket.TYPE, SPlayLoopSoundPacket.CODEC);
+        registrar.playToClient(SPlayEffectLoopSoundPacket.TYPE, SPlayEffectLoopSoundPacket.CODEC);
+        registrar.playToClient(SFungusExplosionPacket.TYPE, SFungusExplosionPacket.CODEC);
+        registrar.playToClient(SLootingExplosionPacket.TYPE, SLootingExplosionPacket.CODEC);
+        registrar.playToClient(SApostleSmitePacket.TYPE, SApostleSmitePacket.CODEC);
+        registrar.playToClient(SRCGlowPacket.TYPE, SRCGlowPacket.CODEC);
+        registrar.playToClient(STentacleRangePacket.TYPE, STentacleRangePacket.CODEC);
+        registrar.playToClient(SSoulExplodePacket.TYPE, SSoulExplodePacket.CODEC);
+        registrar.playToClient(SAddBrewParticlesPacket.TYPE, SAddBrewParticlesPacket.CODEC);
+        registrar.playToClient(SLightningPacket.TYPE, SLightningPacket.CODEC);
+        registrar.playToClient(SThunderBoltPacket.TYPE, SThunderBoltPacket.CODEC);
+        registrar.playToClient(SLightningBoltPacket.TYPE, SLightningBoltPacket.CODEC);
+        registrar.playToClient(SSetPlayerOwnerPacket.TYPE, SSetPlayerOwnerPacket.CODEC);
+        registrar.playToClient(SUpdateBossBar.TYPE, SUpdateBossBar.CODEC);
+        registrar.playToClient(SFocusCooldownPacket.TYPE, SFocusCooldownPacket.CODEC);
+        registrar.playToClient(SFocusSpecificCooldownPacket.TYPE, SFocusSpecificCooldownPacket.CODEC);
+        registrar.playToClient(SRemoveEffectPacket.TYPE, SRemoveEffectPacket.CODEC);
+        registrar.playToClient(SPurifyEffectPacket.TYPE, SPurifyEffectPacket.CODEC);
+        registrar.playToClient(SPlayerRotationPacket.TYPE, SPlayerRotationPacket.CODEC);
+        registrar.playToClient(SRepositionPacket.TYPE, SRepositionPacket.CODEC);
+        registrar.playToClient(SInstaLookPacket.TYPE, SInstaLookPacket.CODEC);
+        registrar.playToClient(SInstaLookAtPacket.TYPE, SInstaLookAtPacket.CODEC);
+        registrar.playToClient(WBUpdatePacket.TYPE, WBUpdatePacket.CODEC);
+        registrar.playToClient(SStaffParticlePacket.TYPE, SStaffParticlePacket.CODEC);
+        registrar.playToClient(SSoulChangePacket.TYPE, SSoulChangePacket.CODEC);
     }
 
-    public static void init() {
-        INSTANCE = NetworkRegistry.newSimpleChannel(new ResourceLocation(Goety.MOD_ID, "channel"), () -> "1.0", s -> true, s -> true);
-
-        INSTANCE.registerMessage(nextID(), EntityUpdatePacket.class, EntityUpdatePacket::encode, EntityUpdatePacket::decode, EntityUpdatePacket::consume);
-        INSTANCE.registerMessage(nextID(), SEUpdatePacket.class, SEUpdatePacket::encode, SEUpdatePacket::decode, SEUpdatePacket::consume);
-        INSTANCE.registerMessage(nextID(), LichUpdatePacket.class, LichUpdatePacket::encode, LichUpdatePacket::decode, LichUpdatePacket::consume);
-        INSTANCE.registerMessage(nextID(), MiscCapUpdatePacket.class, MiscCapUpdatePacket::encode, MiscCapUpdatePacket::decode, MiscCapUpdatePacket::consume);
-        INSTANCE.registerMessage(nextID(), CWandKeyPacket.class, CWandKeyPacket::encode, CWandKeyPacket::decode, CWandKeyPacket::consume);
-        INSTANCE.registerMessage(nextID(), CBagKeyPacket.class, CBagKeyPacket::encode, CBagKeyPacket::decode, CBagKeyPacket::consume);
-        INSTANCE.registerMessage(nextID(), CStopAttackPacket.class, CStopAttackPacket::encode, CStopAttackPacket::decode, CStopAttackPacket::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CWitchRobePacket.class, CWitchRobePacket::encode, CWitchRobePacket::decode, CWitchRobePacket::consume);
-        INSTANCE.registerMessage(nextID(), CAddWitchFuelKeyPacket.class, CAddWitchFuelKeyPacket::encode, CAddWitchFuelKeyPacket::decode, CAddWitchFuelKeyPacket::consume);
-        INSTANCE.registerMessage(nextID(), CAddCatalystKeyPacket.class, CAddCatalystKeyPacket::encode, CAddCatalystKeyPacket::decode, CAddCatalystKeyPacket::consume);
-        INSTANCE.registerMessage(nextID(), CExtractPotionKeyPacket.class, CExtractPotionKeyPacket::encode, CExtractPotionKeyPacket::decode, CExtractPotionKeyPacket::consume);
-        INSTANCE.registerMessage(nextID(), CRavagerRoarPacket.class, CRavagerRoarPacket::encode, CRavagerRoarPacket::decode, CRavagerRoarPacket::consume);
-        INSTANCE.registerMessage(nextID(), CAutoRideablePacket.class, CAutoRideablePacket::encode, CAutoRideablePacket::decode, CAutoRideablePacket::consume);
-        INSTANCE.registerMessage(nextID(), CScytheStrikePacket.class, CScytheStrikePacket::encode, CScytheStrikePacket::decode, CScytheStrikePacket::consume);
-        INSTANCE.registerMessage(nextID(), CBoEStrikePacket.class, CBoEStrikePacket::encode, CBoEStrikePacket::decode, CBoEStrikePacket::consume);
-        INSTANCE.registerMessage(nextID(), CLichKissPacket.class, CLichKissPacket::encode, CLichKissPacket::decode, CLichKissPacket::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CMagnetPacket.class, CMagnetPacket::encode, CMagnetPacket::decode, CMagnetPacket::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CSetLichMode.class, CSetLichMode::encode, CSetLichMode::decode, CSetLichMode::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CSetLichNightVisionMode.class, CSetLichNightVisionMode::encode, CSetLichNightVisionMode::decode, CSetLichNightVisionMode::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CBeamPacket.class, CBeamPacket::encode, CBeamPacket::decode, CBeamPacket::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CTargetPlayerPacket.class, CTargetPlayerPacket::encode, CTargetPlayerPacket::decode, CTargetPlayerPacket::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CSwapFocusPacket.class, CSwapFocusPacket::encode, CSwapFocusPacket::decode, CSwapFocusPacket::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CSwapFocusTwoPacket.class, CSwapFocusTwoPacket::encode, CSwapFocusTwoPacket::decode, CSwapFocusTwoPacket::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CAddFocusToBagPacket.class, CAddFocusToBagPacket::encode, CAddFocusToBagPacket::decode, CAddFocusToBagPacket::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CAddFocusToInventoryPacket.class, CAddFocusToInventoryPacket::encode, CAddFocusToInventoryPacket::decode, CAddFocusToInventoryPacket::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CBrewBagKeyPacket.class, CBrewBagKeyPacket::encode, CBrewBagKeyPacket::decode, CBrewBagKeyPacket::consume);
-        INSTANCE.registerMessage(nextID(), CThrowBrewKeyPacket.class, CThrowBrewKeyPacket::encode, CThrowBrewKeyPacket::decode, CThrowBrewKeyPacket::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CSelectTesseractServantPacket.class, CSelectTesseractServantPacket::encode, CSelectTesseractServantPacket::decode, CSelectTesseractServantPacket::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CMultiJumpPacket.class, CMultiJumpPacket::encode, CMultiJumpPacket::decode, CMultiJumpPacket::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CSetDeltaMovement.class, CSetDeltaMovement::encode, CSetDeltaMovement::decode, CSetDeltaMovement::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CTramplerPacket.class, CTramplerPacket::encode, CTramplerPacket::decode, CTramplerPacket::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CPrisonerMinePacket.class, CPrisonerMinePacket::encode, CPrisonerMinePacket::decode, CPrisonerMinePacket::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CActivateCurioKeyPacket.class, CActivateCurioKeyPacket::encode, CActivateCurioKeyPacket::decode, CActivateCurioKeyPacket::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CDismissServantsPacket.class, CDismissServantsPacket::encode, CDismissServantsPacket::decode, CDismissServantsPacket::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), CBroomCollisionPacket.class, CBroomCollisionPacket::encode, CBroomCollisionPacket::decode, CBroomCollisionPacket::consume, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        INSTANCE.registerMessage(nextID(), TotemDeathPacket.class, TotemDeathPacket::encode, TotemDeathPacket::decode, TotemDeathPacket::consume);
-        INSTANCE.registerMessage(nextID(), SPlayPlayerSoundPacket.class, SPlayPlayerSoundPacket::encode, SPlayPlayerSoundPacket::decode, SPlayPlayerSoundPacket::consume);
-        INSTANCE.registerMessage(nextID(), SPlayWorldSoundPacket.class, SPlayWorldSoundPacket::encode, SPlayWorldSoundPacket::decode, SPlayWorldSoundPacket::consume);
-        INSTANCE.registerMessage(nextID(), SPlayEntitySoundPacket.class, SPlayEntitySoundPacket::encode, SPlayEntitySoundPacket::decode, SPlayEntitySoundPacket::consume);
-        INSTANCE.registerMessage(nextID(), SPlayFollowSoundPacket.class, SPlayFollowSoundPacket::encode, SPlayFollowSoundPacket::decode, SPlayFollowSoundPacket::consume);
-        INSTANCE.registerMessage(nextID(), SPlayLoopSoundPacket.class, SPlayLoopSoundPacket::encode, SPlayLoopSoundPacket::decode, SPlayLoopSoundPacket::consume);
-        INSTANCE.registerMessage(nextID(), SPlayEffectLoopSoundPacket.class, SPlayEffectLoopSoundPacket::encode, SPlayEffectLoopSoundPacket::decode, SPlayEffectLoopSoundPacket::consume);
-        INSTANCE.registerMessage(nextID(), SFungusExplosionPacket.class, SFungusExplosionPacket::encode, SFungusExplosionPacket::decode, SFungusExplosionPacket::consume);
-        INSTANCE.registerMessage(nextID(), SLootingExplosionPacket.class, SLootingExplosionPacket::encode, SLootingExplosionPacket::decode, SLootingExplosionPacket::consume);
-        INSTANCE.registerMessage(nextID(), SApostleSmitePacket.class, SApostleSmitePacket::encode, SApostleSmitePacket::decode, SApostleSmitePacket::consume);
-        INSTANCE.registerMessage(nextID(), SRCGlowPacket.class, SRCGlowPacket::encode, SRCGlowPacket::decode, SRCGlowPacket::consume);
-        INSTANCE.registerMessage(nextID(), STentacleRangePacket.class, STentacleRangePacket::encode, STentacleRangePacket::decode, STentacleRangePacket::consume);
-        INSTANCE.registerMessage(nextID(), SSoulExplodePacket.class, SSoulExplodePacket::encode, SSoulExplodePacket::decode, SSoulExplodePacket::consume);
-        INSTANCE.registerMessage(nextID(), SAddBrewParticlesPacket.class, SAddBrewParticlesPacket::encode, SAddBrewParticlesPacket::decode, SAddBrewParticlesPacket::consume);
-        INSTANCE.registerMessage(nextID(), SLightningPacket.class, SLightningPacket::encode, SLightningPacket::decode, SLightningPacket::consume);
-        INSTANCE.registerMessage(nextID(), SThunderBoltPacket.class, SThunderBoltPacket::encode, SThunderBoltPacket::decode, SThunderBoltPacket::consume);
-        INSTANCE.registerMessage(nextID(), SLightningBoltPacket.class, SLightningBoltPacket::encode, SLightningBoltPacket::decode, SLightningBoltPacket::consume);
-        INSTANCE.registerMessage(nextID(), SSetPlayerOwnerPacket.class, SSetPlayerOwnerPacket::encode, SSetPlayerOwnerPacket::decode, SSetPlayerOwnerPacket::consume);
-        INSTANCE.registerMessage(nextID(), SUpdateBossBar.class, SUpdateBossBar::encode, SUpdateBossBar::decode, SUpdateBossBar::consume);
-        INSTANCE.registerMessage(nextID(), SFocusCooldownPacket.class, SFocusCooldownPacket::encode, SFocusCooldownPacket::decode, SFocusCooldownPacket::consume);
-        INSTANCE.registerMessage(nextID(), SFocusSpecificCooldownPacket.class, SFocusSpecificCooldownPacket::encode, SFocusSpecificCooldownPacket::decode, SFocusSpecificCooldownPacket::consume);
-        INSTANCE.registerMessage(nextID(), SRemoveEffectPacket.class, SRemoveEffectPacket::encode, SRemoveEffectPacket::decode, SRemoveEffectPacket::consume);
-        INSTANCE.registerMessage(nextID(), SPurifyEffectPacket.class, SPurifyEffectPacket::encode, SPurifyEffectPacket::decode, SPurifyEffectPacket::consume);
-        INSTANCE.registerMessage(nextID(), SPlayerRotationPacket.class, SPlayerRotationPacket::encode, SPlayerRotationPacket::decode, SPlayerRotationPacket::consume);
-        INSTANCE.registerMessage(nextID(), SRepositionPacket.class, SRepositionPacket::encode, SRepositionPacket::decode, SRepositionPacket::consume);
-        INSTANCE.registerMessage(nextID(), SInstaLookPacket.class, SInstaLookPacket::encode, SInstaLookPacket::decode, SInstaLookPacket::consume);
-        INSTANCE.registerMessage(nextID(), SInstaLookAtPacket.class, SInstaLookAtPacket::encode, SInstaLookAtPacket::decode, SInstaLookAtPacket::consume);
-        INSTANCE.registerMessage(nextID(), WBUpdatePacket.class, WBUpdatePacket::encode, WBUpdatePacket::decode, WBUpdatePacket::consume);
-        INSTANCE.registerMessage(nextID(), SStaffParticlePacket.class, SStaffParticlePacket::encode, SStaffParticlePacket::decode, SStaffParticlePacket::consume);
-        INSTANCE.registerMessage(nextID(), SSoulChangePacket.class, SSoulChangePacket::encode, SSoulChangePacket::decode, SSoulChangePacket::consume);
+    public static void sendTo(Player player, CustomPacketPayload payload) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            sendToClient(serverPlayer, payload);
+        }
     }
 
-    public static <MSG> void sendTo(Player player, MSG msg) {
-        ModNetwork.INSTANCE.send(PacketDistributor.PLAYER.with(() -> (ServerPlayer) player), msg);
+    public static void sendToServer(CustomPacketPayload payload) {
+        ClientPacketDistributor.sendToServer(payload);
     }
 
-    public static <MSG> void sendToServer(MSG msg) {
-        ModNetwork.INSTANCE.sendToServer(msg);
+    public static void sentToTrackingEntity(Entity entity, CustomPacketPayload payload) {
+        PacketDistributor.sendToPlayersTrackingEntity(entity, payload);
     }
 
-    public static <MSG> void sentToTrackingChunk(LevelChunk chunk, MSG msg) {
-        ModNetwork.INSTANCE.send(PacketDistributor.TRACKING_CHUNK.with(() -> chunk), msg);
+    public static void sentToTrackingEntityAndPlayer(Entity entity, CustomPacketPayload payload) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity, payload);
     }
 
-    public static <MSG> void sentToTrackingEntity(Entity entity, MSG msg) {
-        ModNetwork.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> entity), msg);
+    public static void sendToALL(CustomPacketPayload payload) {
+        PacketDistributor.sendToAllPlayers(payload);
     }
 
-    public static <MSG> void sentToTrackingEntityAndPlayer(Entity entity, MSG msg) {
-        ModNetwork.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> entity), msg);
+    public static void sendToClient(ServerPlayer player, CustomPacketPayload payload) {
+        PacketDistributor.sendToPlayer(player, payload);
     }
-
-    public static <MSG> void sendToALL(MSG msg) {
-        ModNetwork.INSTANCE.send(PacketDistributor.ALL.noArg(), msg);
-    }
-
-    public static <MSG> void sendToClient(ServerPlayer player, MSG msg) {
-        ModNetwork.INSTANCE.sendTo(msg, player.connection.connection, NetworkDirection.PLAY_TO_CLIENT);
-    }
-
 }

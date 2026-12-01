@@ -7,38 +7,53 @@ import com.Polarice3.Goety.common.entities.hostile.illagers.Conquillager;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
+import com.Polarice3.Goety.client.render.model.IllagerArmorRenderState;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
-public class ConquillagerRenderer<T extends Conquillager> extends MobRenderer<T, ConquillagerModel<T>> {
-    protected static final ResourceLocation TEXTURE = new ResourceLocation(Goety.MOD_ID, "textures/entity/illagers/conquillager.png");
+public class ConquillagerRenderer<T extends Conquillager> extends MobRenderer<T, IllagerArmorRenderState, ConquillagerModel> {
+    protected static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(Goety.MOD_ID, "textures/entity/illagers/conquillager.png");
 
     public ConquillagerRenderer(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ConquillagerModel<>(renderManagerIn.bakeLayer(ModModelLayer.CONQUILLAGER)), 0.5F);
-        this.addLayer(new ItemInHandLayer<>(this, renderManagerIn.getItemInHandRenderer()));
-        this.addLayer(new CustomHeadLayer<>(this, renderManagerIn.getModelSet(), renderManagerIn.getItemInHandRenderer()));
-        this.addLayer(new HumanoidArmorLayer<>(this, new VillagerArmorModel<>(renderManagerIn.bakeLayer(ModModelLayer.VILLAGER_ARMOR_INNER)), new VillagerArmorModel<>(renderManagerIn.bakeLayer(ModModelLayer.VILLAGER_ARMOR_OUTER)), renderManagerIn.getModelManager()));
+        super(renderManagerIn, new ConquillagerModel(renderManagerIn.bakeLayer(ModModelLayer.CONQUILLAGER)), 0.5F);
+        this.addLayer(new ItemInHandLayer<>(this));
+        this.addLayer(new CustomHeadLayer<>(this, renderManagerIn.getModelSet(), renderManagerIn.getPlayerSkinRenderCache(), CustomHeadLayer.Transforms.DEFAULT));
+        this.addLayer(new HumanoidArmorLayer<>(this, VillagerArmorModel.<IllagerArmorRenderState>bake(renderManagerIn),
+                renderManagerIn.getEquipmentRenderer()));
     }
 
-    protected void scale(T entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
-        float f = 0.9375F;
-        matrixStackIn.scale(0.9375F, 0.9375F, 0.9375F);
+    @Override
+    public IllagerArmorRenderState createRenderState() {
+        return new IllagerArmorRenderState();
     }
 
-    protected void setupRotations(T pEntityLiving, PoseStack pMatrixStack, float pAgeInTicks, float pRotationYaw, float pPartialTicks) {
-        super.setupRotations(pEntityLiving, pMatrixStack, pAgeInTicks, pRotationYaw, pPartialTicks);
-        float f = pEntityLiving.getSwimAmount(pPartialTicks);
-        if (f > 0.0F) {
-            pMatrixStack.mulPose(Axis.XP.rotationDegrees(Mth.lerp(f, pEntityLiving.getXRot(), -10.0F - pEntityLiving.getXRot())));
+    @Override
+    public void extractRenderState(T entity, IllagerArmorRenderState state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        HumanoidMobRenderer.extractHumanoidRenderState(entity, state, partialTicks, this.itemModelResolver);
+        state.extractIllager(entity);
+    }
+
+    @Override
+    protected void scale(IllagerArmorRenderState state, PoseStack pose) {
+        pose.scale(0.9375F, 0.9375F, 0.9375F);
+    }
+
+    @Override
+    protected void setupRotations(IllagerArmorRenderState state, PoseStack pose, float bodyRot, float entityScale) {
+        super.setupRotations(state, pose, bodyRot, entityScale);
+        if (state.swimAmount > 0.0F) {
+            pose.rotateDegrees(Axis.XP, Mth.lerp(state.swimAmount, state.swimPitch, -10.0F - state.swimPitch));
         }
     }
 
     @Override
-    public ResourceLocation getTextureLocation(T entity) {
+    public Identifier getTextureLocation(IllagerArmorRenderState state) {
         return TEXTURE;
     }
 }

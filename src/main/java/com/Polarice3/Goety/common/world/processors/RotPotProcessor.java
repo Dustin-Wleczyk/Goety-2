@@ -1,6 +1,5 @@
 package com.Polarice3.Goety.common.world.processors;
 
-import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
@@ -9,16 +8,17 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 import javax.annotation.Nullable;
 
-public class RotPotProcessor extends StructureProcessor {
-    public static final Codec<RotPotProcessor> CODEC = Codec.unit(RotPotProcessor::new);
+public class RotPotProcessor implements StructureProcessor {
+    public static final MapCodec<RotPotProcessor> CODEC = MapCodec.unit(RotPotProcessor::new);
 
     @Nullable
-    public StructureTemplate.StructureBlockInfo processBlock(LevelReader p_74016_, BlockPos p_74017_, BlockPos p_74018_, StructureTemplate.StructureBlockInfo p_74019_, StructureTemplate.StructureBlockInfo p_74020_, StructurePlaceSettings p_74021_) {
+    @Override
+    public StructureTemplate.StructureBlockInfo process(LevelReader p_74016_, BlockPos p_74017_, BlockPos p_74018_, StructureTemplate.StructureBlockInfo p_74019_, StructureTemplate.StructureBlockInfo p_74020_, StructurePlaceSettings p_74021_, StructureTemplate template) {
         RandomSource randomsource = p_74021_.getRandom(p_74020_.pos());
         BlockState blockstate = p_74020_.state();
         BlockPos blockpos = p_74020_.pos();
@@ -40,7 +40,7 @@ public class RotPotProcessor extends StructureProcessor {
         return blockState;
     }
 
-    protected StructureProcessorType<?> getType() {
-        return ModProcessors.ROT_POT_PROCESSOR.get();
+    public MapCodec<RotPotProcessor> codec() {
+        return CODEC;
     }
 }

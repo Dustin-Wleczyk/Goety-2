@@ -2,6 +2,7 @@ package com.Polarice3.Goety.common.entities.hostile;
 
 import com.Polarice3.Goety.common.entities.ally.illager.raider.AllyIrk;
 import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -31,16 +32,17 @@ public class Irk extends AllyIrk implements Enemy {
         this.targetSelector.addGoal(1, (new HurtByTargetGoal(this, Raider.class)).setAlertOthers());
     }
 
-    public boolean hurt(DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
         Entity entity = source.getEntity();
         if (entity instanceof Irk){
             return false;
         } else {
-            return super.hurt(source, amount);
+            return super.hurtServer(damageLevel, source, amount);
         }
     }
 
-    public boolean isAlliedTo(Entity pEntity) {
+    @Override
+    protected boolean considersEntityAsAlly(Entity pEntity) {
         return MobUtil.illagerAllies(this, pEntity);
     }
 }

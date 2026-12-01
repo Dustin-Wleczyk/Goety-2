@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "goety:wandering_trader/emerald_and_compass_ominous_blacksmith_map",
+    "goety:wandering_trader/emerald_and_compass_wind_shrine_map",
+    "goety:wandering_trader/emerald_and_compass_blighted_shack_map",
+    "goety:wandering_trader/emerald_and_compass_ruined_monastery_map"
+  ]
+}

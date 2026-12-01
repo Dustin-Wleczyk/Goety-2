@@ -2,6 +2,8 @@ package com.Polarice3.Goety.common.blocks;
 
 import com.Polarice3.Goety.common.blocks.entities.EndLanternBlockEntity;
 import com.Polarice3.Goety.common.blocks.entities.ModBlockEntities;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.LivingEntity;
@@ -10,7 +12,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
@@ -55,7 +56,7 @@ public abstract class TallEndLanternBlock extends BaseEntityBlock implements End
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockPos pos = context.getClickedPos();
         Level level = context.getLevel();
-        if (pos.getY() < level.getMaxBuildHeight() - 1 && level.getBlockState(pos.above()).canBeReplaced(context)) {
+        if (pos.getY() < (level.getMaxY() + 1) - 1 && level.getBlockState(pos.above()).canBeReplaced(context)) {
             return this.defaultBlockState();
         }
         return null;
@@ -67,7 +68,8 @@ public abstract class TallEndLanternBlock extends BaseEntityBlock implements End
     }
 
     @Override
-    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    public BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess scheduledTicks, BlockPos pos,
+            Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource shapeRandom) {
         DoubleBlockHalf half = state.getValue(HALF);
         if (direction.getAxis() == Direction.Axis.Y && (half == DoubleBlockHalf.LOWER) == (direction == Direction.UP)) {
             return neighborState.is(this) && neighborState.getValue(HALF) != half ? state : Blocks.AIR.defaultBlockState();
@@ -75,7 +77,7 @@ public abstract class TallEndLanternBlock extends BaseEntityBlock implements End
         if (half == DoubleBlockHalf.LOWER && direction == Direction.DOWN && !state.canSurvive(level, pos)) {
             return Blocks.AIR.defaultBlockState();
         }
-        return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
+        return super.updateShape(state, level, scheduledTicks, pos, direction, neighborPos, neighborState, shapeRandom);
     }
 
     @Override
@@ -88,8 +90,8 @@ public abstract class TallEndLanternBlock extends BaseEntityBlock implements End
     }
 
     @Override
-    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide && player.isCreative() && state.getValue(HALF) == DoubleBlockHalf.UPPER) {
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && player.isCreative() && state.getValue(HALF) == DoubleBlockHalf.UPPER) {
             BlockPos below = pos.below();
             BlockState belowState = level.getBlockState(below);
             if (belowState.is(this) && belowState.getValue(HALF) == DoubleBlockHalf.LOWER) {
@@ -97,7 +99,7 @@ public abstract class TallEndLanternBlock extends BaseEntityBlock implements End
                 level.levelEvent(player, 2001, below, Block.getId(belowState));
             }
         }
-        super.playerWillDestroy(level, pos, state, player);
+        return super.playerWillDestroy(level, pos, state, player);
     }
 
     @Nullable
@@ -109,7 +111,7 @@ public abstract class TallEndLanternBlock extends BaseEntityBlock implements End
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        if (!level.isClientSide || state.getValue(HALF) != DoubleBlockHalf.LOWER) {
+        if (!level.isClientSide() || state.getValue(HALF) != DoubleBlockHalf.LOWER) {
             return null;
         }
         return createTickerHelper(type, ModBlockEntities.END_LANTERN.get(), EndLanternBlockEntity::clientTick);

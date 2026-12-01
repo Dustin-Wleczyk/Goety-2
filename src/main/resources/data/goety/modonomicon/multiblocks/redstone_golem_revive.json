@@ -1,0 +1,35 @@
+{
+  "type": "modonomicon:dense",
+  "pattern": [
+    [
+      "__H__"
+    ],
+    [
+      "RRRRR"
+    ],
+    [
+      "_RRR_"
+    ],
+    [
+      "__0__"
+    ]
+  ],
+  "mapping": {
+    "H": {
+      "type": "modonomicon:block",
+      "block": "goety:redstone_golem_skull"
+    },
+    "R": {
+      "type": "modonomicon:tag",
+      "tag": "c:storage_blocks/redstone",
+      "display": "minecraft:redstone_block"
+    },
+    "0": {
+      "type": "modonomicon:block",
+      "block": "goety:diamond_mold_block"
+    },
+    "_": {
+      "type": "modonomicon:any"
+    }
+  }
+}

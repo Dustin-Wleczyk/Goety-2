@@ -1,9 +1,13 @@
 package com.Polarice3.Goety.common.network.client;
 
+import com.Polarice3.Goety.Goety;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.MobUtil;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -11,24 +15,31 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraftforge.network.NetworkEvent;
 
-import java.util.function.Supplier;
 
-public class CStopAttackPacket {
-    public static void encode(CStopAttackPacket packet, FriendlyByteBuf buffer) {
+public class CStopAttackPacket implements CustomPacketPayload {
+    public static final Type<CStopAttackPacket> TYPE = new Type<>(Goety.location("channel/6"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, CStopAttackPacket> CODEC =
+            StreamCodec.ofMember(CStopAttackPacket::encode, CStopAttackPacket::decode);
+
+    @Override
+    public Type<CStopAttackPacket> type() {
+        return TYPE;
     }
 
-    public static CStopAttackPacket decode(FriendlyByteBuf buffer) {
+    public static void encode(CStopAttackPacket packet, RegistryFriendlyByteBuf buffer) {
+    }
+
+    public static CStopAttackPacket decode(RegistryFriendlyByteBuf buffer) {
         return new CStopAttackPacket();
     }
 
-    public static void consume(CStopAttackPacket packet, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            ServerPlayer playerEntity = ctx.get().getSender();
+    public static void consume(CStopAttackPacket packet, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            ServerPlayer playerEntity = (ServerPlayer) ctx.player();
 
             if (playerEntity != null) {
-                if (playerEntity.level instanceof ServerLevel serverLevel){
+                if (playerEntity.level() instanceof ServerLevel serverLevel){
                     Entity pick = MobUtil.getSingleTarget(serverLevel, playerEntity, 16, 3);
                     LivingEntity target = pick instanceof LivingEntity living
                             && living != playerEntity
@@ -73,6 +84,6 @@ public class CStopAttackPacket {
                 }
             }
         });
-        ctx.get().setPacketHandled(true);
+
     }
 }

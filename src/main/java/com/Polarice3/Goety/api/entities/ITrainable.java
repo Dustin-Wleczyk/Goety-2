@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.api.entities;
 
+import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.api.blocks.entities.IBarrack;
 import com.Polarice3.Goety.api.blocks.entities.IOwnedBlock;
 import com.Polarice3.Goety.api.entities.ally.IServant;
@@ -9,7 +10,7 @@ import com.Polarice3.Goety.utils.ServerParticleUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
+import com.Polarice3.Goety.utils.EntitySaveData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.*;
@@ -17,7 +18,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.neoforged.neoforge.event.EventHooks;
 
 import javax.annotation.Nullable;
 import java.util.Objects;
@@ -101,13 +102,13 @@ public interface ITrainable {
             if (livingEntity instanceof Mob mob) {
                 if (this.isTraining() && this.getTrainPos().isPresent()) {
                     int range = 8;
-                    if (mob.level.getBlockEntity(this.getTrainPos().get()) instanceof IBarrack barrack){
+                    if (mob.level().getBlockEntity(this.getTrainPos().get()) instanceof IBarrack barrack){
                         range = barrack.getRange();
                     }
                     try {
                         if (this.vec3TrainPos() != null) {
                             if (mob.distanceToSqr(this.vec3TrainPos()) > Mth.square(range + 2)) {
-                                if (mob.level instanceof ServerLevel serverLevel) {
+                                if (mob.level() instanceof ServerLevel serverLevel) {
                                     ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, ParticleTypes.ANGRY_VILLAGER, mob);
                                 }
                                 this.setTrainPos(null);
@@ -126,16 +127,16 @@ public interface ITrainable {
                     }
                 }
                 if (this.getStoredTrainPos().isPresent()) {
-                    if (mob.level.getBlockEntity(this.getStoredTrainPos().get()) instanceof IBarrack barrack) {
+                    if (mob.level().getBlockEntity(this.getStoredTrainPos().get()) instanceof IBarrack barrack) {
                         if (barrack instanceof IOwnedBlock ownedBlock && mob instanceof IServant owned) {
                             if (ownedBlock.getTrueOwner() != owned.getTrueOwner()) {
                                 this.setStoredTrainPos(null);
                             }
                         }
                         if (this.getStoredTrainPos().isPresent()) {
-                            if (!barrack.getTrainableList(mob.level, this.getStoredTrainPos().get()).contains(this)) {
-                                if (barrack.checkEligibility(mob, mob.level, this.getStoredTrainPos().get())) {
-                                    barrack.addTrainable(mob, mob.level, this.getStoredTrainPos().get());
+                            if (!barrack.getTrainableList(mob.level(), this.getStoredTrainPos().get()).contains(this)) {
+                                if (barrack.checkEligibility(mob, mob.level(), this.getStoredTrainPos().get())) {
+                                    barrack.addTrainable(mob, mob.level(), this.getStoredTrainPos().get());
                                 }
                             } else {
                                 if (mob.distanceToSqr(Vec3.atBottomCenterOf(this.getStoredTrainPos().get())) > Mth.square(barrack.getRange() + 2)){
@@ -175,8 +176,8 @@ public interface ITrainable {
 
     default void completeTraining(EntityType<? extends Mob> entityType){
         if (this instanceof Mob mob){
-            if (ForgeEventFactory.canLivingConvert(mob, entityType, (timer) -> {})) {
-                Mob converted = mob.convertTo(entityType, true);
+            if (EventHooks.canLivingConvert(mob, entityType, (timer) -> {})) {
+                Mob converted = MobUtil.convertMob(mob, entityType, true);
                 if (converted != null){
                     if (mob instanceof IOwned ownable && converted instanceof IOwned ownable1){
                         ownable1.copyTrueOwner(ownable);
@@ -187,8 +188,8 @@ public interface ITrainable {
                             }
                         }
                     }
-                    if (mob.level instanceof ServerLevel serverLevel) {
-                        ForgeEventFactory.onFinalizeSpawn(converted, serverLevel, serverLevel.getCurrentDifficultyAt(converted.blockPosition()), MobSpawnType.CONVERSION, null, null);
+                    if (mob.level() instanceof ServerLevel serverLevel) {
+                        EventHooks.finalizeMobSpawn(converted, serverLevel, serverLevel.getCurrentDifficultyAt(converted.blockPosition()), EntitySpawnReason.CONVERSION, null);
                     }
                     if (mob instanceof IServant servant && converted instanceof IServant servant1){
                         if (servant.isWandering() && !servant.isStaying() && !servant.isGuardingArea() && servant1.canWander()) {
@@ -229,7 +230,7 @@ public interface ITrainable {
                         }
                     }
                     converted.playAmbientSound();
-                    ForgeEventFactory.onLivingConvert(mob, converted);
+                    EventHooks.onLivingConvert(mob, converted);
                 }
             }
         }
@@ -237,26 +238,26 @@ public interface ITrainable {
 
     default void readTrainableData(CompoundTag compound){
         if (compound.contains("TrainTime")){
-            this.setTrainTime(compound.getInt("TrainTime"));
+            compound.getInt("TrainTime").ifPresent(this::setTrainTime);
         }
         if (compound.contains("TrainPos")){
-            this.setTrainPos(NbtUtils.readBlockPos(compound.getCompound("TrainPos")));
+            compound.read("TrainPos", EntitySaveData.SAVED_BLOCK_POS).ifPresent(this::setTrainPos);
         }
         if (compound.contains("StoredTrainPos")) {
-            this.setStoredTrainPos(NbtUtils.readBlockPos(compound.getCompound("StoredTrainPos")));
+            compound.read("StoredTrainPos", EntitySaveData.SAVED_BLOCK_POS).ifPresent(this::setStoredTrainPos);
         }
         if (compound.contains("CurrentTrain")){
-            this.setCurrentTrain(compound.getString("CurrentTrain"));
+            compound.getString("CurrentTrain").ifPresent(this::setCurrentTrain);
         }
     }
 
     default void saveTrainableData(CompoundTag compound){
         compound.putInt("TrainTime", this.getTrainTime());
         if (this.getTrainPos().isPresent()) {
-            compound.put("TrainPos", NbtUtils.writeBlockPos(this.getTrainPos().get()));
+            compound.store("TrainPos", EntitySaveData.SAVED_BLOCK_POS, this.getTrainPos().get());
         }
         if (this.getStoredTrainPos().isPresent()) {
-            compound.put("StoredTrainPos", NbtUtils.writeBlockPos(this.getStoredTrainPos().get()));
+            compound.store("StoredTrainPos", EntitySaveData.SAVED_BLOCK_POS, this.getStoredTrainPos().get());
         }
         compound.putString("CurrentTrain", this.getCurrentTrain());
     }

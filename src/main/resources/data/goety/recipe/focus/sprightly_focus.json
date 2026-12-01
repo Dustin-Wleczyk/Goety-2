@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "efe",
+    "gcg",
+    "ele"
+  ],
+  "key": {
+    "c": "goety:animation_core",
+    "f": "goety:electrocute_focus",
+    "g": "#c:glass_blocks",
+    "l": "goety:glow_light_focus",
+    "e": "goety:ectoplasm"
+  },
+  "result": {
+    "id": "goety:sprightly_focus",
+    "count": 1
+  }
+}

@@ -1,18 +1,20 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.WatchlingAnimations;
-import com.Polarice3.Goety.common.entities.neutral.ender.AbstractWatchling;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class WatchlingModel<T extends AbstractWatchling> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class WatchlingModel extends EntityModel<WatchlingModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
+
     private final ModelPart head;
 
 	public WatchlingModel(ModelPart root) {
-		this.root = root;
+		super(root);
         ModelPart watchling = root.getChild("watchling");
         ModelPart body = watchling.getChild("body");
 		this.head = body.getChild("head");
@@ -82,20 +84,20 @@ public class WatchlingModel<T extends AbstractWatchling> extends HierarchicalMod
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		if (!state.dead){
+			this.animateHeadLookTarget(state.yRot, state.xRot);
 		}
-		this.animate(entity.blinkAnimationState, WatchlingAnimations.BLINK, ageInTicks);
-		this.animate(entity.idleAnimationState, WatchlingAnimations.IDLE, ageInTicks);
-		if (entity.getCurrentAnimation() != entity.getAnimationState("teleport_in")) {
-			this.animateWalk(WatchlingAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
+		this.keyframes.get(WatchlingAnimations.BLINK).apply(state.blinkAnimationState, state.ageInTicks);
+		this.keyframes.get(WatchlingAnimations.IDLE).apply(state.idleAnimationState, state.ageInTicks);
+		if (state.walking) {
+			this.keyframes.get(WatchlingAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.5F, 20.0F);
 		}
-		this.animate(entity.attackAnimationState, WatchlingAnimations.SWING, ageInTicks);
-		this.animate(entity.smashAnimationState, WatchlingAnimations.SMASH, ageInTicks);
-		this.animate(entity.teleportOutAnimationState, WatchlingAnimations.TELEPORT_OUT, ageInTicks);
-		this.animate(entity.teleportInAnimationState, WatchlingAnimations.TELEPORT_IN, ageInTicks);
+		this.keyframes.get(WatchlingAnimations.SWING).apply(state.attackAnimationState, state.ageInTicks);
+		this.keyframes.get(WatchlingAnimations.SMASH).apply(state.smashAnimationState, state.ageInTicks);
+		this.keyframes.get(WatchlingAnimations.TELEPORT_OUT).apply(state.teleportOutAnimationState, state.ageInTicks);
+		this.keyframes.get(WatchlingAnimations.TELEPORT_IN).apply(state.teleportInAnimationState, state.ageInTicks);
 	}
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
@@ -103,8 +105,16 @@ public class WatchlingModel<T extends AbstractWatchling> extends HierarchicalMod
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public static class State extends LivingEntityRenderState {
+		public boolean dead;
+		public boolean walking;
+		public boolean servant;
+		public final AnimationState blinkAnimationState = new AnimationState();
+		public final AnimationState idleAnimationState = new AnimationState();
+
+		public final AnimationState attackAnimationState = new AnimationState();
+		public final AnimationState smashAnimationState = new AnimationState();
+		public final AnimationState teleportOutAnimationState = new AnimationState();
+		public final AnimationState teleportInAnimationState = new AnimationState();
 	}
 }

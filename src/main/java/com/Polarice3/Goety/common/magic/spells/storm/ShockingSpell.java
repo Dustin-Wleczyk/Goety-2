@@ -21,10 +21,10 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeHooks;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -68,11 +68,11 @@ public class ShockingSpell extends EverChargeSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
-        list.add(ModEnchantments.BURNING.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
+        list.add(ModEnchantments.BURNING);
         return list;
     }
 
@@ -103,7 +103,7 @@ public class ShockingSpell extends EverChargeSpell {
         if (WandUtil.enchantedFocus(caster)) {
             range += WandUtil.getRangeLevel(caster);
             damage += WandUtil.getPotencyLevel(caster);
-            burning += WandUtil.getLevels(ModEnchantments.BURNING.get(), caster);
+            burning += WandUtil.getLevels(ModEnchantments.BURNING, caster);
         }
         ColorUtil colorUtil = new ColorUtil(0xb1abf1);
         if (staff.getItem() instanceof NamelessStaff staff1) {
@@ -120,22 +120,22 @@ public class ShockingSpell extends EverChargeSpell {
             worldIn.playSound(null, caster.getX(), caster.getY(), caster.getZ(), ModSounds.ZAP.get(), this.getSoundSource(), 1.0F, 1.0F);
         } else {
             LivingEntity livingEntity = MobUtil.getLivingTarget(target);
-            if (livingEntity != null && ForgeHooks.onLivingAttack(livingEntity, ModDamageSource.directShock(caster), damage)) {
+            if (livingEntity != null) {
                 Vec3 vec31 = new Vec3(livingEntity.getX(), livingEntity.getY() + livingEntity.getBbHeight() / 2, livingEntity.getZ());
                 ModNetwork.sendToALL(new SLightningPacket(vec3, vec31, colorUtil, 5));
-                if (livingEntity.hurt(ModDamageSource.directShock(caster), damage)){
+                if (livingEntity.hurtOrSimulate(ModDamageSource.directShock(caster), damage)){
                     float chance = rightStaff(staff) ? 0.25F : 0.05F;
                     float chainDamage = damage / 2.0F;
                     if (worldIn.isThundering() && worldIn.isRainingAt(livingEntity.blockPosition())){
                         chance += 0.25F;
                         chainDamage = damage;
                     }
-                    if (worldIn.random.nextFloat() <= chance){
-                        livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SPASMS.get(), MathHelper.secondsToTicks(5)));
+                    if (worldIn.getRandom().nextFloat() <= chance){
+                        livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SPASMS, MathHelper.secondsToTicks(5)));
                     }
                     if (burning > 0){
-                        if (worldIn.random.nextFloat() < 0.05F){
-                            livingEntity.setSecondsOnFire(5 * burning);
+                        if (worldIn.getRandom().nextFloat() < 0.05F){
+                            livingEntity.igniteForSeconds(5 * burning);
                         }
                     }
                     if (this.rightStaff(staff)){

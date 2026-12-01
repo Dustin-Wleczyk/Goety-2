@@ -42,9 +42,9 @@ public class ElectroOrb extends SpellThrowableProjectile {
         }
     }
 
-    protected float getGravity() {
+    protected double getDefaultGravity() {
         if (this.getTarget() == null){
-            return super.getGravity();
+            return super.getDefaultGravity();
         } else {
             return 0.0F;
         }
@@ -80,8 +80,8 @@ public class ElectroOrb extends SpellThrowableProjectile {
     }
 
     protected void onHit(HitResult hitResult) {
-        if (!this.level.isClientSide) {
-            DamageSource damageSource = ModDamageSource.getDamageSource(this.level, ModDamageSource.SHOCK);
+        if (!this.level().isClientSide()) {
+            DamageSource damageSource = ModDamageSource.getDamageSource(this.level(), ModDamageSource.SHOCK);
             float damage = SpellConfig.ElectroOrbDamage.get().floatValue() * WandUtil.damageMultiply();
             if (this.getOwner() != null) {
                 damageSource = ModDamageSource.indirectShock(this, this.getOwner());
@@ -98,10 +98,10 @@ public class ElectroOrb extends SpellThrowableProjectile {
     }
 
     public void finalizeExplosion() {
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             ColorUtil colorUtil = new ColorUtil(0xfef597);
             if (this.isStaff()) {
-                DamageSource damageSource = ModDamageSource.getDamageSource(this.level, ModDamageSource.SHOCK);
+                DamageSource damageSource = ModDamageSource.getDamageSource(this.level(), ModDamageSource.SHOCK);
                 int radius = 2;
                 float damage = SpellConfig.ElectroOrbDamage.get().floatValue() * WandUtil.damageMultiply();
                 if (this.getOwner() != null) {
@@ -123,8 +123,8 @@ public class ElectroOrb extends SpellThrowableProjectile {
                                 chance += 0.25F;
                                 chainDamage = actualDamage;
                             }
-                            if (serverLevel.random.nextFloat() <= chance){
-                                target1.addEffect(new MobEffectInstance(GoetyEffects.SPASMS.get(), MathHelper.secondsToTicks(5)));
+                            if (serverLevel.getRandom().nextFloat() <= chance){
+                                target1.addEffect(new MobEffectInstance(GoetyEffects.SPASMS, MathHelper.secondsToTicks(5)));
                             }
                             WandUtil.chainLightning(target1, ElectroOrb.this.getOwner(), radius, chainDamage);
                         }

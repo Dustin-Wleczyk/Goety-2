@@ -1,19 +1,22 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.*;
-import com.Polarice3.Goety.common.entities.ally.undead.GraveMonstrosity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.animation.AnimationChannel;
 import net.minecraft.client.animation.AnimationDefinition;
 import net.minecraft.client.animation.Keyframe;
 import net.minecraft.client.animation.KeyframeAnimations;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import com.Polarice3.Goety.client.render.ChargeAuraRenderer;
+import net.minecraft.resources.Identifier;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.world.entity.AnimationState;
 
-public class GraveMonstrosityModel<T extends GraveMonstrosity> extends HierarchicalModel<T> {
+public class GraveMonstrosityModel extends EntityModel<GraveMonstrosityModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart root;
 	private final ModelPart monstrosity;
 	private final ModelPart hips;
@@ -52,6 +55,7 @@ public class GraveMonstrosityModel<T extends GraveMonstrosity> extends Hierarchi
 	private final ModelPart left_leg;
 
 	public GraveMonstrosityModel(ModelPart root) {
+		super(root);
 		this.root = root;
 		this.monstrosity = root.getChild("monstrosity");
 		this.hips = this.monstrosity.getChild("hips");
@@ -182,36 +186,34 @@ public class GraveMonstrosityModel<T extends GraveMonstrosity> extends Hierarchi
 		return LayerDefinition.create(meshdefinition, 512, 256);
 	}
 
-	@Override
-	public void setupAnim(GraveMonstrosity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		AnimationState animationState = new AnimationState();
-		animationState.start(entity.tickCount);
-		this.animate(animationState, SCALE, ageInTicks);
-		if (entity.isCurrentAnimation(GraveMonstrosity.IDLE) && !entity.isDeadOrDying()) {
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
+    @Override
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+		this.keyframes.get(SCALE).apply(state.scale, state.ageInTicks);
+		if (state.looking && !state.dying) {
+			this.animateHeadLookTarget(state.yRot, state.xRot);
 		}
-		if (entity.canAnimateMove()) {
-			this.animateWalk(NeoMonstrosityAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
+		if (state.moving) {
+			this.keyframes.get(NeoMonstrosityAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.5F, 20.0F);
 		}
-		this.animate(entity.activateAnimationState, NeoMonstrosityAnimations.ACTIVATE, ageInTicks);
-		this.animate(entity.idleAnimationState, NeoMonstrosityAnimations.IDLE, ageInTicks);
-		this.animate(entity.summonAnimationState, NeoMonstrosityAnimations.SUMMON, ageInTicks);
-		this.animate(entity.attackComboAnimationState, GraveMonstrosityAnimations1.ATTACK_COMBO, ageInTicks);
-		this.animate(entity.attackComboEndAnimationState, GraveMonstrosityAnimations1.ATTACK_COMBO_END, ageInTicks);
-		this.animate(entity.attackSwipeAnimationState, GraveMonstrosityAnimations2.ATTACK_SWIPE, ageInTicks);
-		this.animate(entity.chargeAnimationState, GraveMonstrosityAnimations3.CHARGE, ageInTicks);
-		this.animate(entity.chargeLoopAnimationState, GraveMonstrosityAnimations3.CHARGE_LOOP, ageInTicks);
-		this.animate(entity.chargePunchAnimationState, GraveMonstrosityAnimations3.CHARGE_PUNCH, ageInTicks);
-		this.animate(entity.chargeEndAnimationState, GraveMonstrosityAnimations3.CHARGE_END, ageInTicks);
-		this.animate(entity.projectileAnimationState, GraveMonstrosityAnimations2.BELCH, ageInTicks);
-		this.animate(entity.callAnimationState, GraveMonstrosityAnimations2.CALL, ageInTicks);
-		this.animate(entity.toSitAnimationState, NeoMonstrositySitStandAnimations.TO_SIT, ageInTicks);
-		this.animate(entity.toStandAnimationState, NeoMonstrositySitStandAnimations.TO_STAND, ageInTicks);
-		this.animate(entity.sitAnimationState, NeoMonstrositySitStandAnimations.SIT, ageInTicks);
-		this.animate(entity.staggeredAnimationState, GraveMonstrosityAnimations2.STAGGERED, ageInTicks);
-		this.animate(entity.deathAnimationState, NeoMonstrosityDeathAnimation.DEATH, ageInTicks);
-	}
+		this.keyframes.get(NeoMonstrosityAnimations.ACTIVATE).apply(state.activate, state.ageInTicks);
+		this.keyframes.get(NeoMonstrosityAnimations.IDLE).apply(state.idle, state.ageInTicks);
+		this.keyframes.get(NeoMonstrosityAnimations.SUMMON).apply(state.summon, state.ageInTicks);
+		this.keyframes.get(GraveMonstrosityAnimations1.ATTACK_COMBO).apply(state.attackCombo, state.ageInTicks);
+		this.keyframes.get(GraveMonstrosityAnimations1.ATTACK_COMBO_END).apply(state.attackComboEnd, state.ageInTicks);
+		this.keyframes.get(GraveMonstrosityAnimations2.ATTACK_SWIPE).apply(state.attackSwipe, state.ageInTicks);
+		this.keyframes.get(GraveMonstrosityAnimations3.CHARGE).apply(state.charge, state.ageInTicks);
+		this.keyframes.get(GraveMonstrosityAnimations3.CHARGE_LOOP).apply(state.chargeLoop, state.ageInTicks);
+		this.keyframes.get(GraveMonstrosityAnimations3.CHARGE_PUNCH).apply(state.chargePunch, state.ageInTicks);
+		this.keyframes.get(GraveMonstrosityAnimations3.CHARGE_END).apply(state.chargeEnd, state.ageInTicks);
+		this.keyframes.get(GraveMonstrosityAnimations2.BELCH).apply(state.projectile, state.ageInTicks);
+		this.keyframes.get(GraveMonstrosityAnimations2.CALL).apply(state.call, state.ageInTicks);
+		this.keyframes.get(NeoMonstrositySitStandAnimations.TO_SIT).apply(state.toSit, state.ageInTicks);
+		this.keyframes.get(NeoMonstrositySitStandAnimations.TO_STAND).apply(state.toStand, state.ageInTicks);
+		this.keyframes.get(NeoMonstrositySitStandAnimations.SIT).apply(state.sit, state.ageInTicks);
+		this.keyframes.get(GraveMonstrosityAnimations2.STAGGERED).apply(state.staggered, state.ageInTicks);
+		this.keyframes.get(NeoMonstrosityDeathAnimation.DEATH).apply(state.death, state.ageInTicks);
+    }
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
 		this.neck.yRot = netHeadYaw * ((float)Math.PI / 180F);
@@ -231,14 +233,34 @@ public class GraveMonstrosityModel<T extends GraveMonstrosity> extends Hierarchi
 		this.right_hand.translateAndRotate(poseStack);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
 
 	public static final AnimationDefinition SCALE = AnimationDefinition.Builder.withLength(0.0F).looping()
 			.addAnimation("monstrosity", new AnimationChannel(AnimationChannel.Targets.SCALE,
 					new Keyframe(0.0F, KeyframeAnimations.scaleVec(1.2F, 1.2F, 1.2F), AnimationChannel.Interpolations.LINEAR)
 			))
 			.build();
+    public static final class State extends LivingEntityRenderState {
+        public final AnimationState scale = new AnimationState();
+        public final AnimationState activate = new AnimationState();
+        public final AnimationState idle = new AnimationState();
+        public final AnimationState summon = new AnimationState();
+        public final AnimationState attackCombo = new AnimationState();
+        public final AnimationState attackComboEnd = new AnimationState();
+        public final AnimationState attackSwipe = new AnimationState();
+        public final AnimationState charge = new AnimationState();
+        public final AnimationState chargeLoop = new AnimationState();
+        public final AnimationState chargePunch = new AnimationState();
+        public final AnimationState chargeEnd = new AnimationState();
+        public final AnimationState projectile = new AnimationState();
+        public final AnimationState call = new AnimationState();
+        public final AnimationState toSit = new AnimationState();
+        public final AnimationState toStand = new AnimationState();
+        public final AnimationState sit = new AnimationState();
+        public final AnimationState staggered = new AnimationState();
+        public final AnimationState death = new AnimationState();
+        public boolean dying, moving, looking, hasInventory;
+        public float glow;
+        public Identifier fire;
+        public ChargeAuraRenderer.Snapshot aura;
+    }
 }

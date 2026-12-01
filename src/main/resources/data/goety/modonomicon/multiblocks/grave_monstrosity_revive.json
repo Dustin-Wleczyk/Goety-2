@@ -1,0 +1,59 @@
+{
+  "type": "modonomicon:dense",
+  "pattern": [
+    [
+      "___H___"
+    ],
+    [
+      "SGG#GGS"
+    ],
+    [
+      "NB#R#BN"
+    ],
+    [
+      "_SB#BS_"
+    ],
+    [
+      "_SS0SS_"
+    ]
+  ],
+  "mapping": {
+    "H": {
+      "type": "modonomicon:block",
+      "block": "goety:grave_monstrosity_head"
+    },
+    "#": {
+      "type": "modonomicon:block",
+      "block": "goety:skull_pile"
+    },
+    "R": {
+      "type": "modonomicon:block",
+      "block": "goety:monstrous_core"
+    },
+    "G": {
+      "type": "modonomicon:block",
+      "block": "goety:grave_soil"
+    },
+    "B": {
+      "type": "modonomicon:tag",
+      "tag": "minecraft:soul_fire_base_blocks",
+      "display": "minecraft:soul_sand"
+    },
+    "S": {
+      "type": "modonomicon:tag",
+      "tag": "goety:shade_stone",
+      "display": "goety:shade_stone"
+    },
+    "N": {
+      "type": "modonomicon:block",
+      "block": "minecraft:bone_block"
+    },
+    "0": {
+      "type": "modonomicon:block",
+      "block": "goety:dark_mold_block"
+    },
+    "_": {
+      "type": "modonomicon:any"
+    }
+  }
+}

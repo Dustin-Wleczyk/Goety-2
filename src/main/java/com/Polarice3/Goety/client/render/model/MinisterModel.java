@@ -1,21 +1,23 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.MinisterAnimations;
-import com.Polarice3.Goety.common.entities.hostile.illagers.Minister;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.ArmedModel;
 import net.minecraft.client.model.HeadedModel;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.monster.AbstractIllager;
+import net.minecraft.world.entity.monster.illager.AbstractIllager;
 
-public class MinisterModel<T extends Minister> extends HierarchicalModel<T> implements ArmedModel, HeadedModel {
-	private final ModelPart root;
+public class MinisterModel extends EntityModel<MinisterModel.State> implements ArmedModel<MinisterModel.State>, HeadedModel {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart all;
 	private final ModelPart head;
 	private final ModelPart body;
@@ -29,7 +31,7 @@ public class MinisterModel<T extends Minister> extends HierarchicalModel<T> impl
 	private final ModelPart cape;
 
 	public MinisterModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.all = root.getChild("all");
 		this.head = this.all.getChild("head");
 		this.body = this.all.getChild("body");
@@ -105,25 +107,28 @@ public class MinisterModel<T extends Minister> extends HierarchicalModel<T> impl
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		this.animateCape(entity, limbSwing, limbSwingAmount);
-		if (!entity.isCasting() && !entity.isDeadOrDying()){
-			this.animateHeadLookTarget(netHeadYaw, headPitch);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		float limbSwing = state.walkAnimationPos;
+		float limbSwingAmount = state.walkAnimationSpeed;
+		float ageInTicks = state.ageInTicks;
+		this.animateCape(state.flightSpeed, limbSwing, limbSwingAmount);
+		if (!state.casting && !state.deadOrDying) {
+			this.animateHeadLookTarget(state.yRot, state.xRot);
 			this.animateWalk(limbSwing, limbSwingAmount);
 		}
-		this.animate(entity.attackAnimationState, MinisterAnimations.SHOOT, ageInTicks);
-		this.animate(entity.castAnimationState, MinisterAnimations.CAST_TEETH, ageInTicks);
-		this.animate(entity.laughAnimationState, MinisterAnimations.LAUGH, ageInTicks);
-		this.animate(entity.laughTargetAnimationState, MinisterAnimations.LAUGH_AT_YOU, ageInTicks);
-		this.animate(entity.commandAnimationState, MinisterAnimations.COMMAND, ageInTicks);
-		this.animate(entity.blockAnimationState, MinisterAnimations.BLOCK, ageInTicks);
-		this.animate(entity.smashedAnimationState, MinisterAnimations.SMASHED, ageInTicks);
-		this.animate(entity.speechAnimationState, MinisterAnimations.SPEECH, ageInTicks);
-		this.animate(entity.deathAnimationState, MinisterAnimations.DEATH, ageInTicks);
-		AbstractIllager.IllagerArmPose armPose = entity.getArmPose();
+		this.keyframes.get(MinisterAnimations.SHOOT).apply(state.attack, ageInTicks);
+		this.keyframes.get(MinisterAnimations.CAST_TEETH).apply(state.cast, ageInTicks);
+		this.keyframes.get(MinisterAnimations.LAUGH).apply(state.laugh, ageInTicks);
+		this.keyframes.get(MinisterAnimations.LAUGH_AT_YOU).apply(state.laughTarget, ageInTicks);
+		this.keyframes.get(MinisterAnimations.COMMAND).apply(state.command, ageInTicks);
+		this.keyframes.get(MinisterAnimations.BLOCK).apply(state.block, ageInTicks);
+		this.keyframes.get(MinisterAnimations.SMASHED).apply(state.smashed, ageInTicks);
+		this.keyframes.get(MinisterAnimations.SPEECH).apply(state.speech, ageInTicks);
+		this.keyframes.get(MinisterAnimations.DEATH).apply(state.death, ageInTicks);
+		AbstractIllager.IllagerArmPose armPose = state.armPose;
 		boolean flag = armPose == AbstractIllager.IllagerArmPose.CROSSED;
-		this.staff.visible = entity.hasStaff();
+		this.staff.visible = state.hasStaff;
 		this.arms.visible = flag;
 		this.leftArm.visible = !flag;
 		this.rightArm.visible = !flag;
@@ -150,17 +155,8 @@ public class MinisterModel<T extends Minister> extends HierarchicalModel<T> impl
 		this.resetArmPoses();
 	}
 
-	private void animateCape(T entity, float limbSwing, float limbSwingAmount){
-		float f = 1.0F;
-		if (entity.getFallFlyingTicks() > 4) {
-			f = (float)entity.getDeltaMovement().lengthSqr();
-			f = f / 0.2F;
-			f = f * f * f;
-		}
-		if (f < 1.0F) {
-			f = 1.0F;
-		}
-		this.cape.xRot = MathHelper.modelDegrees(10.0F) + Mth.abs(Mth.cos(limbSwing * 0.6662F) * 0.7F * limbSwingAmount / f);
+	private void animateCape(float flightSpeed, float limbSwing, float limbSwingAmount) {
+		this.cape.xRot = MathHelper.modelDegrees(10.0F) + Mth.abs(Mth.cos(limbSwing * 0.6662F) * 0.7F * limbSwingAmount / flightSpeed);
 	}
 
 	private void resetArmPoses() {
@@ -176,10 +172,6 @@ public class MinisterModel<T extends Minister> extends HierarchicalModel<T> impl
 		this.arms.xRot = -0.75F;
 	}
 
-	public boolean isAggressive(T entityIn) {
-		return entityIn.isAggressive();
-	}
-
 	private ModelPart getArm(HumanoidArm p_102923_) {
 		return p_102923_ == HumanoidArm.LEFT ? this.leftArm : this.rightArm;
 	}
@@ -188,12 +180,28 @@ public class MinisterModel<T extends Minister> extends HierarchicalModel<T> impl
 		return this.head;
 	}
 
-	public void translateToHand(HumanoidArm p_102925_, PoseStack p_102926_) {
+	public void translateToHand(State state, HumanoidArm p_102925_, PoseStack p_102926_) {
 		this.getArm(p_102925_).translateAndRotate(p_102926_);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public static class State extends ArmedEntityRenderState {
+		public final AnimationState attack = new AnimationState();
+		public final AnimationState cast = new AnimationState();
+		public final AnimationState laugh = new AnimationState();
+		public final AnimationState laughTarget = new AnimationState();
+		public final AnimationState command = new AnimationState();
+		public final AnimationState block = new AnimationState();
+		public final AnimationState smashed = new AnimationState();
+		public final AnimationState speech = new AnimationState();
+		public final AnimationState death = new AnimationState();
+		public AbstractIllager.IllagerArmPose armPose;
+		public Identifier texture;
+		public boolean casting;
+		public boolean deadOrDying;
+		public boolean aggressive;
+		public boolean hasStaff;
+		public float flightSpeed;
+		public float swimAmount;
+		public float swimPitch;
 	}
 }

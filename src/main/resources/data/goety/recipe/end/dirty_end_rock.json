@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " m ",
+    "mlm",
+    " m "
+  ],
+  "key": {
+    "m": "goety:end_rock",
+    "l": "goety:end_dirt"
+  },
+  "result": {
+    "id": "goety:dirty_end_rock",
+    "count": 4
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "mmm",
+    "ggg",
+    "mmm"
+  ],
+  "key": {
+    "m": "goety:highrock_bricks",
+    "g": "#c:ingots/gold"
+  },
+  "result": {
+    "id": "goety:gold_chiseled_highrock_bricks",
+    "count": 3
+  }
+}

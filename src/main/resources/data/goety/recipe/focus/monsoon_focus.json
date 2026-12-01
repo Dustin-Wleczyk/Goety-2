@@ -1,0 +1,15 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:wind_core",
+  "craftType": "storm",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:thunderbolt_focus",
+    "goety:magic_emerald"
+  ],
+  "result": {
+    "id": "goety:monsoon_focus"
+  }
+}

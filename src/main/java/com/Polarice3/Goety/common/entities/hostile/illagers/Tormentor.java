@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.hostile.illagers;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.ICustomAttributes;
 import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.init.ModSounds;
@@ -25,9 +29,9 @@ import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.TargetGoal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
-import net.minecraft.world.entity.animal.IronGolem;
-import net.minecraft.world.entity.monster.AbstractIllager;
-import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.monster.illager.AbstractIllager;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.item.ItemStack;
@@ -55,7 +59,7 @@ public class Tormentor extends AbstractIllager implements ICustomAttributes {
 
     public void move(MoverType typeIn, Vec3 pos) {
         super.move(typeIn, pos);
-        this.checkInsideBlocks();
+        this.applyEffectsFromBlocks();
     }
 
     protected void registerGoals() {
@@ -106,13 +110,13 @@ public class Tormentor extends AbstractIllager implements ICustomAttributes {
         }
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
     }
 
     @Override
-    public void applyRaidBuffs(int pWave, boolean p_213660_2_) {
+    public void applyRaidBuffs(ServerLevel raidLevel, int pWave, boolean p_213660_2_) {
 
     }
 
@@ -132,20 +136,22 @@ public class Tormentor extends AbstractIllager implements ICustomAttributes {
         this.entityData.set(DATA_FLAGS_ID, (byte)(i & 255));
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("BoundX")) {
-            this.boundOrigin = new BlockPos(pCompound.getInt("BoundX"), pCompound.getInt("BoundY"), pCompound.getInt("BoundZ"));
+            this.boundOrigin = new BlockPos(pCompound.getIntOr("BoundX", 0), pCompound.getIntOr("BoundY", 0), pCompound.getIntOr("BoundZ", 0));
         }
 
         if (pCompound.contains("LifeTicks")) {
-            this.setLimitedLife(pCompound.getInt("LifeTicks"));
+            this.setLimitedLife(pCompound.getIntOr("LifeTicks", 0));
         }
         this.setConfigurableAttributes();
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         if (this.boundOrigin != null) {
             pCompound.putInt("BoundX", this.boundOrigin.getX());
             pCompound.putInt("BoundY", this.boundOrigin.getY());
@@ -155,7 +161,7 @@ public class Tormentor extends AbstractIllager implements ICustomAttributes {
         if (this.hasLimitedLife) {
             pCompound.putInt("LifeTicks", this.limitedLifeTicks);
         }
-
+        saveOutput.store(pCompound);
     }
 
     public Mob getOwner() {
@@ -205,11 +211,11 @@ public class Tormentor extends AbstractIllager implements ICustomAttributes {
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
         RandomSource randomSource = pLevel.getRandom();
         this.populateDefaultEquipmentSlots(randomSource, pDifficulty);
-        this.populateDefaultEquipmentEnchantments(randomSource, pDifficulty);
-        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+        this.populateDefaultEquipmentEnchantments(pLevel, randomSource, pDifficulty);
+        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
     }
 
     @Override
@@ -261,7 +267,7 @@ public class Tormentor extends AbstractIllager implements ICustomAttributes {
             LivingEntity livingentity = Tormentor.this.getTarget();
             if (livingentity != null) {
                 if (Tormentor.this.getBoundingBox().inflate(1.0F).intersects(livingentity.getBoundingBox())) {
-                    Tormentor.this.doHurtTarget(livingentity);
+                    MobUtil.tryMeleeAttack(Tormentor.this, livingentity);
                     Tormentor.this.setIsCharging(false);
                 } else {
                     double d0 = Tormentor.this.distanceToSqr(livingentity);
@@ -313,7 +319,7 @@ public class Tormentor extends AbstractIllager implements ICustomAttributes {
 
             for(int i = 0; i < 3; ++i) {
                 BlockPos blockpos1 = blockpos.offset(Tormentor.this.random.nextInt(15) - 7, Tormentor.this.random.nextInt(11) - 5, Tormentor.this.random.nextInt(15) - 7);
-                if (Tormentor.this.level.isEmptyBlock(blockpos1)) {
+                if (Tormentor.this.level().isEmptyBlock(blockpos1)) {
                     Tormentor.this.moveControl.setWantedPosition((double)blockpos1.getX() + 0.5D, (double)blockpos1.getY() + 0.5D, (double)blockpos1.getZ() + 0.5D, 0.25D);
                     if (Tormentor.this.getTarget() == null) {
                         Tormentor.this.getLookControl().setLookAt((double)blockpos1.getX() + 0.5D, (double)blockpos1.getY() + 0.5D, (double)blockpos1.getZ() + 0.5D, 180.0F, 20.0F);

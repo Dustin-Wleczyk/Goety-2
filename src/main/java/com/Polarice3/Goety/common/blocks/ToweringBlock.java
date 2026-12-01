@@ -1,6 +1,9 @@
 package com.Polarice3.Goety.common.blocks;
 
 import com.Polarice3.Goety.common.blocks.properties.ModStateProperties;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.LevelAccessor;
@@ -35,12 +38,13 @@ public class ToweringBlock extends Block {
         }
     }
 
-    public BlockState updateShape(BlockState p_153152_, Direction p_153153_, BlockState p_153154_, LevelAccessor p_153155_, BlockPos p_153156_, BlockPos p_153157_) {
+    public BlockState updateShape(BlockState p_153152_, LevelReader p_153155_, ScheduledTickAccess scheduledTicks, BlockPos p_153156_,
+            Direction p_153153_, BlockPos p_153157_, BlockState p_153154_, RandomSource shapeRandom) {
         if (p_153153_ == Direction.DOWN) {
-            p_153155_.scheduleTick(p_153156_, this, 1);
+            scheduledTicks.scheduleTick(p_153156_, this, 1);
         }
 
-        return super.updateShape(p_153152_, p_153153_, p_153154_, p_153155_, p_153156_, p_153157_);
+        return super.updateShape(p_153152_, p_153155_, scheduledTicks, p_153156_, p_153153_, p_153157_, p_153154_, shapeRandom);
     }*/
 
     public BlockState getStateForPlacement(BlockPlaceContext pContext) {

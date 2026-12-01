@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "goety:polished_dark_ominous_stone",
+  "result": {
+    "id": "goety:polished_dark_ominous_stone_wall"
+  }
+}

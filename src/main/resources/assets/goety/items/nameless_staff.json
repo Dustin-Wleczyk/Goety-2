@@ -1,0 +1,9 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "goety:item/nameless_staff",
+    "model": {
+      "type": "goety:nameless_staff"
+    }
+  }
+}

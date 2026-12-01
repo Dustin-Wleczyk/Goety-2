@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.util;
 
+import net.minecraft.world.phys.Vec3;
+
+import com.Polarice3.Goety.utils.BlockFinder;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.projectiles.HellBolt;
 import net.minecraft.core.BlockPos;
@@ -10,8 +16,8 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
-import net.minecraft.world.entity.projectile.SmallFireball;
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.hurtingprojectile.SmallFireball;
 import net.minecraft.world.level.Level;
 
 public class FireRainTrap extends AbstractTrap {
@@ -28,22 +34,25 @@ public class FireRainTrap extends AbstractTrap {
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(HELLFIRE, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(HELLFIRE, false);
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    protected void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag compound = new CompoundTag();
         compound.putBoolean("Hellfire", this.isHellfire());
+        saveOutput.store(compound);
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    protected void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag compound = EntitySaveData.read(saveInput);
         if (compound.contains("Hellfire")){
-            this.setHellfire(compound.getBoolean("Hellfire"));
+            this.setHellfire(compound.getBooleanOr("Hellfire", false));
         }
     }
 
@@ -59,21 +68,21 @@ public class FireRainTrap extends AbstractTrap {
         super.tick();
         BlockPos.MutableBlockPos blockpos$mutable = new BlockPos.MutableBlockPos(this.getX(), this.getY(), this.getZ());
 
-        while(blockpos$mutable.getY() < this.getY() + 32.0D && !this.level.getBlockState(blockpos$mutable).blocksMotion()) {
+        while(blockpos$mutable.getY() < this.getY() + 32.0D && !BlockFinder.blocksMotion(this.level().getBlockState(blockpos$mutable))) {
             blockpos$mutable.move(Direction.UP);
         }
         if (this.getOwner() != null) {
             AbstractHurtingProjectile fireballEntity;
             if (this.isHellfire()){
-                fireballEntity = new HellBolt(this.getOwner(), 0, -900D, 0, this.level);
+                fireballEntity = new HellBolt(this.getOwner(), 0, -900D, 0, this.level());
             } else {
-                fireballEntity = new SmallFireball(this.level, this.getOwner(), 0, -900D, 0);
+                fireballEntity = new SmallFireball(this.level(), this.getOwner(), new Vec3(0, -900D, 0));
             }
             fireballEntity.setPos(this.getX() + this.random.nextInt(5), blockpos$mutable.getY(), this.getZ() + this.random.nextInt(5));
             if (fireballEntity instanceof HellBolt hellBolt){
                 hellBolt.setRain(true);
             }
-            this.level.addFreshEntity(fireballEntity);
+            this.level().addFreshEntity(fireballEntity);
         } else {
             this.discard();
         }

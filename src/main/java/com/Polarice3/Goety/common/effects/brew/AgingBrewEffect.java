@@ -24,7 +24,7 @@ public class AgingBrewEffect extends BrewEffect {
     }
 
     public void applyEntityEffect(LivingEntity pTarget, @Nullable Entity pSource, @Nullable Entity pIndirectSource, int pAmplifier){
-        if (!pTarget.level.isClientSide) {
+        if (!pTarget.level().isClientSide()) {
             if (pTarget instanceof Mob mob){
                 mob.setBaby(false);
             }

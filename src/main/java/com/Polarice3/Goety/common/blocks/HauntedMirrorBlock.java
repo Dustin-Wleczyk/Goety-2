@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
 import com.Polarice3.Goety.api.items.INamelessDyeable;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.blocks.entities.HauntedMirrorBlockEntity;
@@ -8,6 +11,9 @@ import com.Polarice3.Goety.common.network.server.SPlayerRotationPacket;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.BlockFinder;
 import com.Polarice3.Goety.utils.LichdomHelper;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -20,7 +26,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -50,7 +55,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import javax.annotation.Nullable;
 
 public class HauntedMirrorBlock extends BaseEntityBlock implements SimpleWaterloggedBlock{
-    public static final DirectionProperty FACING = BlockStateProperties.FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
@@ -64,8 +69,8 @@ public class HauntedMirrorBlock extends BaseEntityBlock implements SimpleWaterlo
             16.0D, 16.0D, 16.0D);
 
     public HauntedMirrorBlock() {
-        super(Properties.of()
-                .pushReaction(PushReaction.BLOCK)
+        super(ModBlocks.properties()
+                .pushReaction(PushReaction.IMMOVEABLE)
                 .mapColor(MapColor.GOLD)
                 .strength(1.0F, 3600000.0F)
                 .lightLevel((blockState) -> 6)
@@ -78,12 +83,12 @@ public class HauntedMirrorBlock extends BaseEntityBlock implements SimpleWaterlo
         pLevel.setBlock(pPos.above(), pState.setValue(HALF, DoubleBlockHalf.UPPER).setValue(WATERLOGGED, pLevel.getFluidState(pPos.above()).getType() == Fluids.WATER), 3);
     }
 
-    public void playerWillDestroy(Level p_52755_, BlockPos p_52756_, BlockState p_52757_, Player p_52758_) {
-        if (!p_52755_.isClientSide && p_52758_.isCreative()) {
+    public BlockState playerWillDestroy(Level p_52755_, BlockPos p_52756_, BlockState p_52757_, Player p_52758_) {
+        if (!p_52755_.isClientSide() && p_52758_.isCreative()) {
             BlockFinder.preventCreativeDropFromBottomPart(p_52755_, p_52756_, p_52757_, p_52758_);
         }
 
-        super.playerWillDestroy(p_52755_, p_52756_, p_52757_, p_52758_);
+        return super.playerWillDestroy(p_52755_, p_52756_, p_52757_, p_52758_);
     }
 
     public boolean canSurvive(BlockState blockState, LevelReader level, BlockPos blockPos) {
@@ -92,26 +97,28 @@ public class HauntedMirrorBlock extends BaseEntityBlock implements SimpleWaterlo
         return blockState.getValue(HALF) == DoubleBlockHalf.LOWER ? super.canSurvive(blockState, level, blockPos) : blockstate.is(this);
     }
 
-    public BlockState updateShape(BlockState pState, Direction pFacing, BlockState pFacingState, LevelAccessor pLevel, BlockPos pCurrentPos, BlockPos pFacingPos) {
+    public BlockState updateShape(BlockState pState, LevelReader pLevel, ScheduledTickAccess scheduledTicks, BlockPos pCurrentPos,
+            Direction pFacing, BlockPos pFacingPos, BlockState pFacingState, RandomSource shapeRandom) {
         DoubleBlockHalf doubleblockhalf = pState.getValue(HALF);
         if (pFacing.getAxis() == Direction.Axis.Y && doubleblockhalf == DoubleBlockHalf.LOWER == (pFacing == Direction.UP)) {
             return pFacingState.is(this) && pFacingState.getValue(HALF) != doubleblockhalf ? pState.setValue(FACING, pFacingState.getValue(FACING)).setValue(LIT, pFacingState.getValue(LIT)) : Blocks.AIR.defaultBlockState();
         } else {
-            return doubleblockhalf == DoubleBlockHalf.LOWER && pFacing == Direction.DOWN && !pState.canSurvive(pLevel, pCurrentPos) ? Blocks.AIR.defaultBlockState() : super.updateShape(pState, pFacing, pFacingState, pLevel, pCurrentPos, pFacingPos);
+            return doubleblockhalf == DoubleBlockHalf.LOWER && pFacing == Direction.DOWN && !pState.canSurvive(pLevel, pCurrentPos) ? Blocks.AIR.defaultBlockState() : super.updateShape(pState, pLevel, scheduledTicks, pCurrentPos, pFacing, pFacingPos, pFacingState, shapeRandom);
         }
     }
 
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
+    protected InteractionResult useItemOn(ItemStack heldStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
         ItemStack mainHand = pPlayer.getMainHandItem();
         ItemStack offHand = pPlayer.getOffhandItem();
         Item offItem = offHand.getItem();
         boolean flag = false;
-        if (mainHand.getItem() instanceof DyeItem dyeItem) {
+        DyeColor dyeColor = mainHand.get(DataComponents.DYE);
+        if (dyeColor != null) {
             if (offItem instanceof INamelessDyeable dyeable && dyeable.canDye()) {
-                dyeable.setColor(offHand, dyeItem.getDyeColor().getTextColor());
+                dyeable.setColor(offHand, dyeColor.getTextColor());
                 flag = true;
             } else if (LichdomHelper.isLich(pPlayer)) {
-                LichdomHelper.setLichModeColor(pPlayer, dyeItem.getDyeColor().getTextColor());
+                LichdomHelper.setLichModeColor(pPlayer, dyeColor.getTextColor());
                 flag = true;
             }
             if (flag) {
@@ -137,7 +144,7 @@ public class HauntedMirrorBlock extends BaseEntityBlock implements SimpleWaterlo
             pLevel.playSound(pPlayer, pPos.getX(), pPos.getY(), pPos.getZ(), ModSounds.CAST_SPELL.get(), pPlayer.getSoundSource(), 1.0F, 0.5F);
             return InteractionResult.SUCCESS;
         }
-        return super.use(pState, pLevel, pPos, pPlayer, pHand, pHit);
+        return super.useItemOn(heldStack, pState, pLevel, pPos, pPlayer, pHand, pHit);
     }
 
     @Nullable
@@ -148,7 +155,7 @@ public class HauntedMirrorBlock extends BaseEntityBlock implements SimpleWaterlo
         FluidState fluidstate = levelreader.getFluidState(blockpos);
         boolean flag = fluidstate.getType() == Fluids.WATER;
 
-        if (blockpos.getY() < levelreader.getMaxBuildHeight() - 1 && levelreader.getBlockState(blockpos.above()).canBeReplaced(p_51750_)) {
+        if (blockpos.getY() < (levelreader.getMaxY() + 1) - 1 && levelreader.getBlockState(blockpos.above()).canBeReplaced(p_51750_)) {
             for(Direction direction : p_51750_.getNearestLookingDirections()) {
                 if (direction.getAxis() != Direction.Axis.Y) {
                     blockstate = blockstate.setValue(FACING, direction).setValue(HALF, DoubleBlockHalf.LOWER);
@@ -162,7 +169,7 @@ public class HauntedMirrorBlock extends BaseEntityBlock implements SimpleWaterlo
         return null;
     }
 
-    public boolean isPathfindable(BlockState pState, BlockGetter pLevel, BlockPos pPos, PathComputationType pType) {
+    public boolean isPathfindable(BlockState pState, PathComputationType pType) {
         return false;
     }
 
@@ -215,8 +222,8 @@ public class HauntedMirrorBlock extends BaseEntityBlock implements SimpleWaterlo
     }
 
     @Override
-    public void entityInside(BlockState blockState, Level level, BlockPos blockPos, Entity entity) {
-        if(!level.isClientSide && entity.tickCount % 5 == 1 && (entity instanceof LivingEntity || entity instanceof ItemEntity)) {
+    public void entityInside(BlockState blockState, Level level, BlockPos blockPos, Entity entity, InsideBlockEffectApplier effectApplier, boolean isPrecise) {
+        if(!level.isClientSide() && entity.tickCount % 5 == 1 && (entity instanceof LivingEntity || entity instanceof ItemEntity)) {
             int x = blockPos.getX();
             int y = blockPos.getY();
             int z = blockPos.getZ();
@@ -234,8 +241,8 @@ public class HauntedMirrorBlock extends BaseEntityBlock implements SimpleWaterlo
 
             BlockPos blockPos1 = new BlockPos(x, y + yShift, z);
             AABB box = this.getBlockBoundingBox(blockPos1, blockState);
-            float validWidth = EntityType.PLAYER.getWidth();
-            float validHeight = EntityType.PLAYER.getHeight();
+            float validWidth = EntityTypes.PLAYER.getWidth();
+            float validHeight = EntityTypes.PLAYER.getHeight();
             boolean validSize = entity.getBbWidth() <= validWidth && entity.getBbHeight() <= validHeight;
             if(entity.getBoundingBox().intersects(box) && validSize) {
                 Direction direction = blockState.getValue(FACING);
@@ -332,7 +339,7 @@ public class HauntedMirrorBlock extends BaseEntityBlock implements SimpleWaterlo
 
     public void teleportHit(Level level, Entity entity){
         if (level instanceof ServerLevel serverLevel){
-            for (int i = 0; i < serverLevel.random.nextInt(10) + 10; ++i) {
+            for (int i = 0; i < serverLevel.getRandom().nextInt(10) + 10; ++i) {
                 serverLevel.sendParticles(ModParticleTypes.SUMMON.get(), entity.getRandomX(1.5D), entity.getRandomY(), entity.getRandomZ(1.5D), 0, 0.0F, 0.0F, 0.0F, 1.0F);
             }
         }
@@ -354,7 +361,7 @@ public class HauntedMirrorBlock extends BaseEntityBlock implements SimpleWaterlo
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level p_222100_, BlockState p_222101_, BlockEntityType<T> p_222102_) {
         return (world, pos, state, blockEntity) -> {
-            if (!world.isClientSide) {
+            if (!world.isClientSide()) {
                 if (blockEntity instanceof HauntedMirrorBlockEntity blockEntity1) {
                     blockEntity1.tick();
                 }

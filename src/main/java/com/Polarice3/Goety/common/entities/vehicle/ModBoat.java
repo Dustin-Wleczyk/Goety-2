@@ -3,62 +3,67 @@ package com.Polarice3.Goety.common.entities.vehicle;
 import com.Polarice3.Goety.common.blocks.ModBlocks;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.items.ModItems;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.ByIdMap;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.entity.vehicle.boat.Boat;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 import java.util.function.IntFunction;
+import java.util.function.Supplier;
 
 public class ModBoat extends Boat {
     private static final EntityDataAccessor<Integer> DATA_ID_TYPE = SynchedEntityData.defineId(ModBoat.class, EntityDataSerializers.INT);
 
-    public ModBoat(EntityType<? extends Boat> p_i50129_1_, Level p_i50129_2_) {
-        super(p_i50129_1_, p_i50129_2_);
-        this.blocksBuilding = true;
+    public ModBoat(EntityType<? extends Boat> type, Level level) {
+        this(type, level, new VariantDrop());
     }
 
-    public ModBoat(Level p_i1705_1_, double p_i1705_2_, double p_i1705_4_, double p_i1705_6_) {
-        this(ModEntityType.MOD_BOAT.get(), p_i1705_1_);
-        this.setPos(p_i1705_2_, p_i1705_4_, p_i1705_6_);
-        this.setDeltaMovement(Vec3.ZERO);
-        this.xo = p_i1705_2_;
-        this.yo = p_i1705_4_;
-        this.zo = p_i1705_6_;
+    private ModBoat(EntityType<? extends Boat> type, Level level, VariantDrop drop) {
+        super(type, level, drop);
+        drop.item = () -> itemFor(this.getModBoatType());
     }
 
-    public void setVariant(ModBoat.Type p_38333_) {
-        this.entityData.set(DATA_ID_TYPE, p_38333_.ordinal());
+    public ModBoat(Level level, double x, double y, double z) {
+        this(ModEntityType.MOD_BOAT.get(), level);
+        this.setInitialPos(x, y, z);
     }
 
-    public ModBoat.Type getModVariant() {
-        return ModBoat.Type.byId(this.entityData.get(DATA_ID_TYPE));
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_ID_TYPE, Type.HAUNTED.ordinal());
     }
 
-    protected void addAdditionalSaveData(CompoundTag p_38359_) {
-        p_38359_.putString("Type", this.getModVariant().getSerializedName());
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.store("Type", Type.CODEC, this.getModBoatType());
     }
 
-    protected void readAdditionalSaveData(CompoundTag p_38338_) {
-        if (p_38338_.contains("Type", 8)) {
-            this.setVariant(ModBoat.Type.byName(p_38338_.getString("Type")));
-        }
-
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        this.setType(input.read("Type", Type.CODEC).orElse(Type.HAUNTED));
     }
 
-    public Item getDropItem() {
-        return switch (this.getModBoatType()) {
+    public void setType(Type type) {
+        this.entityData.set(DATA_ID_TYPE, type.ordinal());
+    }
+
+    public Type getModBoatType() {
+        return Type.byId(this.entityData.get(DATA_ID_TYPE));
+    }
+
+    private static Item itemFor(Type variant) {
+        return switch (variant) {
             case HAUNTED -> ModItems.HAUNTED_BOAT.get();
             case ROTTEN -> ModItems.ROTTEN_BOAT.get();
             case MARSH -> ModItems.MARSH_BOAT.get();
@@ -69,17 +74,14 @@ public class ModBoat extends Boat {
         };
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_ID_TYPE, Type.HAUNTED.ordinal());
-    }
+    // The native boat resolves its drop supplier after construction.
+    static final class VariantDrop implements Supplier<Item> {
+        Supplier<Item> item;
 
-    public void setType(Type pBoatType) {
-        this.entityData.set(DATA_ID_TYPE, pBoatType.ordinal());
-    }
-
-    public Type getModBoatType() {
-        return Type.byId(this.entityData.get(DATA_ID_TYPE));
+        @Override
+        public Item get() {
+            return this.item.get();
+        }
     }
 
     public enum Type implements StringRepresentable {
@@ -124,10 +126,5 @@ public class ModBoat extends Boat {
         public static ModBoat.Type byName(String p_38433_) {
             return CODEC.byName(p_38433_, HAUNTED);
         }
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

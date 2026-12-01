@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "hrh",
+    "rer",
+    "hrh"
+  ],
+  "key": {
+    "h": "#goety:haunted_logs",
+    "r": "minecraft:redstone",
+    "e": "goety:ectoplasm"
+  },
+  "result": {
+    "id": "goety:apparition_door",
+    "count": 4
+  }
+}

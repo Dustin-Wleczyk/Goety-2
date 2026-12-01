@@ -1,5 +1,14 @@
 package com.Polarice3.Goety.common.entities.hostile.illagers;
 
+import net.minecraft.world.entity.SpawnPlacementType;
+
+import com.Polarice3.Goety.init.ModSounds;
+import com.Polarice3.Goety.utils.WorldRules;
+import java.util.UUID;
+import net.minecraft.resources.Identifier;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ai.FollowMobClassGoal;
 import com.Polarice3.Goety.config.AttributesConfig;
@@ -28,19 +37,19 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
-import net.minecraft.world.entity.animal.IronGolem;
-import net.minecraft.world.entity.monster.AbstractIllager;
-import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.monster.illager.AbstractIllager;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.entity.raid.Raider;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
@@ -57,8 +66,8 @@ public class Ripper extends Raider {
 
     public Ripper(EntityType<? extends Raider> p_37839_, Level p_37840_) {
         super(p_37839_, p_37840_);
-        this.setPathfindingMalus(BlockPathTypes.POWDER_SNOW, -1.0F);
-        this.setPathfindingMalus(BlockPathTypes.DANGER_POWDER_SNOW, -1.0F);
+        this.setPathfindingMalus(PathType.POWDER_SNOW, -1.0F);
+        this.setPathfindingMalus(PathType.ON_TOP_OF_POWDER_SNOW, -1.0F);
     }
 
     protected void registerGoals() {
@@ -74,7 +83,7 @@ public class Ripper extends Raider {
         this.goalSelector.addGoal(10, new LookAtPlayerGoal(this, Mob.class, 8.0F));
         this.targetSelector.addGoal(1, (new HurtByTargetGoal(this, Raider.class)).setAlertOthers());
         this.targetSelector.addGoal(2, (new NearestAttackableTargetGoal<>(this, Player.class, true)).setUnseenMemoryTicks(300));
-        this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, AbstractVillager.class, true, (p_199899_) -> {
+        this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, AbstractVillager.class, true, (p_199899_, level) -> {
             if (!this.isBabyKiller) {
                 return !p_199899_.isBaby();
             } else {
@@ -95,13 +104,13 @@ public class Ripper extends Raider {
                 .add(Attributes.SPAWN_REINFORCEMENTS_CHANCE);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ID_SIZE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ID_SIZE, 0);
     }
 
     @Override
-    public void applyRaidBuffs(int p_37844_, boolean p_37845_) {
+    public void applyRaidBuffs(ServerLevel raidLevel, int p_37844_, boolean p_37845_) {
         Raid raid = this.getCurrentRaid();
         if (raid != null) {
             int i = 0;
@@ -111,7 +120,7 @@ public class Ripper extends Raider {
 
             boolean flag = this.random.nextFloat() <= raid.getEnchantOdds();
             if (flag) {
-                this.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, Integer.MAX_VALUE, i));
+                this.addEffect(new MobEffectInstance(MobEffects.STRENGTH, Integer.MAX_VALUE, i));
             }
         }
     }
@@ -121,22 +130,25 @@ public class Ripper extends Raider {
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag p_37870_) {
-        super.addAdditionalSaveData(p_37870_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_37870_ = new CompoundTag();
         p_37870_.putInt("BitingTick", this.bitingTick);
         p_37870_.putInt("Size", this.getRipperSize());
         if (this.isBabyKiller) {
             p_37870_.putBoolean("BabyKiller", true);
         }
+        saveOutput.store(p_37870_);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag p_37862_) {
-        super.readAdditionalSaveData(p_37862_);
-        this.bitingTick = p_37862_.getInt("BitingTick");
-        this.setRipperSize(p_37862_.getInt("Size"), false);
-        if (p_37862_.contains("BabyKiller", 99)) {
-            this.isBabyKiller = p_37862_.getBoolean("BabyKiller");
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_37862_ = EntitySaveData.read(saveInput);
+        this.bitingTick = p_37862_.getIntOr("BitingTick", 0);
+        this.setRipperSize(p_37862_.getIntOr("Size", 0), false);
+        if (EntitySaveData.contains(p_37862_, "BabyKiller", 99)) {
+            this.isBabyKiller = p_37862_.getBooleanOr("BabyKiller", false);
         }
     }
 
@@ -149,11 +161,12 @@ public class Ripper extends Raider {
         }
     }
 
-    public EntityDimensions getDimensions(Pose p_33113_) {
+    protected EntityDimensions getDefaultDimensions(Pose p_33113_) {
         float i = this.getRipperSize();
-        EntityDimensions entitydimensions = super.getDimensions(p_33113_);
-        float f = (entitydimensions.width + (0.2F * i)) / entitydimensions.width;
-        return entitydimensions.scale(f);
+        EntityDimensions entitydimensions = super.getDefaultDimensions(p_33113_);
+        float f = (entitydimensions.width() + (0.2F * i)) / entitydimensions.width();
+        EntityDimensions dimensions = entitydimensions.scale(f);
+        return dimensions.withEyeHeight(dimensions.height() * 0.8F);
     }
 
     public void setRipperSize(int size, boolean health) {
@@ -196,23 +209,23 @@ public class Ripper extends Raider {
     }
 
     protected void playStepSound(BlockPos p_30415_, BlockState p_30416_) {
-        this.playSound(SoundEvents.WOLF_STEP, 0.15F, 1.0F);
+        this.playSound(SoundEvents.WOLF_STEP.value(), 0.15F, 1.0F);
     }
 
     protected SoundEvent getAmbientSound() {
         if (this.getTarget() != null) {
-            return SoundEvents.WOLF_GROWL;
+            return ModSounds.CLASSIC_WOLF.growlSound().value();
         } else {
-            return SoundEvents.WOLF_AMBIENT;
+            return ModSounds.CLASSIC_WOLF.ambientSound().value();
         }
     }
 
     protected SoundEvent getHurtSound(DamageSource p_30424_) {
-        return SoundEvents.WOLF_HURT;
+        return ModSounds.CLASSIC_WOLF.hurtSound().value();
     }
 
     protected SoundEvent getDeathSound() {
-        return SoundEvents.WOLF_HURT;
+        return ModSounds.CLASSIC_WOLF.hurtSound().value();
     }
 
     protected float getSoundVolume() {
@@ -230,27 +243,27 @@ public class Ripper extends Raider {
                 --this.bitingTick;
             }
         }
-        if (!this.level.isClientSide && this.isWet && !this.isShaking && !this.isPathFinding() && this.onGround()) {
+        if (!this.level().isClientSide() && this.isWet && !this.isShaking && !this.isPathFinding() && this.onGround()) {
             this.isShaking = true;
             this.shakeAnim = 0.0F;
             this.shakeAnimO = 0.0F;
-            this.level.broadcastEntityEvent(this, (byte)8);
+            this.level().broadcastEntityEvent(this, (byte)8);
         }
     }
 
     public void tick() {
         super.tick();
         if (this.isAlive()) {
-            if (this.isInWaterRainOrBubble()) {
+            if (this.isInWaterOrRain()) {
                 this.isWet = true;
-                if (this.isShaking && !this.level.isClientSide) {
-                    this.level.broadcastEntityEvent(this, (byte)56);
+                if (this.isShaking && !this.level().isClientSide()) {
+                    this.level().broadcastEntityEvent(this, (byte)56);
                     this.cancelShake();
                 }
             } else if ((this.isWet || this.isShaking) && this.isShaking) {
                 if (this.shakeAnim == 0.0F) {
                     this.playSound(SoundEvents.WOLF_SHAKE, this.getSoundVolume(), (this.random.nextFloat() - this.random.nextFloat()) * 0.2F + 1.0F);
-                    this.gameEvent(GameEvent.ENTITY_SHAKE);
+                    this.gameEvent(GameEvent.ENTITY_ACTION);
                 }
 
                 this.shakeAnimO = this.shakeAnim;
@@ -270,7 +283,7 @@ public class Ripper extends Raider {
                     for(int j = 0; j < i; ++j) {
                         float f1 = (this.random.nextFloat() * 2.0F - 1.0F) * this.getBbWidth() * 0.5F;
                         float f2 = (this.random.nextFloat() * 2.0F - 1.0F) * this.getBbWidth() * 0.5F;
-                        this.level.addParticle(ParticleTypes.SPLASH, this.getX() + (double)f1, (double)(f + 0.8F), this.getZ() + (double)f2, vec3.x, vec3.y, vec3.z);
+                        this.level().addParticle(ParticleTypes.SPLASH, this.getX() + (double)f1, (double)(f + 0.8F), this.getZ() + (double)f2, vec3.x, vec3.y, vec3.z);
                     }
                 }
             }
@@ -300,15 +313,15 @@ public class Ripper extends Raider {
         return 10;
     }
 
-    public boolean doHurtTarget(Entity entityIn) {
-        boolean flag = super.doHurtTarget(entityIn);
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
+        boolean flag = super.doHurtTarget(attackLevel, entityIn);
         if (flag) {
             this.bitingTick = attackTotalTick();
-            this.level.broadcastEntityEvent(this, (byte)4);
+            this.level().broadcastEntityEvent(this, (byte)4);
             this.playSound(SoundEvents.FOX_BITE, this.getSoundVolume(), this.getVoicePitch());
-            float f = this.level.getCurrentDifficultyAt(this.blockPosition()).getEffectiveDifficulty();
+            float f = MobUtil.localDifficulty(this.level(), this.blockPosition()).getEffectiveDifficulty();
             if (this.isOnFire() && this.random.nextFloat() < f * 0.3F) {
-                entityIn.setSecondsOnFire(2 * (int)f);
+                entityIn.igniteForSeconds(2 * (int)f);
             }
         }
 
@@ -338,10 +351,6 @@ public class Ripper extends Raider {
         return 1.5393804F;
     }
 
-    protected float getStandingEyeHeight(Pose p_30409_, EntityDimensions p_30410_) {
-        return p_30410_.height * 0.8F;
-    }
-
     public void handleEntityEvent(byte p_30379_) {
         if (p_30379_ == 4) {
             this.bitingTick = attackTotalTick();
@@ -358,14 +367,15 @@ public class Ripper extends Raider {
 
     }
 
-    public boolean isAlliedTo(Entity pEntity) {
+    @Override
+    protected boolean considersEntityAsAlly(Entity pEntity) {
         return MobUtil.illagerAllies(this, pEntity);
     }
 
-    public boolean hurt(DamageSource p_34288_, float p_34289_) {
-        if (!super.hurt(p_34288_, p_34289_)) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_34288_, float p_34289_) {
+        if (!super.hurtServer(damageLevel, p_34288_, p_34289_)) {
             return false;
-        } else if (!(this.level instanceof ServerLevel serverlevel)) {
+        } else if (!(this.level() instanceof ServerLevel serverlevel)) {
             return false;
         } else {
             LivingEntity livingentity = this.getTarget();
@@ -380,8 +390,8 @@ public class Ripper extends Raider {
             if (spawnChance != null) {
                 if (livingentity != null
                         && this.random.nextDouble() < spawnChance.getValue()
-                        && this.level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)) {
-                    Ripper ripper = ModEntityType.RIPPER.get().create(this.level);
+                        && WorldRules.get(this.level(), GameRules.SPAWN_MOBS)) {
+                    Ripper ripper = ModEntityType.RIPPER.get().create(this.level(), EntitySpawnReason.REINFORCEMENT);
 
                     if (ripper != null) {
                         for (int l = 0; l < 50; ++l) {
@@ -390,17 +400,17 @@ public class Ripper extends Raider {
                             int k1 = k + Mth.nextInt(this.random, 7, 40) * Mth.nextInt(this.random, -1, 1);
                             BlockPos blockpos = new BlockPos(i1, j1, k1);
                             EntityType<?> entitytype = ripper.getType();
-                            SpawnPlacements.Type spawnplacements$type = SpawnPlacements.getPlacementType(entitytype);
-                            if (NaturalSpawner.isSpawnPositionOk(spawnplacements$type, this.level, blockpos, entitytype) && SpawnPlacements.checkSpawnRules(entitytype, serverlevel, MobSpawnType.REINFORCEMENT, blockpos, this.level.random)) {
+                            SpawnPlacementType spawnplacements$type = SpawnPlacements.getPlacementType(entitytype);
+                            if (spawnplacements$type.isSpawnPositionOk(this.level(), blockpos, entitytype) && SpawnPlacements.checkSpawnRules(entitytype, serverlevel, EntitySpawnReason.REINFORCEMENT, blockpos, this.level().getRandom())) {
                                 ripper.setPos((double) i1, (double) j1, (double) k1);
-                                if (!this.level.hasNearbyAlivePlayer((double) i1, (double) j1, (double) k1, 7.0D) && this.level.isUnobstructed(ripper) && this.level.noCollision(ripper) && !this.level.containsAnyLiquid(ripper.getBoundingBox())) {
+                                if (!this.level().hasNearbyAlivePlayer((double) i1, (double) j1, (double) k1, 7.0D) && this.level().isUnobstructed(ripper) && this.level().noCollision(ripper) && !this.level().containsAnyLiquid(ripper.getBoundingBox())) {
                                     ripper.setTarget(livingentity);
-                                    ripper.finalizeSpawn(serverlevel, this.level.getCurrentDifficultyAt(ripper.blockPosition()), MobSpawnType.REINFORCEMENT, (SpawnGroupData) null, (CompoundTag) null);
+                                    ripper.finalizeSpawn(serverlevel, serverlevel.getCurrentDifficultyAt(ripper.blockPosition()), EntitySpawnReason.REINFORCEMENT, (SpawnGroupData) null);
                                     serverlevel.addFreshEntityWithPassengers(ripper);
-                                    spawnChance.addPermanentModifier(new AttributeModifier("Caller charge", (double) -0.05F, AttributeModifier.Operation.ADDITION));
+                                    spawnChance.addPermanentModifier(new AttributeModifier(Identifier.withDefaultNamespace(UUID.randomUUID().toString()), (double) -0.05F, AttributeModifier.Operation.ADD_VALUE));
                                     AttributeInstance spawnChance2 = ripper.getAttribute(Attributes.SPAWN_REINFORCEMENTS_CHANCE);
                                     if (spawnChance2 != null) {
-                                        spawnChance2.addPermanentModifier(new AttributeModifier("Callee charge", (double) -0.05F, AttributeModifier.Operation.ADDITION));
+                                        spawnChance2.addPermanentModifier(new AttributeModifier(Identifier.withDefaultNamespace(UUID.randomUUID().toString()), (double) -0.05F, AttributeModifier.Operation.ADD_VALUE));
                                     }
                                     break;
                                 }
@@ -415,8 +425,8 @@ public class Ripper extends Raider {
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_34297_, DifficultyInstance p_34298_, MobSpawnType p_34299_, @Nullable SpawnGroupData p_34300_, @Nullable CompoundTag p_34301_) {
-        p_34300_ = super.finalizeSpawn(p_34297_, p_34298_, p_34299_, p_34300_, p_34301_);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_34297_, DifficultyInstance p_34298_, EntitySpawnReason p_34299_, @Nullable SpawnGroupData p_34300_) {
+        p_34300_ = super.finalizeSpawn(p_34297_, p_34298_, p_34299_, p_34300_);
         float f = p_34298_.getSpecialMultiplier();
         this.handleAttributes(f);
         return p_34300_;
@@ -424,7 +434,7 @@ public class Ripper extends Raider {
 
     @Override
     public SoundEvent getCelebrateSound() {
-        return SoundEvents.WOLF_HOWL;
+        return ModSounds.SKELETON_WOLF_HOWL.get();
     }
 
     protected void handleAttributes(float p_34340_) {
@@ -434,15 +444,15 @@ public class Ripper extends Raider {
         AttributeInstance knockResist = this.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
         AttributeInstance spawnChance = this.getAttribute(Attributes.SPAWN_REINFORCEMENTS_CHANCE);
         if (speed != null){
-            speed.addPermanentModifier(new AttributeModifier("Random spawn speed bonus", this.random.nextDouble() * 0.05D, AttributeModifier.Operation.ADDITION));
+            speed.addPermanentModifier(new AttributeModifier(Identifier.withDefaultNamespace(UUID.randomUUID().toString()), this.random.nextDouble() * 0.05D, AttributeModifier.Operation.ADD_VALUE));
         }
         if (knockResist != null){
-            knockResist.addPermanentModifier(new AttributeModifier("Random spawn bonus", this.random.nextDouble() * 0.05D, AttributeModifier.Operation.ADDITION));
+            knockResist.addPermanentModifier(new AttributeModifier(Identifier.withDefaultNamespace("random_spawn_bonus"), this.random.nextDouble() * 0.05D, AttributeModifier.Operation.ADD_VALUE));
         }
 
         if (this.random.nextFloat() < p_34340_ * 0.05F) {
             if (spawnChance != null) {
-                spawnChance.addPermanentModifier(new AttributeModifier("Leader Ripper bonus", this.random.nextDouble() * 0.25D + 0.5D, AttributeModifier.Operation.ADDITION));
+                spawnChance.addPermanentModifier(new AttributeModifier(Identifier.withDefaultNamespace(UUID.randomUUID().toString()), this.random.nextDouble() * 0.25D + 0.5D, AttributeModifier.Operation.ADD_VALUE));
             }
             this.setRipperSize(2, true);
         } else {

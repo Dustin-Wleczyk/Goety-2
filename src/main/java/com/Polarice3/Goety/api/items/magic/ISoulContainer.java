@@ -1,8 +1,10 @@
 package com.Polarice3.Goety.api.items.magic;
 
 import com.Polarice3.Goety.config.MainConfig;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemInstance;
+import net.minecraft.world.item.component.CustomData;
 
 public interface ISoulContainer {
     String SOULS_AMOUNT = "Souls";
@@ -17,100 +19,79 @@ public interface ISoulContainer {
         return 0;
     }
 
-    default void setTagTick(ItemStack stack){
-        if (stack.getTag() == null){
-            CompoundTag compound = stack.getOrCreateTag();
-            compound.putInt(SOULS_AMOUNT, 0);
-            if (this.hasMaxAmount()) {
-                compound.putInt(MAX_SOUL_AMOUNT, this.getMaxSouls());
-            }
+    default void setTagTick(ItemStack stack) {
+        if (!hasSoulData(stack)) {
+            setSoulsAmount(stack, 0);
         }
         if (this.hasMaxAmount()) {
-            if (!stack.getTag().contains(MAX_SOUL_AMOUNT)) {
-                CompoundTag compound = stack.getOrCreateTag();
-                compound.putInt(MAX_SOUL_AMOUNT, this.getMaxSouls());
+            if (!hasStoredCapacity(stack)) {
+                setMaxSoulAmount(stack, this.getMaxSouls());
             }
-            if (stack.getTag().getInt(SOULS_AMOUNT) > stack.getTag().getInt(MAX_SOUL_AMOUNT)) {
-                stack.getTag().putInt(SOULS_AMOUNT, stack.getTag().getInt(MAX_SOUL_AMOUNT));
+            int capacity = maximumSouls(stack);
+            if (currentSouls(stack) > capacity) {
+                setSoulsAmount(stack, capacity);
             }
         }
-        if (stack.getTag().getInt(SOULS_AMOUNT) < 0){
-            stack.getTag().putInt(SOULS_AMOUNT, 0);
+        if (currentSouls(stack) < 0) {
+            setSoulsAmount(stack, 0);
         }
     }
 
-    static boolean isFull(ItemStack itemStack) {
-        if (itemStack.getTag() == null){
+    static boolean hasSoulData(ItemInstance stack) {
+        return stack.has(DataComponents.CUSTOM_DATA);
+    }
+
+    static boolean hasStoredCapacity(ItemInstance stack) {
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).contains(MAX_SOUL_AMOUNT);
+    }
+
+    static boolean isFull(ItemInstance stack) {
+        if (!hasSoulData(stack) || stack.typeHolder().value() instanceof ISoulContainer container && !container.hasMaxAmount()) {
             return false;
         }
-        if (itemStack.getItem() instanceof ISoulContainer soulContainer && !soulContainer.hasMaxAmount()) {
-            return false;
-        }
-        int soulCount = itemStack.getTag().getInt(SOULS_AMOUNT);
-        int MaxSouls = itemStack.getTag().getInt(MAX_SOUL_AMOUNT);
-        return soulCount == MaxSouls;
+        return currentSouls(stack) == readSoulData(stack, MAX_SOUL_AMOUNT);
     }
 
-    static boolean isEmpty(ItemStack itemStack) {
-        if (itemStack.getTag() == null){
-            return true;
-        }
-        int soulCount = itemStack.getTag().getInt(SOULS_AMOUNT);
-        return soulCount == 0;
+    static boolean isEmpty(ItemInstance stack) {
+        return currentSouls(stack) == 0;
     }
 
-    static int currentSouls(ItemStack itemStack){
-        if (itemStack.getTag() != null){
-            return itemStack.getTag().getInt(SOULS_AMOUNT);
-        } else {
-            return 0;
+    private static int readSoulData(ItemInstance stack, String key) {
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getIntOr(key, 0);
+    }
+
+    static int currentSouls(ItemInstance stack) {
+        return readSoulData(stack, SOULS_AMOUNT);
+    }
+
+    static void setSoulsAmount(ItemStack stack, int souls) {
+        if (stack.getItem() instanceof ISoulContainer) {
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(SOULS_AMOUNT, souls));
         }
     }
 
-    static void setSoulsAmount(ItemStack itemStack, int souls){
-        if (!(itemStack.getItem() instanceof ISoulContainer)) {
-            return;
-        }
-        itemStack.getOrCreateTag().putInt(SOULS_AMOUNT, souls);
-    }
-
-    static void decreaseSouls(ItemStack itemStack, int souls) {
-        if (!(itemStack.getItem() instanceof ISoulContainer) || itemStack.getTag() == null) {
-            return;
-        }
-        int soulCount = itemStack.getTag().getInt(SOULS_AMOUNT);
-        if (!isEmpty(itemStack)) {
-            int finalCount = Math.max(soulCount - souls, 0);
-            itemStack.getOrCreateTag().putInt(SOULS_AMOUNT, finalCount);
+    static void decreaseSouls(ItemStack stack, int souls) {
+        if (stack.getItem() instanceof ISoulContainer && !isEmpty(stack)) {
+            setSoulsAmount(stack, Math.max(currentSouls(stack) - souls, 0));
         }
     }
 
-    static int maximumSouls(ItemStack itemStack){
-        if (itemStack.getItem() instanceof ISoulContainer soulContainer && soulContainer.hasMaxAmount()) {
-            if (itemStack.getTag() != null){
-                return itemStack.getTag().getInt(MAX_SOUL_AMOUNT);
-            }
-        }
-        return 0;
+    static int maximumSouls(ItemInstance stack) {
+        return stack.typeHolder().value() instanceof ISoulContainer container && container.hasMaxAmount()
+                ? readSoulData(stack, MAX_SOUL_AMOUNT)
+                : 0;
     }
 
-    static void setMaxSoulAmount(ItemStack itemStack, int souls){
-        if (itemStack.getItem() instanceof ISoulContainer soulContainer && soulContainer.hasMaxAmount()) {
-            itemStack.getOrCreateTag().putInt(MAX_SOUL_AMOUNT, souls);
+    static void setMaxSoulAmount(ItemStack stack, int souls) {
+        if (stack.getItem() instanceof ISoulContainer container && container.hasMaxAmount()) {
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(MAX_SOUL_AMOUNT, souls));
         }
     }
 
-    static void increaseSouls(ItemStack itemStack, int souls) {
-        if (!(itemStack.getItem() instanceof ISoulContainer soulContainer) || itemStack.getTag() == null) {
-            return;
-        }
-        int soulCount = itemStack.getTag().getInt(SOULS_AMOUNT);
-        if (!isFull(itemStack) || !soulContainer.hasMaxAmount()) {
-            int finalCount = soulCount + souls;
-            if (soulContainer.hasMaxAmount()) {
-                finalCount = Math.min(soulCount + souls, maximumSouls(itemStack));
-            }
-            itemStack.getOrCreateTag().putInt(SOULS_AMOUNT, finalCount);
+    static void increaseSouls(ItemStack stack, int souls) {
+        if (stack.getItem() instanceof ISoulContainer container && hasSoulData(stack) && !isFull(stack)) {
+            int newAmount = currentSouls(stack) + souls;
+            setSoulsAmount(stack, container.hasMaxAmount() ? Math.min(newAmount, maximumSouls(stack)) : newAmount);
         }
     }
 }

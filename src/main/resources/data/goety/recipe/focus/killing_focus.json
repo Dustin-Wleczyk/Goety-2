@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:thunderbolt_focus",
+  "craftType": "necroturgy",
+  "soulCost": 50,
+  "duration": 30,
+  "ingredients": [
+    "goety:spirit_fabric",
+    "minecraft:wither_rose",
+    "goety:shadow_essence",
+    "minecraft:phantom_membrane",
+    "goety:mystic_core",
+    "goety:unholy_blood"
+  ],
+  "result": {
+    "id": "goety:killing_focus"
+  }
+}

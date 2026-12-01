@@ -1,21 +1,20 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.hostile.servants.VizierClone;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.ArmedModel;
 import net.minecraft.client.model.HeadedModel;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.monster.AbstractIllager;
+import net.minecraft.world.entity.monster.illager.AbstractIllager;
 
-public class VizierCloneModel extends HierarchicalModel<VizierClone> implements ArmedModel, HeadedModel {
-	private final ModelPart root;
-	private final ModelPart body;
+public class VizierCloneModel extends EntityModel<VizierCloneModel.State> implements ArmedModel<VizierCloneModel.State>, HeadedModel {
+		private final ModelPart body;
 	private final ModelPart head;
 	private final ModelPart rightArm;
 	private final ModelPart leftArm;
@@ -25,7 +24,7 @@ public class VizierCloneModel extends HierarchicalModel<VizierClone> implements 
 	private final ModelPart lower_tail;
 
 	public VizierCloneModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.body = root.getChild("body");
 		this.head = this.body.getChild("head");
 		this.rightArm = this.body.getChild("RightArm");
@@ -110,21 +109,15 @@ public class VizierCloneModel extends HierarchicalModel<VizierClone> implements 
 	}
 
 	@Override
-	public void setupAnim(VizierClone entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.head.xRot = headPitch * ((float)Math.PI / 180F);
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		float limbSwing = state.walkAnimationPos;
+		float limbSwingAmount = state.walkAnimationSpeed;
+		float ageInTicks = state.ageInTicks;
+		this.head.yRot = state.yRot * ((float)Math.PI / 180F);
+		this.head.xRot = state.xRot * ((float)Math.PI / 180F);
 
-		boolean flag = entity.getFallFlyingTicks() > 4;
-		float f = 1.0F;
-		if (flag) {
-			f = (float)entity.getDeltaMovement().lengthSqr();
-			f /= 0.2F;
-			f *= f * f;
-		}
-
-		if (f < 1.0F) {
-			f = 1.0F;
-		}
+		float f = state.speedFactor;
 
 		float f4 = Math.min(limbSwingAmount / 0.3F, 1.0F);
 		this.tail.xRot = f4 * MathHelper.modelDegrees(22.5F);
@@ -143,7 +136,7 @@ public class VizierCloneModel extends HierarchicalModel<VizierClone> implements 
 		this.rightWing.xRot = 0.47123894F;
 		this.rightWing.zRot = 0.47123894F;
 
-		AbstractIllager.IllagerArmPose abstractillagerentity$armpose = entity.getArmPose();
+		AbstractIllager.IllagerArmPose abstractillagerentity$armpose = state.armPose;
 		if (abstractillagerentity$armpose == AbstractIllager.IllagerArmPose.NEUTRAL){
 			this.rightArm.z = 0.0F;
 			this.rightArm.x = -5.0F;
@@ -158,10 +151,10 @@ public class VizierCloneModel extends HierarchicalModel<VizierClone> implements 
 			this.leftArm.yRot = 0.0F;
 			this.leftArm.zRot = 0.0F;
 		} else if (abstractillagerentity$armpose == AbstractIllager.IllagerArmPose.ATTACKING) {
-			if (entity.getMainHandItem().isEmpty()) {
+			if (state.getMainHandItemStack().isEmpty()) {
 				this.rightArm.xRot = ((float)Math.PI * 1.5F);
 				this.leftArm.xRot = ((float)Math.PI * 1.5F);
-			} else if (entity.getMainArm() == HumanoidArm.RIGHT) {
+			} else if (state.mainArm == HumanoidArm.RIGHT) {
 				this.rightArm.xRot = 3.7699115F;
 			} else {
 				this.leftArm.xRot = 3.7699115F;
@@ -196,22 +189,22 @@ public class VizierCloneModel extends HierarchicalModel<VizierClone> implements 
 		}
 	}
 
-	@Override
-	public ModelPart root() {
-		return root;
-	}
-
-	private ModelPart getArm(HumanoidArm p_191216_1_) {
+    private ModelPart getArm(HumanoidArm p_191216_1_) {
 		return p_191216_1_ == HumanoidArm.LEFT ? this.leftArm : this.rightArm;
 	}
 
 	@Override
-	public void translateToHand(HumanoidArm p_102108_, PoseStack p_102109_) {
+	public void translateToHand(State state, HumanoidArm p_102108_, PoseStack p_102109_) {
 		this.getArm(p_102108_).translateAndRotate(p_102109_);
 	}
 
 	@Override
 	public ModelPart getHead() {
 		return head;
+	}
+
+	public static class State extends ArmedEntityRenderState {
+		public AbstractIllager.IllagerArmPose armPose;
+		public float speedFactor;
 	}
 }

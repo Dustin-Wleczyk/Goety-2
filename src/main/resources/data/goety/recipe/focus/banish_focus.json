@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:empty_focus",
+  "craftType": "end",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:ender_pearls",
+    "#c:gems/quartz",
+    "#c:gems/diamond",
+    "minecraft:chorus_fruit",
+    "minecraft:name_tag",
+    "#c:bones"
+  ],
+  "result": {
+    "id": "goety:banish_focus"
+  }
+}

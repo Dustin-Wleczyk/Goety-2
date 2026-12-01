@@ -5,7 +5,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
@@ -56,8 +56,8 @@ public class LargeMobNavigation extends GroundPathNavigation {
         }
 
         private boolean fits(int x, int y, int z) {
-            BlockPathTypes type = this.getBlockPathType(this.level, x, y, z, this.mob);
-            return type != BlockPathTypes.OPEN && this.mob.getPathfindingMalus(type) >= 0.0F;
+            PathType type = this.getPathTypeOfMob(this.currentContext, x, y, z, this.mob);
+            return type != PathType.OPEN && this.mob.getPathfindingMalus(type) >= 0.0F;
         }
     }
 }

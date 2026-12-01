@@ -1,0 +1,46 @@
+{
+  "type": "modonomicon:dense",
+  "pattern": [
+    [
+      "___H___"
+    ],
+    [
+      "D#####D"
+    ],
+    [
+      "###R###"
+    ],
+    [
+      "_#####_"
+    ],
+    [
+      "_##0##_"
+    ]
+  ],
+  "mapping": {
+    "H": {
+      "type": "modonomicon:block",
+      "block": "goety:redstone_monstrosity_head"
+    },
+    "#": {
+      "type": "modonomicon:tag",
+      "tag": "c:storage_blocks/redstone",
+      "display": "minecraft:redstone_block"
+    },
+    "R": {
+      "type": "modonomicon:block",
+      "block": "goety:monstrous_core"
+    },
+    "D": {
+      "type": "modonomicon:block",
+      "block": "goety:diamond_mold_block"
+    },
+    "0": {
+      "type": "modonomicon:block",
+      "block": "goety:diamond_mold_block"
+    },
+    "_": {
+      "type": "modonomicon:any"
+    }
+  }
+}

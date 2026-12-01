@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sps",
+    "fef",
+    "sgs"
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "f": "#c:stones",
+    "p": "minecraft:piston",
+    "g": "#c:gunpowders",
+    "s": "goety:magic_emerald"
+  },
+  "result": {
+    "id": "goety:earth_punch_focus"
+  }
+}

@@ -47,7 +47,7 @@ public class ElderCurseSpell extends Spell {
 
     @Override
     public void SpellResult(ServerLevel worldIn, LivingEntity caster, ItemStack staff, SpellStat spellStat) {
-        MobEffectInstance mobeffectinstance = new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 6000, 2);
+        MobEffectInstance mobeffectinstance = new MobEffectInstance(MobEffects.MINING_FATIGUE, 6000, 2);
         List<LivingEntity> list = EffectsUtil.addEffectToAllAround(worldIn, caster, caster.position(), 50.0D, mobeffectinstance, 1200);
         list.forEach((p_289459_) -> {
             worldIn.sendParticles(ParticleTypes.ELDER_GUARDIAN, p_289459_.getX(), p_289459_.getY(), p_289459_.getZ(), 1, 0.0D, 0.0D, 0.0D, 0);

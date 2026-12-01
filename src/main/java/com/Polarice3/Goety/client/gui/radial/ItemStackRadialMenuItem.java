@@ -1,7 +1,5 @@
 package com.Polarice3.Goety.client.gui.radial;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -27,15 +25,10 @@ public class ItemStackRadialMenuItem extends TextRadialMenuItem {
     @Override
     public void draw(DrawingContext context) {
         if (stack.getCount() > 0) {
-            PoseStack viewModelPose = RenderSystem.getModelViewStack();
-            viewModelPose.pushPose();
-            viewModelPose.mulPoseMatrix(context.guiGraphics().pose().last().pose());
-            viewModelPose.translate(-8, -8, context.z());
-            RenderSystem.applyModelViewMatrix();
-            context.guiGraphics().renderFakeItem(stack, (int) context.x(), (int) context.y());
-            context.guiGraphics().renderItemDecorations(context.fontRenderer(), stack, (int) context.x(), (int) context.y());
-            viewModelPose.popPose();
-            RenderSystem.applyModelViewMatrix();
+            int x = (int) context.x() - 8;
+            int y = (int) context.y() - 8;
+            context.guiGraphics().fakeItem(stack, x, y);
+            context.guiGraphics().itemDecorations(context.fontRenderer(), stack, x, y);
         } else {
             super.draw(context);
         }

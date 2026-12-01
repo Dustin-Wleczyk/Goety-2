@@ -6,8 +6,7 @@ import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.utils.ColorUtil;
 import com.Polarice3.Goety.utils.MathHelper;
 import com.Polarice3.Goety.utils.MobUtil;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -21,7 +20,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
@@ -39,7 +37,8 @@ public class SnarelingShot extends ThrowableProjectile {
     }
 
     public SnarelingShot(LivingEntity p_37463_, Level p_37464_) {
-        super(ModEntityType.SNARELING_SHOT.get(), p_37463_, p_37464_);
+        super(ModEntityType.SNARELING_SHOT.get(), p_37463_.getX(), p_37463_.getEyeY() - 0.1F, p_37463_.getZ(), p_37464_);
+        this.setOwner(p_37463_);
     }
 
     @Override
@@ -51,7 +50,7 @@ public class SnarelingShot extends ThrowableProjectile {
         double d2 = this.getZ() + vec3.z;
         ColorUtil colorUtil = new ColorUtil(0xdef44a);
         for (int i = 0; i < 2; ++i) {
-            this.level.addParticle(ModParticleTypes.GOO_STAIN.get(), d0 + (this.random.nextGaussian() / 2), d1 + 0.5D + (this.random.nextGaussian() / 2), d2 + (this.random.nextGaussian() / 2), colorUtil.red(), colorUtil.green(), colorUtil.blue());
+            this.level().addParticle(ModParticleTypes.GOO_STAIN.get(), d0 + (this.random.nextGaussian() / 2), d1 + 0.5D + (this.random.nextGaussian() / 2), d2 + (this.random.nextGaussian() / 2), colorUtil.red(), colorUtil.green(), colorUtil.blue());
         }
         Vec3 trailAt = this.position().add(0, this.getBbHeight() / 2F, 0);
         if (this.trailPointer == -1) {
@@ -65,24 +64,24 @@ public class SnarelingShot extends ThrowableProjectile {
 
     protected void onHit(HitResult pResult) {
         super.onHit(pResult);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             Vec3 vec3 = this.position();
             if (pResult instanceof EntityHitResult entityHitResult){
                 vec3 = entityHitResult.getEntity().position();
             }
-            if (this.level instanceof ServerLevel serverLevel) {
+            if (this.level() instanceof ServerLevel serverLevel) {
                 for (int i = 0; i <= 16; ++i) {
                     ColorUtil colorUtil = new ColorUtil(0xdef44a);
                     serverLevel.sendParticles(ModParticleTypes.GOO_STAIN.get(), this.getRandomX(0.5D), this.getY(), this.getRandomZ(0.5D), 0, colorUtil.red(), colorUtil.green(), colorUtil.blue(), 1.0F);
                 }
             }
-            SnarelingGoop goop = new SnarelingGoop(ModEntityType.SNARELING_GOOP.get(), this.level);
+            SnarelingGoop goop = new SnarelingGoop(ModEntityType.SNARELING_GOOP.get(), this.level());
             if (this.getOwner() instanceof LivingEntity livingEntity) {
                 goop.setOwner(livingEntity);
             }
             goop.setLifeSpan(MathHelper.secondsToTicks(3));
             goop.setPos(vec3);
-            this.level.addFreshEntity(goop);
+            this.level().addFreshEntity(goop);
             this.discard();
         }
     }
@@ -125,7 +124,7 @@ public class SnarelingShot extends ThrowableProjectile {
     }
 
     @Override
-    protected void defineSynchedData() {
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
     }
 
     @Override
@@ -134,10 +133,5 @@ public class SnarelingShot extends ThrowableProjectile {
             super.makeStuckInBlock(p_33796_, p_33797_);
         }
 
-    }
-
-    @Override
-    public @NotNull Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

@@ -1,25 +1,26 @@
 package com.Polarice3.Goety.client.render.model;
 
+import com.Polarice3.Goety.client.render.CarrionMaggotRenderer;
 import com.Polarice3.Goety.common.entities.neutral.CarrionMaggot;
 import net.minecraft.client.animation.AnimationChannel;
 import net.minecraft.client.animation.AnimationDefinition;
 import net.minecraft.client.animation.Keyframe;
 import net.minecraft.client.animation.KeyframeAnimations;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import org.joml.Vector3f;
 
-public class CarrionMaggotModel<T extends CarrionMaggot> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class CarrionMaggotModel extends EntityModel<CarrionMaggotRenderer.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart head;
 	private final ModelPart body;
     private final ModelPart mid;
 	private final ModelPart tail;
 
 	public CarrionMaggotModel(ModelPart root) {
-		this.root = root;
+		super(root);
         ModelPart maggot = root.getChild("maggot");
 		this.head = maggot.getChild("head");
 		this.body = maggot.getChild("body");
@@ -44,17 +45,14 @@ public class CarrionMaggotModel<T extends CarrionMaggot> extends HierarchicalMod
 		return LayerDefinition.create(meshdefinition, 32, 16);
 	}
 
-	public ModelPart root() {
-		return this.root;
-	}
 
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (entity.isAlive()) {
-			this.animate(entity.idleAnimationState, IDLE, ageInTicks);
-			this.animate(entity.emergeAnimationState, EMERGE, ageInTicks);
-			this.animateWalk(WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
-			if (entity.isCocoon()){
+	public void setupAnim(CarrionMaggotRenderer.State state) {
+		super.setupAnim(state);
+		if (state.alive) {
+			this.keyframes.get(IDLE).apply(state.idleAnimation, state.ageInTicks);
+			this.keyframes.get(EMERGE).apply(state.emergeAnimation, state.ageInTicks);
+			this.keyframes.get(WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.5F, 20.0F);
+			if (state.cocoon){
 				this.head.offsetScale(new Vector3f(-1.0F));
 				this.body.offsetScale(new Vector3f(1.25F));
 				this.mid.offsetScale(new Vector3f(-1.0F));

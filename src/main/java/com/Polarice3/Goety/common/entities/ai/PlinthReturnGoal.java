@@ -95,11 +95,11 @@ public class PlinthReturnGoal extends Goal {
 
     private PlinthBlockEntity plinth() {
         GlobalPos globalPos = PlinthHooks.getPlinth(this.mob);
-        if (globalPos == null || globalPos.dimension() != this.mob.level.dimension()) {
+        if (globalPos == null || globalPos.dimension() != this.mob.level().dimension()) {
             return null;
         }
-        PlinthBlockEntity plinth = PlinthHooks.plinthAt(this.mob.level, globalPos.pos());
-        if (plinth == null && this.mob.level.isLoaded(globalPos.pos())) {
+        PlinthBlockEntity plinth = PlinthHooks.plinthAt(this.mob.level(), globalPos.pos());
+        if (plinth == null && this.mob.level().isLoaded(globalPos.pos())) {
             PlinthHooks.clearPlinth(this.mob);
         }
         return plinth;

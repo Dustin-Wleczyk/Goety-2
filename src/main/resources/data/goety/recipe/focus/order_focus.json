@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:command_focus",
+  "craftType": "magic",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:note_block",
+    "goety:waystone",
+    "goety:waystone",
+    "minecraft:note_block"
+  ],
+  "result": {
+    "id": "goety:order_focus"
+  }
+}

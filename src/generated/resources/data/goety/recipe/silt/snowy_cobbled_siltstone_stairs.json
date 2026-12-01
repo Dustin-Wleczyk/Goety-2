@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "goety:snowy_cobbled_siltstone"
+  },
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "result": {
+    "id": "goety:snowy_cobbled_siltstone_stairs",
+    "count": 4
+  },
+  "show_notification": true
+}

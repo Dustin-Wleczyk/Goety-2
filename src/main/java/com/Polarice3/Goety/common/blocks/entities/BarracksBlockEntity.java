@@ -1,13 +1,17 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.Polarice3.Goety.api.blocks.entities.IBarrack;
 import com.Polarice3.Goety.api.entities.ITrainable;
 import com.Polarice3.Goety.init.ModTags;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.Holder;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.network.Connection;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -20,8 +24,9 @@ import net.minecraft.world.level.gameevent.BlockPositionSource;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.gameevent.GameEventListener;
 import net.minecraft.world.level.gameevent.PositionSource;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -109,7 +114,7 @@ public abstract class BarracksBlockEntity extends OwnedBlockEntity implements Ga
                             if (!(mob instanceof ITrainable trainable)) {
                                 blockEntity.uuids.remove(mob.getUUID());
                                 return true;
-                            } else if (!mob.isAlive() || mob.level.dimension() != serverLevel.dimension() || trainable.isTrained() || !blockEntity.checkEligibility(mob, serverLevel, blockPos)) {
+                            } else if (!mob.isAlive() || mob.level().dimension() != serverLevel.dimension() || trainable.isTrained() || !blockEntity.checkEligibility(mob, serverLevel, blockPos)) {
                                 blockEntity.uuids.remove(mob.getUUID());
                                 return true;
                             }
@@ -142,7 +147,7 @@ public abstract class BarracksBlockEntity extends OwnedBlockEntity implements Ga
         if (entityType == null) {
             this.entityTrainTo = new CompoundTag();
         } else {
-            ResourceLocation location = ForgeRegistries.ENTITY_TYPES.getKey(entityType);
+            Identifier location = BuiltInRegistries.ENTITY_TYPE.getKey(entityType);
             this.entityTrainTo.putString("id", location != null ? location.toString() : "minecraft:pig");
         }
     }
@@ -151,7 +156,7 @@ public abstract class BarracksBlockEntity extends OwnedBlockEntity implements Ga
         if (tag == null) {
             this.entityTrainTo = new CompoundTag();
         } else {
-            ResourceLocation resourcelocation = ResourceLocation.tryParse(tag.getString("id"));
+            Identifier resourcelocation = Identifier.tryParse(tag.getStringOr("id", ""));
             this.entityTrainTo.putString("id", resourcelocation != null ? resourcelocation.toString() : "minecraft:pig");
         }
     }
@@ -183,9 +188,9 @@ public abstract class BarracksBlockEntity extends OwnedBlockEntity implements Ga
     @Override
     @Nullable
     public EntityType<? extends Mob> getTrainedMob(Level level, BlockPos blockPos) {
-        if (EntityType.by(this.getEntityTrainTo()).isPresent()) {
-            EntityType<?> entityType = EntityType.by(this.getEntityTrainTo()).get();
-            Entity entity = entityType.create(level);
+        EntityType<?> entityType = this.entityTrainTo.read("id", EntityType.CODEC).orElse(null);
+        if (entityType != null) {
+            Entity entity = entityType.create(level, EntitySpawnReason.LOAD);
             if (entity instanceof Mob) {
                 return (EntityType<? extends Mob>) entityType;
             }
@@ -198,58 +203,42 @@ public abstract class BarracksBlockEntity extends OwnedBlockEntity implements Ga
         return this.mobCount;
     }
 
-    public void readNetwork(CompoundTag tag) {
-        super.readNetwork(tag);
-        if (tag.contains("showArea")) {
-            this.showArea = tag.getBoolean("showArea");
-        }
-        if (tag.contains("CurrentWeather")) {
-            this.currentWeather = tag.getString("CurrentWeather");
-        }
-        if (tag.contains("CurrentMob")) {
-            this.currentMob = tag.getString("CurrentMob");
-        }
-        if (tag.contains("MobCount")) {
-            this.mobCount = tag.getInt("MobCount");
-        }
-        if (tag.contains("EntityTrainTo")) {
-            this.entityTrainTo = tag.getCompound("EntityTrainTo");
-        }
-        if (tag.contains(TRAIN_LIST)){
-            ListTag list = tag.getList(TRAIN_LIST, 8);
-            for(int i = 0; i < list.size(); ++i) {
-                this.uuids.add(UUID.fromString(list.getString(i)));
-            }
-        }
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        this.showArea = input.getBooleanOr("showArea", false);
+        this.currentWeather = input.getStringOr("CurrentWeather", CLEAR);
+        this.currentMob = input.getStringOr("CurrentMob", "None");
+        this.mobCount = input.getIntOr("MobCount", 0);
+        this.entityTrainTo = input.read("EntityTrainTo", CompoundTag.CODEC).orElseGet(CompoundTag::new);
+        this.uuids.clear();
+        input.listOrEmpty(TRAIN_LIST, UUIDUtil.LENIENT_CODEC).stream().distinct().forEach(this.uuids::add);
     }
 
-    public CompoundTag writeNetwork(CompoundTag tag) {
-        CompoundTag tag1 = super.writeNetwork(tag);
-        tag1.putBoolean("showArea", this.showArea);
-        tag1.putString("CurrentWeather", this.currentWeather);
-        tag1.putString("CurrentMob", this.currentMob);
-        tag1.putInt("MobCount", this.getCurrentAmount());
-        tag1.put("EntityTrainTo", this.entityTrainTo);
-        List<String> list = new ArrayList<>();
-        if (tag.contains(TRAIN_LIST)) {
-            for (int i = 0; i < tag.getList(TRAIN_LIST, 8).size(); ++i) {
-                list.add(tag.getList(TRAIN_LIST, 8).getString(i));
-            }
-        }
-        if (!this.uuids.isEmpty()) {
-            for (UUID uuid : this.uuids) {
-                if (!list.contains(uuid.toString())) {
-                    ListTag nbttaglist = new ListTag();
-                    if (tag.contains(TRAIN_LIST)) {
-                        nbttaglist = tag.getList(TRAIN_LIST, 8);
-                    }
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.putBoolean("showArea", this.showArea);
+        output.putString("CurrentWeather", this.currentWeather);
+        output.putString("CurrentMob", this.currentMob);
+        output.putInt("MobCount", this.getCurrentAmount());
+        output.store("EntityTrainTo", CompoundTag.CODEC, this.entityTrainTo);
+        output.store(TRAIN_LIST, UUIDUtil.LENIENT_CODEC.listOf(), this.uuids);
+    }
 
-                    nbttaglist.add(StringTag.valueOf(uuid.toString()));
-                    tag.put(TRAIN_LIST, nbttaglist);
-                }
-            }
-        }
-        return tag1;
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return this.saveCustomOnly(registries);
+    }
+
+    @Override
+    public void onDataPacket(Connection connection, ValueInput input) {
+        this.loadAdditional(input);
+    }
+
+    @Override
+    public void handleUpdateTag(ValueInput input) {
+        this.loadAdditional(input);
     }
 
     public PositionSource getListenerSource() {
@@ -264,7 +253,7 @@ public abstract class BarracksBlockEntity extends OwnedBlockEntity implements Ga
         return this.getRange();
     }
 
-    public boolean handleGameEvent(ServerLevel p_222777_, GameEvent p_282184_, GameEvent.Context p_283014_, Vec3 p_282350_) {
+    public boolean handleGameEvent(ServerLevel p_222777_, Holder<GameEvent> p_282184_, GameEvent.Context p_283014_, Vec3 p_282350_) {
         if (!this.isRemoved()) {
             if (p_282184_.is(ModTags.GameEvents.BLOCK_EVENTS)) {
                 this.updateVariant = 5;

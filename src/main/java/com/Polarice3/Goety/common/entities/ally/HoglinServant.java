@@ -1,5 +1,13 @@
 package com.Polarice3.Goety.common.entities.ally;
 
+import java.util.stream.StreamSupport;
+
+import net.minecraft.world.attribute.EnvironmentAttributes;
+import com.Polarice3.Goety.utils.ItemHelper;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IAutoRideable;
 import com.Polarice3.Goety.api.items.magic.IWand;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
@@ -8,7 +16,6 @@ import com.Polarice3.Goety.common.entities.ai.ModMeleeAttackGoal;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
 import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.config.MobsConfig;
-import com.Polarice3.Goety.init.ModMobType;
 import com.Polarice3.Goety.utils.CuriosFinder;
 import com.Polarice3.Goety.utils.MobUtil;
 import net.minecraft.core.BlockPos;
@@ -47,7 +54,6 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
@@ -100,29 +106,32 @@ public class HoglinServant extends AnimalSummon implements HoglinBase, PlayerRid
         }
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_IMMUNE_TO_ZOMBIFICATION, false);
-        this.entityData.define(AUTO_MODE, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_IMMUNE_TO_ZOMBIFICATION, false);
+        builder.define(AUTO_MODE, false);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_33353_) {
-        super.addAdditionalSaveData(p_33353_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_33353_ = new CompoundTag();
         p_33353_.putBoolean("IsImmuneToZombification", this.isImmuneToZombification());
         p_33353_.putBoolean("AutoMode", this.isAutonomous());
         p_33353_.putInt("TimeInOverworld", this.timeInOverworld);
+        saveOutput.store(p_33353_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_33344_) {
-        super.readAdditionalSaveData(p_33344_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_33344_ = EntitySaveData.read(saveInput);
         if (p_33344_.contains("IsImmuneToZombification")) {
-            this.setImmuneToZombification(p_33344_.getBoolean("IsImmuneToZombification"));
+            this.setImmuneToZombification(p_33344_.getBooleanOr("IsImmuneToZombification", false));
         }
         if (p_33344_.contains("TimeInOverworld")) {
-            this.timeInOverworld = p_33344_.getInt("TimeInOverworld");
+            this.timeInOverworld = p_33344_.getIntOr("TimeInOverworld", 0);
         }
         if (p_33344_.contains("AutoMode")) {
-            this.setAutonomous(p_33344_.getBoolean("AutoMode"));
+            this.setAutonomous(p_33344_.getBooleanOr("AutoMode", false));
         }
     }
 
@@ -143,17 +152,17 @@ public class HoglinServant extends AnimalSummon implements HoglinBase, PlayerRid
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_34508_, DifficultyInstance p_34509_, MobSpawnType p_34510_, @javax.annotation.Nullable SpawnGroupData p_34511_, @javax.annotation.Nullable CompoundTag p_34512_) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_34508_, DifficultyInstance p_34509_, EntitySpawnReason p_34510_, @javax.annotation.Nullable SpawnGroupData p_34511_) {
         if (p_34508_.getRandom().nextFloat() < 0.2F) {
             this.setBaby(true);
         }
 
-        return super.finalizeSpawn(p_34508_, p_34509_, p_34510_, p_34511_, p_34512_);
+        return super.finalizeSpawn(p_34508_, p_34509_, p_34510_, p_34511_);
     }
 
     @Override
-    public boolean hurt(DamageSource p_27567_, float p_27568_) {
-        boolean flag = super.hurt(p_27567_, p_27568_);
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_27567_, float p_27568_) {
+        boolean flag = super.hurtServer(damageLevel, p_27567_, p_27568_);
         if (this.isBaby()) {
             if (p_27567_.getEntity() instanceof LivingEntity attacker) {
                 if (!MobUtil.areAllies(this, attacker)) {
@@ -166,14 +175,14 @@ public class HoglinServant extends AnimalSummon implements HoglinBase, PlayerRid
         return flag;
     }
 
-    public boolean doHurtTarget(Entity p_34491_) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity p_34491_) {
         if (!(p_34491_ instanceof LivingEntity)) {
             return false;
         } else {
             this.attackAnimationRemainingTicks = 10;
-            this.level.broadcastEntityEvent(this, (byte)4);
+            this.level().broadcastEntityEvent(this, (byte)4);
             this.playSound(SoundEvents.HOGLIN_ATTACK, 1.0F, this.getVoicePitch());
-            return HoglinBase.hurtAndThrowTarget(this, (LivingEntity)p_34491_);
+            return HoglinBase.hurtAndThrowTarget(attackLevel, this, (LivingEntity)p_34491_);
         }
     }
 
@@ -195,10 +204,6 @@ public class HoglinServant extends AnimalSummon implements HoglinBase, PlayerRid
 
     }
 
-    @Override
-    public MobType getMobType() {
-        return ModMobType.NATURAL;
-    }
 
     public void setAutonomous(boolean autonomous) {
         this.entityData.set(AUTO_MODE, autonomous);
@@ -224,17 +229,17 @@ public class HoglinServant extends AnimalSummon implements HoglinBase, PlayerRid
     }
 
     public boolean isConverting() {
-        return !this.level.dimensionType().piglinSafe()
+        return this.level().environmentAttributes().getValue(EnvironmentAttributes.PIGLINS_ZOMBIFY, this.blockPosition())
                 && !this.isImmuneToZombification()
                 && !this.isNoAi()
                 && !(this.getTrueOwner() != null && CuriosFinder.hasNetherRobe(this.getTrueOwner()));
     }
 
     private void finishConversion() {
-        Zoglin zoglin = this.convertTo(EntityType.ZOGLIN, true);
+        Zoglin zoglin = MobUtil.convertMob(this, EntityTypes.ZOGLIN, true);
         if (zoglin != null) {
-            zoglin.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 200, 0));
-            net.minecraftforge.event.ForgeEventFactory.onLivingConvert(this, zoglin);
+            zoglin.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 200, 0));
+            net.neoforged.neoforge.event.EventHooks.onLivingConvert(this, zoglin);
         }
 
     }
@@ -242,7 +247,7 @@ public class HoglinServant extends AnimalSummon implements HoglinBase, PlayerRid
     @Nullable
     @Override
     public AnimalSummon getBreedOffspring(ServerLevel p_146743_, AnimalSummon p_146744_) {
-        HoglinServant hoglin = ModEntityType.HOGLIN_SERVANT.get().create(p_146743_);
+        HoglinServant hoglin = ModEntityType.HOGLIN_SERVANT.get().create(p_146743_, EntitySpawnReason.BREEDING);
         if (hoglin != null) {
             hoglin.setPersistenceRequired();
             hoglin.setImmuneToZombification(this.isImmuneToZombification());
@@ -269,8 +274,9 @@ public class HoglinServant extends AnimalSummon implements HoglinBase, PlayerRid
         return this.attackAnimationRemainingTicks;
     }
 
-    public double getPassengersRidingOffset() {
-        return (double)this.getBbHeight() - (this.isBaby() ? 0.2D : 0.15D);
+    @Override
+    protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
+        return new Vec3(0.0D, (double)this.getBbHeight() - (this.isBaby() ? 0.2D : 0.15D), 0.0D);
     }
 
     @Nullable
@@ -296,18 +302,18 @@ public class HoglinServant extends AnimalSummon implements HoglinBase, PlayerRid
     }
 
     protected void doPlayerRide(Player player) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             player.setYRot(this.getYRot());
             player.setXRot(this.getXRot());
             player.startRiding(this);
         }
     }
 
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if (this.isConverting()) {
             ++this.timeInOverworld;
-            if (this.timeInOverworld > 300 && net.minecraftforge.event.ForgeEventFactory.canLivingConvert(this, EntityType.ZOGLIN, (timer) -> this.timeInOverworld = timer)) {
+            if (this.timeInOverworld > 300 && net.neoforged.neoforge.event.EventHooks.canLivingConvert(this, EntityTypes.ZOGLIN, (timer) -> this.timeInOverworld = timer)) {
                 this.playSound(SoundEvents.HOGLIN_CONVERTED_TO_ZOMBIFIED);
                 this.finishConversion();
             }
@@ -321,7 +327,7 @@ public class HoglinServant extends AnimalSummon implements HoglinBase, PlayerRid
         if (this.attackAnimationRemainingTicks > 0) {
             --this.attackAnimationRemainingTicks;
         }
-        if (this.level instanceof ServerLevel serverLevel){
+        if (this.level() instanceof ServerLevel serverLevel){
             if (this.findNearestRepellent(serverLevel, this).isPresent()){
                 if (this.nearestRepellent == null){
                     this.nearestRepellent = this.findNearestRepellent(serverLevel, this).get();
@@ -367,7 +373,7 @@ public class HoglinServant extends AnimalSummon implements HoglinBase, PlayerRid
             }
 
             if (this.nearestRepellent != null){
-                Vec3 vec31 = this.nearestRepellent.getCenter();
+                Vec3 vec31 = Vec3.atCenterOf(this.nearestRepellent);
                 if (this.position().closerThan(vec31, 8)) {
                     if (this.getNavigation().isDone()) {
                         for (int i = 0; i < 10; ++i) {
@@ -407,7 +413,7 @@ public class HoglinServant extends AnimalSummon implements HoglinBase, PlayerRid
 
                 this.setSpeed((float) this.getAttributeValue(Attributes.MOVEMENT_SPEED));
                 super.travel(new Vec3(f, pTravelVector.y, f1));
-                this.lerpSteps = 0;
+                this.getInterpolation().cancel();
 
                 this.calculateEntityAnimation(false);
             } else {
@@ -425,13 +431,8 @@ public class HoglinServant extends AnimalSummon implements HoglinBase, PlayerRid
         if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
             if ((itemstack.is(Items.CRIMSON_ROOTS) || itemstack.is(Items.WEEPING_VINES)) && this.getHealth() < this.getMaxHealth()) {
                 this.heal(2.0F);
-                if (!pPlayer.getAbilities().instabuild) {
-                    itemstack.shrink(1);
-                }
-
-                this.gameEvent(GameEvent.EAT, this);
-                this.eat(this.level, itemstack);
-                if (this.level instanceof ServerLevel serverLevel) {
+                ItemHelper.feedMob(this, pPlayer, itemstack);
+                if (this.level() instanceof ServerLevel serverLevel) {
                     for (int i = 0; i < 7; ++i) {
                         double d0 = this.random.nextGaussian() * 0.02D;
                         double d1 = this.random.nextGaussian() * 0.02D;
@@ -439,7 +440,7 @@ public class HoglinServant extends AnimalSummon implements HoglinBase, PlayerRid
                         serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                     }
                 }
-                pPlayer.swing(pHand);
+                pPlayer.swing(pHand, SwingAnimation.DEFAULT, false);
                 return InteractionResult.SUCCESS;
             } else if (!pPlayer.isCrouching()) {
                 if (!this.isBaby()) {
@@ -473,9 +474,10 @@ public class HoglinServant extends AnimalSummon implements HoglinBase, PlayerRid
     }
 
     private Optional<BlockPos> findNearestRepellent(ServerLevel p_26665_, HoglinServant p_26666_) {
-        return BlockPos.findClosestMatch(p_26666_.blockPosition(), 8, 4, (p_186148_) -> {
+        return StreamSupport.stream(BlockPos.withinManhattan(p_26666_.blockPosition(), 8).spliterator(), false)
+                .filter(pos -> Math.abs(pos.getY() - p_26666_.getBlockY()) <= 4).filter((p_186148_) -> {
             return p_26665_.getBlockState(p_186148_).is(BlockTags.HOGLIN_REPELLENTS);
-        });
+        }).map(BlockPos::immutable).findFirst();
     }
 
     class HoglinMeleeAttackGoal extends ModMeleeAttackGoal {

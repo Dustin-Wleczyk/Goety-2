@@ -2,13 +2,13 @@ package com.Polarice3.Goety.common.blocks;
 
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.init.ModTags;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -24,7 +24,8 @@ public class VoidFlameBlock extends VoidBlock {
         return DOWN_AABB;
     }
 
-    public BlockState updateShape(BlockState p_56659_, Direction p_56660_, BlockState p_56661_, LevelAccessor p_56662_, BlockPos p_56663_, BlockPos p_56664_) {
+    public BlockState updateShape(BlockState p_56659_, LevelReader p_56662_, ScheduledTickAccess scheduledTicks, BlockPos p_56663_,
+            Direction p_56660_, BlockPos p_56664_, BlockState p_56661_, RandomSource shapeRandom) {
         return this.canSurvive(p_56659_, p_56662_, p_56663_) ? this.defaultBlockState() : Blocks.AIR.defaultBlockState();
     }
 

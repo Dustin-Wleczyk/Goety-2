@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:empty_focus",
+  "craftType": "magic",
+  "soulCost": 5,
+  "duration": 30,
+  "ingredients": [
+    "minecraft:ender_chest",
+    "goety:waystone",
+    "goety:waystone",
+    "goety:waystone",
+    "goety:waystone",
+    "minecraft:ender_chest"
+  ],
+  "result": {
+    "id": "goety:recall_focus"
+  }
+}

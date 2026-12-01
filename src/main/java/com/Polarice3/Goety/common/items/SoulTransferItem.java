@@ -6,7 +6,10 @@ import com.Polarice3.Goety.common.blocks.ModBlocks;
 import com.Polarice3.Goety.common.blocks.entities.ArcaBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.sounds.SoundEvents;
@@ -20,16 +23,18 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Consumer;
 
 public class SoulTransferItem extends Item {
 
-    public SoulTransferItem() {
-        super(new Properties());
+    public SoulTransferItem(Properties properties) {
+        super(properties);
     }
 
     public boolean isFoil(ItemStack pStack) {
-        return pStack.hasTag();
+        return pStack.has(DataComponents.CUSTOM_DATA);
     }
 
     public InteractionResult useOn(UseOnContext pContext) {
@@ -42,36 +47,40 @@ public class SoulTransferItem extends Item {
                 if (tileEntity instanceof ArcaBlockEntity){
                     ArcaBlockEntity arcaTile = (ArcaBlockEntity) tileEntity;
                     if (pContext.getPlayer() == arcaTile.getPlayer()) {
-                        CompoundTag nbt = new CompoundTag();
-                        stack.setTag(nbt);
-                        nbt.putUUID("owner", (arcaTile.getPlayer().getUUID()));
-                        nbt.putString("owner_name", arcaTile.getPlayer().getDisplayName().getString());
+                        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+                            tag.store("owner", UUIDUtil.CODEC, arcaTile.getPlayer().getUUID());
+                            tag.putString("owner_name", arcaTile.getPlayer().getDisplayName().getString());
+                        });
                         pContext.getPlayer().playSound(SoundEvents.ARROW_HIT_PLAYER, 1.0F, 0.45F);
                         world.playLocalSound(blockpos.getX(), blockpos.getY(), blockpos.getZ(), SoundEvents.ARROW_HIT_PLAYER, SoundSource.PLAYERS, 1.0F, 0.45F, false);
-                        return InteractionResult.sidedSuccess(world.isClientSide);
+                        return InteractionResult.SUCCESS_SERVER;
                     }
                 }
                 BlockState blockstate = world.getBlockState(blockpos);
                 if (blockstate.is(ModBlocks.CURSED_CAGE_BLOCK.get()) && !blockstate.getValue(CursedCageBlock.POWERED)) {
                     ItemStack itemstack = pContext.getItemInHand();
-                    if (!world.isClientSide) {
+                    if (!world.isClientSide()) {
                         ((CursedCageBlock) ModBlocks.CURSED_CAGE_BLOCK.get()).setItem(world, blockpos, blockstate, itemstack);
                         world.levelEvent(null, 1010, blockpos, Item.getId(this));
                     }
 
-                    return InteractionResult.sidedSuccess(world.isClientSide);
+                    return InteractionResult.SUCCESS_SERVER;
                 }
             }
         }
         return InteractionResult.PASS;
     }
 
+    public static Optional<UUID> getBoundOwner(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().read("owner", UUIDUtil.CODEC);
+    }
+
     @Override
-    public void appendHoverText(ItemStack stack, Level worldIn, List<Component> tooltip, TooltipFlag flagIn) {
-        if (stack.hasTag()) {
-            tooltip.add(Component.translatable("tooltip." + Goety.MOD_ID + ".arcaPlayer").setStyle(Style.EMPTY.applyFormat((ChatFormatting.GRAY))).append(Component.literal("" + stack.getTag().getString("owner_name")).setStyle(Style.EMPTY.applyFormat((ChatFormatting.GRAY)))));
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flagIn) {
+        if (stack.has(DataComponents.CUSTOM_DATA)) {
+            tooltip.accept(Component.translatable("tooltip." + Goety.MOD_ID + ".arcaPlayer").setStyle(Style.EMPTY.applyFormat((ChatFormatting.GRAY))).append(Component.literal("" + stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getStringOr("owner_name", "")).setStyle(Style.EMPTY.applyFormat((ChatFormatting.GRAY)))));
         } else {
-            tooltip.add(Component.translatable("tooltip." + Goety.MOD_ID + ".arca_not_bound").setStyle(Style.EMPTY.applyFormat((ChatFormatting.GRAY))));
+            tooltip.accept(Component.translatable("tooltip." + Goety.MOD_ID + ".arca_not_bound").setStyle(Style.EMPTY.applyFormat((ChatFormatting.GRAY))));
         }
     }
 

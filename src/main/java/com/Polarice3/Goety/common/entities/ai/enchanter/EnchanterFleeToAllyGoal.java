@@ -8,7 +8,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.LookControl;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 
 import javax.annotation.Nullable;
 import java.util.Comparator;
@@ -46,9 +46,9 @@ public class EnchanterFleeToAllyGoal<T extends PathfinderMob & IEnchanter> exten
     }
 
     public List<LivingEntity> getAllies() {
-        long now = this.enchanter.level.getGameTime();
+        long now = this.enchanter.level().getGameTime();
         if (now < this.nextAllyScan) {
-            this.cachedAllies = this.enchanter.level.getEntitiesOfClass(
+            this.cachedAllies = this.enchanter.level().getEntitiesOfClass(
                     LivingEntity.class,
                     this.enchanter.getBoundingBox().inflate(13),
                     ally -> !(ally instanceof IEnchanter)
@@ -63,14 +63,14 @@ public class EnchanterFleeToAllyGoal<T extends PathfinderMob & IEnchanter> exten
 
     public void start() {
         this.timeToRecalcPath = 0;
-        this.oldWaterCost = this.enchanter.getPathfindingMalus(BlockPathTypes.WATER);
-        this.enchanter.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
+        this.oldWaterCost = this.enchanter.getPathfindingMalus(PathType.WATER);
+        this.enchanter.setPathfindingMalus(PathType.WATER, 0.0F);
     }
 
     public void stop() {
         this.fleeTo = null;
         this.enchanter.getNavigation().stop();
-        this.enchanter.setPathfindingMalus(BlockPathTypes.WATER, this.oldWaterCost);
+        this.enchanter.setPathfindingMalus(PathType.WATER, this.oldWaterCost);
     }
 
     public void tick() {

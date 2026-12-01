@@ -2,29 +2,34 @@ package com.Polarice3.Goety.client.particles;
 
 import com.Polarice3.Goety.client.render.visual.TrailRenderer;
 import com.Polarice3.Goety.utils.TrailEffect;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-public class WaterTrailParticle extends TextureSheetParticle {
+public class WaterTrailParticle extends SingleQuadParticle implements GoetyGeometryParticleGroup.Drawable {
     private final TrailEffect effect = new TrailEffect(0.06f, 0.6f);
 
     protected WaterTrailParticle(ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, SpriteSet spriteSet) {
-        super(level, x, y, z);
+        super(level, x, y, z, spriteSet.first());
         this.friction = 0.99f;
         this.gravity = 0.5f;
         this.lifetime = 200;
         this.xd = xSpeed;
         this.yd = ySpeed;
         this.zd = zSpeed;
-        this.pickSprite(spriteSet);
+        this.setSprite(spriteSet.get(this.random));
+    }
+
+    @Override
+    protected Layer getLayer() {
+        return Layer.OPAQUE;
     }
 
     @Override
@@ -40,22 +45,26 @@ public class WaterTrailParticle extends TextureSheetParticle {
     }
 
     @Override
+    public boolean shouldCull() {
+        return false;
+    }
+
+    @Override
     public void render(VertexConsumer consumer, Camera camera, float partialTicks) {
         PoseStack stack = new PoseStack();
         float x = (float) Mth.lerp(partialTicks, this.xo, this.x);
         float y = (float) Mth.lerp(partialTicks, this.yo, this.y);
         float z = (float) Mth.lerp(partialTicks, this.zo, this.z);
         stack.pushPose();
-        stack.translate(-camera.getPosition().x, -camera.getPosition().y, -camera.getPosition().z);
+        stack.translate(-camera.position().x, -camera.position().y, -camera.position().z);
         this.effect.prepareRender(new Vec3(x, y, z), partialTicks);
-        RenderSystem.disableCull();
-        TrailRenderer.render(this.effect, consumer, stack, TrailEffect.TrailOffsetFunction.FACE_CAMERA, true, true, 1, 1, 1, 1, getU1(), getU0(), getV0(), getV1(), LightTexture.FULL_BRIGHT);
+        TrailRenderer.render(this.effect, consumer, stack, TrailEffect.TrailOffsetFunction.FACE_CAMERA, true, true, 1, 1, 1, 1, getU1(), getU0(), getV0(), getV1(), LightCoordsUtil.FULL_BRIGHT);
         stack.popPose();
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+    public ParticleRenderType getGroup() {
+        return GoetyGeometryParticleGroup.SPRITE_MESH;
     }
 
     public static class Provider implements ParticleProvider<SimpleParticleType> {
@@ -66,7 +75,7 @@ public class WaterTrailParticle extends TextureSheetParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
+        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, RandomSource providerRandom) {
             return new WaterTrailParticle(level, x, y, z, xSpeed, ySpeed, zSpeed, sprites);
         }
     }

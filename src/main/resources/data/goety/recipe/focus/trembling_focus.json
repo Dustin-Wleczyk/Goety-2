@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:wind_core",
+  "craftType": "sky",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "minecraft:sugar",
+    "#c:feathers",
+    "minecraft:goat_horn",
+    "minecraft:cobweb"
+  ],
+  "result": {
+    "id": "goety:trembling_focus"
+  }
+}

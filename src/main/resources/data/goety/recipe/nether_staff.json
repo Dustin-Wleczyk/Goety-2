@@ -1,0 +1,22 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:dark_wand",
+  "craftType": "expert_nether",
+  "soulCost": 5,
+  "duration": 10,
+  "research": "bygone",
+  "ingredients": [
+    "#c:ingots/netherite",
+    "#c:rods/blaze",
+    "goety:spirit_fabric",
+    "#c:rods/blaze",
+    "goety:cursed_ingot",
+    "#c:rods/blaze",
+    "#c:storage_blocks/lapis",
+    "goety:occult_fabric"
+  ],
+  "result": {
+    "id": "goety:nether_staff"
+  }
+}

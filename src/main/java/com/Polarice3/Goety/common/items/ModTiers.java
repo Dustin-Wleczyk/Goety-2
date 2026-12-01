@@ -1,81 +1,47 @@
 package com.Polarice3.Goety.common.items;
 
+import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.config.ItemConfig;
-import com.google.common.base.Suppliers;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.Tier;
-import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ToolMaterial;
+import net.minecraft.world.level.block.Block;
 
-import java.util.function.Supplier;
+public enum ModTiers {
+    SPECIAL(ItemConfig.SpecialToolsMiningLevel.get(), ItemConfig.SpecialToolsDurability.get(),
+            ItemConfig.SpecialToolsBreakSpeed.get().floatValue(), ItemConfig.SpecialToolsDamage.get().floatValue(),
+            ItemConfig.SpecialToolsEnchantability.get(), "repairs_special_tools"),
+    DARK(ItemConfig.DarkToolsMiningLevel.get(), ItemConfig.DarkToolsDurability.get(),
+            ItemConfig.DarkToolsBreakSpeed.get().floatValue(), ItemConfig.DarkToolsDamage.get().floatValue(),
+            ItemConfig.DarkToolsEnchantability.get(), "repairs_dark_tools"),
+    VOID(4, 2031, 0.0F, 0.0F, 15, "repairs_void_tools"),
+    DEATH(4, ItemConfig.DeathScytheDurability.get(), 12.0F, ItemConfig.DeathScytheDamage.get().floatValue(),
+            ItemConfig.DeathScytheEnchantability.get(), "repairs_death_tools");
 
-public enum ModTiers implements Tier {
-    SPECIAL(ItemConfig.SpecialToolsMiningLevel.get(),
-            ItemConfig.SpecialToolsDurability.get(),
-            ItemConfig.SpecialToolsBreakSpeed.get().floatValue(),
-            ItemConfig.SpecialToolsDamage.get().floatValue(),
-            ItemConfig.SpecialToolsEnchantability.get(), () -> {
-        return Ingredient.of(ModItems.CURSED_METAL_INGOT.get());
-    }),
-    DARK(ItemConfig.DarkToolsMiningLevel.get(),
-            ItemConfig.DarkToolsDurability.get(),
-            ItemConfig.DarkToolsBreakSpeed.get().floatValue(),
-            ItemConfig.DarkToolsDamage.get().floatValue(),
-            ItemConfig.DarkToolsEnchantability.get(), () -> {
-        return Ingredient.of(ModItems.DARK_ALLOY_INGOT.get());
-    }),
-    VOID(4,
-            2031,
-            0.0F,
-            0.0F,
-            15, () -> {
-        return Ingredient.of(Items.ENDER_PEARL);
-    }),
-    DEATH(4,
-            ItemConfig.DeathScytheDurability.get(),
-            12.0F,
-            ItemConfig.DeathScytheDamage.get().floatValue(),
-            ItemConfig.DeathScytheEnchantability.get(), () -> {
-        return Ingredient.of(Items.BONE);
-    });
+    private static final TagKey<Item> DARK_TOOLS = TagKey.create(Registries.ITEM, Goety.location("dark_tools"));
 
-    private final int level;
-    private final int uses;
-    private final float speed;
-    private final float damage;
-    private final int enchantmentValue;
-    private final Supplier<Ingredient> repairIngredient;
+    private final ToolMaterial material;
 
-    ModTiers(int pLevel, int pUses, float pSpeed, float pDamage, int pEnchantmentValue, Supplier<Ingredient> pRepairIngredient) {
-        this.level = pLevel;
-        this.uses = pUses;
-        this.speed = pSpeed;
-        this.damage = pDamage;
-        this.enchantmentValue = pEnchantmentValue;
-        this.repairIngredient = Suppliers.memoize(pRepairIngredient::get);
+    ModTiers(int level, int durability, float speed, float damage, int enchantability, String repairTag) {
+        TagKey<Block> incorrectBlocks = switch (level) {
+            case 0 -> BlockTags.INCORRECT_FOR_WOODEN_TOOL;
+            case 1 -> BlockTags.INCORRECT_FOR_STONE_TOOL;
+            case 2 -> BlockTags.INCORRECT_FOR_IRON_TOOL;
+            case 3 -> BlockTags.INCORRECT_FOR_DIAMOND_TOOL;
+            default -> BlockTags.INCORRECT_FOR_NETHERITE_TOOL;
+        };
+        this.material = new ToolMaterial(incorrectBlocks, durability, speed, damage, enchantability,
+                TagKey.create(Registries.ITEM, Goety.location(repairTag)));
     }
 
-    public int getUses() {
-        return this.uses;
+    public ToolMaterial material() {
+        return this.material;
     }
 
-    public float getSpeed() {
-        return this.speed;
+    public static boolean isDark(ItemStack stack) {
+        return stack.is(DARK_TOOLS);
     }
-
-    public float getAttackDamageBonus() {
-        return this.damage;
-    }
-
-    public int getLevel() {
-        return this.level;
-    }
-
-    public int getEnchantmentValue() {
-        return this.enchantmentValue;
-    }
-
-    public Ingredient getRepairIngredient() {
-        return this.repairIngredient.get();
-    }
-
 }

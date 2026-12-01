@@ -3,7 +3,12 @@ package com.Polarice3.Goety.common.blocks.entities;
 import com.Polarice3.Goety.common.blocks.ApparitionDoorBlock;
 import com.Polarice3.Goety.common.blocks.CryptChestBlock;
 import com.Polarice3.Goety.mixin.BaseContainerBlockEntityAccessor;
+import net.minecraft.advancements.predicates.DataComponentMatchers;
+import net.minecraft.advancements.predicates.ItemPredicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponentExactPredicate;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.LockCode;
@@ -19,7 +24,13 @@ import java.util.concurrent.ConcurrentHashMap;
 
 //Backported from Goety 3, made by Vivideru: https://github.com/Vivideru/Goety-3/blob/main/src/main/java/com/Vivideru/Goety/common/blocks/entities/SealerHooks.java
 public final class SealerHooks {
-    public static final LockCode SEAL = new LockCode("goety:sealer");
+    public static final LockCode SEAL = new LockCode(ItemPredicate.Builder.item()
+            .withComponents(DataComponentMatchers.Builder.components()
+                    .exact(DataComponentExactPredicate.builder()
+                            .expect(DataComponents.CUSTOM_NAME, Component.literal("goety:sealer"))
+                            .build())
+                    .build())
+            .build());
     public static final int MAX_CONNECTED_DOORS = 256;
     private static final Map<ResourceKey<Level>, Map<BlockPos, Set<BlockPos>>> SEALED = new ConcurrentHashMap<>();
 

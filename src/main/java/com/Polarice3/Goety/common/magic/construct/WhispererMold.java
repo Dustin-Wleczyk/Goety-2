@@ -8,14 +8,14 @@ import com.Polarice3.Goety.common.entities.ally.Whisperer;
 import com.Polarice3.Goety.common.research.ResearchList;
 import com.Polarice3.Goety.config.SpellConfig;
 import com.Polarice3.Goety.utils.SEHelper;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -30,21 +30,21 @@ public class WhispererMold implements IMold {
 
     @Override
     public boolean spawnServant(Player player, ItemStack stack, Level level, BlockPos blockPos) {
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             if (level.getBlockState(blockPos).is(Blocks.MOSS_BLOCK)) {
                 if (level.getBlockState(blockPos.offset(MOSS)).is(Blocks.MOSS_BLOCK)
                         && level.getBlockState(blockPos.offset(LEAVES)).is(ModBlocks.OVERGROWN_ROOTS.get())
                         && level.getBlockState(blockPos.offset(CORPSE_BLOSSOM)).is(ModBlocks.CORPSE_BLOSSOM.get())) {
                     if (conditionsMet(level, player)) {
                         if (SEHelper.hasResearch(player, ResearchList.FLORAL)) {
-                            Whisperer whisperer = ModEntityType.WHISPERER.get().create(level);
+                            Whisperer whisperer = ModEntityType.WHISPERER.get().create(level, EntitySpawnReason.MOB_SUMMONED);
                             if (level.getBlockState(blockPos.offset(CORPSE_BLOSSOM)).getValue(CorpseBlossomBlock.WATERLOGGED)) {
-                                whisperer = ModEntityType.WAVEWHISPERER.get().create(level);
+                                whisperer = ModEntityType.WAVEWHISPERER.get().create(level, EntitySpawnReason.MOB_SUMMONED);
                             }
                             if (whisperer != null) {
                                 whisperer.setTrueOwner(player);
-                                whisperer.finalizeSpawn((ServerLevelAccessor) level, level.getCurrentDifficultyAt(whisperer.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
-                                whisperer.moveTo((double) blockPos.getX() + 0.5D, (double) blockPos.below().getY() + 0.05D, (double) blockPos.getZ() + 0.5D, 0.0F, 0.0F);
+                                whisperer.finalizeSpawn((ServerLevelAccessor) level, ((ServerLevelAccessor) level).getCurrentDifficultyAt(whisperer.blockPosition()), EntitySpawnReason.MOB_SUMMONED, null);
+                                whisperer.snapTo((double) blockPos.getX() + 0.5D, (double) blockPos.below().getY() + 0.05D, (double) blockPos.getZ() + 0.5D, 0.0F, 0.0F);
                                 if (level.addFreshEntity(whisperer)) {
                                     removeBlocks(level, blockPos);
                                     stack.shrink(1);
@@ -55,13 +55,13 @@ public class WhispererMold implements IMold {
                                 }
                             }
                         } else {
-                            player.displayClientMessage(Component.translatable("info.goety.research.fail"), true);
+                            player.sendOverlayMessage(Component.translatable("info.goety.research.fail"));
                         }
                     } else {
-                        player.displayClientMessage(Component.translatable("info.goety.summon.limit"), true);
+                        player.sendOverlayMessage(Component.translatable("info.goety.summon.limit"));
                     }
                 } else {
-                    player.displayClientMessage(Component.translatable("info.goety.block.fail"), true);
+                    player.sendOverlayMessage(Component.translatable("info.goety.block.fail"));
                 }
             }
         }
@@ -69,7 +69,7 @@ public class WhispererMold implements IMold {
     }
 
     public static void removeBlocks(Level level, BlockPos blockPos){
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             BlockPos blockPos0 = blockPos.offset(MOSS);
             if (level.getBlockState(blockPos0).is(Blocks.MOSS_BLOCK)) {
                 level.levelEvent(2001, blockPos0, Block.getId(level.getBlockState(blockPos0)));

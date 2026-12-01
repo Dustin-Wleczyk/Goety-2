@@ -2,48 +2,49 @@ package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.common.entities.projectiles.Fangs;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.model.EvokerFangsModel;
+import net.minecraft.client.model.effects.EvokerFangsModel;
 import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.state.EvokerFangsRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
-public class FangsRenderer extends EntityRenderer<Fangs> {
-    private static final ResourceLocation TEXTURE_LOCATION = new ResourceLocation("textures/entity/illager/evoker_fangs.png");
-    private final EvokerFangsModel<Fangs> model;
+public class FangsRenderer extends EntityRenderer<Fangs, EvokerFangsRenderState> {
+    private static final Identifier TEXTURE = Identifier.withDefaultNamespace("textures/entity/illager/evoker_fangs.png");
+    private final EvokerFangsModel model;
 
-    public FangsRenderer(EntityRendererProvider.Context p_174100_) {
-        super(p_174100_);
-        this.model = new EvokerFangsModel<>(p_174100_.bakeLayer(ModelLayers.EVOKER_FANGS));
+    public FangsRenderer(EntityRendererProvider.Context context) {
+        super(context);
+        this.model = new EvokerFangsModel(context.bakeLayer(ModelLayers.EVOKER_FANGS));
     }
 
-    public void render(Fangs p_114528_, float p_114529_, float p_114530_, PoseStack p_114531_, MultiBufferSource p_114532_, int p_114533_) {
-        float f = p_114528_.getAnimationProgress(p_114530_);
-        if (f != 0.0F) {
-            float f1 = 2.0F;
-            if (f > 0.9F) {
-                f1 *= (1.0F - f) / 0.1F;
-            }
+    @Override
+    public EvokerFangsRenderState createRenderState() {
+        return new EvokerFangsRenderState();
+    }
 
-            p_114531_.pushPose();
-            p_114531_.mulPose(Axis.YP.rotationDegrees(90.0F - p_114528_.getYRot()));
-            p_114531_.scale(-f1, -f1, f1);
-            float f2 = 0.03125F;
-            p_114531_.translate(0.0D, -0.626D, 0.0D);
-            p_114531_.scale(0.5F, 0.5F, 0.5F);
-            this.model.setupAnim(p_114528_, f, 0.0F, 0.0F, p_114528_.getYRot(), p_114528_.getXRot());
-            VertexConsumer vertexconsumer = p_114532_.getBuffer(this.model.renderType(TEXTURE_LOCATION));
-            this.model.renderToBuffer(p_114531_, vertexconsumer, p_114533_, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
-            p_114531_.popPose();
-            super.render(p_114528_, p_114529_, p_114530_, p_114531_, p_114532_, p_114533_);
+    @Override
+    public void extractRenderState(Fangs entity, EvokerFangsRenderState state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.yRot = entity.getYRot();
+        state.biteProgress = entity.getAnimationProgress(partialTick);
+    }
+
+    @Override
+    public void submit(EvokerFangsRenderState state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        if (state.biteProgress == 0.0F) {
+            return;
         }
-    }
-
-    public ResourceLocation getTextureLocation(Fangs p_114526_) {
-        return TEXTURE_LOCATION;
+        pose.pushPose();
+        pose.rotateDegrees(Axis.YP, 90.0F - state.yRot);
+        pose.scale(-1.0F, -1.0F, 1.0F);
+        pose.translate(0.0, -1.501, 0.0);
+        collector.submitModel(this.model, state, pose, TEXTURE, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
+        pose.popPose();
+        super.submit(state, pose, collector, camera);
     }
 }

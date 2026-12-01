@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "nen",
+    "wfw"
+  ],
+  "key": {
+    "n": "minecraft:nether_wart",
+    "w": "goety:wartful_egg",
+    "f": "minecraft:red_wool",
+    "e": "goety:spider_nest"
+  },
+  "result": {
+    "id": "goety:warlock_sash",
+    "count": 1
+  }
+}

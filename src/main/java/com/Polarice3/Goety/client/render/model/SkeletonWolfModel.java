@@ -1,19 +1,17 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.ally.undead.skeleton.SkeletonWolf;
-import com.google.common.collect.ImmutableList;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.animation.AnimationChannel;
 import net.minecraft.client.animation.AnimationDefinition;
 import net.minecraft.client.animation.Keyframe;
 import net.minecraft.client.animation.KeyframeAnimations;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.WolfRenderState;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
 
-public class SkeletonWolfModel<T extends SkeletonWolf> extends HierarchicalModel<T> {
-    private final ModelPart root;
+public class SkeletonWolfModel extends EntityModel<SkeletonWolfModel.State> {
+    private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
     private final ModelPart head;
     private final ModelPart realHead;
     private final ModelPart body;
@@ -26,7 +24,7 @@ public class SkeletonWolfModel<T extends SkeletonWolf> extends HierarchicalModel
     private final ModelPart upperBody;
 
     public SkeletonWolfModel(ModelPart p_171087_) {
-        this.root = p_171087_;
+        super(p_171087_);
         this.head = p_171087_.getChild("head");
         this.realHead = this.head.getChild("real_head");
         this.body = p_171087_.getChild("body");
@@ -40,27 +38,17 @@ public class SkeletonWolfModel<T extends SkeletonWolf> extends HierarchicalModel
     }
 
     @Override
-    public ModelPart root() {
-        return this.root;
-    }
-
-    protected Iterable<ModelPart> headParts() {
-        return ImmutableList.of(this.head);
-    }
-
-    protected Iterable<ModelPart> bodyParts() {
-        return ImmutableList.of(this.body, this.rightHindLeg, this.leftHindLeg, this.rightFrontLeg, this.leftFrontLeg, this.tail, this.upperBody);
-    }
-
-    public void prepareMobModel(T pEntity, float pLimbSwing, float pLimbSwingAmount, float pPartialTicks) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
-        if (pEntity.isAggressive()) {
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
+        if (state.isAngry) {
             this.tail.yRot = 0.0F;
         } else {
-            this.tail.yRot = Mth.cos(pLimbSwing * 0.6662F) * 1.4F * pLimbSwingAmount;
+            this.tail.yRot = Mth.cos(limbSwing * 0.6662F) * 1.4F * limbSwingAmount;
         }
 
-        if (pEntity.isSitting()) {
+        if (state.isSitting) {
             this.upperBody.setPos(-1.0F, 16.0F, -3.0F);
             this.upperBody.xRot = 1.2566371F;
             this.upperBody.yRot = 0.0F;
@@ -85,59 +73,24 @@ public class SkeletonWolfModel<T extends SkeletonWolf> extends HierarchicalModel
             this.leftHindLeg.setPos(0.5F, 16.0F, 7.0F);
             this.rightFrontLeg.setPos(-2.5F, 16.0F, -4.0F);
             this.leftFrontLeg.setPos(0.5F, 16.0F, -4.0F);
-            this.rightHindLeg.xRot = Mth.cos(pLimbSwing * 0.6662F) * 1.4F * pLimbSwingAmount;
-            this.leftHindLeg.xRot = Mth.cos(pLimbSwing * 0.6662F + (float)Math.PI) * 1.4F * pLimbSwingAmount;
-            this.rightFrontLeg.xRot = Mth.cos(pLimbSwing * 0.6662F + (float)Math.PI) * 1.4F * pLimbSwingAmount;
-            this.leftFrontLeg.xRot = Mth.cos(pLimbSwing * 0.6662F) * 1.4F * pLimbSwingAmount;
+            this.rightHindLeg.xRot = Mth.cos(limbSwing * 0.6662F) * 1.4F * limbSwingAmount;
+            this.leftHindLeg.xRot = Mth.cos(limbSwing * 0.6662F + (float)Math.PI) * 1.4F * limbSwingAmount;
+            this.rightFrontLeg.xRot = Mth.cos(limbSwing * 0.6662F + (float)Math.PI) * 1.4F * limbSwingAmount;
+            this.leftFrontLeg.xRot = Mth.cos(limbSwing * 0.6662F) * 1.4F * limbSwingAmount;
         }
 
-        this.realHead.zRot = pEntity.getHeadRollAngle(pPartialTicks) + pEntity.getBodyRollAngle(pPartialTicks, 0.0F);
-        this.upperBody.zRot = pEntity.getBodyRollAngle(pPartialTicks, -0.08F);
-        this.body.zRot = pEntity.getBodyRollAngle(pPartialTicks, -0.16F);
-        this.realTail.zRot = pEntity.getBodyRollAngle(pPartialTicks, -0.2F);
-        float f7 = this.getBob(pEntity, pPartialTicks);
-        this.animate(pEntity.howlAnimationState, HOWL, f7);
+        this.realHead.zRot = state.headRollAngle + state.getBodyRollAngle(0.0F);
+        this.upperBody.zRot = state.getBodyRollAngle(-0.08F);
+        this.body.zRot = state.getBodyRollAngle(-0.16F);
+        this.realTail.zRot = state.getBodyRollAngle(-0.2F);
+        this.keyframes.get(HOWL).apply(state.howl, state.ageInTicks);
+        this.head.xRot = state.xRot * Mth.DEG_TO_RAD;
+        this.head.yRot = state.yRot * Mth.DEG_TO_RAD;
+        this.tail.xRot = state.tailAngle;
     }
 
-    protected float getBob(T p_115305_, float p_115306_) {
-        return (float)p_115305_.tickCount + p_115306_;
-    }
-
-    public void setupAnim(T pEntity, float pLimbSwing, float pLimbSwingAmount, float pAgeInTicks, float pNetHeadYaw, float pHeadPitch) {
-        this.head.xRot = pHeadPitch * ((float)Math.PI / 180F);
-        this.head.yRot = pNetHeadYaw * ((float)Math.PI / 180F);
-        this.tail.xRot = pAgeInTicks;
-    }
-
-    private float r = 1.0F;
-    private float g = 1.0F;
-    private float b = 1.0F;
-
-    public void setColor(float p_102420_, float p_102421_, float p_102422_) {
-        this.r = p_102420_;
-        this.g = p_102421_;
-        this.b = p_102422_;
-    }
-
-    public void renderToBuffer(PoseStack p_102424_, VertexConsumer p_102425_, int p_102426_, int p_102427_, float p_102428_, float p_102429_, float p_102430_, float p_102431_) {
-        if (this.young) {
-            p_102424_.pushPose();
-            p_102424_.translate(0.0F, 1.75F, 4.0F / 16.0F);
-            this.headParts().forEach((p_102081_) -> {
-                p_102081_.render(p_102424_, p_102425_, p_102426_, p_102427_, this.r * p_102428_, this.g * p_102429_, this.b * p_102430_, p_102431_);
-            });
-            p_102424_.popPose();
-            p_102424_.pushPose();
-            float f1 = 1.0F / 2.0F;
-            p_102424_.scale(f1, f1, f1);
-            p_102424_.translate(0.0F, 3.0F, 0.0F);
-            this.bodyParts().forEach((p_102071_) -> {
-                p_102071_.render(p_102424_, p_102425_, p_102426_, p_102427_, this.r * p_102428_, this.g * p_102429_, this.b * p_102430_, p_102431_);
-            });
-            p_102424_.popPose();
-        } else {
-            super.renderToBuffer(p_102424_, p_102425_, p_102426_, p_102427_, this.r * p_102428_, this.g * p_102429_, this.b * p_102430_, p_102431_);
-        }
+    public static final class State extends WolfRenderState {
+        public final AnimationState howl = new AnimationState();
     }
 
     public static final AnimationDefinition HOWL = AnimationDefinition.Builder.withLength(3.25F)

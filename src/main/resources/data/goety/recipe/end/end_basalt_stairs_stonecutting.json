@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "goety:end_basalt",
+  "result": {
+    "id": "goety:end_basalt_stairs"
+  }
+}

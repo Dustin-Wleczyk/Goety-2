@@ -2,12 +2,15 @@ package com.Polarice3.Goety.common.items;
 
 import com.Polarice3.Goety.common.entities.vehicle.ModBoat;
 import com.Polarice3.Goety.common.entities.vehicle.ModChestBoat;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
@@ -30,14 +33,13 @@ public class ModBoatItem extends Item {
         this.type = pType;
     }
 
-    public InteractionResultHolder<ItemStack> use(Level pLevel, Player pPlayer, InteractionHand pHand) {
+    public InteractionResult use(Level pLevel, Player pPlayer, InteractionHand pHand) {
         ItemStack itemstack = pPlayer.getItemInHand(pHand);
         HitResult raytraceresult = getPlayerPOVHitResult(pLevel, pPlayer, ClipContext.Fluid.ANY);
         if (raytraceresult.getType() == HitResult.Type.MISS) {
-            return InteractionResultHolder.pass(itemstack);
+            return InteractionResult.PASS;
         } else {
             Vec3 vector3d = pPlayer.getViewVector(1.0F);
-            double d0 = 5.0D;
             List<Entity> list = pLevel.getEntities(pPlayer, pPlayer.getBoundingBox().expandTowards(vector3d.scale(5.0D)).inflate(1.0D), ENTITY_PREDICATE);
             if (!list.isEmpty()) {
                 Vec3 vector3d1 = pPlayer.getEyePosition(1.0F);
@@ -45,35 +47,42 @@ public class ModBoatItem extends Item {
                 for(Entity entity : list) {
                     AABB axisalignedbb = entity.getBoundingBox().inflate((double)entity.getPickRadius());
                     if (axisalignedbb.contains(vector3d1)) {
-                        return InteractionResultHolder.pass(itemstack);
+                        return InteractionResult.PASS;
                     }
                 }
             }
 
             if (raytraceresult.getType() == HitResult.Type.BLOCK) {
-                ModBoat boatentity = this.getBoat(pLevel, raytraceresult);
-                boatentity.setType(this.type);
+                AbstractBoat boatentity = this.getBoat(pLevel, raytraceresult.getLocation());
+                boatentity.setCustomName(itemstack.get(DataComponents.CUSTOM_NAME));
                 boatentity.setYRot(pPlayer.getYRot());
                 if (!pLevel.noCollision(boatentity, boatentity.getBoundingBox().inflate(-0.1D))) {
-                    return InteractionResultHolder.fail(itemstack);
+                    return InteractionResult.FAIL;
                 } else {
-                    if (!pLevel.isClientSide) {
-                        pLevel.addFreshEntity(boatentity);
-                        if (!pPlayer.getAbilities().instabuild) {
-                            itemstack.shrink(1);
+                    if (pLevel instanceof ServerLevel serverLevel) {
+                        if (!serverLevel.addFreshEntity(boatentity)) {
+                            return InteractionResult.FAIL;
                         }
+                        itemstack.consume(1, pPlayer);
                     }
 
                     pPlayer.awardStat(Stats.ITEM_USED.get(this));
-                    return InteractionResultHolder.sidedSuccess(itemstack, pLevel.isClientSide());
+                    return (pLevel.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
                 }
             } else {
-                return InteractionResultHolder.pass(itemstack);
+                return InteractionResult.PASS;
             }
         }
     }
 
-    private ModBoat getBoat(Level p_220017_, HitResult p_220018_) {
-        return (ModBoat)(this.hasChest ? new ModChestBoat(p_220017_, p_220018_.getLocation().x, p_220018_.getLocation().y, p_220018_.getLocation().z) : new ModBoat(p_220017_, p_220018_.getLocation().x, p_220018_.getLocation().y, p_220018_.getLocation().z));
+    private AbstractBoat getBoat(Level level, Vec3 position) {
+        if (this.hasChest) {
+            ModChestBoat boat = new ModChestBoat(level, position.x, position.y, position.z);
+            boat.setType(this.type);
+            return boat;
+        }
+        ModBoat boat = new ModBoat(level, position.x, position.y, position.z);
+        boat.setType(this.type);
+        return boat;
     }
 }

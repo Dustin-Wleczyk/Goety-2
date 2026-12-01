@@ -1,53 +1,71 @@
 package com.Polarice3.Goety.client.render;
 
-import com.Polarice3.Goety.Goety;
-import com.Polarice3.Goety.client.render.model.NecromancerModel;
+import com.Polarice3.Goety.client.render.model.NecromancerModel.State;
 import com.Polarice3.Goety.common.entities.neutral.AbstractNecromancer;
 import com.Polarice3.Goety.config.MobsConfig;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.EyesLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 
-public class AbstractNecromancerRenderer extends MobRenderer<AbstractNecromancer, NecromancerModel<AbstractNecromancer>> {
-   private static final ResourceLocation SKELETON_LOCATION = Goety.location("textures/entity/necromancer/necromancer.png");
-   private static final ResourceLocation SERVANT_LOCATION = Goety.location("textures/entity/necromancer/necromancer_servant.png");
+public abstract class AbstractNecromancerRenderer<T extends AbstractNecromancer, M extends EntityModel<State>> extends MobRenderer<T, State, M> {
+    private final float baseSize;
+    private final Identifier hostileTexture;
+    private final Identifier servantTexture;
 
-   public AbstractNecromancerRenderer(EntityRendererProvider.Context p_174382_) {
-      super(p_174382_, new NecromancerModel<>(p_174382_.bakeLayer(ModModelLayer.NECROMANCER)), 0.5F);
-//      this.addLayer(new NecromancerArmorLayer(this, p_174382_));
-   }
+    protected AbstractNecromancerRenderer(EntityRendererProvider.Context context, M model, float baseSize,
+                                          Identifier hostileTexture, Identifier servantTexture, Identifier glowTexture) {
+        super(context, model, 0.5F);
+        this.baseSize = baseSize;
+        this.hostileTexture = hostileTexture;
+        this.servantTexture = servantTexture;
+        RenderType glow = RenderTypes.eyes(glowTexture);
+        this.addLayer(new EyesLayer<>(this) {
+            @Override
+            public RenderType renderType() {
+                return glow;
+            }
+        });
+    }
 
-   protected void scale(AbstractNecromancer necromancer, PoseStack matrixStackIn, float partialTickTime) {
-      float original = 1.25F;
-      float f1 = (float)necromancer.getNecroLevel();
-      float size = original + Math.max(f1 * 0.15F, 0);
-      matrixStackIn.scale(size, size, size);
-   }
+    @Override
+    public State createRenderState() {
+        return new State();
+    }
 
-   public ResourceLocation getTextureLocation(AbstractNecromancer p_115941_) {
-      if (p_115941_.isHostile() || !MobsConfig.NecromancerServantTexture.get()){
-         return SKELETON_LOCATION;
-      } else {
-         return SERVANT_LOCATION;
-      }
-   }
+    @Override
+    public void extractRenderState(T entity, State state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        state.servant = !entity.isHostile() && MobsConfig.NecromancerServantTexture.get();
+        state.necroLevel = entity.getNecroLevel();
+        state.dead = entity.isDeadOrDying();
+        state.shaking = entity.cantDo > 0;
+        state.riding = entity.isPassenger() && entity.getVehicle() != null && entity.getVehicle().shouldRiderSit();
+        state.normalWalk = entity.isIdleOrNoAnimation();
+        state.attackSpeed = entity.getAttackSpeed();
+        state.capeSpeed = 1.0F;
+        if (entity.getFallFlyingTicks() > 4) {
+            float speed = (float) entity.getDeltaMovement().lengthSqr() / 0.2F;
+            state.capeSpeed = Math.max(1.0F, speed * speed * speed);
+        }
+        state.idleAnimationState.copyFrom(entity.idleAnimationState);
+        state.attackAnimationState.copyFrom(entity.attackAnimationState);
+        state.summonAnimationState.copyFrom(entity.summonAnimationState);
+        state.spellAnimationState.copyFrom(entity.spellAnimationState);
+    }
 
-   public static class NecromancerEyesLayer<T extends AbstractNecromancer, M extends NecromancerModel<T>> extends EyesLayer<T, M> {
-      private final ResourceLocation textures;
+    @Override
+    protected void scale(State state, PoseStack poses) {
+        float size = this.baseSize + Math.max(state.necroLevel * 0.15F, 0.0F);
+        poses.scale(size, size, size);
+    }
 
-      public NecromancerEyesLayer(RenderLayerParent<T, M> p_i50919_1_, ResourceLocation textures) {
-         super(p_i50919_1_);
-         this.textures = textures;
-      }
-
-      @Override
-      public RenderType renderType() {
-         return RenderType.eyes(textures);
-      }
-   }
-
+    @Override
+    public Identifier getTextureLocation(State state) {
+        return state.servant ? this.servantTexture : this.hostileTexture;
+    }
 }

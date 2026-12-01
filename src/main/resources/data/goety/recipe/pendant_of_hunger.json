@@ -1,0 +1,16 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:hunger_core",
+  "craftType": "geoturgy",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:ingots/gold",
+    "#c:ingots/gold",
+    "#c:gems/lapis"
+  ],
+  "result": {
+    "id": "goety:pendant_of_hunger"
+  }
+}

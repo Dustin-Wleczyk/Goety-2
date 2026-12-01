@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.BrewPotionData;
 import com.Polarice3.Goety.common.effects.brew.BrewEffect;
 import com.Polarice3.Goety.common.effects.brew.BrewEffectInstance;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -24,12 +25,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.axolotl.Axolotl;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ItemSupplier;
-import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.alchemy.Potion;
-import net.minecraft.world.item.alchemy.PotionUtils;
-import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AbstractCandleBlock;
 import net.minecraft.world.level.block.CampfireBlock;
@@ -38,8 +36,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.fluids.FluidType;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.fluids.FluidType;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -55,18 +53,18 @@ public class ThrownBrew extends ThrowableItemProjectile implements ItemSupplier 
     }
 
     public ThrownBrew(Level p_37535_, LivingEntity p_37536_) {
-        super(ModEntityType.BREW.get(), p_37536_, p_37535_);
+        super(ModEntityType.BREW.get(), p_37536_, p_37535_, new ItemStack(ModItems.SPLASH_BREW.get()));
     }
 
     public ThrownBrew(Level p_37530_, double p_37531_, double p_37532_, double p_37533_) {
-        super(ModEntityType.BREW.get(), p_37531_, p_37532_, p_37533_, p_37530_);
+        super(ModEntityType.BREW.get(), p_37531_, p_37532_, p_37533_, p_37530_, new ItemStack(ModItems.SPLASH_BREW.get()));
     }
 
     protected Item getDefaultItem() {
         return ModItems.SPLASH_BREW.get();
     }
 
-    protected float getGravity() {
+    protected double getDefaultGravity() {
         return 0.05F;
     }
 
@@ -88,9 +86,9 @@ public class ThrownBrew extends ThrowableItemProjectile implements ItemSupplier 
 
     @Override
     public boolean isPushedByFluid(FluidType type) {
-        if (BrewUtils.getAquatic(this.getItem()) && type == ForgeMod.WATER_TYPE.get()){
+        if (BrewUtils.getAquatic(this.getItem()) && type == NeoForgeMod.WATER_TYPE.value()){
             return false;
-        } else if (BrewUtils.getFireProof(this.getItem()) && type == ForgeMod.LAVA_TYPE.get()){
+        } else if (BrewUtils.getFireProof(this.getItem()) && type == NeoForgeMod.LAVA_TYPE.value()){
             return false;
         } else {
             return super.isPushedByFluid(type);
@@ -99,12 +97,11 @@ public class ThrownBrew extends ThrowableItemProjectile implements ItemSupplier 
 
     protected void onHitBlock(BlockHitResult p_37541_) {
         super.onHitBlock(p_37541_);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (!this.isGas()) {
                 ItemStack itemstack = this.getItem();
-                Potion potion = PotionUtils.getPotion(itemstack);
-                List<BrewEffectInstance> list = BrewUtils.getBrewEffects(itemstack);
-                boolean flag = potion == Potions.WATER && list.isEmpty();
+                                List<BrewEffectInstance> list = BrewUtils.getBrewEffects(itemstack);
+                boolean flag = BrewPotionData.hasWaterBase(itemstack) && list.isEmpty();
                 Direction direction = p_37541_.getDirection();
                 BlockPos blockpos = p_37541_.getBlockPos();
                 BlockPos blockpos1 = blockpos.relative(direction);
@@ -118,8 +115,8 @@ public class ThrownBrew extends ThrowableItemProjectile implements ItemSupplier 
                 }
                 for (BrewEffectInstance brewEffectInstance : list) {
                     LivingEntity livingEntity = this.getOwner() instanceof LivingEntity living ? living : null;
-                    brewEffectInstance.getEffect().applyDirectionalBlockEffect(this.level, p_37541_.getBlockPos(), p_37541_.getDirection(), livingEntity, brewEffectInstance.getAmplifier(), BrewUtils.getAreaOfEffect(itemstack));
-                    brewEffectInstance.getEffect().applyBlockEffect(this.level, p_37541_.getBlockPos(), livingEntity, brewEffectInstance.getDuration(), brewEffectInstance.getAmplifier(), BrewUtils.getAreaOfEffect(itemstack));
+                    brewEffectInstance.getEffect().applyDirectionalBlockEffect(this.level(), p_37541_.getBlockPos(), p_37541_.getDirection(), livingEntity, brewEffectInstance.getAmplifier(), BrewUtils.getAreaOfEffect(itemstack));
+                    brewEffectInstance.getEffect().applyBlockEffect(this.level(), p_37541_.getBlockPos(), livingEntity, brewEffectInstance.getDuration(), brewEffectInstance.getAmplifier(), BrewUtils.getAreaOfEffect(itemstack));
                 }
             }
         }
@@ -127,13 +124,13 @@ public class ThrownBrew extends ThrowableItemProjectile implements ItemSupplier 
 
     protected void onHitEntity(EntityHitResult p_37259_) {
         super.onHitEntity(p_37259_);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (!this.isGas()) {
                 ItemStack itemstack = this.getItem();
                 List<BrewEffectInstance> list = BrewUtils.getBrewEffects(itemstack);
                 for (BrewEffectInstance brewEffectInstance : list) {
                     LivingEntity livingEntity = this.getOwner() instanceof LivingEntity living ? living : null;
-                    brewEffectInstance.getEffect().applyBlockEffect(this.level, p_37259_.getEntity().blockPosition(), livingEntity, brewEffectInstance.getDuration(), brewEffectInstance.getAmplifier(), BrewUtils.getAreaOfEffect(itemstack));
+                    brewEffectInstance.getEffect().applyBlockEffect(this.level(), p_37259_.getEntity().blockPosition(), livingEntity, brewEffectInstance.getDuration(), brewEffectInstance.getAmplifier(), BrewUtils.getAreaOfEffect(itemstack));
                 }
             }
         }
@@ -141,12 +138,11 @@ public class ThrownBrew extends ThrowableItemProjectile implements ItemSupplier 
 
     protected void onHit(HitResult p_37543_) {
         super.onHit(p_37543_);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             ItemStack itemstack = this.getItem();
-            Potion potion = PotionUtils.getPotion(itemstack);
-            List<MobEffectInstance> list = PotionUtils.getMobEffects(itemstack);
+                        List<MobEffectInstance> list = BrewPotionData.effects(itemstack);
             List<BrewEffectInstance> list1 = BrewUtils.getBrewEffects(itemstack);
-            boolean flag = potion == Potions.WATER && list.isEmpty();
+            boolean flag = BrewPotionData.hasWaterBase(itemstack) && list.isEmpty();
             if (flag) {
                 this.applyWater();
             } else if (!list.isEmpty() || !list1.isEmpty()) {
@@ -159,7 +155,7 @@ public class ThrownBrew extends ThrowableItemProjectile implements ItemSupplier 
                 }
             }
 
-            ModNetwork.sendToALL(new SAddBrewParticlesPacket(itemstack, this.blockPosition(), potion.hasInstantEffects(), BrewUtils.getColor(itemstack)));
+            ModNetwork.sendToALL(new SAddBrewParticlesPacket(itemstack, this.blockPosition(), BrewPotionData.hasInstantBase(itemstack), BrewUtils.getColor(itemstack)));
             this.discard();
         }
     }
@@ -169,7 +165,7 @@ public class ThrownBrew extends ThrowableItemProjectile implements ItemSupplier 
         int area = BrewUtils.getAreaOfEffect(itemstack) + 4;
         int areaSqr = Mth.square(area);
         AABB aabb = this.getBoundingBox().inflate(area, area / 2.0D, area);
-        List<LivingEntity> list = this.level.getEntitiesOfClass(LivingEntity.class, aabb, WATER_SENSITIVE);
+        List<LivingEntity> list = this.level().getEntitiesOfClass(LivingEntity.class, aabb, WATER_SENSITIVE);
         if (!list.isEmpty()) {
             for(LivingEntity livingentity : list) {
                 double d0 = this.distanceToSqr(livingentity);
@@ -179,7 +175,7 @@ public class ThrownBrew extends ThrowableItemProjectile implements ItemSupplier 
             }
         }
 
-        for(Axolotl axolotl : this.level.getEntitiesOfClass(Axolotl.class, aabb)) {
+        for(Axolotl axolotl : this.level().getEntitiesOfClass(Axolotl.class, aabb)) {
             axolotl.rehydrate();
         }
 
@@ -190,7 +186,7 @@ public class ThrownBrew extends ThrowableItemProjectile implements ItemSupplier 
         int area = BrewUtils.getAreaOfEffect(itemstack) + 4;
         int areaSqr = Mth.square(area);
         AABB aabb = this.getBoundingBox().inflate(area, area / 2.0D, area);
-        List<LivingEntity> list = this.level.getEntitiesOfClass(LivingEntity.class, aabb);
+        List<LivingEntity> list = this.level().getEntitiesOfClass(LivingEntity.class, aabb);
         if (!list.isEmpty()) {
             Entity entity = this.getEffectSource();
 
@@ -205,13 +201,13 @@ public class ThrownBrew extends ThrowableItemProjectile implements ItemSupplier 
 
                         if (!mobEffectInstances.isEmpty()) {
                             for (MobEffectInstance mobeffectinstance : mobEffectInstances) {
-                                MobEffect mobeffect = mobeffectinstance.getEffect();
-                                if (mobeffect.isInstantenous()) {
-                                    mobeffect.applyInstantenousEffect(this, this.getOwner(), livingentity, mobeffectinstance.getAmplifier(), d1);
+                                MobEffect mobeffect = mobeffectinstance.getEffect().value();
+                                if (mobeffect.isInstantaneous()) {
+                                    BrewPotionData.applyInstant(mobeffectinstance, this, this.getOwner(), livingentity, d1);
                                 } else {
                                     int i = (int) (d1 * (double) mobeffectinstance.getDuration() + 0.5D);
                                     if (i > 20) {
-                                        livingentity.addEffect(new MobEffectInstance(mobeffect, i, mobeffectinstance.getAmplifier(), mobeffectinstance.isAmbient(), mobeffectinstance.isVisible()), entity);
+                                        livingentity.addEffect(new MobEffectInstance(mobeffectinstance.getEffect(), i, mobeffectinstance.getAmplifier(), mobeffectinstance.isAmbient(), mobeffectinstance.isVisible()), entity);
                                     }
                                 }
                             }
@@ -235,7 +231,7 @@ public class ThrownBrew extends ThrowableItemProjectile implements ItemSupplier 
         ItemStack itemstack = this.getItem();
         int h = BrewUtils.getAreaOfEffect(itemstack);
         float i = BrewUtils.getLingering(itemstack);
-        BrewEffectCloud brewEffectCloud = new BrewEffectCloud(this.level, this.getX(), this.getY(), this.getZ());
+        BrewEffectCloud brewEffectCloud = new BrewEffectCloud(this.level(), this.getX(), this.getY(), this.getZ());
         Entity entity = this.getOwner();
         if (entity instanceof LivingEntity) {
             brewEffectCloud.setOwner((LivingEntity)entity);
@@ -248,7 +244,7 @@ public class ThrownBrew extends ThrowableItemProjectile implements ItemSupplier 
         brewEffectCloud.setWaitTime(10);
         brewEffectCloud.setRadiusPerTick(-brewEffectCloud.getRadius() / (float)brewEffectCloud.getDuration());
 
-        for(MobEffectInstance mobeffectinstance : PotionUtils.getCustomEffects(p_37538_)) {
+        for(MobEffectInstance mobeffectinstance : BrewPotionData.customEffects(p_37538_)) {
             brewEffectCloud.addEffect(new MobEffectInstance(mobeffectinstance));
         }
 
@@ -258,12 +254,9 @@ public class ThrownBrew extends ThrowableItemProjectile implements ItemSupplier 
             }
         }
 
-        CompoundTag compoundtag = p_37538_.getTag();
-        if (compoundtag != null && compoundtag.contains("CustomPotionColor", 99)) {
-            brewEffectCloud.setFixedColor(compoundtag.getInt("CustomPotionColor"));
-        }
+        BrewPotionData.customColor(p_37538_).ifPresent(brewEffectCloud::setFixedColor);
 
-        this.level.addFreshEntity(brewEffectCloud);
+        this.level().addFreshEntity(brewEffectCloud);
     }
 
     private void makeBrewGas(ItemStack itemStack, HitResult hitResult){
@@ -275,18 +268,18 @@ public class ThrownBrew extends ThrowableItemProjectile implements ItemSupplier 
             EntityHitResult entityHitResult = (EntityHitResult) hitResult;
             blockPos = entityHitResult.getEntity().blockPosition();
         }
-        BrewGas brewGas = new BrewGas(this.level, blockPos.getX(), blockPos.getY(), blockPos.getZ());
+        BrewGas brewGas = new BrewGas(this.level(), blockPos.getX(), blockPos.getY(), blockPos.getZ());
         LivingEntity livingEntity = null;
         if (this.getOwner() instanceof LivingEntity livingEntity1) {
             livingEntity = livingEntity1;
         }
-        brewGas.setGas(PotionUtils.getCustomEffects(itemStack), BrewUtils.getCustomEffects(itemStack),
+        brewGas.setGas(BrewPotionData.customEffects(itemStack), BrewUtils.getCustomEffects(itemStack),
                 120 * (i + 1), 3 * (h + 1), livingEntity);
 
-        this.level.addFreshEntity(brewGas);
+        this.level().addFreshEntity(brewGas);
 
-        if (!this.level.isClientSide){
-            ModNetwork.sendToALL(new SPlayWorldSoundPacket(blockPos, ModSounds.BREW_GAS.get(), 1.0F, this.level.random.nextFloat() * 0.1F + 0.9F));
+        if (!this.level().isClientSide()){
+            ModNetwork.sendToALL(new SPlayWorldSoundPacket(blockPos, ModSounds.BREW_GAS.get(), 1.0F, this.level().getRandom().nextFloat() * 0.1F + 0.9F));
         }
     }
 
@@ -299,15 +292,15 @@ public class ThrownBrew extends ThrowableItemProjectile implements ItemSupplier 
     }
 
     private void dowseFire(BlockPos p_150193_) {
-        BlockState blockstate = this.level.getBlockState(p_150193_);
+        BlockState blockstate = this.level().getBlockState(p_150193_);
         if (blockstate.is(BlockTags.FIRE)) {
-            this.level.removeBlock(p_150193_, false);
+            this.level().removeBlock(p_150193_, false);
         } else if (AbstractCandleBlock.isLit(blockstate)) {
-            AbstractCandleBlock.extinguish((Player)null, blockstate, this.level, p_150193_);
+            AbstractCandleBlock.extinguish((Player)null, blockstate, this.level(), p_150193_);
         } else if (CampfireBlock.isLitCampfire(blockstate)) {
-            this.level.levelEvent((Player)null, 1009, p_150193_, 0);
-            CampfireBlock.dowse(this.getOwner(), this.level, p_150193_, blockstate);
-            this.level.setBlockAndUpdate(p_150193_, blockstate.setValue(CampfireBlock.LIT, Boolean.valueOf(false)));
+            this.level().levelEvent((Player)null, 1009, p_150193_, 0);
+            CampfireBlock.douse(this.getOwner(), this.level(), p_150193_, blockstate);
+            this.level().setBlockAndUpdate(p_150193_, blockstate.setValue(CampfireBlock.LIT, Boolean.valueOf(false)));
         }
 
     }

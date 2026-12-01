@@ -1,85 +1,83 @@
 package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.Goety;
-import com.Polarice3.Goety.client.render.model.RedstoneCubeModel;
-import com.Polarice3.Goety.common.entities.ally.golem.RedstoneCube;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.client.renderer.entity.RenderLayerParent;
-import net.minecraft.client.renderer.entity.layers.EyesLayer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
+import com.Polarice3.Goety.client.render.model.RedstoneCubeModel;
+import com.Polarice3.Goety.client.render.model.RedstoneCubeModel.State;
+import com.Polarice3.Goety.common.entities.ally.golem.RedstoneCube;
+import com.mojang.math.Axis;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.item.ItemDisplayContext;
 
-public class RedstoneCubeRenderer extends MobRenderer<RedstoneCube, RedstoneCubeModel<RedstoneCube>> {
-    private static final ResourceLocation TEXTURE = Goety.location("textures/entity/servants/redstone_monstrosity/redstone_cube.png");
-    private static final ResourceLocation ACTIVE = Goety.location("textures/entity/servants/redstone_monstrosity/redstone_cube_active.png");
-    private static final ResourceLocation GLOW = Goety.location("textures/entity/servants/redstone_monstrosity/redstone_cube_glow.png");
+public class RedstoneCubeRenderer extends MobRenderer<RedstoneCube, State, RedstoneCubeModel> {
+    private static final Identifier TEXTURE = Goety.location("textures/entity/servants/redstone_monstrosity/redstone_cube.png");
+    private static final RenderType EYES = RenderTypes.eyes(Goety.location("textures/entity/servants/redstone_monstrosity/redstone_cube_eyes.png"));
+    private static final RenderType GLOW = RenderTypes.entityTranslucentEmissive(Goety.location("textures/entity/servants/redstone_monstrosity/redstone_cube_glow.png"));
+    private static final RenderType ACTIVE = RenderTypes.entityTranslucentEmissive(Goety.location("textures/entity/servants/redstone_monstrosity/redstone_cube_active.png"));
+    private final ItemModelResolver itemResolver;
 
-    public RedstoneCubeRenderer(EntityRendererProvider.Context p_174435_) {
-        super(p_174435_, new RedstoneCubeModel<>(p_174435_.bakeLayer(ModModelLayer.REDSTONE_CUBE)), 0.5F);
-        this.addLayer(new CubeEyesLayer<>(this));
-        this.addLayer(new RCEmissiveLayer<>(this, GLOW, (entity, partialTicks, ageInTicks) -> !entity.isDeadOrDying() ? entity.bigGlow : 0.0F));
-        this.addLayer(new RCEmissiveLayer<>(this, ACTIVE, (entity, partialTicks, ageInTicks) -> !entity.isDeadOrDying() && entity.bigGlow <= 0.0F ? entity.minorGlow : 0.0F));
+    public RedstoneCubeRenderer(EntityRendererProvider.Context context) {
+        super(context, new RedstoneCubeModel(context.bakeLayer(ModModelLayer.REDSTONE_CUBE)), 0.5F);
+        this.itemResolver = context.getItemModelResolver();
+        this.addLayer(new RenderLayer<State, RedstoneCubeModel>(this) {
+            @Override
+            public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, State state, float yRot, float xRot) {
+                nodes.order(1).submitModel(getParentModel(), state, pose, EYES, LightCoordsUtil.FULL_SKY,
+                        OverlayTexture.NO_OVERLAY, state.outlineColor);
+                if (!state.isInvisible) {
+                    float alpha = state.bigGlow > 0.0F ? state.bigGlow : state.minorGlow;
+                    if (alpha > 0.0F) {
+                        nodes.order(2).submitModel(getParentModel(), state, pose, state.bigGlow > 0.0F ? GLOW : ACTIVE, light,
+                                LivingEntityRenderer.getOverlayCoords(state, 0.0F), ARGB.white(alpha), null, state.outlineColor);
+                    }
+                }
+            }
+        });
     }
 
     @Override
-    public void render(RedstoneCube pEntity, float pEntityYaw, float pPartialTicks, PoseStack pMatrixStack, MultiBufferSource pBuffer, int pPackedLight) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (!pEntity.getMainHandItem().isEmpty()){
-            pMatrixStack.pushPose();
-            pMatrixStack.translate(0.0F, 1.1F, 0.0F);
-            pMatrixStack.scale(1.0F, 1.0F, 1.0F);
-            pMatrixStack.mulPose(Axis.YP.rotationDegrees(3 * (minecraft.level.getGameTime() % 360 + pPartialTicks)));
-            minecraft.getItemRenderer().renderStatic(pEntity.getMainHandItem(), ItemDisplayContext.GROUND, pPackedLight, OverlayTexture.NO_OVERLAY, pMatrixStack, pBuffer, pEntity.level, 0);
-            pMatrixStack.popPose();
-        }
-        super.render(pEntity, pEntityYaw, pPartialTicks, pMatrixStack, pBuffer, pPackedLight);
+    public State createRenderState() {
+        return new State();
     }
 
-    public ResourceLocation getTextureLocation(RedstoneCube p_116292_) {
+    @Override
+    public Identifier getTextureLocation(State state) {
         return TEXTURE;
     }
 
-    public static class CubeEyesLayer<T extends RedstoneCube, M extends RedstoneCubeModel<T>> extends EyesLayer<T, M> {
-        private static final RenderType EYES = RenderType.eyes(Goety.location("textures/entity/servants/redstone_monstrosity/redstone_cube_eyes.png"));
-
-        public CubeEyesLayer(RenderLayerParent<T, M> p_117507_) {
-            super(p_117507_);
-        }
-
-        public RenderType renderType() {
-            return EYES;
-        }
+    @Override
+    public void extractRenderState(RedstoneCube entity, State state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.moving = entity.canAnimateMove();
+        state.idle.copyFrom(entity.idleAnimationState);
+        state.attack.copyFrom(entity.attackAnimationState);
+        state.bigGlow = entity.isDeadOrDying() ? 0.0F : entity.bigGlow;
+        state.minorGlow = entity.isDeadOrDying() ? 0.0F : entity.minorGlow;
+        state.itemYaw = 3 * (entity.level().getGameTime() % 360 + partialTick);
+        this.itemResolver.updateForTopItem(state.item, entity.getMainHandItem(), ItemDisplayContext.GROUND, entity.level(), null, 0);
     }
 
-    public static class RCEmissiveLayer<T extends RedstoneCube, M extends RedstoneCubeModel<T>> extends RenderLayer<T, M> {
-        private final ResourceLocation texture;
-        private final RCEmissiveLayer.AlphaFunction<T> alphaFunction;
-
-        public RCEmissiveLayer(RenderLayerParent<T, M> p_234885_, ResourceLocation p_234886_, RCEmissiveLayer.AlphaFunction<T> p_234887_) {
-            super(p_234885_);
-            this.texture = p_234886_;
-            this.alphaFunction = p_234887_;
+    @Override
+    public void submit(State state, PoseStack pose, SubmitNodeCollector nodes, CameraRenderState camera) {
+        if (!state.item.isEmpty()) {
+            pose.pushPose();
+            pose.translate(0.0F, 1.1F, 0.0F);
+            pose.rotateDegrees(Axis.YP, state.itemYaw);
+            state.item.submit(pose, nodes, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
+            pose.popPose();
         }
-
-        public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, T entity, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-            if (!entity.isInvisible()) {
-                VertexConsumer vertexconsumer = bufferIn.getBuffer(RenderType.entityTranslucentEmissive(this.texture));
-                this.getParentModel().renderToBuffer(matrixStackIn, vertexconsumer, packedLightIn, LivingEntityRenderer.getOverlayCoords(entity, 0.0F), 1.0F, 1.0F, 1.0F, this.alphaFunction.apply(entity, partialTicks, ageInTicks));
-            }
-        }
-
-        public interface AlphaFunction<T extends RedstoneCube> {
-            float apply(T p_234920_, float p_234921_, float p_234922_);
-        }
+        super.submit(state, pose, nodes, camera);
     }
 }

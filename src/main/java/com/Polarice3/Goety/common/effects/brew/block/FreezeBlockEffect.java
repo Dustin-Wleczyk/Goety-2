@@ -32,7 +32,7 @@ public class FreezeBlockEffect extends BrewEffect {
                 } else if (pAmplifier < 2){
                     pLevel.setBlockAndUpdate(blockPos, Blocks.PACKED_ICE.defaultBlockState());
                 } else {
-                    if (pLevel.random.nextFloat() <= 0.1 + (pAmplifier / 10.0F)){
+                    if (pLevel.getRandom().nextFloat() <= 0.1 + (pAmplifier / 10.0F)){
                         pLevel.setBlockAndUpdate(blockPos, Blocks.BLUE_ICE.defaultBlockState());
                     } else {
                         pLevel.setBlockAndUpdate(blockPos, Blocks.PACKED_ICE.defaultBlockState());
@@ -47,7 +47,7 @@ public class FreezeBlockEffect extends BrewEffect {
 
     @Override
     public void applyEntityEffect(LivingEntity pTarget, @Nullable Entity pSource, int pAmplifier){
-        if (pTarget.getType().is(EntityTypeTags.FREEZE_HURTS_EXTRA_TYPES)){
+        if (pTarget.getType().builtInRegistryHolder().is(EntityTypeTags.FREEZE_HURTS_EXTRA_TYPES)){
             pTarget.hurt(pTarget.damageSources().freeze(), pAmplifier + 5.0F);
         }
     }

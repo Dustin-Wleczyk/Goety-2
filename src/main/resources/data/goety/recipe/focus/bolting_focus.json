@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:launch_focus",
+  "craftType": "storm",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:storage_blocks/copper",
+    "#c:ender_pearls",
+    "#c:storage_blocks/redstone",
+    "minecraft:bow",
+    "#c:dusts/prismarine",
+    "#c:storage_blocks/jade"
+  ],
+  "result": {
+    "id": "goety:bolting_focus"
+  }
+}

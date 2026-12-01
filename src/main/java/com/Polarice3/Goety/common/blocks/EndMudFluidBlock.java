@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.blocks;
 
+import com.Polarice3.Goety.mixin.EntityMovementAccess;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
 import com.Polarice3.Goety.common.blocks.fluids.ModFluids;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvents;
@@ -15,23 +17,23 @@ import net.minecraft.world.phys.Vec3;
 public class EndMudFluidBlock extends LiquidBlock {
 
     public EndMudFluidBlock() {
-        super(ModFluids.END_MUD_FLUID_SOURCE, Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY)
-                .noCollission()
+        super(ModFluids.END_MUD_FLUID_SOURCE.value(), ModBlocks.properties().mapColor(MapColor.COLOR_LIGHT_GRAY)
+                .noCollision()
                 .strength(100.0F)
                 .noLootTable()
                 .replaceable()
                 .liquid()
-                .pushReaction(PushReaction.DESTROY));
+                .pushReaction(PushReaction.POPPED));
     }
 
     @Override
-    public void entityInside(BlockState blockState, Level level, BlockPos pos, Entity entity) {
+    public void entityInside(BlockState blockState, Level level, BlockPos pos, Entity entity, InsideBlockEffectApplier effectApplier, boolean isPrecise) {
         entity.fallDistance = 0.0F;
-        if (entity instanceof LivingEntity && entity.moveDist > entity.nextStep) {
-            entity.nextStep = entity.moveDist + 1.0F;
+        if (entity instanceof LivingEntity && entity.moveDist > ((EntityMovementAccess) entity).goety$getNextStep()) {
+            ((EntityMovementAccess) entity).goety$setNextStep(entity.moveDist + 1.0F);
             Vec3 vec3 = entity.getDeltaMovement();
             float f1 = Math.min(1.0F, (float) vec3.length());
-            entity.playSound(SoundEvents.GENERIC_SWIM, f1, 1.0F + (level.random.nextFloat() - level.random.nextFloat()) * 0.4F);
+            entity.playSound(SoundEvents.GENERIC_SWIM, f1, 1.0F + (level.getRandom().nextFloat() - level.getRandom().nextFloat()) * 0.4F);
         }
     }
 }

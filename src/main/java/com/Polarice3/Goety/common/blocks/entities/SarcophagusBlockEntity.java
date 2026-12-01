@@ -2,6 +2,7 @@ package com.Polarice3.Goety.common.blocks.entities;
 
 import com.Polarice3.Goety.common.blocks.SarcophagusBlock;
 import com.Polarice3.Goety.init.ModSounds;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.SoundEvent;
@@ -79,34 +80,30 @@ public class SarcophagusBlockEntity extends ModBlockEntity {
     @Override
     public void readNetwork(CompoundTag compoundNBT) {
         if (compoundNBT.contains("CushionColor")) {
-            this.color = DyeColor.byName(compoundNBT.getString("CushionColor"), DyeColor.WHITE);
+            this.color = DyeColor.byName(compoundNBT.getStringOr("CushionColor", "white"), DyeColor.WHITE);
         }
     }
 
     @Override
     public CompoundTag writeNetwork(CompoundTag pCompound) {
         if (this.color != null) {
-            pCompound.putString("CushionColor", this.color.getName());
+            pCompound.putString("CushionColor", this.color.getSerializedName());
         }
         return pCompound;
     }
 
     public static void dropItemStack(Level level, double pX, double pY, double pZ, ItemStack stack) {
-        double d0 = EntityType.ITEM.getWidth();
+        double d0 = EntityTypes.ITEM.getWidth();
         double d1 = 1.0D - d0;
         double d2 = d0 / 2.0D;
 
         while(!stack.isEmpty()) {
             ItemEntity itementity = new ItemEntity(level, pX, pY, pZ, stack.split(1));
-            itementity.setDeltaMovement(0.0D, level.random.triangle(0.2D, 0.11485000171139836D), 0.0D);
+            itementity.setDeltaMovement(0.0D, level.getRandom().triangle(0.2D, 0.11485000171139836D), 0.0D);
             level.addFreshEntity(itementity);
         }
 
     }
 
-    @Override
-    public AABB getRenderBoundingBox() {
-        return BlockEntity.INFINITE_EXTENT_AABB;
-    }
 
 }

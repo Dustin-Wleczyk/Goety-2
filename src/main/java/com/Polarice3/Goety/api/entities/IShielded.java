@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.api.entities;
 
+import net.minecraft.world.item.ItemStackTemplate;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
@@ -16,7 +17,7 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.Tags;
 
 import java.util.function.BooleanSupplier;
 
@@ -71,7 +72,7 @@ public interface IShielded {
             if (this.getShieldHealth() > finalAmount){
                 this.setShieldHealth(this.getShieldHealth() - finalAmount);
                 if (mob != null) {
-                    mob.playSound(SoundEvents.SHIELD_BLOCK);
+                    mob.playSound(SoundEvents.SHIELD_BLOCK.value());
                 }
             } else {
                 this.setShieldHealth(0);
@@ -79,8 +80,8 @@ public interface IShielded {
                 if (mob != null) {
                     mob.playSound(ModSounds.SHIELD_BREAK.get(), 1.5F, 1.0F);
                     if (!this.getShieldMaterial().isEmpty()) {
-                        if (mob.level instanceof ServerLevel serverLevel) {
-                            ServerParticleUtil.addParticlesAroundSelf(serverLevel, new ItemParticleOption(ParticleTypes.ITEM, this.getShieldMaterial()), mob);
+                        if (mob.level() instanceof ServerLevel serverLevel) {
+                            ServerParticleUtil.addParticlesAroundSelf(serverLevel, new ItemParticleOption(ParticleTypes.ITEM, ItemStackTemplate.fromNonEmptyStack(this.getShieldMaterial())), mob);
                         }
                     }
                 }
@@ -95,12 +96,12 @@ public interface IShielded {
 
     default boolean hurtShielded(DamageSource source, float amount, BooleanSupplier defaultHurt) {
         if (this instanceof Mob mob) {
-            if (!mob.level.isClientSide) {
+            if (!mob.level().isClientSide()) {
                 if (this.hasShield() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
                     if (amount > 0.0F) {
                         this.destroyShield(source, amount);
                     } else {
-                        mob.playSound(SoundEvents.SHIELD_BLOCK);
+                        mob.playSound(SoundEvents.SHIELD_BLOCK.value());
                     }
                     return false;
                 } else {
@@ -173,14 +174,14 @@ public interface IShielded {
 
     default InteractionResult repairShield(LivingEntity livingEntity, ItemStack itemStack) {
         if (this instanceof Mob mob) {
-            if (!mob.level.isClientSide) {
+            if (!mob.level().isClientSide()) {
                 if (EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(livingEntity)) {
                     itemStack.shrink(1);
                 }
                 this.setShield(true);
                 this.setShieldHealth(this.getMaxShieldHealth());
-                mob.level.broadcastEntityEvent(mob, (byte) 6);
-                mob.playSound(SoundEvents.ARMOR_EQUIP_GENERIC, 1.0F, 1.0F);
+                mob.level().broadcastEntityEvent(mob, (byte) 6);
+                mob.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), 1.0F, 1.0F);
                 return InteractionResult.SUCCESS;
             }
         }
@@ -189,10 +190,10 @@ public interface IShielded {
 
     default void readShieldedData(CompoundTag pCompound) {
         if (pCompound.contains("hasShield")){
-            this.setShield(pCompound.getBoolean("hasShield"));
+            this.setShield(pCompound.getBooleanOr("hasShield", false));
         }
         if (pCompound.contains("ShieldHeath")){
-            this.setShieldHealth(pCompound.getInt("ShieldHeath"));
+            this.setShieldHealth(pCompound.getIntOr("ShieldHeath", 0));
         }
     }
 

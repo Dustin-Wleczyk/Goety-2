@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.world.entity.InsideBlockEffectApplier;
 import com.Polarice3.Goety.utils.BlockFinder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -13,16 +14,16 @@ import net.minecraft.world.level.material.MapColor;
 public class VoidBlock extends Block {
 
     public VoidBlock() {
-        super(Properties.of()
-                .noCollission()
-                .emissiveRendering((state, world, pos) -> true)
+        super(ModBlocks.properties()
+                .noCollision()
+                .emissiveRendering(state -> true)
                 .lightLevel((state) -> 1)
                 .mapColor(MapColor.COLOR_PURPLE)
                 .strength(3.0F, 1200.0F)
                 .sound(SoundType.HONEY_BLOCK));
     }
 
-    public void entityInside(BlockState pState, Level pLevel, BlockPos pPos, Entity pEntity) {
+    public void entityInside(BlockState pState, Level pLevel, BlockPos pPos, Entity pEntity, InsideBlockEffectApplier effectApplier, boolean isPrecise) {
         BlockFinder.voidedEffect(pLevel, pState, pEntity);
     }
 

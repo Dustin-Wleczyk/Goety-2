@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.common.entities.ally;
 
+import com.Polarice3.Goety.mixin.MobAccessor;
+import com.Polarice3.Goety.utils.WorldRules;
 import com.Polarice3.Goety.api.entities.ally.IServant;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ai.ServantHurtByTargetGoal;
@@ -9,9 +11,12 @@ import com.Polarice3.Goety.common.entities.neutral.Owned;
 import com.Polarice3.Goety.common.items.ModItems;
 import com.Polarice3.Goety.config.MobsConfig;
 import com.Polarice3.Goety.utils.*;
+import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -29,9 +34,9 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.util.AirAndWaterRandomPos;
 import net.minecraft.world.entity.ai.util.HoverRandomPos;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.entity.vehicle.boat.Boat;
 import net.minecraft.world.item.*;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.Vec3;
@@ -50,7 +55,7 @@ public class Summoned extends Owned implements IServant {
     public BlockPos commandPos;
     public BlockPos priorityPos;
     public BlockPos boundPos;
-    public String boundDim = Level.OVERWORLD.location().toString();
+    public String boundDim = Level.OVERWORLD.identifier().toString();
     public List<GlobalPos> patrolList = new ArrayList<>();
     public boolean playSummonParticles = true;
     public int patrolIndex = 0;
@@ -144,7 +149,7 @@ public class Summoned extends Owned implements IServant {
 
     @Override
     public boolean burnSunTick() {
-        return this.isSunBurnTick();
+        return ((MobAccessor) this).goety$isSunBurnTick();
     }
 
     public List<GlobalPos> getPatrolRoute() {
@@ -229,8 +234,8 @@ public class Summoned extends Owned implements IServant {
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        pSpawnData = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         this.summonParticles(pLevel.getLevel(), pReason);
         if (this.getTrueOwner() != null){
             this.spawnUpgraded();
@@ -241,13 +246,13 @@ public class Summoned extends Owned implements IServant {
         return pSpawnData;
     }
 
-    public void summonParticles(ServerLevel pLevel, MobSpawnType pReason) {
+    public void summonParticles(ServerLevel pLevel, EntitySpawnReason pReason) {
         if (this.playSummonParticles) {
-            if (pReason == MobSpawnType.MOB_SUMMONED && this.getTrueOwner() != null) {
+            if (pReason == EntitySpawnReason.MOB_SUMMONED && this.getTrueOwner() != null) {
                 for (int i = 0; i < pLevel.getRandom().nextInt(10) + 10; ++i) {
                     pLevel.sendParticles(ModParticleTypes.SUMMON.get(), this.getRandomX(1.5D), this.getRandomY(), this.getRandomZ(1.5D), 0, 0.0F, 0.0F, 0.0F, 1.0F);
                 }
-                if (this.getMobType() == MobType.UNDEAD) {
+                if (MobUtil.isUndead(this)) {
                     pLevel.sendParticles(ModParticleTypes.SOUL_EXPLODE.get(), this.getX(), this.getY(), this.getZ(), 0, 0, 2.0D, 0, 1.0F);
                 }
             }
@@ -255,7 +260,7 @@ public class Summoned extends Owned implements IServant {
     }
 
     public boolean canSpawnArmor(){
-        return this.getTrueOwner() != null && this.getSpawnType() != MobSpawnType.CONVERSION && CuriosFinder.hasCurio(this.getTrueOwner(), ModItems.RING_OF_THE_FORGE.get());
+        return this.getTrueOwner() != null && this.getSpawnType() != EntitySpawnReason.CONVERSION && CuriosFinder.hasCurio(this.getTrueOwner(), ModItems.RING_OF_THE_FORGE.get());
     }
 
     protected void populateDefaultEquipmentSlots(RandomSource p_217055_, DifficultyInstance p_217056_) {
@@ -275,7 +280,7 @@ public class Summoned extends Owned implements IServant {
 
     public void spawnArmor(RandomSource randomSource) {
         for(EquipmentSlot equipmentslot : EquipmentSlot.values()) {
-            if (equipmentslot.getType() == EquipmentSlot.Type.ARMOR) {
+            if (equipmentslot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
                 int i = randomSource.nextInt(2);
                 float baseChance = 0.095F;
                 if (this.getTrueOwner() != null) {
@@ -310,13 +315,13 @@ public class Summoned extends Owned implements IServant {
     }
 
     public void die(DamageSource pCause) {
-        if (!this.level.isClientSide && this.hasCustomName() && this.level.getGameRules().getBoolean(GameRules.RULE_SHOWDEATHMESSAGES) && this.getTrueOwner() instanceof ServerPlayer) {
-            this.getTrueOwner().sendSystemMessage(this.getCombatTracker().getDeathMessage());
+        if (!this.level().isClientSide() && this.hasCustomName() && WorldRules.get(this.level(), GameRules.SHOW_DEATH_MESSAGES) && this.getTrueOwner() instanceof ServerPlayer owner) {
+            owner.sendSystemMessage(this.getCombatTracker().getDeathMessage());
         }
         super.die(pCause);
     }
 
-    public boolean hurt(DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
         if (MobsConfig.ServantsMasterImmune.get()) {
             if (source.getEntity() instanceof Summoned summoned) {
                 if (!summoned.isHostile() && !this.isHostile()) {
@@ -326,23 +331,23 @@ public class Summoned extends Owned implements IServant {
                 }
             }
         }
-        boolean flag = super.hurt(source, amount);
+        boolean flag = super.hurtServer(damageLevel, source, amount);
         if (flag){
             this.setNoHealTime(MathHelper.secondsToTicks(MobsConfig.ServantHealHalt.get()));
         }
         return flag;
     }
 
-    public boolean doHurtTarget(Entity entityIn) {
-        boolean flag = super.doHurtTarget(entityIn);
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
+        boolean flag = super.doHurtTarget(attackLevel, entityIn);
         if (flag) {
-            if (this.getMobType() == MobType.UNDEAD){
-                float f = this.level.getCurrentDifficultyAt(this.blockPosition()).getEffectiveDifficulty();
+            if (MobUtil.isUndead(this)){
+                float f = MobUtil.localDifficulty(this.level(), this.blockPosition()).getEffectiveDifficulty();
                 if (this.getMainHandItem().isEmpty() && this.isOnFire() && this.random.nextFloat() < f * 0.3F) {
-                    entityIn.setSecondsOnFire(2 * (int)f);
+                    entityIn.igniteForSeconds(2 * (int)f);
                 }
             }
-            if (!this.getMainHandItem().isEmpty() && this.getMainHandItem().isDamageableItem()){
+            if (this.getTrueOwner() != null && !this.getMainHandItem().isEmpty() && this.getMainHandItem().isDamageableItem()){
                 ItemHelper.hurtAndBreak(this.getMainHandItem(), 1, this);
             }
         }
@@ -351,7 +356,7 @@ public class Summoned extends Owned implements IServant {
     }
 
     public boolean doHurtTarget(float amount, Entity target){
-        return target.hurt(this.getServantAttack(), amount);
+        return target.hurtOrSimulate(this.getServantAttack(), amount);
     }
 
     protected void hurtArmor(DamageSource pDamageSource, float pDamage) {
@@ -362,12 +367,10 @@ public class Summoned extends Owned implements IServant {
             }
 
             for(EquipmentSlot equipmentSlotType : EquipmentSlot.values()) {
-                if (equipmentSlotType.getType() == EquipmentSlot.Type.ARMOR) {
+                if (equipmentSlotType.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
                     ItemStack itemstack = this.getItemBySlot(equipmentSlotType);
-                    if ((!pDamageSource.is(DamageTypeTags.IS_FIRE) || !itemstack.getItem().isFireResistant()) && itemstack.getItem() instanceof ArmorItem) {
-                        itemstack.hurtAndBreak((int) pDamage, this, (p_214023_1_) -> {
-                            p_214023_1_.broadcastBreakEvent(equipmentSlotType);
-                        });
+                    if ((!pDamageSource.is(DamageTypeTags.IS_FIRE) || itemstack.canBeHurtBy(pDamageSource)) && ItemHelper.isArmor(itemstack)) {
+                        itemstack.hurtAndBreak((int) pDamage, this, equipmentSlotType);
                     }
                 }
             }
@@ -375,10 +378,10 @@ public class Summoned extends Owned implements IServant {
         }
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(SUMMONED_FLAGS, (byte)0);
-        this.entityData.define(UPGRADE_FLAGS, (byte)0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(SUMMONED_FLAGS, (byte)0);
+        builder.define(UPGRADE_FLAGS, (byte)0);
     }
 
     private boolean getFlag(int mask) {
@@ -413,12 +416,12 @@ public class Summoned extends Owned implements IServant {
         this.setFlags(2, staying);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
+    public void readAdditionalSaveData(ValueInput compound) {
         super.readAdditionalSaveData(compound);
         this.readServantData(compound);
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
+    public void addAdditionalSaveData(ValueOutput compound) {
         super.addAdditionalSaveData(compound);
         this.saveServantData(compound);
     }
@@ -491,7 +494,7 @@ public class Summoned extends Owned implements IServant {
 
     public void setBoundPos(BlockPos blockPos){
         this.boundPos = blockPos;
-        this.setBoundDim(this.level.dimension());
+        this.setBoundDim(this.level().dimension());
     }
 
     @Override
@@ -504,8 +507,8 @@ public class Summoned extends Owned implements IServant {
     }
 
     public void dropEquipment(EquipmentSlot equipmentSlot, ItemStack stack){
-        if (this.getEquipmentDropChance(equipmentSlot) > 0.0F) {
-            this.spawnAtLocation(stack);
+        if (this.getDropChances().byEquipment(equipmentSlot) > 0.0F) {
+            MobUtil.dropItem(this, stack);
         }
     }
 
@@ -534,16 +537,16 @@ public class Summoned extends Owned implements IServant {
 
     public void warnKill(Player player){
         this.killChance = 60;
-        player.displayClientMessage(Component.translatable("info.goety.servant.tryKill", this.getDisplayName()), true);
+        player.sendOverlayMessage(Component.translatable("info.goety.servant.tryKill", this.getDisplayName()));
     }
 
     public void tryKill(Player player){
-        this.hurt(ModDamageSource.getDamageSource(this.level, ModDamageSource.DISMISSED), Float.MAX_VALUE);
+        this.hurt(ModDamageSource.getDamageSource(this.level(), ModDamageSource.DISMISSED), Float.MAX_VALUE);
     }
 
     @Override
     public void push(Entity p_21294_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (!this.isStaying()) {
                 super.push(p_21294_);
             }
@@ -551,7 +554,7 @@ public class Summoned extends Owned implements IServant {
     }
 
     protected void doPush(Entity p_20971_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (!this.isStaying()) {
                 super.doPush(p_20971_);
             }
@@ -657,15 +660,15 @@ public class Summoned extends Owned implements IServant {
             super(summoned, tClass, 10, pMustSee, null);
         }
 
-        public NaturalAttackGoal(Summoned summoned, Class<T> tClass, boolean pMustSee, @Nullable Predicate<LivingEntity> predicate) {
+        public NaturalAttackGoal(Summoned summoned, Class<T> tClass, boolean pMustSee, @Nullable TargetingConditions.Selector predicate) {
             super(summoned, tClass, 10, pMustSee, predicate);
         }
 
-        public NaturalAttackGoal(Summoned summoned, Class<T> tClass, int time, boolean pMustSee, @Nullable Predicate<LivingEntity> predicate) {
+        public NaturalAttackGoal(Summoned summoned, Class<T> tClass, int time, boolean pMustSee, @Nullable TargetingConditions.Selector predicate) {
             super(summoned, tClass, time, pMustSee, false, predicate);
         }
 
-        public NaturalAttackGoal(Summoned summoned, Class<T> tClass, int time, boolean pMustSee, boolean pMustReach, Predicate<LivingEntity> predicate) {
+        public NaturalAttackGoal(Summoned summoned, Class<T> tClass, int time, boolean pMustSee, boolean pMustReach, TargetingConditions.Selector predicate) {
             super(summoned, tClass, time, pMustSee, pMustReach, predicate);
         }
     }

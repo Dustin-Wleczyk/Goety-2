@@ -1,0 +1,20 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:soul_emerald",
+  "craftType": "expert_nether",
+  "soulCost": 5,
+  "duration": 10,
+  "research": "bygone",
+  "ingredients": [
+    "#c:ingots/netherite",
+    "#c:rods/blaze",
+    "#c:rods/blaze",
+    "goety:ectoplasm",
+    "#c:ingots/netherite",
+    "goety:ectoplasm"
+  ],
+  "result": {
+    "id": "goety:nether_crown"
+  }
+}

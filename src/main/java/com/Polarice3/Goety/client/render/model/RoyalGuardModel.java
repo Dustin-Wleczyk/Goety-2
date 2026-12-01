@@ -1,21 +1,18 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.api.entities.IShielded;
 import com.Polarice3.Goety.client.render.animation.RoyalGuardAnimations;
 import com.Polarice3.Goety.client.render.layer.HierarchicalArmor;
-import com.Polarice3.Goety.common.entities.ally.illager.RoyalGuardServant;
-import com.Polarice3.Goety.common.entities.ally.undead.zombie.ZombieRoyalGuardServant;
 import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.HeadedModel;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import com.Polarice3.Goety.client.render.GuardRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.Mob;
 
-public class RoyalGuardModel<T extends Mob & IShielded> extends HierarchicalModel<T> implements HeadedModel, HierarchicalArmor {
-    private final ModelPart root;
+public class RoyalGuardModel extends EntityModel<GuardRenderState> implements HeadedModel, HierarchicalArmor {
+    private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
     private final ModelPart guard;
     private final ModelPart body;
     private final ModelPart left_arm;
@@ -23,7 +20,7 @@ public class RoyalGuardModel<T extends Mob & IShielded> extends HierarchicalMode
     private final ModelPart head;
 
     public RoyalGuardModel(ModelPart root) {
-        this.root = root;
+        super(root);
         this.guard = root.getChild("guard");
         this.body = this.guard.getChild("body");
         this.left_arm = this.body.getChild("left_arm");
@@ -139,32 +136,21 @@ public class RoyalGuardModel<T extends Mob & IShielded> extends HierarchicalMode
     }
 
     @Override
-    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
-        if (!entity.isDeadOrDying()){
-            this.animateHeadLookTarget(netHeadYaw, headPitch);
+    public void setupAnim(GuardRenderState state) {
+        super.setupAnim(state);
+        if (!state.deadOrDying) {
+            this.animateHeadLookTarget(state.yRot, state.xRot);
         }
-        if (entity instanceof ZombieRoyalGuardServant blackguard) {
-            this.animate(blackguard.idleAnimationState, RoyalGuardAnimations.IDLE, ageInTicks);
-            this.animate(blackguard.standAnimationState, RoyalGuardAnimations.STAND, ageInTicks);
-            this.animate(blackguard.attackAnimationState, RoyalGuardAnimations.ATTACK, ageInTicks);
-        } else if (entity instanceof RoyalGuardServant royalGuard) {
-            this.animate(royalGuard.idleAnimationState, RoyalGuardAnimations.IDLE, ageInTicks);
-            this.animate(royalGuard.standAnimationState, RoyalGuardAnimations.STAND, ageInTicks);
-            this.animate(royalGuard.attackAnimationState, RoyalGuardAnimations.ATTACK, ageInTicks);
-        }
-        this.animateWalk(RoyalGuardAnimations.WALK, limbSwing, limbSwingAmount, 1.5F, 2.5F);
-        this.shield.visible = entity.hasShield();
+        this.keyframes.get(RoyalGuardAnimations.IDLE).apply(state.idle, state.ageInTicks);
+        this.keyframes.get(RoyalGuardAnimations.STAND).apply(state.stand, state.ageInTicks);
+        this.keyframes.get(RoyalGuardAnimations.ATTACK).apply(state.attack, state.ageInTicks);
+        this.keyframes.get(RoyalGuardAnimations.WALK).applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 1.5F, 2.5F);
+        this.shield.visible = state.shield;
     }
 
     private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
         this.head.yRot = netHeadYaw * ((float)Math.PI / 180F);
         this.head.xRot = headPitch * ((float)Math.PI / 180F);
-    }
-
-    @Override
-    public ModelPart root() {
-        return this.root;
     }
 
     @Override

@@ -1,0 +1,34 @@
+{
+  "type": "goety:end_growth",
+  "spread_height": 1,
+  "spread_width": 3,
+  "state_provider": {
+    "type": "minecraft:weighted",
+    "entries": [
+      {
+        "data": {
+          "id": "goety:end_growth_vines"
+        },
+        "weight": 45
+      },
+      {
+        "data": {
+          "id": "goety:chorus_sprout"
+        },
+        "weight": 25
+      },
+      {
+        "data": {
+          "id": "minecraft:cave_air"
+        },
+        "weight": 15
+      },
+      {
+        "data": {
+          "id": "goety:chorus_stalk"
+        },
+        "weight": 15
+      }
+    ]
+  }
+}

@@ -1,5 +1,12 @@
 package com.Polarice3.Goety.common.entities.ally.undead;
 
+import com.Polarice3.Goety.utils.ItemSaveData;
+import net.minecraft.server.level.ServerEntity;
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
+import com.Polarice3.Goety.mixin.LivingEntityAccessor;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IAnimated;
 import com.Polarice3.Goety.api.entities.IAutoRideable;
 import com.Polarice3.Goety.api.entities.IMonstrosity;
@@ -66,24 +73,22 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Predicate;
 
-public class GraveMonstrosity extends AbstractGolemServant implements IAnimated, IPoise, IAutoRideable, IMonstrosity {
+public class GraveMonstrosity extends AbstractGolemServant implements IAnimated, IPoise, IAutoRideable, IMonstrosity , MagicDamageModifier {
     private static final EntityDataAccessor<Integer> ANIM_STATE = SynchedEntityData.defineId(GraveMonstrosity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> AUTO_MODE = SynchedEntityData.defineId(GraveMonstrosity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> SITTING = SynchedEntityData.defineId(GraveMonstrosity.class, EntityDataSerializers.BOOLEAN);
@@ -165,10 +170,10 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
 
     public GraveMonstrosity(EntityType<? extends Owned> type, Level worldIn) {
         super(type, worldIn);
-        this.setPathfindingMalus(BlockPathTypes.DANGER_FIRE, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.UNPASSABLE_RAIL, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.DAMAGE_FIRE, 0.0F);
-        this.setPathfindingMalus(BlockPathTypes.LEAVES, 0.0F);
+        this.setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, 0.0F);
+        this.setPathfindingMalus(PathType.UNPASSABLE_RAIL, 0.0F);
+        this.setPathfindingMalus(PathType.FIRE, 0.0F);
+        this.setPathfindingMalus(PathType.LEAVES, 0.0F);
         this.moveControl = new MobUtil.noSpinControl(this);
     }
 
@@ -202,7 +207,7 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
         this.goalSelector.addGoal(1, new MonstrosityAttackGoal(this, IDLE, SUMMON, IDLE, 86, 10, 0.0F, 40.0F){
             @Override
             public boolean canUse() {
-                int i = this.entity.level.getEntitiesOfClass(Summoned.class, this.entity.getBoundingBox().inflate(32), summoned -> summoned.getTrueOwner() == this.entity || (this.entity.getTrueOwner() != null && summoned.getTrueOwner() == this.entity.getTrueOwner())).size();
+                int i = this.entity.level().getEntitiesOfClass(Summoned.class, this.entity.getBoundingBox().inflate(32), summoned -> summoned.getTrueOwner() == this.entity || (this.entity.getTrueOwner() != null && summoned.getTrueOwner() == this.entity.getTrueOwner())).size();
                 return super.canUse() && this.entity.summonCool <= 0 && i < 15;
             }
 
@@ -359,10 +364,10 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
                 LivingEntity target = this.entity.getTarget();
                 if (target == null || target.isDeadOrDying() || !EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(target) || target.distanceTo(this.entity) > 6.0F) {
                     AABB aabb = new AABB(this.entity.position(), this.entity.position()).inflate(6.0F);
-                    target = this.entity.level.getNearestEntity(LivingEntity.class,
+                    target = getServerLevel(this.entity).getNearestEntity(LivingEntity.class,
                             TargetingConditions.forCombat()
                             .range(6.0F)
-                            .selector(livingEntity -> MobUtil.isOwnedTargetable(this.entity, livingEntity)), this.entity, this.entity.getX(), this.entity.getY(), this.entity.getZ(), aabb);
+                            .selector((livingEntity, level) -> MobUtil.isOwnedTargetable(this.entity, livingEntity)), this.entity, this.entity.getX(), this.entity.getY(), this.entity.getZ(), aabb);
                     this.entity.setTarget(target);
                 }
                 this.punch = target != null && target.isAlive() && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(target) && this.entity.distanceTo(target) <= 6.0F;
@@ -438,7 +443,7 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
                 .add(Attributes.MOVEMENT_SPEED, 0.23D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D)
                 .add(Attributes.ATTACK_KNOCKBACK, 6.0D)
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 2.0D)
+                .add(Attributes.STEP_HEIGHT, 2.6D)
                 .add(Attributes.ATTACK_DAMAGE, AttributesConfig.GraveMonstrosityDamage.get())
                 .add(Attributes.FOLLOW_RANGE, AttributesConfig.GraveMonstrosityFollowRange.get());
     }
@@ -450,15 +455,16 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.FOLLOW_RANGE), AttributesConfig.GraveMonstrosityFollowRange.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ANIM_STATE, 0);
-        this.entityData.define(AUTO_MODE, false);
-        this.entityData.define(SITTING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ANIM_STATE, 0);
+        builder.define(AUTO_MODE, false);
+        builder.define(SITTING, false);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("ActivateTick", this.activateTick);
         pCompound.putInt("SummonCount", this.summonCount);
         pCompound.putInt("StarCount", this.starCount);
@@ -474,45 +480,47 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
         for(int i = 0; i < this.inventory.getContainerSize(); ++i) {
             ItemStack itemstack = this.inventory.getItem(i);
             if (!itemstack.isEmpty()) {
-                listnbt.add(itemstack.save(new CompoundTag()));
+                listnbt.add(ItemSaveData.writeStack(itemstack, this.registryAccess()));
             }
         }
 
         pCompound.put("Inventory", listnbt);
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("ActivateTick")) {
-            this.activateTick = pCompound.getInt("ActivateTick");
+            this.activateTick = pCompound.getIntOr("ActivateTick", 0);
         }
         if (pCompound.contains("SummonCount")) {
-            this.summonCount = pCompound.getInt("SummonCount");
+            this.summonCount = pCompound.getIntOr("SummonCount", 0);
         }
         if (pCompound.contains("StarCount")) {
-            this.starCount = pCompound.getInt("StarCount");
+            this.starCount = pCompound.getIntOr("StarCount", 0);
         }
         if (pCompound.contains("ChargeCool")) {
-            this.chargeCool = pCompound.getInt("ChargeCool");
+            this.chargeCool = pCompound.getIntOr("ChargeCool", 0);
         }
         if (pCompound.contains("SummonCool")) {
-            this.summonCool = pCompound.getInt("SummonCool");
+            this.summonCool = pCompound.getIntOr("SummonCool", 0);
         }
         if (pCompound.contains("ProjectileCool")) {
-            this.projectileCool = pCompound.getInt("ProjectileCool");
+            this.projectileCool = pCompound.getIntOr("ProjectileCool", 0);
         }
         if (pCompound.contains("CallCool")) {
-            this.callCool = pCompound.getInt("CallCool");
+            this.callCool = pCompound.getIntOr("CallCool", 0);
         }
         if (pCompound.contains("Sitting")) {
-            this.setSitting(pCompound.getBoolean("Sitting"));
+            this.setSitting(pCompound.getBooleanOr("Sitting", false));
         }
         this.readPoiseData(pCompound);
         if (pCompound.contains("Inventory")) {
-            ListTag listnbt = pCompound.getList("Inventory", 10);
+            ListTag listnbt = pCompound.getListOrEmpty("Inventory");
 
             for (int i = 0; i < listnbt.size(); ++i) {
-                ItemStack itemstack = ItemStack.of(listnbt.getCompound(i));
+                ItemStack itemstack = ItemSaveData.readStack(listnbt.getCompoundOrEmpty(i), saveInput.lookup());
                 if (!itemstack.isEmpty()) {
                     this.inventory.addItem(itemstack);
                 }
@@ -532,7 +540,7 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
 
     public SlotAccess getSlot(int p_149743_) {
         int i = p_149743_ - 300;
-        return i >= 0 && i < this.inventory.getContainerSize() ? SlotAccess.forContainer(this.inventory, i) : super.getSlot(p_149743_);
+        return i >= 0 && i < this.inventory.getContainerSize() ? SlotAccess.of(() -> this.inventory.getItem(i), stack -> this.inventory.setItem(i, stack)) : super.getSlot(p_149743_);
     }
 
     public void setAutonomous(boolean autonomous) {
@@ -573,12 +581,12 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
     }
 
     @Override
-    public double getPassengersRidingOffset() {
-        return this.dimensions.height;
+    protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
+        return new Vec3(0.0D, this.getBbHeight(), 0.0D);
     }
 
     protected void doPlayerRide(Player player) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             player.setYRot(this.getYRot());
             player.setXRot(this.getXRot());
             player.startRiding(this);
@@ -607,7 +615,7 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
 
                 this.setSpeed((float) this.getAttributeValue(Attributes.MOVEMENT_SPEED));
                 super.travel(new Vec3(f, pTravelVector.y, f1));
-                this.lerpSteps = 0;
+                this.getInterpolation().cancel();
 
                 this.calculateEntityAnimation(false);
             } else {
@@ -623,7 +631,7 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
         if (this.isSitting() || this.isCurrentAnimation(TO_SIT) || this.isCurrentAnimation(TO_STAND)) {
             return true;
         }
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             return this.clientStop;
         } else {
             return !this.isCurrentAnimation(IDLE);
@@ -676,7 +684,7 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
     @Override
     protected void playStepSound(BlockPos p_20135_, BlockState p_20136_) {
         this.playSound(ModSounds.GRAVE_MONSTROSITY_STEP.get(), 2.0F, 1.0F);
-        CameraShake.cameraShake(this.level, this.position(), 20.0F, 0.03F, 0, 20);
+        CameraShake.cameraShake(this.level(), this.position(), 20.0F, 0.03F, 0, 20);
     }
 
     @Override
@@ -691,18 +699,14 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
         }
     }
 
-    @Override
-    public MobType getMobType() {
-        return MobType.UNDEAD;
-    }
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, MobSpawnType pReason, @Nullable SpawnGroupData pSpawnData, @Nullable CompoundTag pDataTag) {
-        if (pReason == MobSpawnType.MOB_SUMMONED || pReason == MobSpawnType.COMMAND){
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor pLevel, DifficultyInstance pDifficulty, EntitySpawnReason pReason, @Nullable SpawnGroupData pSpawnData) {
+        if (pReason == EntitySpawnReason.MOB_SUMMONED || pReason == EntitySpawnReason.COMMAND){
             this.setPose(Pose.EMERGING);
         }
-        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
     }
 
     protected boolean isImmobile() {
@@ -746,7 +750,7 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
     }
 
     @Override
-    protected boolean isAffectedByFluids() {
+    public boolean isAffectedByFluids() {
         return false;
     }
 
@@ -761,33 +765,32 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
         return -1.0D;
     }
 
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource pSource, float pAmount) {
         if (this.canHurtRange(pSource) > AttributesConfig.GraveMonstrosityHurtRange.get() && !pSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return false;
         }
-        boolean flag = super.hurt(pSource, pAmount);
+        boolean flag = super.hurtServer(damageLevel, pSource, pAmount);
         if (flag && !this.shouldStagger()) {
             this.addPoise(pSource, pAmount, AttributesConfig.GraveMonstrosityDamageCap.get().floatValue());
         }
         return flag;
     }
 
-    protected void actuallyHurt(DamageSource source, float amount) {
-        MobUtil.bossHurt(this, source, amount, AttributesConfig.GraveMonstrosityDamageCap.get().floatValue());
+    protected void actuallyHurt(ServerLevel damageLevel, DamageSource source, float amount) {
+        super.actuallyHurt(damageLevel, source, amount);
     }
 
     @Override
-    protected float getDamageAfterMagicAbsorb(DamageSource damageSource, float damage) {
-        damage = super.getDamageAfterMagicAbsorb(damageSource, damage);
-        if (damageSource.getEntity() == this) {
+    public float adjustMagicDamage(DamageSource source, float damage, boolean applyEffects) {
+        if (source.getEntity() == this) {
             damage = 0.0F;
         }
 
-        if (damageSource.is(ModTags.DamageTypes.SOUL)) {
+        if (source.is(ModTags.DamageTypes.SOUL)) {
             damage *= 0.65F;
         }
 
-        if (damageSource.is(DamageTypeTags.IS_FIRE) || damageSource.is(ModTags.DamageTypes.FIRE_ATTACKS)) {
+        if (source.is(DamageTypeTags.IS_FIRE) || source.is(ModTags.DamageTypes.FIRE_ATTACKS)) {
             damage *= 1.5F;
         }
 
@@ -808,7 +811,7 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
                 if (this.getCustomName() != null){
                     GraveMonstrosityHeadItem.setCustomName(this.getCustomName().getString(), itemStack);
                 }
-                ItemEntity itemEntity = this.spawnAtLocation(itemStack);
+                ItemEntity itemEntity = MobUtil.dropItem(this, itemStack);
                 if (itemEntity != null){
                     itemEntity.setExtendedLifetime();
                 }
@@ -835,12 +838,12 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
             if (this.inventory.canAddItem(itemStack)) {
                 this.inventory.addItem(itemStack);
             } else {
-                ItemEntity itemEntity = new ItemEntity(this.level, this.getX(), this.getY(), this.getZ(), itemStack);
+                ItemEntity itemEntity = new ItemEntity(this.level(), this.getX(), this.getY(), this.getZ(), itemStack);
                 itemEntity.setDefaultPickUpDelay();
                 float f = this.random.nextFloat() * 0.5F;
                 float f1 = this.random.nextFloat() * ((float)Math.PI * 2F);
                 itemEntity.setDeltaMovement((double)(-Mth.sin(f1) * f), (double)0.2F, (double)(Mth.cos(f1) * f));
-                this.level.addFreshEntity(itemEntity);
+                this.level().addFreshEntity(itemEntity);
             }
         }
     }
@@ -858,9 +861,9 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
             for(int i = 0; i < this.inventory.getContainerSize(); ++i) {
                 ItemStack itemstack = this.inventory.getItem(i);
                 if (itemstack != ItemStack.EMPTY){
-                    ItemEntity itemEntity = new ItemEntity(this.level, x, y, z, itemstack);
+                    ItemEntity itemEntity = new ItemEntity(this.level(), x, y, z, itemstack);
                     itemEntity.setDefaultPickUpDelay();
-                    if (this.level.addFreshEntity(itemEntity)){
+                    if (this.level().addFreshEntity(itemEntity)){
                         this.inventory.setItem(i, ItemStack.EMPTY);
                     }
                 }
@@ -870,14 +873,15 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
 
     @Override
     public boolean canBeAffected(MobEffectInstance instance) {
-        if (instance.getEffect() == GoetyEffects.SOUL_BURN.get()) {
+        if (instance.getEffect() == GoetyEffects.SOUL_BURN) {
             return false;
         }
         return super.canBeAffected(instance);
     }
 
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return new ClientboundAddEntityPacket(this, this.hasPose(Pose.EMERGING) ? 1 : 0);
+    @Override
+    public Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity tracker) {
+        return new ClientboundAddEntityPacket(this, tracker, this.hasPose(Pose.EMERGING) ? 1 : 0);
     }
 
     public void recreateFromPacket(ClientboundAddEntityPacket p_219420_) {
@@ -960,7 +964,7 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
     }
 
     public void handleDamageEvent(DamageSource p_270229_) {
-        this.invulnerableTime = 20;
+        this.setInvulnerableTime(20);
         this.hurtDuration = 10;
         this.hurtTime = this.hurtDuration;
         SoundEvent soundevent = this.getHurtSound(p_270229_);
@@ -969,12 +973,13 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
         }
 
         this.hurt(this.damageSources().generic(), 0.0F);
-        this.lastDamageSource = p_270229_;
-        this.lastDamageStamp = this.level().getGameTime();
+        LivingEntityAccessor damageState = (LivingEntityAccessor) this;
+        damageState.goety$setLastDamageSource(p_270229_);
+        damageState.goety$setLastDamageStamp(this.level().getGameTime());
     }
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
-        if (SITTING.equals(accessor) && this.level.isClientSide && this.isCurrentAnimation(IDLE)) {
+        if (SITTING.equals(accessor) && this.level().isClientSide() && this.isCurrentAnimation(IDLE)) {
             if (this.isSitting()) {
                 this.idleAnimationState.stop();
                 this.sitAnimationState.startIfStopped(this.tickCount);
@@ -986,7 +991,7 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
             }
         }
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         if (this.isSitting()) {
@@ -1105,13 +1110,13 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
                 this.playSound(ModSounds.MONSTROSITY_SPAWN.get(), 10.0F, 1.0F);
             }
             if (this.activateTick > 20) {
-                if (this.level.isClientSide()) {
+                if (this.level().isClientSide()) {
                     this.getGlow = 1.0F;
                 }
             }
             if (this.activateTick == 46){
                 this.playSound(ModSounds.GRAVE_MONSTROSITY_AWAKEN.get(), 10.0F, 1.0F);
-                CameraShake.cameraShake(this.level, this.position(), 40.0F, 0.5F, 0, 20);
+                CameraShake.cameraShake(this.level(), this.position(), 40.0F, 0.5F, 0, 20);
             }
             if (this.activateTick >= MathHelper.secondsToTicks(4.6F)){
                 this.setPose(Pose.STANDING);
@@ -1121,7 +1126,7 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
                 this.setAnimationState(IDLE);
             }
         }
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             this.idleAnimationState.animateWhen(this.isCurrentAnimation(IDLE) && !this.isSitting() && !this.walkAnimation.isMoving(), this.tickCount);
             this.sitAnimationState.animateWhen(this.isCurrentAnimation(IDLE) && this.isSitting(), this.tickCount);
             this.chargeAura.tick(this, this.isCurrentAnimation(CHARGE_LOOP) && this.isAlive());
@@ -1129,24 +1134,24 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
             if (this.cubeSummonVFXTicks > 0) {
                 int t = SoulSummonVFX.STREAM_TICKS - this.cubeSummonVFXTicks;
                 if (t == 1) {
-                    SoulSummonVFX.flash(this.level, this.position(), true);
+                    SoulSummonVFX.flash(this.level(), this.position(), true);
                 }
                 if (t % 2 == 0) {
-                    SoulSummonVFX.soul(this.level, this.position(), this.yBodyRot, 1.5D, true);
+                    SoulSummonVFX.soul(this.level(), this.position(), this.yBodyRot, 1.5D, true);
                 }
                 --this.cubeSummonVFXTicks;
             }
             if (this.isCurrentAnimation(CHARGE_PUNCH) && this.isAlive()) {
                 Vec3 hand = this.getRightHandPos();
-                MegaPunchVFX.tick(this.level, hand, this.lastRightHandPos != null ? this.lastRightHandPos : hand, this.megaPunchVFXTicks, true);
+                MegaPunchVFX.tick(this.level(), hand, this.lastRightHandPos != null ? this.lastRightHandPos : hand, this.megaPunchVFXTicks, true);
                 this.lastRightHandPos = hand;
                 ++this.megaPunchVFXTicks;
             }
         }
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             if (this.isAlive() && !this.isActivating()) {
                 if (!this.isAttacking()) {
-                    this.level.broadcastEntityEvent(this, (byte) 7);
+                    this.level().broadcastEntityEvent(this, (byte) 7);
                     if (this.isCurrentAnimation(TO_SIT)) {
                         this.stopForSitting();
                         if (--this.isSittingDown <= 0) {
@@ -1169,7 +1174,7 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
                         this.setAnimationState(IDLE);
                     }
                 } else {
-                    this.level.broadcastEntityEvent(this, (byte) 6);
+                    this.level().broadcastEntityEvent(this, (byte) 6);
                     this.isSittingDown = 0;
                     this.isStandingUp = 0;
                     this.setSitting(false);
@@ -1177,29 +1182,29 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
                 if (!this.isCurrentAnimation(STAGGERED)) {
                     this.poiseTick();
                 }
-                for (LivingEntity livingEntity : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(32.0D), undead -> undead.getMobType() == MobType.UNDEAD || undead instanceof Player)) {
+                for (LivingEntity livingEntity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(32.0D), undead -> MobUtil.isUndead(undead) || undead instanceof Player)) {
                     MiscCapHelper.setSunscreen(livingEntity, 20);
                 }
                 if (MobsConfig.MonstrosityLeafBreak.get()) {
-                    if (net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(this.level, this)) {
+                    if (MobUtil.canEntityGrief(this.level(), this)) {
                         boolean flag = false;
                         AABB aabb = this.getBoundingBox().inflate(0.2D);
 
                         for (BlockPos blockpos : BlockPos.betweenClosed(Mth.floor(aabb.minX), Mth.floor(aabb.minY), Mth.floor(aabb.minZ), Mth.floor(aabb.maxX), Mth.floor(aabb.maxY), Mth.floor(aabb.maxZ))) {
-                            BlockState blockstate = this.level.getBlockState(blockpos);
+                            BlockState blockstate = this.level().getBlockState(blockpos);
                             Block block = blockstate.getBlock();
                             if (block instanceof LeavesBlock || blockstate.is(ModTags.Blocks.MONSTROSITY_BREAKS)) {
-                                flag = this.level.destroyBlock(blockpos, true, this) || flag;
+                                flag = this.level().destroyBlock(blockpos, true, this) || flag;
                             }
                         }
                     }
                 }
                 if (this.isAttacking()) {
                     ++this.attackTick;
-                    this.level.broadcastEntityEvent(this, (byte) 6);
+                    this.level().broadcastEntityEvent(this, (byte) 6);
                 } else {
                     this.attackTick = 0;
-                    this.level.broadcastEntityEvent(this, (byte) 7);
+                    this.level().broadcastEntityEvent(this, (byte) 7);
                 }
                 if (this.summonCool > 0) {
                     --this.summonCool;
@@ -1225,7 +1230,7 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
     }
 
     public void attackAI() {
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             //MATHING
             float comboDamage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
             float swipeDamage = comboDamage * 1.5F;
@@ -1246,25 +1251,25 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
                 if (this.attackTick == 27) {
                     this.serverGlow();
                     this.playSound(ModSounds.GRAVE_MONSTROSITY_SUMMON.get());
-                    CameraShake.cameraShake(this.level, this.position(), 25.0F, 0.3F, 0, 20);
-                    this.level.broadcastEntityEvent(this, (byte) 102);
+                    CameraShake.cameraShake(this.level(), this.position(), 25.0F, 0.3F, 0, 20);
+                    this.level().broadcastEntityEvent(this, (byte) 102);
                 }
                 if (this.attackTick >= 27) {
                     if (this.attackTick % 4 == 0 && this.summonCount < this.summonMax) {
-                        GraveCube summoned = new GraveCube(ModEntityType.GRAVE_CUBE.get(), this.level);
+                        GraveCube summoned = new GraveCube(ModEntityType.GRAVE_CUBE.get(), this.level());
                         BlockPos blockPos = this.blockPosition();
                         for (int i = 0; i < 16; ++i) {
-                            blockPos = blockPos.offset(-16 + this.level.getRandom().nextInt(32), 0, -16 + this.level.random.nextInt(32));
+                            blockPos = blockPos.offset(-16 + this.level().getRandom().nextInt(32), 0, -16 + this.level().getRandom().nextInt(32));
                             Vec3 vec3 = Vec3.atBottomCenterOf(blockPos);
-                            if (this.level.noCollision(summoned, summoned.getBoundingBox().move(vec3)) && BlockFinder.canSeeBlock(this, vec3)){
+                            if (this.level().noCollision(summoned, summoned.getBoundingBox().move(vec3)) && BlockFinder.canSeeBlock(this, vec3)){
                                 summoned.setTrueOwner(this);
-                                summoned.moveTo(vec3);
+                                summoned.snapTo(vec3);
                                 MobUtil.moveDownToGround(summoned);
                                 summoned.setPersistenceRequired();
                                 summoned.setPlaySummonParticles(false);
-                                summoned.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockPos), MobSpawnType.MOB_SUMMONED, null, null);
+                                summoned.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(blockPos), EntitySpawnReason.MOB_SUMMONED, null);
                                 summoned.setTarget(this.getTarget());
-                                if (this.level.addFreshEntity(summoned)) {
+                                if (this.level().addFreshEntity(summoned)) {
                                     ++this.summonCount;
                                     break;
                                 }
@@ -1306,13 +1311,13 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
                 }
                 this.serverGlow();
                 DamageSource damageSource = this.getServantAttack();
-                for (LivingEntity target : this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(1.5F), target -> target != this && target.isAlive() && target.isAttackable() && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(target))) {
+                for (LivingEntity target : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(1.5F), target -> target != this && target.isAlive() && target.isAttackable() && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(target))) {
                     if (!MobUtil.areAllies(this, target) || target instanceof GraveCube) {
-                        boolean blocked = target.isDamageSourceBlocked(damageSource);
+                        boolean blocked = MobUtil.wouldBlock(target, damageSource);
                         if (target instanceof GraveCube) {
                             damageSource = this.damageSources().generic();
                         }
-                        if (target.hurt(damageSource, chargeDamage + (target.getMaxHealth() * hpMultiply))) {
+                        if (target.hurtOrSimulate(damageSource, chargeDamage + (target.getMaxHealth() * hpMultiply))) {
                             MobUtil.mcd2Knockback(this, target, 4000.0F, 20.0F);
                             if (target.isAlive()) {
                                 this.chargeStun(target);
@@ -1332,14 +1337,14 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
                 if (this.attackTick == 48) {
                     MobUtil.meleeConeAttack(this, 6.0F * 1.2F, 120.0F - 30.0F, (2.0F * 1.2F) + 3.0F, chargeEndDamage, hpMultiply, 100, this.getServantAttack(), 2000.0F, 35.0F, this::applySoulBurn);
                     Vec3 front = MobUtil.getFrontPos(this, 1.0D);
-                    Ripple ripple = new Ripple(this.level, this, front.x, front.y + 1.0F, front.z, Ripple.Preset.NECRO_RIPPLE);
+                    Ripple ripple = new Ripple(this.level(), this, front.x, front.y + 1.0F, front.z, Ripple.Preset.NECRO_RIPPLE);
                     ripple = ripple.setSpeed(8.0F);
                     ripple = ripple.setEndRadius((6.0F * 1.2F) + 2.0F);
                     ripple = ripple.setFireSeconds(0);
-                    ripple = ripple.addEffect(new MobEffectInstance(GoetyEffects.SOUL_BURN.get(), MathHelper.secondsToTicks(5)));
+                    ripple = ripple.addEffect(new MobEffectInstance(GoetyEffects.SOUL_BURN, MathHelper.secondsToTicks(5)));
                     ripple = ripple.setDamage(chargeEndDamage * 0.5F);
                     ripple = ripple.setPercentDamage(hpMultiply);
-                    this.level.addFreshEntity(ripple);
+                    this.level().addFreshEntity(ripple);
                 }
             }
             if (this.isCurrentAnimation(PROJECTILE)) {
@@ -1358,7 +1363,7 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
                     MobUtil.instaLook(this, vec3);
                     this.serverGlow();
                     SoulBomb soulBomb = this.getSoulBomb(vec3, projDamage);
-                    this.level.addFreshEntity(soulBomb);
+                    this.level().addFreshEntity(soulBomb);
                     this.playSound(ModSounds.GRAVE_MONSTROSITY_BELCH.get());
                 }
             }
@@ -1371,15 +1376,15 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
                 }
                 if (this.attackTick >= 24) {
                     if (this.attackTick % 4 == 0 && this.starCount < 10) {
-                        SoulStar star = new SoulStar(this, this.getTarget(), this.level);
-                        BlockPos blockPos = BlockFinder.SummonRadius(this.blockPosition(), star, this.level);
+                        SoulStar star = new SoulStar(this, this.getTarget(), this.level());
+                        BlockPos blockPos = BlockFinder.SummonRadius(this.blockPosition(), star, this.level());
                         Vec3 vec3 = Vec3.atBottomCenterOf(blockPos);
                         star.setNecro(true);
                         star.setBaseDamage(callDamage);
                         star.setPos(vec3.subtract(0, 2, 0));
                         star.signalTo(vec3.add(0, 4, 0), 30);
                         star.life = 0;
-                        if (this.level.addFreshEntity(star)) {
+                        if (this.level().addFreshEntity(star)) {
                             ++this.starCount;
                         }
                     }
@@ -1389,42 +1394,42 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
     }
 
     public void serverGlow() {
-        if (!this.level.isClientSide) {
-            this.level.broadcastEntityEvent(this, (byte) 15);
+        if (!this.level().isClientSide()) {
+            this.level().broadcastEntityEvent(this, (byte) 15);
         }
     }
 
     public void serverSoul() {
-        if (!this.level.isClientSide) {
-            this.level.broadcastEntityEvent(this, (byte) 103);
+        if (!this.level().isClientSide()) {
+            this.level().broadcastEntityEvent(this, (byte) 103);
         }
     }
 
     public void lessInvul(Entity entity) {
-        entity.invulnerableTime = 10;
+        entity.setInvulnerableTime(10);
     }
 
     public void applySoulBurn(Entity entity) {
         if (entity instanceof LivingEntity livingEntity) {
-            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SOUL_BURN.get(), MathHelper.secondsToTicks(5), 0), this);
+            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SOUL_BURN, MathHelper.secondsToTicks(5), 0), this);
         }
     }
 
     public void chargeStun(Entity entity) {
         if (entity instanceof LivingEntity livingEntity) {
-            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.STUNNED.get(), 14, 0, false, false), this);
+            livingEntity.addEffect(new MobEffectInstance(GoetyEffects.STUNNED, 14, 0, false, false), this);
         }
     }
 
     @NotNull
     private SoulBomb getSoulBomb(Vec3 vec3, float damage) {
-        SoulBomb bomb = new SoulBomb(this, this.level);
+        SoulBomb bomb = new SoulBomb(this, this.level());
         double d1 = vec3.x - this.getX();
         double d2 = vec3.y - this.getY();
         double d3 = vec3.z - this.getZ();
         double d4 = Math.sqrt(d1 * d1 + d3 * d3);
         bomb.setNecro(true);
-        bomb.moveTo(this.getX(), this.getY() + 4.5D, this.getZ());
+        bomb.snapTo(this.getX(), this.getY() + 4.5D, this.getZ());
         bomb.setDamage(damage);
         float velocity = 1.4F;
         this.shoot(bomb, d1, d2, d3, velocity);
@@ -1481,17 +1486,17 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
             }
         } else if (pId == 102) {
             this.cubeSummonVFXTicks = SoulSummonVFX.STREAM_TICKS;
-            SoulSummonVFX.burst(this.level, this.position(), this.yBodyRot, true);
+            SoulSummonVFX.burst(this.level(), this.position(), this.yBodyRot, true);
         } else if (pId == 103) {
-            SoulSummonVFX.soul(this.level, this.position(), this.yBodyRot, 1.0D, true);
-            SoulSummonVFX.spark(this.level, this.position(), this.getRandom(), true);
+            SoulSummonVFX.soul(this.level(), this.position(), this.yBodyRot, 1.0D, true);
+            SoulSummonVFX.spark(this.level(), this.position(), this.getRandom(), true);
         } else {
             super.handleEntityEvent(pId);
         }
     }
 
     public InteractionResult mobInteract(Player pPlayer, InteractionHand pHand) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             ItemStack itemstack = pPlayer.getItemInHand(pHand);
             Item item = itemstack.getItem();
             if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
@@ -1501,7 +1506,7 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
                     }
                     this.heal((this.getMaxHealth() / 4.0F) / 8.0F);
                     this.playSound(SoundEvents.IRON_GOLEM_REPAIR, 1.0F, 0.5F);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = serverLevel.getRandom().nextGaussian() * 0.02D;
                             double d1 = serverLevel.getRandom().nextGaussian() * 0.02D;
@@ -1510,8 +1515,8 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
                         }
                     }
                     return InteractionResult.SUCCESS;
-                } else if (item instanceof ShovelItem && !this.inventory.isEmpty()){
-                    this.playSound(SoundEvents.SHOVEL_FLATTEN, 1.0F, 1.0F);
+                } else if (itemstack.is(ItemTags.SHOVELS) && !this.inventory.isEmpty()){
+                    this.playSound(SoundEvents.SHOVEL_FLATTEN.value(), 1.0F, 1.0F);
                     this.dropInventory(pPlayer.blockPosition());
                     return InteractionResult.SUCCESS;
                 } else {
@@ -1532,12 +1537,6 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
             }
         }
         return InteractionResult.PASS;
-    }
-
-    @Override
-    public AABB getBoundingBoxForCulling() {
-        AABB box = super.getBoundingBoxForCulling();
-        return this.chargeAura.isVisible() ? box.inflate(this.chargeAura.settings.depth() + 1.0D) : box;
     }
 
     public static class MonstrosityAttackGoal extends Goal {
@@ -1677,7 +1676,7 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
                 return false;
             } else if (!livingentity.isAlive()) {
                 return false;
-            } else if (!this.monstrosity.isWithinRestriction(livingentity.blockPosition())) {
+            } else if (!this.monstrosity.isWithinHome(livingentity.blockPosition())) {
                 return false;
             } else {
                 return EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(livingentity);
@@ -1705,7 +1704,7 @@ public class GraveMonstrosity extends AbstractGolemServant implements IAnimated,
             LivingEntity livingentity = this.monstrosity.getTarget();
             if (livingentity != null) {
                 this.monstrosity.getLookControl().setLookAt(livingentity, 30.0F, 30.0F);
-                double d0 = this.monstrosity.getPerceivedTargetDistanceSquareForMeleeAttack(livingentity);
+                double d0 = this.monstrosity.distanceToSqr(livingentity);
                 this.ticksUntilNextPathRecalculation = Math.max(this.ticksUntilNextPathRecalculation - 1, 0);
                 if ((this.monstrosity.getSensing().hasLineOfSight(livingentity)) && this.ticksUntilNextPathRecalculation <= 0 && (this.pathedTargetX == 0.0D && this.pathedTargetY == 0.0D && this.pathedTargetZ == 0.0D || livingentity.distanceToSqr(this.pathedTargetX, this.pathedTargetY, this.pathedTargetZ) >= 1.0D || this.monstrosity.getRandom().nextFloat() < 0.05F)) {
                     this.pathedTargetX = livingentity.getX();

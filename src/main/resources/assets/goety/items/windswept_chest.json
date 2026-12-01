@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "goety:item/windswept_chest",
+    "model": {
+      "type": "minecraft:chest",
+      "texture": "goety:windswept/normal"
+    }
+  }
+}

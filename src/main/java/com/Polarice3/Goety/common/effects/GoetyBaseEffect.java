@@ -25,7 +25,7 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
 import net.minecraft.world.level.Level;
@@ -35,6 +35,11 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.Vec3;
 
 public class GoetyBaseEffect extends MobEffect {
+    public boolean isCurable() {
+        return true;
+    }
+
+
     public GoetyBaseEffect(MobEffectCategory p_19451_, int p_19452_) {
         super(p_19451_, p_19452_);
     }
@@ -44,8 +49,8 @@ public class GoetyBaseEffect extends MobEffect {
     public static ColorUtil GRAVITY_PULSE = new ColorUtil(0x9a62e7);
 
     @SuppressWarnings("deprecation")
-    public void applyEffectTick(LivingEntity livingEntity, int amplify) {
-        Level world = livingEntity.level;
+    public boolean applyEffectTick(ServerLevel effectLevel, LivingEntity livingEntity, int amplify) {
+        ServerLevel world = effectLevel;
         if (this == GoetyEffects.PRESSURE.get()){
             int count = 0;
             for (LivingEntity other : world.getEntitiesOfClass(LivingEntity.class, livingEntity.getBoundingBox().inflate(8.0F + amplify))){
@@ -54,12 +59,12 @@ public class GoetyBaseEffect extends MobEffect {
                 }
             }
             if (count >= 3){
-                livingEntity.hurt(ModDamageSource.getDamageSource(livingEntity.level, ModDamageSource.PHOBIA), 1.0F);
+                livingEntity.hurt(ModDamageSource.getDamageSource(livingEntity.level(), ModDamageSource.PHOBIA), 1.0F);
             }
         }
         if (this == GoetyEffects.NYCTOPHOBIA.get()){
             if (world.getLightLevelDependentMagicValue(livingEntity.blockPosition()) < 0.1 || livingEntity.hasEffect(MobEffects.DARKNESS)) {
-                livingEntity.hurt(ModDamageSource.getDamageSource(livingEntity.level, ModDamageSource.PHOBIA), 1.0F);
+                livingEntity.hurt(ModDamageSource.getDamageSource(livingEntity.level(), ModDamageSource.PHOBIA), 1.0F);
             }
         }
         if (this == GoetyEffects.SUN_ALLERGY.get()){
@@ -70,9 +75,9 @@ public class GoetyBaseEffect extends MobEffect {
                 if (!helmet.isEmpty()) {
                     if (MobUtil.validEntity(livingEntity)) {
                         if (helmet.isDamageableItem()) {
-                            helmet.setDamageValue(helmet.getDamageValue() + world.random.nextInt(2));
+                            helmet.setDamageValue(helmet.getDamageValue() + world.getRandom().nextInt(2));
                             if (helmet.getDamageValue() >= helmet.getMaxDamage()) {
-                                livingEntity.broadcastBreakEvent(EquipmentSlot.HEAD);
+                                livingEntity.onEquippedItemBroken(helmet, EquipmentSlot.HEAD);
                                 livingEntity.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
                             }
                         }
@@ -80,24 +85,24 @@ public class GoetyBaseEffect extends MobEffect {
                     burn = false;
                 }
                 if (burn){
-                    livingEntity.setSecondsOnFire(8);
+                    livingEntity.igniteForSeconds(8);
                 }
             }
         }
         if (this == GoetyEffects.STORMS_WRATH.get()){
             float chance = 0.1F;
             chance += amplify / 10.0F;
-            if (livingEntity.level.isRainingAt(livingEntity.blockPosition())){
+            if (livingEntity.level().isRainingAt(livingEntity.blockPosition())){
                 chance += 0.1F;
-                if (livingEntity.level.isThundering()){
+                if (livingEntity.level().isThundering()){
                     chance += 0.25F;
                 }
             }
-            if (livingEntity.level.canSeeSky(livingEntity.blockPosition())){
+            if (livingEntity.level().canSeeSky(livingEntity.blockPosition())){
                 if (livingEntity.getRandom().nextFloat() <= chance){
-                    LightningBolt lightningBolt = new LightningBolt(EntityType.LIGHTNING_BOLT, livingEntity.level);
-                    lightningBolt.moveTo(Vec3.atBottomCenterOf(livingEntity.blockPosition()));
-                    livingEntity.level.addFreshEntity(lightningBolt);
+                    LightningBolt lightningBolt = new LightningBolt(EntityTypes.LIGHTNING_BOLT, livingEntity.level());
+                    lightningBolt.snapTo(Vec3.atBottomCenterOf(livingEntity.blockPosition()));
+                    livingEntity.level().addFreshEntity(lightningBolt);
                 }
             }
         }
@@ -109,10 +114,10 @@ public class GoetyBaseEffect extends MobEffect {
             }
         }
         if (this == GoetyEffects.TRIPPING.get()) {
-            if (world.random.nextFloat() <= 0.25F + (amplify / 10.0F) && MobUtil.isMoving(livingEntity)) {
-                double d0 = world.random.nextDouble() * world.random.nextIntBetweenInclusive(-1, 1);
-                double d1 = (world.random.nextDouble() * world.random.nextIntBetweenInclusive(-1, 1)) / 2.0D;
-                double d2 = world.random.nextDouble() * world.random.nextIntBetweenInclusive(-1, 1);
+            if (world.getRandom().nextFloat() <= 0.25F + (amplify / 10.0F) && MobUtil.isMoving(livingEntity)) {
+                double d0 = world.getRandom().nextDouble() * world.getRandom().nextIntBetweenInclusive(-1, 1);
+                double d1 = (world.getRandom().nextDouble() * world.getRandom().nextIntBetweenInclusive(-1, 1)) / 2.0D;
+                double d2 = world.getRandom().nextDouble() * world.getRandom().nextIntBetweenInclusive(-1, 1);
                 MobUtil.push(livingEntity, d0, d1, d2);
             }
         }
@@ -133,7 +138,7 @@ public class GoetyBaseEffect extends MobEffect {
                 ServerParticleUtil.addAuraParticles(serverLevel, ParticleTypes.FLAME, livingEntity, f);
                 for (LivingEntity living : world.getEntitiesOfClass(LivingEntity.class, livingEntity.getBoundingBox().inflate(f))) {
                     if (!living.isOnFire() && !living.hasEffect(MobEffects.FIRE_RESISTANCE) && !living.fireImmune() && !MobUtil.areAllies(livingEntity, living) && MobUtil.validEntity(living) && living != livingEntity) {
-                        living.setSecondsOnFire(5 * (amplify + 1));
+                        living.igniteForSeconds(5 * (amplify + 1));
                         if (living.getRemainingFireTicks() > 0) {
                             ServerParticleUtil.addParticlesAroundSelf(serverLevel, ParticleTypes.FLAME, living);
                             ModNetwork.sendToALL(new SPlayWorldSoundPacket(livingEntity.blockPosition(), SoundEvents.FIRECHARGE_USE, 1.0F, 0.75F));
@@ -148,7 +153,7 @@ public class GoetyBaseEffect extends MobEffect {
                 ServerParticleUtil.addAuraParticles(serverLevel, ParticleTypes.SNOWFLAKE, livingEntity, f);
                 for (LivingEntity living : world.getEntitiesOfClass(LivingEntity.class, livingEntity.getBoundingBox().inflate(f))) {
                     if (!living.isFreezing() && living.canFreeze() && !MobUtil.areAllies(livingEntity, living) && MobUtil.validEntity(living) && living != livingEntity) {
-                        if (living.addEffect(new MobEffectInstance(GoetyEffects.FREEZING.get(), 100, amplify))) {
+                        if (living.addEffect(new MobEffectInstance(GoetyEffects.FREEZING, 100, amplify))) {
                             ServerParticleUtil.addParticlesAroundSelf(serverLevel, ParticleTypes.SNOWFLAKE, living);
                             ModNetwork.sendToALL(new SPlayWorldSoundPacket(livingEntity.blockPosition(), SoundEvents.PLAYER_HURT_FREEZE, 1.0F, 0.75F));
                         }
@@ -172,7 +177,7 @@ public class GoetyBaseEffect extends MobEffect {
             if (MobUtil.isMoving(livingEntity)){
                 if (blockState.canBeReplaced(new DirectionalPlaceContext(world, livingEntity.blockPosition(), Direction.DOWN, ItemStack.EMPTY, Direction.UP))
                         && world.getFluidState(livingEntity.blockPosition()).isEmpty()
-                        && world.getBlockState(livingEntity.blockPosition().below()).isSolidRender(world, livingEntity.blockPosition().below())){
+                        && world.getBlockState(livingEntity.blockPosition().below()).isSolidRender()){
                     world.setBlockAndUpdate(livingEntity.blockPosition(), BaseFireBlock.getState(world, livingEntity.blockPosition()));
                 }
             }
@@ -184,11 +189,11 @@ public class GoetyBaseEffect extends MobEffect {
                     area *= ((amplify / 2.0D) + 1.0D);
                     ColorUtil colorUtil = GRAVITY_PULSE;
                     serverLevel.sendParticles(new ShockwaveParticleOption(colorUtil.red(), colorUtil.green(), colorUtil.blue(), (float) area, 1, true), livingEntity.getX(), livingEntity.getY() + 0.25F, livingEntity.getZ(), 0, 0, 0, 0, 0.5F);
-                    for (LivingEntity target : livingEntity.level.getEntitiesOfClass(LivingEntity.class, livingEntity.getBoundingBox().inflate(area))) {
+                    for (LivingEntity target : livingEntity.level().getEntitiesOfClass(LivingEntity.class, livingEntity.getBoundingBox().inflate(area))) {
                         if (target != livingEntity && !MobUtil.areAllies(livingEntity, target) && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(target) && target != livingEntity.getVehicle()) {
                             Vec3 vec3 = target.position().subtract(livingEntity.position());
                             vec3 = vec3.scale(2.0D).normalize();
-                            target.level.playSound(null, target.getX(), target.getY(), target.getZ(), ModSounds.GRAVITY.get(), livingEntity.getSoundSource(), 0.65F, 0.9F + (livingEntity.getRandom().nextFloat() * 0.4F));
+                            target.level().playSound(null, target.getX(), target.getY(), target.getZ(), ModSounds.GRAVITY.get(), livingEntity.getSoundSource(), 0.65F, 0.9F + (livingEntity.getRandom().nextFloat() * 0.4F));
                             MobUtil.pull(target, vec3.x, vec3.y, vec3.z);
                         }
                     }
@@ -211,7 +216,7 @@ public class GoetyBaseEffect extends MobEffect {
             }
         }
         if (this == GoetyEffects.NECROSIS.get()){
-            if (livingEntity.getMobType() == MobType.UNDEAD) {
+            if (MobUtil.isUndead(livingEntity)) {
                 if (livingEntity.tickCount % 50 == 0) {
                     if (livingEntity.getHealth() < livingEntity.getMaxHealth()) {
                         livingEntity.heal(1.0F);
@@ -231,10 +236,10 @@ public class GoetyBaseEffect extends MobEffect {
         }
         if (this == GoetyEffects.SOUL_BURN.get()){
             if (livingEntity.fireImmune() || livingEntity.hasEffect(MobEffects.FIRE_RESISTANCE) || IronLoaded.IRON_SPELLBOOKS.hasFirewardRing(livingEntity)) {
-                livingEntity.removeEffect(GoetyEffects.SOUL_BURN.get());
+                livingEntity.removeEffect(GoetyEffects.SOUL_BURN);
             } else {
                 if (livingEntity.tickCount % 20 == 0) {
-                    boolean flag = livingEntity.hurt(ModDamageSource.getDamageSource(world, ModDamageSource.SOUL_BURN), 2.0F);
+                    boolean flag = livingEntity.hurtOrSimulate(ModDamageSource.getDamageSource(world, ModDamageSource.SOUL_BURN), 2.0F);
                     if (livingEntity instanceof Player player && flag) {
                         int amount;
                         if (ISoulContainer.MAX_SOULS <= 100) {
@@ -251,13 +256,13 @@ public class GoetyBaseEffect extends MobEffect {
             /*if (livingEntity.tickCount % 4 == 0) {
                 livingEntity.heal(livingEntity.getMaxHealth() * 0.01F);
             }*/
-            if (!world.isClientSide) {
+            if (!world.isClientSide()) {
                 if (world instanceof ServerLevel serverLevel) {
                     serverLevel.sendParticles(new MagicSmokeParticleOption(0xffecff, 0x9f34cd, 10 + world.getRandom().nextInt(10), 0.2F, -0.01F), livingEntity.getRandomX(0.5D), livingEntity.getRandomY(), livingEntity.getRandomZ(0.5D), 0, 0.0F, 0.0F, 0.0F, 1.0F);
                 }
                 Entity entity = MiscCapHelper.getEnchanter(livingEntity);
                 if (entity == null || !entity.isAlive() || (entity instanceof LivingEntity living && living.isDeadOrDying())) {
-                    livingEntity.removeEffect(GoetyEffects.ENCHANTED.get());
+                    livingEntity.removeEffect(GoetyEffects.ENCHANTED);
                 } else if (entity instanceof LivingEntity living) {
                     MiscCapHelper.setEnchanterTime(living, 5);
                 }
@@ -272,18 +277,18 @@ public class GoetyBaseEffect extends MobEffect {
         }
         if (this == GoetyEffects.CRIPPLED.get()) {
             if (livingEntity.getHealth() >= livingEntity.getMaxHealth() * 0.75F) {
-                livingEntity.removeEffect(GoetyEffects.CRIPPLED.get());
+                livingEntity.removeEffect(GoetyEffects.CRIPPLED);
             }
         }
         if (this == GoetyEffects.STUNNED.get()){
-            if (livingEntity.level instanceof ServerLevel serverLevel){
+            if (livingEntity.level() instanceof ServerLevel serverLevel){
                 if (livingEntity.tickCount % 15 == 0) {
                     serverLevel.sendParticles(ModParticleTypes.STUN.get(), livingEntity.getX(), livingEntity.getY() + livingEntity.getBbHeight() + 0.5F, livingEntity.getZ(), 1, 0, 0, 0, 0.5F);
                 }
             }
         }
         if (this == GoetyEffects.WILD_RAGE.get()){
-            if (!livingEntity.level.isClientSide){
+            if (!effectLevel.isClientSide()){
                 if (livingEntity instanceof Mob mob && (mob.getAttribute(Attributes.ATTACK_DAMAGE) != null || mob instanceof RangedAttackMob) && mob.getAttribute(Attributes.FOLLOW_RANGE) != null){
                     double follow = mob.getAttributeValue(Attributes.FOLLOW_RANGE);
                     LivingEntity target = world.getNearestEntity(world.getEntitiesOfClass(LivingEntity.class, mob.getBoundingBox().inflate(follow, 4.0D, follow), (p_148152_) -> {
@@ -304,9 +309,10 @@ public class GoetyBaseEffect extends MobEffect {
                 }
             }
         }
+        return true;
     }
 
-    public boolean isDurationEffectTick(int tick, int amplify) {
+    public boolean shouldApplyEffectTickThisTick(int tick, int amplify) {
         if (this == GoetyEffects.NYCTOPHOBIA.get()
                 || this == GoetyEffects.PRESSURE.get()) {
             int j = 40 >> amplify;

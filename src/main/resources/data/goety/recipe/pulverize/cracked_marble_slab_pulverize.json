@@ -1,0 +1,11 @@
+{
+  "type": "goety:pulverize",
+  "ingredient": {
+    "neoforge:ingredient_type": "neoforge:compound",
+    "children": [
+      "goety:marble_slab",
+      "goety:smooth_marble_slab"
+    ]
+  },
+  "block_result": "goety:cracked_marble_slab"
+}

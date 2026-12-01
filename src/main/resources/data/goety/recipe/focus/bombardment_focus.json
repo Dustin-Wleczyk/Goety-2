@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "bdb",
+    "ded",
+    "bwb"
+  ],
+  "key": {
+    "b": "#c:rods/blaze",
+    "e": "goety:fireball_focus",
+    "d": "minecraft:dispenser",
+    "w": "goety:wind_core"
+  },
+  "result": {
+    "id": "goety:bombardment_focus"
+  }
+}

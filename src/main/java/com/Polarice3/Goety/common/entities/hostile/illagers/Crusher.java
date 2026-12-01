@@ -1,5 +1,11 @@
 package com.Polarice3.Goety.common.entities.hostile.illagers;
 
+import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.client.particles.SmashParticleOption;
 import com.Polarice3.Goety.common.items.ModItems;
 import com.Polarice3.Goety.common.network.ModNetwork;
@@ -34,7 +40,7 @@ import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.AABB;
@@ -87,36 +93,39 @@ public class Crusher extends HuntingIllagerEntity{
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.CrusherDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
-        this.entityData.define(ANIM_STATE, 0);
-        this.entityData.define(STORM, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
+        builder.define(ANIM_STATE, 0);
+        builder.define(STORM, false);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putBoolean("Storm", this.isStorm());
+        saveOutput.store(pCompound);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("Storm")){
-            this.setStorm(pCompound.getBoolean("Storm"));
+            this.setStorm(pCompound.getBooleanOr("Storm", false));
         }
     }
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_34002_, DifficultyInstance p_34003_, MobSpawnType p_34004_, @javax.annotation.Nullable SpawnGroupData p_34005_, @javax.annotation.Nullable CompoundTag p_34006_) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_34002_, DifficultyInstance p_34003_, EntitySpawnReason p_34004_, @javax.annotation.Nullable SpawnGroupData p_34005_) {
         if (p_34003_.isHard()) {
             RandomSource randomsource = p_34002_.getRandom();
             this.populateDefaultEquipmentSlots(randomsource, p_34003_);
-            this.populateDefaultEquipmentEnchantments(randomsource, p_34003_);
+            this.populateDefaultEquipmentEnchantments(p_34002_, randomsource, p_34003_);
         }
-        return super.finalizeSpawn(p_34002_, p_34003_, p_34004_, p_34005_, p_34006_);
+        return super.finalizeSpawn(p_34002_, p_34003_, p_34004_, p_34005_);
     }
 
     @Override
@@ -125,7 +134,7 @@ public class Crusher extends HuntingIllagerEntity{
     }
 
     @Override
-    public void applyRaidBuffs(int wave, boolean noClue) {
+    public void applyRaidBuffs(ServerLevel raidLevel, int wave, boolean noClue) {
         Raid raid = this.getCurrentRaid();
         if (raid == null){
             return;
@@ -137,7 +146,7 @@ public class Crusher extends HuntingIllagerEntity{
 
         boolean flag = this.random.nextFloat() <= raid.getEnchantOdds();
         if (flag) {
-            this.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, -1, i));
+            this.addEffect(new MobEffectInstance(MobEffects.STRENGTH, -1, i));
         }
     }
 
@@ -186,7 +195,7 @@ public class Crusher extends HuntingIllagerEntity{
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         break;
@@ -208,14 +217,14 @@ public class Crusher extends HuntingIllagerEntity{
         if (!this.isStorm()) {
             this.setStorm(true);
         } else {
-            this.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 600));
-            this.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 600));
+            this.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 600));
+            this.addEffect(new MobEffectInstance(MobEffects.SPEED, 600));
         }
     }
 
     public void tick() {
         super.tick();
-        if (this.level.isClientSide){
+        if (this.level().isClientSide()){
             if (this.isAlive()){
                 if (this.getCurrentAnimation() != this.getAnimationState(ATTACK)) {
                     this.setAnimationState(IDLE);
@@ -251,7 +260,7 @@ public class Crusher extends HuntingIllagerEntity{
     public void setMeleeAttacking(boolean attacking) {
         this.setFlag(1, attacking);
         this.attackTick = 0;
-        this.level.broadcastEntityEvent(this, (byte) 5);
+        this.level().broadcastEntityEvent(this, (byte) 5);
     }
 
     public boolean isStorm(){
@@ -323,10 +332,12 @@ public class Crusher extends HuntingIllagerEntity{
     }
 
     @Override
-    protected void dropCustomDeathLoot(DamageSource pSource, int pLooting, boolean pRecentlyHit) {
-        super.dropCustomDeathLoot(pSource, pLooting, pRecentlyHit);
-        if (this.level.getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT) && pRecentlyHit) {
-            if (this.level.getRandom().nextFloat() < 0.025F + (pLooting * 0.01F)) {
+    protected void dropCustomDeathLoot(ServerLevel lootLevel, DamageSource pSource, boolean pRecentlyHit) {
+        super.dropCustomDeathLoot(lootLevel, pSource, pRecentlyHit);
+        var looting = lootLevel.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.LOOTING);
+        int pLooting = pSource.getEntity() instanceof LivingEntity attacker ? EnchantmentHelper.getEnchantmentLevel(looting, attacker) : 0;
+        if (lootLevel.getGameRules().get(GameRules.MOB_DROPS) && pRecentlyHit) {
+            if (this.level().getRandom().nextFloat() < 0.025F + (pLooting * 0.01F)) {
                 ItemStack itemStack = ModItems.GREAT_HAMMER.get().getDefaultInstance();
                 if (this.isStorm()) {
                     itemStack = ModItems.STORMLANDER.get().getDefaultInstance();
@@ -334,17 +345,17 @@ public class Crusher extends HuntingIllagerEntity{
                 if (itemStack.isDamageableItem()) {
                     itemStack.setDamageValue(itemStack.getMaxDamage() - this.random.nextInt(1 + this.random.nextInt(Math.max(itemStack.getMaxDamage() - 3, 1))));
                 }
-                this.spawnAtLocation(itemStack);
+                this.spawnAtLocation(lootLevel, itemStack);
             }
         }
     }
 
     @Override
-    public int getExperienceReward() {
+    protected int getBaseExperienceReward(ServerLevel lootLevel) {
         if (this.isStorm()){
-            return super.getExperienceReward() * 3;
+            return super.getBaseExperienceReward(lootLevel) * 3;
         }
-        return super.getExperienceReward();
+        return super.getBaseExperienceReward(lootLevel);
     }
 
     class AttackGoal extends MeleeAttackGoal {
@@ -365,7 +376,7 @@ public class Crusher extends HuntingIllagerEntity{
         @Override
         public void start() {
             Crusher.this.setAggressive(true);
-            Crusher.this.level.broadcastEntityEvent(Crusher.this, (byte) 6);
+            Crusher.this.level().broadcastEntityEvent(Crusher.this, (byte) 6);
             this.delayCounter = 0;
         }
 
@@ -373,7 +384,7 @@ public class Crusher extends HuntingIllagerEntity{
         public void stop() {
             Crusher.this.getNavigation().stop();
             Crusher.this.setAggressive(false);
-            Crusher.this.level.broadcastEntityEvent(Crusher.this, (byte) 7);
+            Crusher.this.level().broadcastEntityEvent(Crusher.this, (byte) 7);
         }
 
         @Override
@@ -390,15 +401,16 @@ public class Crusher extends HuntingIllagerEntity{
                 Crusher.this.getNavigation().moveTo(livingentity, this.moveSpeed);
             }
 
-            this.checkAndPerformAttack(livingentity, Crusher.this.distanceToSqr(livingentity.getX(), livingentity.getY(), livingentity.getZ()));
+            this.checkAndPerformAttack(livingentity);
         }
 
         @Override
-        protected void checkAndPerformAttack(@NotNull LivingEntity enemy, double distToEnemySqr) {
+        protected void checkAndPerformAttack(@NotNull LivingEntity enemy) {
+            double distToEnemySqr = this.mob.distanceToSqr(enemy);
             if (Crusher.this.targetClose(enemy, distToEnemySqr)) {
                 if (!Crusher.this.isMeleeAttacking()) {
                     Crusher.this.setMeleeAttacking(true);
-                    Crusher.this.level.broadcastEntityEvent(Crusher.this, (byte) 8);
+                    Crusher.this.level().broadcastEntityEvent(Crusher.this, (byte) 8);
                 }
             }
         }
@@ -426,7 +438,7 @@ public class Crusher extends HuntingIllagerEntity{
         @Override
         public void start() {
             Crusher.this.setMeleeAttacking(true);
-            Crusher.this.level.broadcastEntityEvent(Crusher.this, (byte) 8);
+            Crusher.this.level().broadcastEntityEvent(Crusher.this, (byte) 8);
             if (Crusher.this.getTarget() != null){
                 MobUtil.instaLook(Crusher.this, Crusher.this.getTarget());
             }
@@ -437,7 +449,7 @@ public class Crusher extends HuntingIllagerEntity{
         public void stop() {
             Crusher.this.setAnimationState(IDLE);
             Crusher.this.setMeleeAttacking(false);
-            Crusher.this.level.broadcastEntityEvent(Crusher.this, (byte) 9);
+            Crusher.this.level().broadcastEntityEvent(Crusher.this, (byte) 9);
         }
 
         @Override
@@ -456,7 +468,7 @@ public class Crusher extends HuntingIllagerEntity{
                 AABB aabb = MobUtil.makeAttackRange(Crusher.this.getX() + Crusher.this.getHorizontalLookAngle().x * 2,
                         Crusher.this.getY(),
                         Crusher.this.getZ() + Crusher.this.getHorizontalLookAngle().z * 2, 3, 3, 3);
-                for (LivingEntity target : Crusher.this.level.getEntitiesOfClass(LivingEntity.class, aabb)) {
+                for (LivingEntity target : Crusher.this.level().getEntitiesOfClass(LivingEntity.class, aabb)) {
                     if (target != Crusher.this && !MobUtil.areAllies(Crusher.this, target)) {
                         this.hurtTarget(target);
                     }
@@ -466,7 +478,7 @@ public class Crusher extends HuntingIllagerEntity{
                 if (Crusher.this.isStorm()){
                     Crusher.this.playSound(ModSounds.THUNDER_STRIKE_FAST.get());
                 }
-                if (Crusher.this.level instanceof ServerLevel serverLevel){
+                if (Crusher.this.level() instanceof ServerLevel serverLevel){
                     BlockPos blockPos = BlockPos.containing(Crusher.this.getX() + Crusher.this.getHorizontalLookAngle().x * 2, Crusher.this.getY() - 1.0F, Crusher.this.getZ() + Crusher.this.getHorizontalLookAngle().z * 2);
                     BlockParticleOption option = new BlockParticleOption(ParticleTypes.BLOCK, serverLevel.getBlockState(blockPos));
                     Vec3 vec3 = new Vec3(Crusher.this.getX() + Crusher.this.getHorizontalLookAngle().x * 2, Crusher.this.getY() + 0.25D, Crusher.this.getZ() + Crusher.this.getHorizontalLookAngle().z * 2);
@@ -481,8 +493,8 @@ public class Crusher extends HuntingIllagerEntity{
         }
 
         public void hurtTarget(Entity target) {
-            Crusher.this.doHurtTarget(target);
-            if (Crusher.this.level instanceof ServerLevel serverLevel) {
+            MobUtil.tryMeleeAttack(Crusher.this, target);
+            if (Crusher.this.level() instanceof ServerLevel serverLevel) {
                 if (Crusher.this.isStorm() && target instanceof LivingEntity livingEntity) {
                     BlockHitResult rayTraceResult = this.blockResult(serverLevel, Crusher.this, 16);
                     Optional<BlockPos> lightningRod = BlockFinder.findLightningRod(serverLevel, BlockPos.containing(rayTraceResult.getLocation()), 16);
@@ -502,7 +514,7 @@ public class Crusher extends HuntingIllagerEntity{
 
         public void chain(LivingEntity pTarget, LivingEntity pAttacker) {
             double range = 6;
-            Level level = pAttacker.level;
+            Level level = pAttacker.level();
             float oDamage = (float) pAttacker.getAttributeValue(Attributes.ATTACK_DAMAGE);
 
             List<Entity> harmed = new ArrayList<>();
@@ -516,7 +528,7 @@ public class Crusher extends HuntingIllagerEntity{
                 List<Entity> entities = level.getEntities(prevTarget, aabb, selector);
                 if (!entities.isEmpty()) {
                     LivingEntity target = (LivingEntity) entities.get(level.getRandom().nextInt(entities.size()));
-                    if (target.hurt(ModDamageSource.directShock(pAttacker), damage)) {
+                    if (target.hurtOrSimulate(ModDamageSource.directShock(pAttacker), damage)) {
                         if (prevTarget != target) {
                             Vec3 vec3 = prevTarget.getEyePosition();
                             Vec3 vec31 = target.getEyePosition();

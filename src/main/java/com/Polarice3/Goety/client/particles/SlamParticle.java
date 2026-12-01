@@ -1,21 +1,19 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.Polarice3.Goety.client.render.ModRenderType;
 import com.Polarice3.Goety.utils.Easing;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.Camera;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.ParticleRenderType;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.util.FastColor;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-public class SlamParticle extends Particle {
+public class SlamParticle extends GoetyGeometryParticle {
     private static final int SAMPLES = 32;
     private static final float SAMPLE_STEP = Mth.TWO_PI / SAMPLES;
 
@@ -34,8 +32,8 @@ public class SlamParticle extends Particle {
 
     @Override
     public void render(VertexConsumer buffer, Camera camera, float partialTicks) {
-        MultiBufferSource.BufferSource bufferSource = Minecraft.getInstance().renderBuffers().bufferSource();
-        Vec3 camPos = camera.getPosition();
+
+        Vec3 camPos = camera.position();
         PoseStack stack = new PoseStack();
         stack.pushPose();
         stack.translate(x - camPos.x, y - camPos.y, z - camPos.z);
@@ -52,12 +50,11 @@ public class SlamParticle extends Particle {
             float sphereRadius = Easing.OUT_SINE.interpolate(smoothAge / lifetime, size * 0.36F, size * 0.48F);
             float height = size * 0.06F;
 
-            int baseColor = FastColor.ARGB32.color(Math.round(circleAlpha * 255), Math.round(rCol * 255), Math.round(gCol * 255), Math.round(bCol * 255));
-            int smallBaseColor = FastColor.ARGB32.color(Math.round(smallCircleAlpha * 255), Math.round(rCol * 255), Math.round(gCol * 255), Math.round(bCol * 255));
-            int topColor = FastColor.ARGB32.color(0, Math.round(rCol * 255), Math.round(gCol * 255), Math.round(bCol * 255));
-            int sphereColor = FastColor.ARGB32.color(Math.round(sphereAlpha * 255), Math.round(rCol * 255), Math.round(gCol * 255), Math.round(bCol * 255));
+            int baseColor = ARGB.color(Math.round(circleAlpha * 255), Math.round(rCol * 255), Math.round(gCol * 255), Math.round(bCol * 255));
+            int smallBaseColor = ARGB.color(Math.round(smallCircleAlpha * 255), Math.round(rCol * 255), Math.round(gCol * 255), Math.round(bCol * 255));
+            int topColor = ARGB.color(0, Math.round(rCol * 255), Math.round(gCol * 255), Math.round(bCol * 255));
+            int sphereColor = ARGB.color(Math.round(sphereAlpha * 255), Math.round(rCol * 255), Math.round(gCol * 255), Math.round(bCol * 255));
 
-            VertexConsumer consumer = bufferSource.getBuffer(ModRenderType.DRAGON_RAYS_QUADS);
 
             for (int i = 0; i < SAMPLES; i++) {
                 float angle = i * SAMPLE_STEP;
@@ -66,15 +63,15 @@ public class SlamParticle extends Particle {
                 float nextX = Mth.cos(angle + SAMPLE_STEP);
                 float nextZ = Mth.sin(angle + SAMPLE_STEP);
 
-                consumer.vertex(pose.pose(), x * smallRadius, 0, z * smallRadius).color(smallBaseColor).endVertex();
-                consumer.vertex(pose.pose(), nextX * smallRadius, 0, nextZ * smallRadius).color(smallBaseColor).endVertex();
-                consumer.vertex(pose.pose(), nextX * smallRadius, height, nextZ * smallRadius).color(topColor).endVertex();
-                consumer.vertex(pose.pose(), x * smallRadius, height, z * smallRadius).color(topColor).endVertex();
+                buffer.addVertex(pose.pose(), x * smallRadius, 0, z * smallRadius).setColor(smallBaseColor);
+                buffer.addVertex(pose.pose(), nextX * smallRadius, 0, nextZ * smallRadius).setColor(smallBaseColor);
+                buffer.addVertex(pose.pose(), nextX * smallRadius, height, nextZ * smallRadius).setColor(topColor);
+                buffer.addVertex(pose.pose(), x * smallRadius, height, z * smallRadius).setColor(topColor);
 
-                consumer.vertex(pose.pose(), x * radius, 0, z * radius).color(baseColor).endVertex();
-                consumer.vertex(pose.pose(), nextX * radius, 0, nextZ * radius).color(baseColor).endVertex();
-                consumer.vertex(pose.pose(), nextX * radius, height, nextZ * radius).color(topColor).endVertex();
-                consumer.vertex(pose.pose(), x * radius, height, z * radius).color(topColor).endVertex();
+                buffer.addVertex(pose.pose(), x * radius, 0, z * radius).setColor(baseColor);
+                buffer.addVertex(pose.pose(), nextX * radius, 0, nextZ * radius).setColor(baseColor);
+                buffer.addVertex(pose.pose(), nextX * radius, height, nextZ * radius).setColor(topColor);
+                buffer.addVertex(pose.pose(), x * radius, height, z * radius).setColor(topColor);
 
                 if (sphereAlpha > 0) {
                     for (int j = 0; j < HEIGHT_SAMPLES; j++) {
@@ -82,16 +79,16 @@ public class SlamParticle extends Particle {
                         float nextSphereHeight = sphereRadius * (j + 1) / HEIGHT_SAMPLES;
                         float currentRadius = Mth.sqrt(Math.max(sphereRadius * sphereRadius - sphereHeight * sphereHeight, 0));
                         float nextRadius = Mth.sqrt(Math.max(sphereRadius * sphereRadius - nextSphereHeight * nextSphereHeight, 0));
-                        consumer.vertex(pose.pose(), x * currentRadius, sphereHeight, z * currentRadius).color(sphereColor).endVertex();
-                        consumer.vertex(pose.pose(), nextX * currentRadius, sphereHeight, nextZ * currentRadius).color(sphereColor).endVertex();
-                        consumer.vertex(pose.pose(), nextX * nextRadius, nextSphereHeight, nextZ * nextRadius).color(sphereColor).endVertex();
-                        consumer.vertex(pose.pose(), x * nextRadius, nextSphereHeight, z * nextRadius).color(sphereColor).endVertex();
+                        buffer.addVertex(pose.pose(), x * currentRadius, sphereHeight, z * currentRadius).setColor(sphereColor);
+                        buffer.addVertex(pose.pose(), nextX * currentRadius, sphereHeight, nextZ * currentRadius).setColor(sphereColor);
+                        buffer.addVertex(pose.pose(), nextX * nextRadius, nextSphereHeight, nextZ * nextRadius).setColor(sphereColor);
+                        buffer.addVertex(pose.pose(), x * nextRadius, nextSphereHeight, z * nextRadius).setColor(sphereColor);
                     }
                 }
             }
         }
         stack.popPose();
-        bufferSource.endBatch();
+
     }
 
     @Override
@@ -100,13 +97,13 @@ public class SlamParticle extends Particle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.CUSTOM;
+    public ParticleRenderType getGroup() {
+        return GoetyGeometryParticleGroup.DRAGON_RAY;
     }
 
     public static class Provider implements ParticleProvider<SlamParticleOption> {
         @Override
-        public Particle createParticle(SlamParticleOption option, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
+        public Particle createParticle(SlamParticleOption option, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, RandomSource providerRandom) {
             SlamParticle particle = new SlamParticle(level, x, y, z);
             particle.rCol = option.getRed();
             particle.gCol = option.getGreen();

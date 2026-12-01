@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:summon_tamed",
+  "activation_item": "minecraft:totem_of_undying",
+  "craftType": "necroturgy",
+  "entity_to_summon": "goety:bound_evoker",
+  "soulCost": 5,
+  "duration": 30,
+  "ingredients": [
+    "goety:ectoplasm",
+    "#c:gems/lapis",
+    "minecraft:golden_apple"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

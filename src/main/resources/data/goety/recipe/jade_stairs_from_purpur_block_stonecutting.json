@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "goety:jade_tiles",
+  "result": {
+    "id": "goety:jade_stairs"
+  }
+}

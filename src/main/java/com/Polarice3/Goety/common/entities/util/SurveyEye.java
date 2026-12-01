@@ -7,21 +7,39 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.FlyingMob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
 
-public class SurveyEye extends FlyingMob {
+public class SurveyEye extends PathfinderMob {
     private Player owner;
     public UUID playerId;
 
-    public SurveyEye(EntityType<? extends FlyingMob> p_21368_, Level p_21369_) {
+    public SurveyEye(EntityType<? extends PathfinderMob> p_21368_, Level p_21369_) {
         super(p_21368_, p_21369_);
         this.noPhysics = true;
+        this.setNoGravity(true);
         this.getNavigation().setCanFloat(true);
+    }
+
+    @Override
+    protected PathNavigation createNavigation(Level level) {
+        return new FlyingPathNavigation(this, level);
+    }
+
+    @Override
+    public boolean isPushedByFluid() {
+        return false;
+    }
+
+    @Override
+    public boolean isPushable() {
+        return false;
     }
 
     public void setOwner(Player owner) {
@@ -34,13 +52,13 @@ public class SurveyEye extends FlyingMob {
     @Nullable
     public Player getPlayer(){
         if (this.owner == null && this.playerId != null) {
-            if (this.level instanceof ServerLevel serverLevel) {
+            if (this.level() instanceof ServerLevel serverLevel) {
                 Entity entity = serverLevel.getEntity(this.playerId);
                 if (entity instanceof Player) {
                     this.owner = (Player) entity;
                 }
-            } else if (this.level.isClientSide) {
-                this.owner = this.level.getPlayerByUUID(this.playerId);
+            } else if (this.level().isClientSide()) {
+                this.owner = this.level().getPlayerByUUID(this.playerId);
             }
         }
         return this.owner;
@@ -59,7 +77,7 @@ public class SurveyEye extends FlyingMob {
         return InteractionResult.PASS;
     }
 
-    public boolean hurt(DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
         return false;
     }
 

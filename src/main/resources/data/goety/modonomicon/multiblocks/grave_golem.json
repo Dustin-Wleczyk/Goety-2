@@ -1,0 +1,68 @@
+{
+  "type": "modonomicon:dense",
+  "pattern": [
+    [
+      "___BDB___",
+      "_DBLLLBD_",
+      "_BLCSCLB_",
+      "BLCOPOCLB",
+      "DLSPPPSLD",
+      "BLCOPOCLB",
+      "_BLCSCLB_",
+      "_DBLLLBD_",
+      "___BDB___"
+    ],
+    [
+      "_________",
+      "___BDB___",
+      "__DBBBD__",
+      "_BBBBBBB_",
+      "_DBB0BBD_",
+      "_BBBBBBB_",
+      "__DBBBD__",
+      "___BDB___",
+      "_________"
+    ]
+  ],
+  "mapping": {
+    "L": {
+      "type": "modonomicon:tag",
+      "tag": "goety:shade_stone",
+      "display": "goety:shade_stone"
+    },
+    "B": {
+      "type": "modonomicon:tag",
+      "tag": "goety:crypt_stone",
+      "display": "goety:crypt_stone"
+    },
+    "D": {
+      "type": "modonomicon:block",
+      "block": "goety:dark_mold_block"
+    },
+    "P": {
+      "type": "modonomicon:block",
+      "block": "goety:skull_pile"
+    },
+    "O": {
+      "type": "modonomicon:block",
+      "block": "minecraft:bone_block"
+    },
+    "C": {
+      "type": "modonomicon:block",
+      "block": "goety:grave_soil"
+    },
+    "S": {
+      "type": "modonomicon:tag",
+      "tag": "minecraft:soul_fire_base_blocks",
+      "display": "minecraft:soul_sand"
+    },
+    "0": {
+      "type": "modonomicon:tag",
+      "tag": "goety:crypt_stone",
+      "display": "goety:crypt_stone"
+    },
+    "_": {
+      "type": "modonomicon:any"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " s ",
+    "sds",
+    " s "
+  ],
+  "key": {
+    "s": "#c:stones",
+    "d": "#c:storage_blocks/diamond"
+  },
+  "result": {
+    "id": "goety:diamond_mold_block",
+    "count": 4
+  }
+}

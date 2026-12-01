@@ -1,0 +1,22 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:animation_core",
+  "craftType": "overgrown",
+  "soulCost": 1,
+  "duration": 10,
+  "research": "floral",
+  "ingredients": [
+    "goety:corpse_blossom",
+    "goety:overgrown_roots",
+    "goety:overgrown_roots",
+    "goety:soul_emerald",
+    "goety:overgrown_roots",
+    "#minecraft:leaves",
+    "goety:overgrown_roots",
+    "goety:mystic_core"
+  ],
+  "result": {
+    "id": "goety:leaping_focus"
+  }
+}

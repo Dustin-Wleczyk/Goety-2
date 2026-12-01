@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "#c:gems/quartz",
+  "craftType": "magic",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:ectoplasm",
+    "#goety:ominous_metal_ingot",
+    "minecraft:ghast_tear",
+    "#c:ender_pearls"
+  ],
+  "result": {
+    "id": "goety:pale_crystal_ball"
+  }
+}

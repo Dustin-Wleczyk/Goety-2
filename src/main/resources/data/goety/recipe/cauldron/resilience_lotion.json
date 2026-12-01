@@ -1,0 +1,16 @@
+{
+  "type": "goety:cauldron",
+  "soulCost": 1000,
+  "color": 3815994,
+  "levelLeft": 1,
+  "take_with": "minecraft:glass_bottle",
+  "ingredients": [
+    "minecraft:turtle_scute",
+    "minecraft:shulker_shell",
+    "minecraft:nautilus_shell",
+    "#c:gems/diamond"
+  ],
+  "result": {
+    "id": "goety:resilience_lotion"
+  }
+}

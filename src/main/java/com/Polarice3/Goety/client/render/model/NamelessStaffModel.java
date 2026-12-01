@@ -3,33 +3,23 @@ package com.Polarice3.Goety.client.render.model;// Made with Blockbench 4.11.2
 // Paste this class into your mod and generate all required imports
 
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.Entity;
 
-public class NamelessStaffModel<T extends Entity> extends EntityModel<T> {
-	private final ModelPart root;
-	private final ModelPart Staff;
-	private final ModelPart handle;
-	private final ModelPart group;
-	private final ModelPart head;
+public final class NamelessStaffModel extends Model<Float> {
 	private final ModelPart center;
 	private final ModelPart mid;
 	private final ModelPart outer;
 
 	public NamelessStaffModel(ModelPart root) {
-		this.root = root;
-		this.Staff = this.root.getChild("Staff");
-		this.handle = this.Staff.getChild("handle");
-		this.group = this.Staff.getChild("group");
-		this.head = this.Staff.getChild("head");
-		this.center = this.head.getChild("center");
-		this.mid = this.head.getChild("mid");
-		this.outer = this.head.getChild("outer");
+		super(root, RenderTypes::itemCutout);
+		ModelPart head = root.getChild("Staff").getChild("head");
+		this.center = head.getChild("center");
+		this.mid = head.getChild("mid");
+		this.outer = head.getChild("outer");
 	}
 
 	public static LayerDefinition createBodyLayer() {
@@ -54,12 +44,9 @@ public class NamelessStaffModel<T extends Entity> extends EntityModel<T> {
 	}
 
 	@Override
-	public void setupAnim(Entity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-
-	}
-
-	public void animate(float ageInTicks){
-		this.root.getAllParts().forEach(ModelPart::resetPose);
+	public void setupAnim(Float ticks) {
+		this.resetPose();
+		float ageInTicks = ticks;
 		ageInTicks *= 0.05F;
 		this.center.xRot += (float)Math.PI * ageInTicks * 2.0F;
 		this.center.yRot += (float)Math.PI * ageInTicks * 2.0F;
@@ -72,10 +59,5 @@ public class NamelessStaffModel<T extends Entity> extends EntityModel<T> {
 		this.outer.xRot += (float)Math.PI * ageInTicks;
 		this.outer.yRot += (float)Math.PI * ageInTicks;
 		this.outer.zRot += (float)Math.PI * ageInTicks;
-	}
-
-	@Override
-	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-		this.root.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
 	}
 }

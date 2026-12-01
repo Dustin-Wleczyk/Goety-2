@@ -1,0 +1,27 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:swords",
+    "#minecraft:axes",
+    "#c:tools/trident",
+    "#c:tools/bow",
+    "#c:tools/crossbow",
+    "minecraft:trident",
+    "minecraft:bow",
+    "minecraft:crossbow",
+    "goety:black_crystal",
+    "goety:sculk_devourer",
+    "goety:dark_scythe",
+    "goety:dark_metal_scythe",
+    "goety:death_scythe",
+    "goety:bonehead_hammer",
+    "goety:great_hammer",
+    "goety:stormlander",
+    "goety:wicked_boline",
+    "goety:fanged_dagger",
+    "goety:hungry_dagger",
+    "goety:philosophers_mace",
+    "goety:hunters_bow",
+    "goety:rampaging_axe"
+  ]
+}

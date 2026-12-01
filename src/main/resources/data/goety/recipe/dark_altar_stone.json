@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "t t",
+    "scs"
+  ],
+  "key": {
+    "t": "goety:magic_emerald",
+    "s": "#goety:full_stone_craft",
+    "c": "#goety:pedestals"
+  },
+  "result": {
+    "id": "goety:dark_altar_stone",
+    "count": 1
+  }
+}

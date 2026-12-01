@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import net.minecraft.util.ARGB;
+import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.client.particles.CircleExplodeParticleOption;
 import com.Polarice3.Goety.client.particles.DustCloudParticleOption;
@@ -26,7 +30,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.entity.PartEntity;
+import net.neoforged.neoforge.entity.PartEntity;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -61,25 +65,28 @@ public class VoidShock extends SpellEntity {
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("Explode")){
-            this.setExplode(pCompound.getBoolean("Explode"));
+            this.setExplode(pCompound.getBooleanOr("Explode", false));
         }
         if (pCompound.contains("BaseDamage")){
-            this.baseDamage = pCompound.getFloat("BaseDamage");
+            this.baseDamage = pCompound.getFloatOr("BaseDamage", 0.0F);
         }
         if (pCompound.contains("ExtraRadius")) {
-            this.setExtraRadius(pCompound.getFloat("ExtraRadius"));
+            this.setExtraRadius(pCompound.getFloatOr("ExtraRadius", 0.0F));
         }
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putBoolean("Explode", this.isExplode());
         pCompound.putFloat("BaseDamage", this.baseDamage);
         pCompound.putFloat("ExtraRadius", this.getExtraRadius());
+        saveOutput.store(pCompound);
     }
 
     public float getExtraRadius(){
@@ -156,11 +163,11 @@ public class VoidShock extends SpellEntity {
         this.setXRot(MathHelper.lerpRotation(this.xRotO, (float)(Mth.atan2(vec3.y, d3) * (double)(180F / (float)Math.PI))));
         this.setYRot(MathHelper.lerpRotation(this.yRotO, (float)(Mth.atan2(vec3.x, vec3.z) * (double)(180F / (float)Math.PI))));
 
-        this.level.addParticle(ParticleTypes.PORTAL, d0 - vec3.x * 0.25D + this.random.nextDouble() * 0.6D - 0.3D, d1 - vec3.y * 0.25D - 0.5D, d2 - vec3.z * 0.25D + this.random.nextDouble() * 0.6D - 0.3D, vec3.x, vec3.y, vec3.z);
+        this.level().addParticle(ParticleTypes.PORTAL, d0 - vec3.x * 0.25D + this.random.nextDouble() * 0.6D - 0.3D, d1 - vec3.y * 0.25D - 0.5D, d2 - vec3.z * 0.25D + this.random.nextDouble() * 0.6D - 0.3D, vec3.x, vec3.y, vec3.z);
 
         ++this.life;
 
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.setPos(d0, d1, d2);
             if (this.life >= this.initTime) {
                 if (!this.hasTarget) {
@@ -175,8 +182,8 @@ public class VoidShock extends SpellEntity {
                         this.yPower = -(dy / ds * velocity * 0.2D);
                         this.zPower = -(dz / ds * velocity * 0.2D);
                         this.hasTarget = true;
-                        this.level.broadcastEntityEvent(this, (byte) 4);
-                        if (this.level instanceof ServerLevel serverLevel) {
+                        this.level().broadcastEntityEvent(this, (byte) 4);
+                        if (this.level() instanceof ServerLevel serverLevel) {
                             ColorUtil colorUtil = new ColorUtil(0xffffff);
                             Vec3 vec31 = this.position();
                             serverLevel.sendParticles(new SparkleParticleOption(4.0F, colorUtil, 2), vec31.x, vec31.y, vec31.z, 0, 0.0F, 0.0F, 0.0F, 1.0F);
@@ -209,7 +216,7 @@ public class VoidShock extends SpellEntity {
                         }
                     }
                 }
-                if (this.level.isLoaded(this.blockPosition())) {
+                if (this.level().isLoaded(this.blockPosition())) {
                     HitResult hitresult = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
                     if (hitresult.getType() != HitResult.Type.MISS) {
                         this.onHit(hitresult);
@@ -240,7 +247,7 @@ public class VoidShock extends SpellEntity {
         if (pResult instanceof EntityHitResult entityHitResult && !this.isExplode()){
             this.onHitEntity(entityHitResult);
         }
-        if (this.level instanceof ServerLevel serverLevel){
+        if (this.level() instanceof ServerLevel serverLevel){
             if (this.isExplode()) {
                 Vec3 vec3 = Vec3.atCenterOf(this.blockPosition());
                 if (pResult instanceof BlockHitResult blockHitResult) {
@@ -257,9 +264,9 @@ public class VoidShock extends SpellEntity {
                     @Override
                     public void explodeHurt(Entity target, DamageSource damageSource, double x, double y, double z, double seen, float actualDamage) {
                         super.explodeHurt(target, damageSource, x, y, z, seen, actualDamage);
-                        if (target.level.getRandom().nextFloat() <= 0.25F) {
-                            if (target instanceof LivingEntity livingEntity && !livingEntity.hasEffect(GoetyEffects.VOID_TOUCHED.get())) {
-                                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.VOID_TOUCHED.get(), MathHelper.secondsToTicks(3), 2, false, true));
+                        if (target.level().getRandom().nextFloat() <= 0.25F) {
+                            if (target instanceof LivingEntity livingEntity && !livingEntity.hasEffect(GoetyEffects.VOID_TOUCHED)) {
+                                livingEntity.addEffect(new MobEffectInstance(GoetyEffects.VOID_TOUCHED, MathHelper.secondsToTicks(3), 2, false, true));
                             }
                         }
                     }
@@ -269,7 +276,7 @@ public class VoidShock extends SpellEntity {
                 serverLevel.sendParticles(new CircleExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, 3.0F, 1), vec3.x, BlockFinder.moveDownToGround(this), vec3.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
                 serverLevel.sendParticles(new SphereExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, 1.5F, 1), vec3.x, BlockFinder.moveDownToGround(this), vec3.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
                 serverLevel.sendParticles(new SphereExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, 3.0F, 1), vec3.x, BlockFinder.moveDownToGround(this), vec3.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-                DustCloudParticleOption cloudParticleOptions = new DustCloudParticleOption(new Vector3f(Vec3.fromRGB24(16733695).toVector3f()), 1.0F);
+                DustCloudParticleOption cloudParticleOptions = new DustCloudParticleOption(ARGB.vector3fFromRGB24(16733695), 1.0F);
                 for (int i = 0; i < 2; ++i) {
                     ServerParticleUtil.circularParticles(serverLevel, cloudParticleOptions, vec3.x, this.getY() + 0.25D, vec3.z, 0, 0.14D, 0, 1.0F);
                 }
@@ -280,17 +287,17 @@ public class VoidShock extends SpellEntity {
     }
 
     protected void onHitEntity(EntityHitResult pResult) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             Entity entity = pResult.getEntity();
             Entity entity1 = this.getOwner();
             float damage = this.baseDamage + this.getExtraDamage();
             entity.hurt(this.damageSources().indirectMagic(this, entity1), damage);
             if (entity1 instanceof LivingEntity living) {
-                this.doEnchantDamageEffects(living, entity);
+                MobUtil.applyPostAttackEnchantments(this.level(), entity, this.damageSources().indirectMagic(this, entity1));
                 if (EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(living)) {
-                    if (living.level.getRandom().nextFloat() <= 0.25F) {
-                        if (!living.hasEffect(GoetyEffects.VOID_TOUCHED.get())) {
-                            living.addEffect(new MobEffectInstance(GoetyEffects.VOID_TOUCHED.get(), MathHelper.secondsToTicks(3), 2, false, true));
+                    if (living.level().getRandom().nextFloat() <= 0.25F) {
+                        if (!living.hasEffect(GoetyEffects.VOID_TOUCHED)) {
+                            living.addEffect(new MobEffectInstance(GoetyEffects.VOID_TOUCHED, MathHelper.secondsToTicks(3), 2, false, true));
                         }
                     }
                 }

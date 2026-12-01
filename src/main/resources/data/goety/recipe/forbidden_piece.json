@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "minecraft:paper",
+  "craftType": "necroturgy",
+  "soulCost": 5,
+  "duration": 10,
+  "ingredients": [
+    "goety:ectoplasm",
+    "#minecraft:soul_fire_base_blocks",
+    "minecraft:echo_shard",
+    "minecraft:wither_skeleton_skull"
+  ],
+  "result": {
+    "id": "goety:forbidden_piece"
+  }
+}

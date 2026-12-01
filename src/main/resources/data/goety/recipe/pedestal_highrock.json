@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "l",
+    "s",
+    "l"
+  ],
+  "key": {
+    "l": "#goety:slab_highrock_craft",
+    "s": "#goety:full_highrock_craft"
+  },
+  "result": {
+    "id": "goety:pedestal_highrock",
+    "count": 1
+  }
+}

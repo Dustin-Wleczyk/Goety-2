@@ -1,5 +1,7 @@
 package com.Polarice3.Goety.mixin;
 
+import net.minecraft.world.entity.InsideBlockEffectApplier;
+
 import com.Polarice3.Goety.common.blocks.ModBlocks;
 import com.Polarice3.Goety.common.blocks.VoidFlameBlock;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
@@ -34,11 +36,11 @@ public abstract class BaseFireBlockMixin {
     }
 
     @Inject(method = "entityInside", at = @At("HEAD"), cancellable = true)
-    private void entityInside(BlockState state, Level level, BlockPos pos, Entity entity, CallbackInfo ci) {
+    private void entityInside(BlockState state, Level level, BlockPos pos, Entity entity, InsideBlockEffectApplier effects, boolean precise, CallbackInfo ci) {
         if (!entity.fireImmune() && entity instanceof LivingEntity livingEntity) {
             if (state.getBlock() instanceof SoulFireBlock) {
                 if (MainConfig.SoulFireBurn.get()) {
-                    livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SOUL_BURN.get(), MathHelper.secondsToTicks(5), 0));
+                    livingEntity.addEffect(new MobEffectInstance(GoetyEffects.SOUL_BURN, MathHelper.secondsToTicks(5), 0));
                     ci.cancel();
                 }
             }

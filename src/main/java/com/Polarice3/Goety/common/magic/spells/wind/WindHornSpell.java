@@ -18,6 +18,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import org.jetbrains.annotations.Nullable;
 
@@ -58,11 +59,11 @@ public class WindHornSpell extends Spell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RADIUS.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RADIUS);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -73,8 +74,8 @@ public class WindHornSpell extends Spell {
         int duration = spellStat.getDuration();
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            radius += WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster);
+            radius += WandUtil.getLevels(ModEnchantments.RADIUS, caster);
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster);
         }
         if (rightStaff(staff)){
             radius *= 2;
@@ -89,8 +90,8 @@ public class WindHornSpell extends Spell {
                 double d1 = livingEntity.getZ() - caster.getZ();
                 double d2 = Math.max(d0 * d0 + d1 * d1, 0.001D);
                 MobUtil.push(livingEntity, d0 / d2 * power, 0.2D, d1 / d2 * power);
-                livingEntity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, MathHelper.secondsToTicks(duration), potency));
-                livingEntity.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, MathHelper.secondsToTicks(duration), potency));
+                livingEntity.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, MathHelper.secondsToTicks(duration), potency));
+                livingEntity.addEffect(new MobEffectInstance(MobEffects.MINING_FATIGUE, MathHelper.secondsToTicks(duration), potency));
             }
         }
         this.playSound(worldIn, caster, ModSounds.WIND_HORN.get(), 3.0F, 1.0F);

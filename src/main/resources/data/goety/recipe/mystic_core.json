@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:empty_focus",
+  "craftType": "magic",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:gunpowders",
+    "#c:gems/amethyst",
+    "#c:ender_pearls",
+    "#c:dusts/redstone",
+    "#c:dusts/glowstone"
+  ],
+  "result": {
+    "id": "goety:mystic_core",
+    "count": 2
+  }
+}

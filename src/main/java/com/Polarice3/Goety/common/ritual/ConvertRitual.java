@@ -3,7 +3,7 @@ package com.Polarice3.Goety.common.ritual;
 import com.Polarice3.Goety.common.blocks.entities.DarkAltarBlockEntity;
 import com.Polarice3.Goety.common.crafting.RitualRecipe;
 import com.Polarice3.Goety.utils.MobUtil;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -38,7 +38,7 @@ public class ConvertRitual extends Ritual {
                        Player castingPlayer, ItemStack activationItem) {
         super.finish(world, blockPos, tileEntity, castingPlayer, activationItem);
 
-        activationItem.shrink(1);
+        tileEntity.extractItem(1);
 
         ((ServerLevel) world).sendParticles(ParticleTypes.LARGE_SMOKE, blockPos.getX() + 0.5,
                 blockPos.getY() + 0.5, blockPos.getZ() + 0.5, 1, 0, 0, 0, 0);
@@ -46,11 +46,14 @@ public class ConvertRitual extends Ritual {
         EntityType<?> entityType = this.recipe.getEntityToConvertInto();
         if (entityType != null && tileEntity.getConvertEntity != null) {
             Entity entity = MobUtil.convertTo(tileEntity.getConvertEntity, entityType, true, this.newEquip, this.tame ? castingPlayer : null);
+            if (entity == null) {
+                return;
+            }
             if (entity instanceof Mob mob){
                 mob.spawnAnim();
             }
             if (this.recipe.getCraftType().contains(RitualTypes.STORM)) {
-                LightningBolt lightningBolt = new LightningBolt(EntityType.LIGHTNING_BOLT, world);
+                LightningBolt lightningBolt = new LightningBolt(EntityTypes.LIGHTNING_BOLT, world);
                 lightningBolt.setVisualOnly(true);
                 lightningBolt.setPos(entity.position());
                 world.addFreshEntity(lightningBolt);
@@ -63,7 +66,7 @@ public class ConvertRitual extends Ritual {
 
     public Entity createSummonedEntity(EntityType<?> entityType, Level world, BlockPos goldenBowlPosition, DarkAltarBlockEntity tileEntity,
                                        Player castingPlayer) {
-        return entityType.create(world);
+        return entityType.create(world, EntitySpawnReason.CONVERSION);
     }
 
     public void initSummoned(LivingEntity living, Level world, BlockPos goldenBowlPosition, DarkAltarBlockEntity tileEntity,

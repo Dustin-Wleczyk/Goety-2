@@ -1,25 +1,23 @@
 package com.Polarice3.Goety.client.render.model;
 
+import com.Polarice3.Goety.client.render.layer.HierarchicalArmorLayer;
 import com.Polarice3.Goety.client.render.layer.HierarchicalArmor;
 import com.Polarice3.Goety.common.entities.ally.illager.AbstractIllagerServant;
 import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.*;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.InstrumentItem;
-import net.minecraft.world.item.SpyglassItem;
+import net.minecraft.resources.Identifier;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 
-public class IllagerServantModel<T extends LivingEntity> extends HierarchicalModel<T> implements ArmedModel, HeadedModel, HierarchicalArmor {
-    public final ModelPart root;
+import java.util.Set;
+
+public class IllagerServantModel extends EntityModel<IllagerServantModel.State> implements ArmedModel<IllagerServantModel.State>, HeadedModel, HierarchicalArmor {
     public final ModelPart body;
     public final ModelPart clothes;
     public final ModelPart head;
@@ -31,11 +29,8 @@ public class IllagerServantModel<T extends LivingEntity> extends HierarchicalMod
     public final ModelPart RightLeg;
     public final ModelPart LeftLeg;
 
-    public HumanoidModel.ArmPose leftArmPose = HumanoidModel.ArmPose.EMPTY;
-    public HumanoidModel.ArmPose rightArmPose = HumanoidModel.ArmPose.EMPTY;
-
     public IllagerServantModel(ModelPart root) {
-        this.root = root;
+        super(root);
         this.head = root.getChild("head");
         this.hat = this.head.getChild("hat");
         this.hat.visible = false;
@@ -71,22 +66,24 @@ public class IllagerServantModel<T extends LivingEntity> extends HierarchicalMod
         return LayerDefinition.create(createMesh(), 64, 64);
     }
 
+    public static LayerDefinition createBabyLayer() {
+        return createBodyLayer().apply(new BabyModelTransform(true, 16.0F, 0.0F, Set.of("head")));
+    }
+
     @Override
-    public void setupAnim(T entityIn, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
-        if (entityIn instanceof AbstractIllagerServant servant) {
-            if (servant.cantDo > 0) {
-                this.head.zRot = 0.3F * Mth.sin(0.45F * ageInTicks);
-                this.head.xRot = 0.4F;
-            } else {
-                this.head.yRot = netHeadYaw * ((float) Math.PI / 180F);
-                this.head.xRot = headPitch * ((float) Math.PI / 180F);
-            }
+    public void setupAnim(State state) {
+        super.setupAnim(state);
+        float ageInTicks = state.ageInTicks;
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
+        if (state.shakeHead) {
+            this.head.zRot = 0.3F * Mth.sin(0.45F * ageInTicks);
+            this.head.xRot = 0.4F;
         } else {
-            this.head.yRot = netHeadYaw * ((float) Math.PI / 180F);
-            this.head.xRot = headPitch * ((float) Math.PI / 180F);
+            this.head.yRot = state.yRot * Mth.DEG_TO_RAD;
+            this.head.xRot = state.xRot * Mth.DEG_TO_RAD;
         }
-        if (this.riding) {
+        if (state.isPassenger) {
             this.RightArm.xRot = (-(float) Math.PI / 5F);
             this.RightArm.yRot = 0.0F;
             this.RightArm.zRot = 0.0F;
@@ -114,129 +111,90 @@ public class IllagerServantModel<T extends LivingEntity> extends HierarchicalMod
             this.LeftLeg.zRot = 0.0F;
         }
 
-        if (entityIn instanceof AbstractIllagerServant servant){
-            AbstractIllagerServant.IllagerServantArmPose armPose = servant.getArmPose();
-            if (armPose == AbstractIllagerServant.IllagerServantArmPose.ATTACKING) {
-                if (entityIn.getMainHandItem().isEmpty()) {
-                    AnimationUtils.animateZombieArms(this.LeftArm, this.RightArm, true, this.attackTime, ageInTicks);
-                } else {
-                    AnimationUtils.swingWeaponDown(this.RightArm, this.LeftArm, servant, this.attackTime, ageInTicks);
-                }
-            } else if (armPose == AbstractIllagerServant.IllagerServantArmPose.SPELLCASTING) {
-                this.RightArm.z = 0.0F;
-                this.RightArm.x = -5.0F;
-                this.LeftArm.z = 0.0F;
-                this.LeftArm.x = 5.0F;
-                this.RightArm.xRot = Mth.cos(ageInTicks * 0.6662F) * 0.25F;
-                this.LeftArm.xRot = Mth.cos(ageInTicks * 0.6662F) * 0.25F;
-                this.RightArm.zRot = 2.3561945F;
-                this.LeftArm.zRot = -2.3561945F;
-                this.RightArm.yRot = 0.0F;
-                this.LeftArm.yRot = 0.0F;
-            } else if (armPose == AbstractIllagerServant.IllagerServantArmPose.BOW_AND_ARROW) {
-                this.RightArm.yRot = -0.1F + this.head.yRot;
-                this.RightArm.xRot = -1.5707964F + this.head.xRot;
-                this.LeftArm.xRot = -0.9424779F + this.head.xRot;
-                this.LeftArm.yRot = this.head.yRot - 0.4F;
-                this.LeftArm.zRot = 1.5707964F;
-            } else if (armPose == AbstractIllagerServant.IllagerServantArmPose.CROSSBOW_HOLD) {
-                AnimationUtils.animateCrossbowHold(this.RightArm, this.LeftArm, this.head, true);
-            } else if (armPose == AbstractIllagerServant.IllagerServantArmPose.CROSSBOW_CHARGE) {
-                AnimationUtils.animateCrossbowCharge(this.RightArm, this.LeftArm, entityIn, true);
-            } else if (armPose == AbstractIllagerServant.IllagerServantArmPose.CELEBRATING) {
-                this.RightArm.z = 0.0F;
-                this.RightArm.x = -5.0F;
-                this.RightArm.xRot = Mth.cos(ageInTicks * 0.6662F) * 0.05F;
-                this.RightArm.zRot = 2.3561945F;
-                this.RightArm.yRot = 0.0F;
-                this.LeftArm.z = 0.0F;
-                this.LeftArm.x = 5.0F;
-                this.LeftArm.xRot = Mth.cos(ageInTicks * 0.6662F) * 0.05F;
-                this.LeftArm.zRot = -2.3561945F;
-                this.LeftArm.yRot = 0.0F;
-            } else if (armPose == AbstractIllagerServant.IllagerServantArmPose.CROSSED && this.arms.visible) {
-                this.RightArm.xRot = -0.75F;
-                this.RightArm.zRot = 0.0F;
-                this.RightArm.yRot = 0.0F;
-                this.LeftArm.xRot = -0.75F;
-                this.LeftArm.zRot = 0.0F;
-                this.LeftArm.yRot = 0.0F;
+        AbstractIllagerServant.IllagerServantArmPose armPose = state.armPose;
+        if (armPose == AbstractIllagerServant.IllagerServantArmPose.ATTACKING) {
+            if (state.getMainHandItemStack().isEmpty()) {
+                AnimationUtils.animateZombieArms(this.LeftArm, this.RightArm, true, state);
+            } else {
+                AnimationUtils.swingWeaponDown(this.RightArm, this.LeftArm, state.mainArm, state.swingAnimation, ageInTicks);
             }
-            boolean flag = armPose == AbstractIllagerServant.IllagerServantArmPose.CROSSED;
-            this.arms.visible = flag;
-            this.LeftArm.visible = !flag;
-            this.RightArm.visible = !flag;
-            if (entityIn.getMainArm() == HumanoidArm.RIGHT) {
-                this.useItemRight(InteractionHand.MAIN_HAND, entityIn);
-                this.useItemLeft(InteractionHand.OFF_HAND, entityIn);
-            } else if (entityIn.getMainArm() == HumanoidArm.LEFT) {
-                this.useItemLeft(InteractionHand.MAIN_HAND, entityIn);
-                this.useItemRight(InteractionHand.OFF_HAND, entityIn);
-            }
+        } else if (armPose == AbstractIllagerServant.IllagerServantArmPose.SPELLCASTING) {
+            this.RightArm.z = 0.0F;
+            this.RightArm.x = -5.0F;
+            this.LeftArm.z = 0.0F;
+            this.LeftArm.x = 5.0F;
+            this.RightArm.xRot = Mth.cos(ageInTicks * 0.6662F) * 0.25F;
+            this.LeftArm.xRot = Mth.cos(ageInTicks * 0.6662F) * 0.25F;
+            this.RightArm.zRot = 2.3561945F;
+            this.LeftArm.zRot = -2.3561945F;
+            this.RightArm.yRot = 0.0F;
+            this.LeftArm.yRot = 0.0F;
+        } else if (armPose == AbstractIllagerServant.IllagerServantArmPose.BOW_AND_ARROW) {
+            this.RightArm.yRot = -0.1F + this.head.yRot;
+            this.RightArm.xRot = -1.5707964F + this.head.xRot;
+            this.LeftArm.xRot = -0.9424779F + this.head.xRot;
+            this.LeftArm.yRot = this.head.yRot - 0.4F;
+            this.LeftArm.zRot = 1.5707964F;
+        } else if (armPose == AbstractIllagerServant.IllagerServantArmPose.CROSSBOW_HOLD) {
+            AnimationUtils.animateCrossbowHold(this.RightArm, this.LeftArm, this.head, true);
+        } else if (armPose == AbstractIllagerServant.IllagerServantArmPose.CROSSBOW_CHARGE) {
+            AnimationUtils.animateCrossbowCharge(this.RightArm, this.LeftArm, state.maxCrossbowChargeDuration, state.ticksUsingItem, true);
+        } else if (armPose == AbstractIllagerServant.IllagerServantArmPose.CELEBRATING) {
+            this.RightArm.z = 0.0F;
+            this.RightArm.x = -5.0F;
+            this.RightArm.xRot = Mth.cos(ageInTicks * 0.6662F) * 0.05F;
+            this.RightArm.zRot = 2.3561945F;
+            this.RightArm.yRot = 0.0F;
+            this.LeftArm.z = 0.0F;
+            this.LeftArm.x = 5.0F;
+            this.LeftArm.xRot = Mth.cos(ageInTicks * 0.6662F) * 0.05F;
+            this.LeftArm.zRot = -2.3561945F;
+            this.LeftArm.yRot = 0.0F;
+        } else if (armPose == AbstractIllagerServant.IllagerServantArmPose.CROSSED && this.arms.visible) {
+            this.RightArm.xRot = -0.75F;
+            this.RightArm.zRot = 0.0F;
+            this.RightArm.yRot = 0.0F;
+            this.LeftArm.xRot = -0.75F;
+            this.LeftArm.zRot = 0.0F;
+            this.LeftArm.yRot = 0.0F;
         }
-        boolean flag2 = entityIn.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem
-                || entityIn.getItemBySlot(EquipmentSlot.LEGS).getItem() instanceof ArmorItem;
-        this.clothes.visible = !flag2;
+        boolean crossed = armPose == AbstractIllagerServant.IllagerServantArmPose.CROSSED;
+        this.arms.visible = crossed;
+        this.LeftArm.visible = !crossed;
+        this.RightArm.visible = !crossed;
+        if (state.usePose != UsePose.NONE) {
+            this.poseUsingArm(state.useItemHand.asArm(state.mainArm), state);
+        }
+        this.clothes.visible = !state.hideClothes;
     }
 
-    public void renderToBuffer(PoseStack p_102034_, VertexConsumer p_102035_, int p_102036_, int p_102037_, float p_102038_, float p_102039_, float p_102040_, float p_102041_) {
-        if (this.young) {
-            p_102034_.pushPose();
-            float f = 1.5F / 2.0F;
-            p_102034_.scale(f, f, f);
-
-            p_102034_.translate(0.0F, 1.0F, 0.0F);
-            this.headParts().forEach((p_102081_) -> {
-                p_102081_.render(p_102034_, p_102035_, p_102036_, p_102037_, p_102038_, p_102039_, p_102040_, p_102041_);
-            });
-            p_102034_.popPose();
-            p_102034_.pushPose();
-            float f1 = 1.0F / 2.0F;
-            p_102034_.scale(f1, f1, f1);
-            p_102034_.translate(0.0F, 24.0F / 16.0F, 0.0F);
-            this.bodyParts().forEach((p_102071_) -> {
-                p_102071_.render(p_102034_, p_102035_, p_102036_, p_102037_, p_102038_, p_102039_, p_102040_, p_102041_);
-            });
-            p_102034_.popPose();
+    private void poseUsingArm(HumanoidArm arm, State state) {
+        ModelPart part = this.getArm(arm);
+        float direction = arm == HumanoidArm.LEFT ? 1.0F : -1.0F;
+        if (state.usePose == UsePose.SPYGLASS) {
+            part.xRot = Mth.clamp(this.head.xRot - 1.9198622F - (state.isCrouching ? 0.2617994F : 0.0F), -2.4F, 3.3F);
+            part.yRot = this.head.yRot + direction * 0.2617994F;
         } else {
-            super.renderToBuffer(p_102034_, p_102035_, p_102036_, p_102037_, p_102038_, p_102039_, p_102040_, p_102041_);
-        }
-
-    }
-
-    public void copyPropertiesTo(IllagerServantModel<T> p_102873_) {
-        super.copyPropertiesTo(p_102873_);
-        p_102873_.leftArmPose = this.leftArmPose;
-        p_102873_.rightArmPose = this.rightArmPose;
-    }
-
-    public void useItemRight(InteractionHand hand, T entityIn) {
-        if (entityIn.getUsedItemHand() == hand) {
-            if (entityIn.getUseItem().getItem() instanceof SpyglassItem) {
-                this.RightArm.xRot = Mth.clamp(this.head.xRot - 1.9198622F - (entityIn.isCrouching() ? 0.2617994F : 0.0F), -2.4F, 3.3F);
-                this.RightArm.yRot = this.head.yRot - 0.2617994F;
-            } else if (entityIn.getUseItem().getItem() instanceof InstrumentItem) {
-                this.RightArm.xRot = Mth.clamp(this.head.xRot, -1.2F, 1.2F) - 1.4835298F;
-                this.RightArm.yRot = this.head.yRot - ((float)Math.PI / 6F);
-            }
+            part.xRot = Mth.clamp(this.head.xRot, -1.2F, 1.2F) - 1.4835298F;
+            part.yRot = this.head.yRot + direction * ((float) Math.PI / 6.0F);
         }
     }
 
-    public void useItemLeft(InteractionHand hand, T entityIn) {
-        if (entityIn.getUsedItemHand() == hand) {
-            if (entityIn.getUseItem().getItem() instanceof SpyglassItem) {
-                this.LeftArm.xRot = Mth.clamp(this.head.xRot - 1.9198622F - (entityIn.isCrouching() ? 0.2617994F : 0.0F), -2.4F, 3.3F);
-                this.LeftArm.yRot = this.head.yRot + 0.2617994F;
-            } else if (entityIn.getUseItem().getItem() instanceof InstrumentItem) {
-                this.LeftArm.xRot = Mth.clamp(this.head.xRot, -1.2F, 1.2F) - 1.4835298F;
-                this.LeftArm.yRot = this.head.yRot + ((float)Math.PI / 6F);
-            }
-        }
+    public enum UsePose {
+        NONE,
+        SPYGLASS,
+        INSTRUMENT
     }
 
-    @Override
-    public ModelPart root() {
-        return this.root;
+    public static class State extends HierarchicalArmorLayer.State {
+        public AbstractIllagerServant.IllagerServantArmPose armPose;
+        public UsePose usePose = UsePose.NONE;
+        public boolean shakeHead;
+        public boolean hideClothes;
+        public boolean showHandItems;
+        public boolean showChefHat;
+        public Identifier texture;
+        public final ItemStackRenderState spyglass = new ItemStackRenderState();
     }
 
     private ModelPart getArm(HumanoidArm p_102923_) {
@@ -255,16 +213,8 @@ public class IllagerServantModel<T extends LivingEntity> extends HierarchicalMod
         return this.head;
     }
 
-    protected Iterable<ModelPart> headParts() {
-        return ImmutableList.of(this.head);
-    }
-
-    protected Iterable<ModelPart> bodyParts() {
-        return ImmutableList.of(this.body, this.RightArm, this.LeftArm, this.arms, this.RightLeg, this.LeftLeg);
-    }
-
     @Override
-    public void translateToHand(HumanoidArm arm, PoseStack poseStack) {
+    public void translateToHand(State state, HumanoidArm arm, PoseStack poseStack) {
         this.getArm(arm).translateAndRotate(poseStack);
     }
 

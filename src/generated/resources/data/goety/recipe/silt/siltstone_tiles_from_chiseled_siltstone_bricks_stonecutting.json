@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "goety:siltstone_tiles",
+  "result": {
+    "id": "goety:chiseled_siltstone_bricks"
+  }
+}

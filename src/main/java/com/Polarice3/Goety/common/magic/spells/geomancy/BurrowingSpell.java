@@ -17,7 +17,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.effect.MobEffects;
@@ -26,10 +25,11 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.Tier;
-import net.minecraft.world.item.Tiers;
+import net.minecraft.world.item.ToolMaterial;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.crafting.SmeltingRecipe;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
@@ -41,16 +41,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.common.TierSortingRegistry;
-import net.minecraftforge.event.ForgeEventFactory;
-import net.minecraftforge.event.level.BlockEvent;
-import net.minecraftforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Based on @direwolf20's Mining Gadget codes: <a href="https://github.com/Direwolf20-MC/MiningGadgets/blob/mc/1.20.1/src/main/java/com/direwolf20/mininggadgets/common/items/MiningGadget.java">...</a>
@@ -83,13 +80,13 @@ public class BurrowingSpell extends EverChargeSpell {
         return ModSounds.BURROW.get();
     }
 
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.RANGE.get());
-        list.add(ModEnchantments.BURNING.get());
-        list.add(ModEnchantments.MAGNET.get());
-        list.add(Enchantments.BLOCK_FORTUNE);
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.RANGE);
+        list.add(ModEnchantments.BURNING);
+        list.add(ModEnchantments.MAGNET);
+        list.add(Enchantments.FORTUNE);
         list.add(Enchantments.SILK_TOUCH);
         return list;
     }
@@ -118,7 +115,7 @@ public class BurrowingSpell extends EverChargeSpell {
         if (WandUtil.enchantedFocus(caster)){
             range += WandUtil.getRangeLevel(caster);
             potency += WandUtil.getPotencyLevel(caster);
-            burning += WandUtil.getLevels(ModEnchantments.BURNING.get(), caster);
+            burning += WandUtil.getLevels(ModEnchantments.BURNING, caster);
         }
 
         BlockHitResult blockHitResult = this.blockResult(worldIn, caster, range);
@@ -141,8 +138,8 @@ public class BurrowingSpell extends EverChargeSpell {
         if (caster instanceof Player player) {
             if (canMineBlock(worldIn, player, blockPos, blockState)) {
                 int miningLevel = 1 + potency;
-                Tier tier = miningLevel < 3 ? Tiers.IRON : miningLevel == 3 ? Tiers.DIAMOND : Tiers.NETHERITE;
-                if (!TierSortingRegistry.isCorrectTierForDrops(tier, blockState)){
+                ToolMaterial tier = miningLevel < 3 ? ToolMaterial.IRON : miningLevel == 3 ? ToolMaterial.DIAMOND : ToolMaterial.NETHERITE;
+                if (blockState.is(tier.incorrectBlocksForDrops())){
                     hardness = blockState.getDestroySpeed(worldIn, blockPos) * 5;
                 }
                 SoundType soundtype = blockState.getSoundType(worldIn, blockPos, null);
@@ -166,21 +163,22 @@ public class BurrowingSpell extends EverChargeSpell {
                         tempTool = new ItemStack(Items.NETHERITE_PICKAXE);
                     }
                     int silk = WandUtil.getLevels(Enchantments.SILK_TOUCH, player);
-                    int fortune = WandUtil.getLevels(Enchantments.BLOCK_FORTUNE, player);
+                    int fortune = WandUtil.getLevels(Enchantments.FORTUNE, player);
 
+                    var enchantments = worldIn.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
                     if (silk > 0){
-                        tempTool.enchant(Enchantments.SILK_TOUCH, silk);
+                        tempTool.enchant(enchantments.getOrThrow(Enchantments.SILK_TOUCH), silk);
                     } else if (fortune > 0){
-                        tempTool.enchant(Enchantments.BLOCK_FORTUNE, fortune);
+                        tempTool.enchant(enchantments.getOrThrow(Enchantments.FORTUNE), fortune);
                     }
 
-                    this.breakBlocks(worldIn, blockState, blockPos, player, soundtype, silk, fortune, burning, tempTool, tier);
+                    this.breakBlocks(worldIn, blockState, blockPos, player, soundtype, burning, tempTool, tier);
                     if (!player.isCrouching() && this.rightStaff(staff)) {
                         for (BlockPos blockPos1 : BlockFinder.multiBlockBreak(player, blockPos, 1, 1, 1)) {
                             if (!BlockFinder.samePos(blockPos, blockPos1)) {
                                 BlockState blockState1 = worldIn.getBlockState(blockPos1);
                                 if (canMineBlock(worldIn, player, blockPos1, blockState1) && (blockState1.is(BlockTags.MINEABLE_WITH_PICKAXE) || blockState1.is(BlockTags.MINEABLE_WITH_SHOVEL))) {
-                                    this.breakBlocks(worldIn, blockState1, blockPos1, player, soundtype, 0, 0, burning, tempTool, tier);
+                                    this.breakBlocks(worldIn, blockState1, blockPos1, player, soundtype, burning, tempTool, tier);
                                 }
                             }
                         }
@@ -197,35 +195,42 @@ public class BurrowingSpell extends EverChargeSpell {
     }
 
 
-    public void breakBlocks(ServerLevel serverLevel, BlockState blockState, BlockPos blockPos, Player player, SoundType soundtype, int silk, int fortune, int burning, ItemStack tempTool, Tier tier) {
-        BlockEvent.BreakEvent breakEvent = fixForgeEventBreakBlock(blockState, player, serverLevel, blockPos, silk, fortune);
-        MinecraftForge.EVENT_BUS.post(breakEvent);
-        if (breakEvent.isCanceled()) {
+    public void breakBlocks(ServerLevel serverLevel, BlockState blockState, BlockPos blockPos, Player player, SoundType soundtype, int burning, ItemStack tempTool, ToolMaterial tier) {
+        if (NeoForge.EVENT_BUS.post(new BreakBlockEvent(serverLevel, blockPos, blockState, player)).isCanceled()) {
             return;
         }
 
-        if (TierSortingRegistry.isCorrectTierForDrops(tier, blockState)){
+        if (!blockState.is(tier.incorrectBlocksForDrops())){
             List<ItemStack> drops = Block.getDrops(blockState, serverLevel, blockPos, null, player, tempTool);
 
-            int exp = blockState.getExpDrop(serverLevel, serverLevel.getRandom(), blockPos, fortune, silk);
-            boolean magnetMode = WandUtil.getLevels(ModEnchantments.MAGNET.get(), player) > 0;
+            int exp = blockState.getExpDrop(serverLevel, blockPos, null, player, tempTool);
+            boolean magnetMode = WandUtil.getLevels(ModEnchantments.MAGNET, player) > 0;
             for (ItemStack drop : drops) {
                 if (drop != null) {
                     if (burning > 0){
-                        Optional<SmeltingRecipe> optional = serverLevel.getRecipeManager().getRecipeFor(RecipeType.SMELTING, new SimpleContainer(drop.copy()), serverLevel);
-                        if (optional.isPresent()){
-                            ItemStack smeltedItemStack = optional.get().getResultItem(serverLevel.registryAccess()).copy();
-                            if (!smeltedItemStack.isEmpty()){
-                                drop = ItemHandlerHelper.copyStackWithSize(smeltedItemStack, drop.getCount() * smeltedItemStack.getCount());
+                        var input = new SingleRecipeInput(drop.copyWithCount(1));
+                        var recipe = serverLevel.getServer().getRecipeManager()
+                                .getRecipeFor(RecipeType.SMELTING, input, serverLevel);
+                        if (recipe.isPresent()) {
+                            ItemStack cooked = recipe.get().value().assemble(input);
+                            if (!cooked.isEmpty()) {
+                                drop = cooked.copyWithCount(drop.getCount() * cooked.getCount());
                             }
                         }
                     }
                     if (magnetMode) {
-                        int wasPickedUp = ForgeEventFactory.onItemPickup(new ItemEntity(serverLevel, blockPos.getX(), blockPos.getY(), blockPos.getZ(), drop), player);
-                        if (wasPickedUp == 0) {
-                            if (!player.addItem(drop)) {
-                                Block.popResource(serverLevel, blockPos, drop);
+                        ItemEntity pickup = new ItemEntity(serverLevel, blockPos.getX(), blockPos.getY(), blockPos.getZ(), drop);
+                        boolean canPickup = !EventHooks.fireItemPickupPre(pickup, player).canPickup().isFalse();
+                        drop = pickup.getItem();
+                        if (canPickup) {
+                            ItemStack original = drop.copy();
+                            player.addItem(drop);
+                            if (drop.getCount() < original.getCount()) {
+                                EventHooks.fireItemPickupPost(pickup, player, original);
                             }
+                        }
+                        if (!drop.isEmpty()) {
+                            Block.popResource(serverLevel, blockPos, drop);
                         }
                     } else {
                         Block.popResource(serverLevel, blockPos, drop);
@@ -264,7 +269,7 @@ public class BurrowingSpell extends EverChargeSpell {
 
     public static void destroyBlockProgress(ServerLevel serverLevel, int p_8612_, BlockPos p_8613_, int p_8614_) {
         for(ServerPlayer serverplayer : serverLevel.getServer().getPlayerList().getPlayers()) {
-            if (serverplayer != null && serverplayer.level == serverLevel) {
+            if (serverplayer != null && serverplayer.level() == serverLevel) {
                 double d0 = (double)p_8613_.getX() - serverplayer.getX();
                 double d1 = (double)p_8613_.getY() - serverplayer.getY();
                 double d2 = (double)p_8613_.getZ() - serverplayer.getZ();
@@ -281,7 +286,7 @@ public class BurrowingSpell extends EverChargeSpell {
             return false;
         }
 
-        return isValid(pos, world) && !MinecraftForge.EVENT_BUS.post(new BlockEvent.BreakEvent(world, pos, state, player));
+        return isValid(pos, world) && !NeoForge.EVENT_BUS.post(new BreakBlockEvent(world, pos, state, player)).isCanceled();
     }
 
     private static boolean isValid(BlockPos pos, Level world) {
@@ -314,7 +319,7 @@ public class BurrowingSpell extends EverChargeSpell {
             toolSpeed *= 1.0F + (float)(MobEffectUtil.getDigSpeedAmplification(player) + 1) * 0.2F;
         }
 
-        MobEffectInstance fatigue = player.getEffect(MobEffects.DIG_SLOWDOWN);
+        MobEffectInstance fatigue = player.getEffect(MobEffects.MINING_FATIGUE);
         if (fatigue != null) {
             float f1 = switch (fatigue.getAmplifier()) {
                 case 0 -> 0.3F;
@@ -326,25 +331,15 @@ public class BurrowingSpell extends EverChargeSpell {
             toolSpeed *= f1;
         }
 
-        Level world = player.level;
+        Level world = player.level();
         BlockState state = world.getBlockState(blockPos);
 
         if (player instanceof Player player1) {
-            toolSpeed = net.minecraftforge.event.ForgeEventFactory.getBreakSpeed(player1, state, toolSpeed, blockPos);
+            toolSpeed = net.neoforged.neoforge.event.EventHooks.getBreakSpeed(player1, state, toolSpeed, blockPos);
         }
 
         hardness += (state.getDestroySpeed(world, blockPos) * 30) / toolSpeed;
 
         return hardness;
     }
-
-    private static BlockEvent.BreakEvent fixForgeEventBreakBlock(BlockState state, Player player, Level world, BlockPos pos, int silk, int fortune) {
-        BlockEvent.BreakEvent event = new BlockEvent.BreakEvent(world, pos, state, player);
-        if (state != null) {
-            event.setExpToDrop(state.getExpDrop(world, world.random, pos, fortune, silk));
-        }
-
-        return event;
-    }
-
 }

@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.entities.ally.undead;
 
+import net.minecraft.server.level.ServerLevel;
 import com.Polarice3.Goety.common.entities.ai.NeutralZombieAttackGoal;
 import com.Polarice3.Goety.common.entities.ally.Summoned;
 import com.Polarice3.Goety.config.AttributesConfig;
@@ -71,13 +72,13 @@ public class Haunt extends Summoned {
         };
         flyingpathnavigation.setCanOpenDoors(false);
         flyingpathnavigation.setCanFloat(true);
-        flyingpathnavigation.setCanPassDoors(true);
+        flyingpathnavigation.getNodeEvaluator().setCanPassDoors(true);
         return flyingpathnavigation;
     }
 
     @Override
     public void travel(Vec3 pTravelVector) {
-        if (this.isEffectiveAi() || this.isControlledByLocalInstance()) {
+        if (this.isEffectiveAi() || this.isLocalInstanceAuthoritative()) {
             if (this.isInWater()) {
                 this.moveRelative(0.02F, pTravelVector);
                 this.move(MoverType.SELF, this.getDeltaMovement());
@@ -105,9 +106,6 @@ public class Haunt extends Summoned {
         return false;
     }
 
-    public MobType getMobType() {
-        return MobType.UNDEAD;
-    }
 
     protected SoundEvent getAmbientSound() {
         return ModSounds.HAUNT_AMBIENT.get();
@@ -139,25 +137,25 @@ public class Haunt extends Summoned {
 
     @Override
     public void dismiss() {
-        if (!this.level.isClientSide) {
-            for (int i = 0; i < this.level.random.nextInt(12) + 10; ++i) {
-                ServerParticleUtil.smokeParticles(ParticleTypes.POOF, this.getX(), this.getEyeY(), this.getZ(), this.level);
+        if (!this.level().isClientSide()) {
+            for (int i = 0; i < this.level().getRandom().nextInt(12) + 10; ++i) {
+                ServerParticleUtil.smokeParticles(ParticleTypes.POOF, this.getX(), this.getEyeY(), this.getZ(), this.level());
             }
-            ServerParticleUtil.smokeParticles(ParticleTypes.SCULK_SOUL, this.getX(), this.getEyeY(), this.getZ(), this.level);
+            ServerParticleUtil.smokeParticles(ParticleTypes.SCULK_SOUL, this.getX(), this.getEyeY(), this.getZ(), this.level());
         }
-        this.playSound(SoundEvents.SOUL_ESCAPE, 1.0F, 1.0F);
+        this.playSound(SoundEvents.SOUL_ESCAPE.value(), 1.0F, 1.0F);
         this.discard();
     }
 
     @Override
-    public boolean doHurtTarget(Entity entityIn) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
         if (entityIn instanceof Mob mob){
             if (mob.getTarget() != this){
                 mob.setTarget(this);
             }
         }
 
-        return super.doHurtTarget(entityIn);
+        return super.doHurtTarget(attackLevel, entityIn);
     }
 
     @Override

@@ -1,0 +1,18 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:wind_core",
+  "craftType": "sky",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:feathers",
+    "#c:feathers",
+    "#c:dusts/glowstone",
+    "minecraft:phantom_membrane",
+    "minecraft:shield"
+  ],
+  "result": {
+    "id": "goety:whirlwind_focus"
+  }
+}

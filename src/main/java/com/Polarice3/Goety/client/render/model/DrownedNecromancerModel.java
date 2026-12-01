@@ -1,15 +1,15 @@
 package com.Polarice3.Goety.client.render.model;
 
 import com.Polarice3.Goety.client.render.animation.DrownedNecromancerAnimations;
-import com.Polarice3.Goety.common.entities.neutral.DrownedNecromancer;
-import net.minecraft.client.model.HierarchicalModel;
+import com.Polarice3.Goety.client.render.model.NecromancerModel.State;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
 
-public class DrownedNecromancerModel<T extends DrownedNecromancer> extends HierarchicalModel<T> {
-	public final ModelPart root;
+public class DrownedNecromancerModel extends EntityModel<NecromancerModel.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 	private final ModelPart skeleton;
 	private final ModelPart body;
 	private final ModelPart head;
@@ -28,7 +28,7 @@ public class DrownedNecromancerModel<T extends DrownedNecromancer> extends Hiera
 	private final ModelPart left_leg;
 
 	public DrownedNecromancerModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.skeleton = root.getChild("skeleton");
 		this.body = this.skeleton.getChild("body");
 		this.head = this.body.getChild("head");
@@ -97,22 +97,25 @@ public class DrownedNecromancerModel<T extends DrownedNecromancer> extends Hiera
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		if (!entity.isDeadOrDying()){
-			if (entity.cantDo > 0){
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		float ageInTicks = state.ageInTicks;
+		float limbSwing = state.walkAnimationPos;
+		float limbSwingAmount = state.walkAnimationSpeed;
+		if (!state.dead){
+			if (state.shaking){
 				this.head.zRot = 0.3F * Mth.sin(0.45F * ageInTicks);
 				this.head.xRot = 0.4F;
 			} else {
-				this.animateHeadLookTarget(netHeadYaw, headPitch);
+				this.animateHeadLookTarget(state.yRot, state.xRot);
 			}
 		}
-		if (entity.isInWaterOrBubble()){
-			this.animate(entity.idleAnimationState, DrownedNecromancerAnimations.IDLE_SWIM, ageInTicks);
+		if (state.inWater){
+			this.keyframes.get(DrownedNecromancerAnimations.IDLE_SWIM).apply(state.idleAnimationState, ageInTicks);
 		} else {
-			this.animate(entity.idleAnimationState, DrownedNecromancerAnimations.IDLE, ageInTicks);
+			this.keyframes.get(DrownedNecromancerAnimations.IDLE).apply(state.idleAnimationState, ageInTicks);
 		}
-		if (this.riding){
+		if (state.riding){
 			this.right_leg.xRot = -1.4137167F;
 			this.right_leg.yRot = ((float)Math.PI / 10F);
 			this.right_leg.zRot = 0.07853982F;
@@ -120,17 +123,17 @@ public class DrownedNecromancerModel<T extends DrownedNecromancer> extends Hiera
 			this.left_leg.yRot = (-(float)Math.PI / 10F);
 			this.left_leg.zRot = -0.07853982F;
 		} else {
-			if (entity.isInWaterOrBubble()){
-				this.animateWalk(DrownedNecromancerAnimations.SWIM, limbSwing, limbSwingAmount, 2.5F, 20.0F);
+			if (state.inWater){
+				this.keyframes.get(DrownedNecromancerAnimations.SWIM).applyWalk(limbSwing, limbSwingAmount, 2.5F, 20.0F);
 			} else {
-				this.animateWalk(DrownedNecromancerAnimations.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
+				this.keyframes.get(DrownedNecromancerAnimations.WALK).applyWalk(limbSwing, limbSwingAmount, 2.5F, 20.0F);
 			}
 		}
-		this.animate(entity.attackAnimationState, DrownedNecromancerAnimations.SHOOT, ageInTicks, entity.getAttackSpeed());
-		this.animate(entity.summonAnimationState, DrownedNecromancerAnimations.SUMMON, ageInTicks);
-		this.animate(entity.spellAnimationState, DrownedNecromancerAnimations.SPELL, ageInTicks);
-		this.animate(entity.stormAnimationState, DrownedNecromancerAnimations.STORM, ageInTicks);
-		this.animate(entity.rapidAnimationState, DrownedNecromancerAnimations.RAPID, ageInTicks);
+		this.keyframes.get(DrownedNecromancerAnimations.SHOOT).apply(state.attackAnimationState, ageInTicks, state.attackSpeed);
+		this.keyframes.get(DrownedNecromancerAnimations.SUMMON).apply(state.summonAnimationState, ageInTicks);
+		this.keyframes.get(DrownedNecromancerAnimations.SPELL).apply(state.spellAnimationState, ageInTicks);
+		this.keyframes.get(DrownedNecromancerAnimations.STORM).apply(state.stormAnimationState, ageInTicks);
+		this.keyframes.get(DrownedNecromancerAnimations.RAPID).apply(state.rapidAnimationState, ageInTicks);
 	}
 
 	private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
@@ -138,8 +141,4 @@ public class DrownedNecromancerModel<T extends DrownedNecromancer> extends Hiera
 		this.head.xRot = headPitch * ((float)Math.PI / 180F);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
 }

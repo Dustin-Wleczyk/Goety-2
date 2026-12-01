@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.client.particles;
 
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.NoRenderParticle;
 import net.minecraft.client.particle.Particle;
@@ -37,7 +38,7 @@ public class SoulEmitterParticle extends NoRenderParticle {
 
     public static class Provider implements ParticleProvider<MCDEffectOption> {
         @Override
-        public Particle createParticle(MCDEffectOption option, ClientLevel level, double x, double y, double z, double xd, double yd, double zd) {
+        public Particle createParticle(MCDEffectOption option, ClientLevel level, double x, double y, double z, double xd, double yd, double zd, RandomSource providerRandom) {
             return new SoulEmitterParticle(level, x, y, z, option);
         }
     }

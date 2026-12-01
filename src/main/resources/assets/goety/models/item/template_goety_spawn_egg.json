@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "goety:item/spawn_egg_shell",
+    "layer1": "goety:item/spawn_egg_spots"
+  }
+}

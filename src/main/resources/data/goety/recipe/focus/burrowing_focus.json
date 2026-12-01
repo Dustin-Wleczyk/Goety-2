@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "mqi",
+    "qeq",
+    "iqm"
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "m": "#c:gems/emerald",
+    "q": "#c:gems/quartz",
+    "i": "#c:ingots/iron"
+  },
+  "result": {
+    "id": "goety:burrowing_focus"
+  }
+}

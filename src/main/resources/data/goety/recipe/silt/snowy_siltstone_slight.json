@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "mmm",
+    "mlm",
+    "mmm"
+  ],
+  "key": {
+    "m": "goety:siltstone",
+    "l": "minecraft:snow_block"
+  },
+  "result": {
+    "id": "goety:snowy_siltstone_slight",
+    "count": 8
+  }
+}

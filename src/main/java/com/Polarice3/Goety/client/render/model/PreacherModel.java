@@ -1,22 +1,23 @@
 package com.Polarice3.Goety.client.render.model;
 
+import com.Polarice3.Goety.client.render.PreacherRenderer;
 import com.Polarice3.Goety.client.render.animation.PreacherAnimations;
 import com.Polarice3.Goety.common.entities.hostile.illagers.Preacher;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
 
-public class PreacherModel<T extends Preacher> extends HierarchicalModel<T> {
-    private final ModelPart root;
+public class PreacherModel extends EntityModel<PreacherRenderer.State> {
+    private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
     private final ModelPart illager;
     private final ModelPart head;
     private final ModelPart rightLeg;
     private final ModelPart leftLeg;
 
     public PreacherModel(ModelPart root) {
-        this.root = root;
+        super(root);
         this.illager = root.getChild("illager");
         this.head = this.illager.getChild("head");
         this.rightLeg = this.illager.getChild("right_leg");
@@ -63,13 +64,13 @@ public class PreacherModel<T extends Preacher> extends HierarchicalModel<T> {
     }
 
     @Override
-    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
-        if (!entity.isDeadOrDying()){
-            this.animateHeadLookTarget(netHeadYaw, headPitch);
+    public void setupAnim(PreacherRenderer.State state) {
+        super.setupAnim(state);
+        if (!state.deadOrDying){
+            this.animateHeadLookTarget(state.yRot, state.xRot);
         }
-        this.animate(entity.idleAnimationState, PreacherAnimations.IDLE, ageInTicks);
-        if (this.riding){
+        this.keyframes.get(PreacherAnimations.IDLE).apply(state.idleAnimation, state.ageInTicks);
+        if (state.riding){
             this.rightLeg.xRot = -1.4137167F;
             this.rightLeg.yRot = ((float)Math.PI / 10F);
             this.rightLeg.zRot = 0.07853982F;
@@ -77,10 +78,10 @@ public class PreacherModel<T extends Preacher> extends HierarchicalModel<T> {
             this.leftLeg.yRot = (-(float)Math.PI / 10F);
             this.leftLeg.zRot = -0.07853982F;
         } else {
-            this.animate(entity.walkAnimationState, PreacherAnimations.WALK, ageInTicks);
+            this.keyframes.get(PreacherAnimations.WALK).apply(state.walkAnimation, state.ageInTicks);
         }
-        this.animate(entity.healAnimationState, PreacherAnimations.HEAL, ageInTicks);
-        this.animateWalk(limbSwing, limbSwingAmount);
+        this.keyframes.get(PreacherAnimations.HEAL).apply(state.healAnimation, state.ageInTicks);
+        this.animateWalk(state.walkAnimationPos, state.walkAnimationSpeed);
     }
 
     private void animateHeadLookTarget(float netHeadYaw, float headPitch) {
@@ -93,8 +94,4 @@ public class PreacherModel<T extends Preacher> extends HierarchicalModel<T> {
         this.leftLeg.xRot = Mth.cos(limbSwing * 0.6662F + (float)Math.PI) * 1.4F * limbSwingAmount * 0.5F;
     }
 
-    @Override
-    public ModelPart root() {
-        return this.root;
-    }
 }

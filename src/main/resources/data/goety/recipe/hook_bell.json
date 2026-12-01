@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "minecraft:bell",
+  "craftType": "forge",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "#c:chests/ender",
+    "minecraft:sculk_shrieker",
+    "goety:cursed_ingot",
+    "#c:gems/emerald"
+  ],
+  "result": {
+    "id": "goety:hook_bell"
+  }
+}

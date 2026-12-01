@@ -96,12 +96,12 @@ public class EnchanterEnchantGoal<T extends PathfinderMob & IEnchanter> extends 
             }
         }
         if (this.castTime >= 34 && this.castTime < 49) {
-            if (this.enchanter.level instanceof ServerLevel serverLevel) {
-                serverLevel.sendParticles(new MagicSmokeParticleOption(0xffecff, 0x9f34cd, 10 + this.enchanter.level.getRandom().nextInt(10), 0.2F), this.enchanter.getRandomX(0.5D), this.enchanter.getRandomY(), this.enchanter.getRandomZ(0.5D), 0, 0.0F, 0.0F, 0.0F, 1.0F);
+            if (this.enchanter.level() instanceof ServerLevel serverLevel) {
+                serverLevel.sendParticles(new MagicSmokeParticleOption(0xffecff, 0x9f34cd, 10 + this.enchanter.level().getRandom().nextInt(10), 0.2F), this.enchanter.getRandomX(0.5D), this.enchanter.getRandomY(), this.enchanter.getRandomZ(0.5D), 0, 0.0F, 0.0F, 0.0F, 1.0F);
             }
         }
         if (this.castTime == 35) {
-            if (this.enchanter.level instanceof ServerLevel serverLevel) {
+            if (this.enchanter.level() instanceof ServerLevel serverLevel) {
                 ServerParticleUtil.sendGodRay(serverLevel, this.enchanter.getX(), this.enchanter.getY(), this.enchanter.getZ(), OURPLE);
             }
             this.enchanter.playSound(ModSounds.BOOK.get());

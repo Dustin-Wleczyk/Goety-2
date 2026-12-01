@@ -28,7 +28,7 @@ public class ShriekObeliskBlock extends BaseEntityBlock implements SimpleWaterlo
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
 
     public ShriekObeliskBlock() {
-        super(Properties.of()
+        super(ModBlocks.properties()
                 .mapColor(MapColor.COLOR_BLACK)
                 .strength(5.0F)
                 .sound(SoundType.METAL)
@@ -44,7 +44,7 @@ public class ShriekObeliskBlock extends BaseEntityBlock implements SimpleWaterlo
         }
     }
 
-    public boolean isPathfindable(BlockState state, BlockGetter worldIn, BlockPos pos, PathComputationType type) {
+    public boolean isPathfindable(BlockState state, PathComputationType type) {
         return false;
     }
 
@@ -88,7 +88,7 @@ public class ShriekObeliskBlock extends BaseEntityBlock implements SimpleWaterlo
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level p_153212_, BlockState p_153213_, BlockEntityType<T> p_153214_) {
         return (world, pos, state, blockEntity) -> {
-            if (!world.isClientSide) {
+            if (!world.isClientSide()) {
                 if (blockEntity instanceof ShriekObeliskBlockEntity blockEntity1) {
                     blockEntity1.tick();
                 }

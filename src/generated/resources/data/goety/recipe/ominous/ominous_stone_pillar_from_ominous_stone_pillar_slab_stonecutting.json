@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "goety:ominous_stone_pillar",
+  "result": {
+    "id": "goety:ominous_stone_pillar_slab",
+    "count": 2
+  }
+}

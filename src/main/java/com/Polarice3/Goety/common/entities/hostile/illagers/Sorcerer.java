@@ -1,5 +1,9 @@
 package com.Polarice3.Goety.common.entities.hostile.illagers;
 
+import net.minecraft.server.level.ServerLevel;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.magic.IBreathingSpell;
 import com.Polarice3.Goety.api.magic.IChargingSpell;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
@@ -41,7 +45,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
-import net.minecraft.world.entity.monster.AbstractIllager;
+import net.minecraft.world.entity.monster.illager.AbstractIllager;
 import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -91,31 +95,34 @@ public class Sorcerer extends HuntingIllagerEntity {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.SorcererDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(IS_CASTING_SPELL, (byte)0);
-        this.entityData.define(CHARGING, false);
-        this.entityData.define(SHOOT, false);
-        this.entityData.define(LEVEL, 1);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(IS_CASTING_SPELL, (byte)0);
+        builder.define(CHARGING, false);
+        builder.define(SHOOT, false);
+        builder.define(LEVEL, 1);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("SorcererLevel")){
-            boolean heal = !pCompound.getBoolean("HasSpawned");
-            this.setSorcererLevel(pCompound.getInt("SorcererLevel"), heal);
+            boolean heal = !pCompound.getBooleanOr("HasSpawned", false);
+            this.setSorcererLevel(pCompound.getIntOr("SorcererLevel", 0), heal);
         } else if (pCompound.contains("Level")){
-            boolean heal = !pCompound.getBoolean("HasSpawned");
-            this.setSorcererLevel(pCompound.getInt("Level"), heal);
+            boolean heal = !pCompound.getBooleanOr("HasSpawned", false);
+            this.setSorcererLevel(pCompound.getIntOr("Level", 0), heal);
         }
-        this.castingTime = pCompound.getInt("SorcererSpellTicks");
+        this.castingTime = pCompound.getIntOr("SorcererSpellTicks", 0);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("SorcererLevel", this.getSorcererLevel());
         pCompound.putInt("SorcererSpellTicks", this.castingTime);
         pCompound.putBoolean("HasSpawned", this.hasSpawned);
+        saveOutput.store(pCompound);
     }
 
     public AbstractIllager.IllagerArmPose getArmPose() {
@@ -135,7 +142,7 @@ public class Sorcerer extends HuntingIllagerEntity {
     }
 
     public boolean isCastingSpell2() {
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             return this.entityData.get(IS_CASTING_SPELL) > 0;
         } else {
             return this.castingTime > 0;
@@ -164,9 +171,9 @@ public class Sorcerer extends HuntingIllagerEntity {
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_37856_, DifficultyInstance p_37857_, MobSpawnType p_37858_, @Nullable SpawnGroupData p_37859_, @Nullable CompoundTag p_37860_) {
-        SpawnGroupData data = super.finalizeSpawn(p_37856_, p_37857_, p_37858_, p_37859_, p_37860_);
-        if (p_37858_ != MobSpawnType.STRUCTURE) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor p_37856_, DifficultyInstance p_37857_, EntitySpawnReason p_37858_, @Nullable SpawnGroupData p_37859_) {
+        SpawnGroupData data = super.finalizeSpawn(p_37856_, p_37857_, p_37858_, p_37859_);
+        if (p_37858_ != EntitySpawnReason.STRUCTURE) {
             this.setSorcererLevel(1 + p_37856_.getRandom().nextInt(1 + (int) p_37857_.getEffectiveDifficulty()), true);
         }
         return data;
@@ -180,8 +187,8 @@ public class Sorcerer extends HuntingIllagerEntity {
         super.heal(amount);
     }
 
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if (this.castingTime > 0) {
             --this.castingTime;
         }
@@ -194,7 +201,7 @@ public class Sorcerer extends HuntingIllagerEntity {
         if (!this.hasSpawned){
             this.hasSpawned = true;
         }
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             for (SorcererSpell spell : SorcererSpell.values()){
                 if (this.spellCoolDown[spell.trueId] > 0){
                     --this.spellCoolDown[spell.trueId];
@@ -253,7 +260,7 @@ public class Sorcerer extends HuntingIllagerEntity {
     }
 
     @Override
-    public void applyRaidBuffs(int pWave, boolean p_37845_) {
+    public void applyRaidBuffs(ServerLevel raidLevel, int pWave, boolean p_37845_) {
         Raid raid = this.getCurrentRaid();
         if (raid != null) {
             if (pWave >= raid.getNumGroups(Difficulty.EASY)) {
@@ -314,8 +321,8 @@ public class Sorcerer extends HuntingIllagerEntity {
         public void stop() {
             super.stop();
             Sorcerer.this.setIsCastingSpell(0);
-            Sorcerer.this.level.broadcastEntityEvent(Sorcerer.this, (byte) 5);
-            Sorcerer.this.level.broadcastEntityEvent(Sorcerer.this, (byte) 7);
+            Sorcerer.this.level().broadcastEntityEvent(Sorcerer.this, (byte) 5);
+            Sorcerer.this.level().broadcastEntityEvent(Sorcerer.this, (byte) 7);
             Sorcerer.this.coolDown = 20;
         }
 
@@ -400,9 +407,9 @@ public class Sorcerer extends HuntingIllagerEntity {
             List<SorcererSpell> spells = new ArrayList<>();
             for (SorcererSpell spell1 : SorcererSpell.values()){
                 if (Sorcerer.this.getSorcererLevel() >= spell1.minLevel && Sorcerer.this.getSorcererLevel() <= spell1.maxLevel) {
-                    if (spell1.getSpell().conditionsMet(Sorcerer.this.level, Sorcerer.this)) {
+                    if (spell1.getSpell().conditionsMet(Sorcerer.this.level(), Sorcerer.this)) {
                         if (Sorcerer.this.spellCoolDown[spell1.trueId] <= 0) {
-                            if (spell1.getSpell() instanceof SummonSpell && !Sorcerer.this.hasEffect(GoetyEffects.SUMMON_DOWN.get())) {
+                            if (spell1.getSpell() instanceof SummonSpell && !Sorcerer.this.hasEffect(GoetyEffects.SUMMON_DOWN)) {
                                 spells.add(spell1);
                             } else if (!(spell1.getSpell() instanceof SummonSpell)) {
                                 spells.add(spell1);
@@ -425,7 +432,7 @@ public class Sorcerer extends HuntingIllagerEntity {
         public void tick() {
             super.tick();
             if (this.spell.getSpell() instanceof IChargingSpell){
-                if (!this.spell.getSpell().conditionsMet(Sorcerer.this.level, Sorcerer.this)){
+                if (!this.spell.getSpell().conditionsMet(Sorcerer.this.level(), Sorcerer.this)){
                     this.cancelSpell();
                 }
                 --this.chargeTicks;
@@ -443,24 +450,24 @@ public class Sorcerer extends HuntingIllagerEntity {
                         breathingSpell.showWandBreath(Sorcerer.this, ItemStack.EMPTY, WandUtil.getStats(Sorcerer.this, breathingSpell));
                     }
                 }
-                Sorcerer.this.level.broadcastEntityEvent(Sorcerer.this, (byte) 4);
+                Sorcerer.this.level().broadcastEntityEvent(Sorcerer.this, (byte) 4);
             } else {
-                Sorcerer.this.level.broadcastEntityEvent(Sorcerer.this, (byte) 5);
+                Sorcerer.this.level().broadcastEntityEvent(Sorcerer.this, (byte) 5);
                 if (this.spell.throwingSpell()){
-                    Sorcerer.this.level.broadcastEntityEvent(Sorcerer.this, (byte) 6);
+                    Sorcerer.this.level().broadcastEntityEvent(Sorcerer.this, (byte) 6);
                 } else {
-                    Sorcerer.this.level.broadcastEntityEvent(Sorcerer.this, (byte) 7);
+                    Sorcerer.this.level().broadcastEntityEvent(Sorcerer.this, (byte) 7);
                 }
             }
-            this.spell.getSpell().useParticle(Sorcerer.this.level, Sorcerer.this, ItemStack.EMPTY);
+            this.spell.getSpell().useParticle(Sorcerer.this.level(), Sorcerer.this, ItemStack.EMPTY);
         }
 
         public void cancelSpell() {
             this.attackWarmupDelay = 0;
             Sorcerer.this.castingTime = 0;
             Sorcerer.this.setIsCastingSpell(0);
-            Sorcerer.this.level.broadcastEntityEvent(Sorcerer.this, (byte) 5);
-            Sorcerer.this.level.broadcastEntityEvent(Sorcerer.this, (byte) 7);
+            Sorcerer.this.level().broadcastEntityEvent(Sorcerer.this, (byte) 5);
+            Sorcerer.this.level().broadcastEntityEvent(Sorcerer.this, (byte) 7);
             Sorcerer.this.coolDown = 20;
         }
 
@@ -473,9 +480,9 @@ public class Sorcerer extends HuntingIllagerEntity {
                     spellStat.setPotency(spellStat.getPotency() + (Sorcerer.this.getSorcererLevel() - this.spell.minLevel));
                 }
                 if (this.spell.throwingSpell()){
-                    Sorcerer.this.level.broadcastEntityEvent(Sorcerer.this, (byte) 6);
+                    Sorcerer.this.level().broadcastEntityEvent(Sorcerer.this, (byte) 6);
                 } else {
-                    Sorcerer.this.level.broadcastEntityEvent(Sorcerer.this, (byte) 7);
+                    Sorcerer.this.level().broadcastEntityEvent(Sorcerer.this, (byte) 7);
                 }
                 spell1.mobSpellResult(Sorcerer.this, Sorcerer.this.getSorcererLevel() >= this.spell.upgradeStaff.getB() ? this.spell.upgradeStaff.getA() : ItemStack.EMPTY, spellStat);
             }

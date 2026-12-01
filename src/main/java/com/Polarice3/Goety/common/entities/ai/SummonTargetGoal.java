@@ -12,23 +12,23 @@ import java.util.function.Predicate;
 public class SummonTargetGoal extends NearestAttackableTargetGoal<LivingEntity> {
 
     public SummonTargetGoal(Mob ownedEntity) {
-        super(ownedEntity, LivingEntity.class, 5, true, false, predicate(ownedEntity));
+        super(ownedEntity, LivingEntity.class, 5, true, false, (target, level) -> MobUtil.isOwnedTargetable(ownedEntity, target));
     }
 
     public SummonTargetGoal(Mob ownedEntity, Predicate<LivingEntity> predicate) {
-        super(ownedEntity, LivingEntity.class, 5, true, false, predicate);
+        super(ownedEntity, LivingEntity.class, 5, true, false, predicate == null ? null : (target, level) -> predicate.test(target));
     }
 
     public SummonTargetGoal(Mob ownedEntity, boolean pMustSee, boolean pMustReach) {
-        super(ownedEntity, LivingEntity.class, 5, pMustSee, pMustReach, predicate(ownedEntity));
+        super(ownedEntity, LivingEntity.class, 5, pMustSee, pMustReach, (target, level) -> MobUtil.isOwnedTargetable(ownedEntity, target));
     }
 
     public SummonTargetGoal(Mob ownedEntity, boolean pMustSee, boolean pMustReach, Predicate<LivingEntity> predicate) {
-        super(ownedEntity, LivingEntity.class, 5, pMustSee, pMustReach, predicate);
+        super(ownedEntity, LivingEntity.class, 5, pMustSee, pMustReach, predicate == null ? null : (target, level) -> predicate.test(target));
     }
 
     public SummonTargetGoal(Mob ownedEntity, int randomInterval, boolean pMustSee, boolean pMustReach, Predicate<LivingEntity> predicate) {
-        super(ownedEntity, LivingEntity.class, randomInterval, pMustSee, pMustReach, predicate);
+        super(ownedEntity, LivingEntity.class, randomInterval, pMustSee, pMustReach, predicate == null ? null : (target, level) -> predicate.test(target));
     }
 
     public boolean canUse() {

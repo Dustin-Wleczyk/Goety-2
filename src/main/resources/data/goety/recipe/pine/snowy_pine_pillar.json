@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S#S",
+    "S#S",
+    "S#S"
+  ],
+  "key": {
+    "#": "goety:pine_fence",
+    "S": "minecraft:snowball"
+  },
+  "result": {
+    "id": "goety:snowy_pine_pillar"
+  }
+}

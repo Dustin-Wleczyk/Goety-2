@@ -11,6 +11,7 @@ import com.Polarice3.Goety.config.SpellConfig;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.MobUtil;
 import com.Polarice3.Goety.utils.SEHelper;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -34,7 +35,8 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.item.enchantment.SweepingEdgeEnchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
@@ -97,15 +99,12 @@ public class AbstractReaper extends Summoned {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.ReaperDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_FLAGS_ID, (byte)0);
-        this.entityData.define(ANIM_STATE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FLAGS_ID, (byte)0);
+        builder.define(ANIM_STATE, 0);
     }
 
-    public MobType getMobType() {
-        return MobType.UNDEAD;
-    }
 
     @Override
     public Predicate<Entity> summonPredicate() {
@@ -134,7 +133,7 @@ public class AbstractReaper extends Summoned {
         };
         flyingpathnavigation.setCanOpenDoors(false);
         flyingpathnavigation.setCanFloat(true);
-        flyingpathnavigation.setCanPassDoors(true);
+        flyingpathnavigation.getNodeEvaluator().setCanPassDoors(true);
         return flyingpathnavigation;
     }
 
@@ -231,7 +230,7 @@ public class AbstractReaper extends Summoned {
 
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         if (ANIM_STATE.equals(accessor)) {
-            if (this.level.isClientSide){
+            if (this.level().isClientSide()){
                 switch (this.entityData.get(ANIM_STATE)){
                     case 0:
                         break;
@@ -276,7 +275,7 @@ public class AbstractReaper extends Summoned {
     public void setMeleeAttacking(boolean attacking) {
         this.setReaperFlags(1, attacking);
         this.attackTick = 0;
-        this.level.broadcastEntityEvent(this, (byte) 5);
+        this.level().broadcastEntityEvent(this, (byte) 5);
     }
 
     public void handleEntityEvent(byte pId) {
@@ -316,7 +315,7 @@ public class AbstractReaper extends Summoned {
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             if (this.isMeleeAttacking()) {
                 ++this.attackTick;
             } else if (!this.isDeadOrDying()) {
@@ -347,7 +346,7 @@ public class AbstractReaper extends Summoned {
                 }
                 this.playSound(ModSounds.REAPER_AMBIENT.get(), 1.0F, 1.25F);
                 this.heal(2.0F);
-                if (this.level instanceof ServerLevel serverLevel) {
+                if (this.level() instanceof ServerLevel serverLevel) {
                     for (int i = 0; i < 7; ++i) {
                         double d0 = this.random.nextGaussian() * 0.02D;
                         double d1 = this.random.nextGaussian() * 0.02D;
@@ -355,7 +354,7 @@ public class AbstractReaper extends Summoned {
                         serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                     }
                 }
-                pPlayer.swing(pHand);
+                pPlayer.swing(pHand, SwingAnimation.DEFAULT, false);
                 return InteractionResult.SUCCESS;
             }
         }
@@ -475,11 +474,11 @@ public class AbstractReaper extends Summoned {
             if (livingentity == null) {
                 return;
             }
-            this.checkAndPerformAttack(livingentity, this.reaper.distanceToSqr(livingentity.getX(), livingentity.getY(), livingentity.getZ()));
+            this.checkAndPerformAttack(livingentity);
         }
 
         @Override
-        protected void checkAndPerformAttack(LivingEntity enemy, double distToEnemySqr) {
+        protected void checkAndPerformAttack(LivingEntity enemy) {
             if (this.reaper.isWithinMeleeAttackRange(enemy) && this.reaper.hasLineOfSight(enemy)) {
                 this.reaper.setMeleeAttacking(true);
             }
@@ -544,21 +543,23 @@ public class AbstractReaper extends Summoned {
                 }
             }
             float f = (float)reaper.getAttributeValue(Attributes.ATTACK_DAMAGE);
-            float f1 = EnchantmentHelper.getDamageBonus(reaper.getMainHandItem(), pTarget.getMobType());
+            float f1 = MobUtil.enchantedDamage(reaper.getMainHandItem(), pTarget, reaper.getServantAttack(), f) - f;
             float f2 = 1.0F;
             f = f * (0.2F + f2 * f2 * 0.8F);
             f1 = f1 * f2;
             f = f + f1;
 
-            float f3 = 1.0F + SweepingEdgeEnchantment.getSweepingDamageRatio(3) * f;
-            int j = EnchantmentHelper.getFireAspect(reaper);
+            // The original sweep uses the level-three coefficient regardless of the held weapon.
+            float f3 = 1.0F + 0.75F * f;
+            var fireAspect = reaper.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.FIRE_ASPECT);
+            int j = EnchantmentHelper.getEnchantmentLevel(fireAspect, reaper);
             double area = 2.0D;
-            for (LivingEntity livingentity : reaper.level.getEntitiesOfClass(LivingEntity.class, this.reaper.getBoundingBox().move(this.getHorizontalLookAngle().scale(2.0D)).inflate(area, area, area))) {
+            for (LivingEntity livingentity : reaper.level().getEntitiesOfClass(LivingEntity.class, this.reaper.getBoundingBox().move(this.getHorizontalLookAngle().scale(2.0D)).inflate(area, area, area))) {
                 if (livingentity != reaper && !MobUtil.areAllies(reaper, livingentity) && (!(livingentity instanceof ArmorStand) || !((ArmorStand) livingentity).isMarker()) && reaper.distanceToSqr(livingentity) < 16.0D && livingentity != reaper.getVehicle()) {
-                    livingentity.knockback(0.4F, (double) Mth.sin(reaper.getYRot() * ((float) Math.PI / 180F)), (double) (-Mth.cos(reaper.getYRot() * ((float) Math.PI / 180F))));
-                    if (livingentity.hurt(this.reaper.getServantAttack(), f3)) {
+                    livingentity.knockback(0.4F, (double) Mth.sin(reaper.getYRot() * ((float) Math.PI / 180F)), (double) (-Mth.cos(reaper.getYRot() * ((float) Math.PI / 180F))), livingentity.damageSources().generic(), 0.0F);
+                    if (livingentity.hurtOrSimulate(this.reaper.getServantAttack(), f3)) {
                         if (j > 0) {
-                            livingentity.setSecondsOnFire(j * 4);
+                            livingentity.igniteForSeconds(j * 4);
                         }
                         if (reaper.getMasterOwner() instanceof Player player) {
                             boolean giveSoul = false;
@@ -575,16 +576,15 @@ public class AbstractReaper extends Summoned {
                                 }
                             }
                         }
-                        EnchantmentHelper.doPostHurtEffects(livingentity, reaper);
-                        EnchantmentHelper.doPostDamageEffects(reaper, livingentity);
+                        MobUtil.applyPostAttackEnchantments(reaper.level(), livingentity, reaper.damageSources().mobAttack(reaper));
                     }
                 }
             }
 
-            reaper.level.playSound(null, reaper.getX(), reaper.getY(), reaper.getZ(), ModSounds.SCYTHE_SWING.get(), reaper.getSoundSource(), 1.0F, 1.0F);
+            reaper.level().playSound(null, reaper.getX(), reaper.getY(), reaper.getZ(), ModSounds.SCYTHE_SWING.get(), reaper.getSoundSource(), 1.0F, 1.0F);
             double d0 = -Mth.sin(reaper.getYRot() * ((float)Math.PI / 180F));
             double d1 = Mth.cos(reaper.getYRot() * ((float)Math.PI / 180F));
-            if (reaper.level instanceof ServerLevel serverLevel) {
+            if (reaper.level() instanceof ServerLevel serverLevel) {
                 serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK, reaper.getX() + d0, reaper.getY(0.5D), reaper.getZ() + d1, 0, d0, 0.0D, d1, 0.0D);
             }
         }

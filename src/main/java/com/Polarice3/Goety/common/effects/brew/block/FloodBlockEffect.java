@@ -21,7 +21,7 @@ public class FloodBlockEffect extends BrewEffect {
     public void applyBlockEffect(Level pLevel, BlockPos pPos, LivingEntity pSource, int pAmplifier, int pAreaOfEffect) {
         for (BlockPos blockPos : this.getSpherePos(pPos, pAreaOfEffect + 3)){
             if (pLevel.getBlockState(blockPos).canBeReplaced(Fluids.WATER)
-                    && (pLevel.getBlockState(blockPos.below()).isSolidRender(pLevel, blockPos.below())
+                    && (pLevel.getBlockState(blockPos.below()).isSolidRender()
                     || pLevel.getFluidState(blockPos.below()).is(Fluids.WATER))) {
                 pLevel.setBlockAndUpdate(blockPos, Blocks.WATER.defaultBlockState());
             }

@@ -75,7 +75,7 @@ public class IlluminateSpell extends Spell {
         if (castTime >= SpellConfig.IlluminateChargeUp.get()) {
             double radius = spellStat.getRadius();
             if (WandUtil.enchantedFocus(caster)) {
-                radius *= WandUtil.getLevels(ModEnchantments.RADIUS.get(), caster) / 2.0D;
+                radius *= WandUtil.getLevels(ModEnchantments.RADIUS, caster) / 2.0D;
             }
 
             int radiusInt = Mth.floor(radius);
@@ -99,7 +99,7 @@ public class IlluminateSpell extends Spell {
     }
 
     public boolean tryToPlaceAtPos(ServerLevel world, LivingEntity caster, BlockPos pos) {
-        int lightLevel = caster.level.getBrightness(LightLayer.BLOCK, pos);
+        int lightLevel = caster.level().getBrightness(LightLayer.BLOCK, pos);
         if (lightLevel > SpellConfig.IlluminateMinLightLevel.get()) {
             return false;
         }

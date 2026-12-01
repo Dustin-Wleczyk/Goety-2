@@ -1,19 +1,19 @@
 package com.Polarice3.Goety.client.particles;
 
 import com.Polarice3.Goety.utils.ColorUtil;
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 
 import java.util.Locale;
 
 public class SmashParticleOption implements ParticleOptions {
-    public static final Codec<SmashParticleOption> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final MapCodec<SmashParticleOption> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.FLOAT.fieldOf("red").forGetter(d -> d.red),
             Codec.FLOAT.fieldOf("green").forGetter(d -> d.green),
             Codec.FLOAT.fieldOf("blue").forGetter(d -> d.blue),
@@ -22,29 +22,14 @@ public class SmashParticleOption implements ParticleOptions {
             Codec.FLOAT.fieldOf("speed").forGetter(d -> d.speed),
             Codec.INT.fieldOf("lifespan").forGetter(d -> d.lifespan)
     ).apply(instance, SmashParticleOption::new));
-    public static final Deserializer<SmashParticleOption> DESERIALIZER = new Deserializer<>() {
-        public SmashParticleOption fromCommand(ParticleType<SmashParticleOption> particleType, StringReader reader) throws CommandSyntaxException {
-            reader.expect(' ');
-            float r = reader.readFloat();
-            reader.expect(' ');
-            float g = reader.readFloat();
-            reader.expect(' ');
-            float b = reader.readFloat();
-            reader.expect(' ');
-            float width = reader.readFloat();
-            reader.expect(' ');
-            float height = reader.readFloat();
-            reader.expect(' ');
-            float speed = reader.readFloat();
-            reader.expect(' ');
-            int lifespan = reader.readInt();
-            return new SmashParticleOption(r, g, b, width, height, speed, lifespan);
-        }
 
-        public SmashParticleOption fromNetwork(ParticleType<SmashParticleOption> particleType, FriendlyByteBuf byteBuf) {
-            return new SmashParticleOption(byteBuf.readFloat(), byteBuf.readFloat(), byteBuf.readFloat(), byteBuf.readFloat(), byteBuf.readFloat(), byteBuf.readFloat(), byteBuf.readInt());
-        }
-    };
+
+    static final StreamCodec<RegistryFriendlyByteBuf, SmashParticleOption> STREAM_CODEC =
+            StreamCodec.ofMember(SmashParticleOption::writeToNetwork, SmashParticleOption::readFromNetwork);
+
+    private static SmashParticleOption readFromNetwork(RegistryFriendlyByteBuf byteBuf) {
+        return new SmashParticleOption(byteBuf.readFloat(), byteBuf.readFloat(), byteBuf.readFloat(), byteBuf.readFloat(), byteBuf.readFloat(), byteBuf.readFloat(), byteBuf.readInt());
+    }
     private final float red;
     private final float green;
     private final float blue;
@@ -83,7 +68,7 @@ public class SmashParticleOption implements ParticleOptions {
         this(r, g, b, width, width * 0.06F, lifespan);
     }
 
-    public void writeToNetwork(FriendlyByteBuf byteBuf) {
+    public void writeToNetwork(RegistryFriendlyByteBuf byteBuf) {
         byteBuf.writeFloat(this.red);
         byteBuf.writeFloat(this.green);
         byteBuf.writeFloat(this.blue);

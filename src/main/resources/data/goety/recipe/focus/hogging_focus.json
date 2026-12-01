@@ -1,0 +1,21 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:fire_blast_focus",
+  "craftType": "expert_nether",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:ectoplasm",
+    "minecraft:crimson_fungus",
+    "minecraft:shroomlight",
+    "minecraft:weeping_vines",
+    "minecraft:crimson_roots",
+    "minecraft:crying_obsidian",
+    "goety:infernal_tome",
+    "minecraft:ghast_tear"
+  ],
+  "result": {
+    "id": "goety:hogging_focus"
+  }
+}

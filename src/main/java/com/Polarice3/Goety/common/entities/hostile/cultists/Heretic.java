@@ -1,5 +1,10 @@
 package com.Polarice3.Goety.common.entities.hostile.cultists;
 
+import net.minecraft.core.Holder;
+import com.Polarice3.Goety.api.entities.MagicDamageModifier;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.IHeretic;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
@@ -40,7 +45,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableWitchTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.monster.ZombifiedPiglin;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.*;
@@ -50,7 +55,7 @@ import javax.annotation.Nullable;
 import java.util.*;
 import java.util.function.BiConsumer;
 
-public class Heretic extends Cultist implements IHeretic {
+public class Heretic extends Cultist implements IHeretic , MagicDamageModifier {
     private static final EntityDataAccessor<Boolean> CHANTING = SynchedEntityData.defineId(Heretic.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> CASTING = SynchedEntityData.defineId(Heretic.class, EntityDataSerializers.BOOLEAN);
     private final DynamicGameEventListener<GameEventListener> gameEventListener;
@@ -78,7 +83,7 @@ public class Heretic extends Cultist implements IHeretic {
                 return GameEventListener.DeliveryMode.BY_DISTANCE;
             }
 
-            public boolean handleGameEvent(ServerLevel serverLevel, GameEvent p_282184_, GameEvent.Context p_283014_, Vec3 p_282350_) {
+            public boolean handleGameEvent(ServerLevel serverLevel, Holder<GameEvent> p_282184_, GameEvent.Context p_283014_, Vec3 p_282350_) {
                 if (!Heretic.this.isRemoved()) {
                     if (p_282184_ == GameEvent.ENTITY_DIE) {
                         Entity sourceEntity = p_283014_.sourceEntity();
@@ -118,14 +123,15 @@ public class Heretic extends Cultist implements IHeretic {
         MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), AttributesConfig.HereticDamage.get());
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.getEntityData().define(CHANTING, false);
-        this.getEntityData().define(CASTING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(CHANTING, false);
+        builder.define(CASTING, false);
     }
 
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag pCompound = new CompoundTag();
         pCompound.putInt("ChantCoolDown", this.getChantCoolDown());
         pCompound.putInt("ChantTimes", this.getChantTimes());
         pCompound.putInt("CastCoolDown", this.getCastCoolDown());
@@ -140,24 +146,26 @@ public class Heretic extends Cultist implements IHeretic {
             }
             pCompound.put("ConvokePos", listTag);
         }
+        saveOutput.store(pCompound);
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag pCompound = EntitySaveData.read(saveInput);
         if (pCompound.contains("ChantCoolDown")) {
-            this.setChantCoolDown(pCompound.getInt("ChantCoolDown"));
+            this.setChantCoolDown(pCompound.getIntOr("ChantCoolDown", 0));
         }
         if (pCompound.contains("ChantTimes")) {
-            this.setChantTimes(pCompound.getInt("ChantTimes"));
+            this.setChantTimes(pCompound.getIntOr("ChantTimes", 0));
         }
         if (pCompound.contains("CastCoolDown")) {
-            this.setCastCoolDown(pCompound.getInt("CastCoolDown"));
+            this.setCastCoolDown(pCompound.getIntOr("CastCoolDown", 0));
         }
         if (pCompound.contains("ConvokePos")) {
-            ListTag listTag = pCompound.getList("ConvokePos", 10);
+            ListTag listTag = pCompound.getListOrEmpty("ConvokePos");
             for (int i = 0; i < listTag.size(); ++i) {
-                CompoundTag tag = listTag.getCompound(i);
-                Vec3 vec3 = new Vec3(tag.getDouble("PosX"), tag.getDouble("PosY"), tag.getDouble("PosZ"));
+                CompoundTag tag = listTag.getCompoundOrEmpty(i);
+                Vec3 vec3 = new Vec3(tag.getDoubleOr("PosX", 0.0D), tag.getDoubleOr("PosY", 0.0D), tag.getDoubleOr("PosZ", 0.0D));
                 this.getConvokePos().add(vec3);
             }
         }
@@ -233,18 +241,18 @@ public class Heretic extends Cultist implements IHeretic {
     }
 
     @Override
-    public boolean isAlliedTo(Entity entityIn) {
+    protected boolean considersEntityAsAlly(Entity entityIn) {
         if (entityIn instanceof AbstractObsidianMonolith) {
             return this.getTeam() == null && entityIn.getTeam() == null;
         } else if (entityIn instanceof ZombifiedPiglin){
             return this.getTeam() == null && entityIn.getTeam() == null;
         }
-        return super.isAlliedTo(entityIn);
+        return super.considersEntityAsAlly(entityIn);
     }
 
     @Override
     public void push(Entity p_21294_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (!this.isCasting() && this.tickCount >= 20) {
                 super.push(p_21294_);
             }
@@ -252,7 +260,7 @@ public class Heretic extends Cultist implements IHeretic {
     }
 
     protected void doPush(Entity p_20971_) {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             if (!this.isCasting() && this.tickCount >= 20) {
                 super.doPush(p_20971_);
             }
@@ -275,7 +283,7 @@ public class Heretic extends Cultist implements IHeretic {
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide){
+        if (!this.level().isClientSide()){
             if (this.chantCoolDown > 0){
                 --this.chantCoolDown;
             }
@@ -286,7 +294,7 @@ public class Heretic extends Cultist implements IHeretic {
                 if (this.getLeader() instanceof ObsidianMonolith obsidianMonolith){
                     this.setMonolith(obsidianMonolith);
                 } else {
-                    for (ObsidianMonolith monolith1 : this.level.getEntitiesOfClass(ObsidianMonolith.class, this.getBoundingBox().inflate(64.0D, 8.0D, 64.0D))){
+                    for (ObsidianMonolith monolith1 : this.level().getEntitiesOfClass(ObsidianMonolith.class, this.getBoundingBox().inflate(64.0D, 8.0D, 64.0D))){
                         if (monolith1.getTrueOwner() == null || monolith1.getTrueOwner() instanceof Cultist){
                             this.setMonolith(monolith1);
                         }
@@ -309,7 +317,7 @@ public class Heretic extends Cultist implements IHeretic {
     public void aiStep() {
         super.aiStep();
         if (this.random.nextFloat() < 7.5E-4F) {
-            this.level.broadcastEntityEvent(this, (byte)15);
+            this.level().broadcastEntityEvent(this, (byte)15);
         }
     }
 
@@ -324,13 +332,12 @@ public class Heretic extends Cultist implements IHeretic {
         return Mth.lerp(p_268054_, this.castOld, this.cast);
     }
 
-    protected float getDamageAfterMagicAbsorb(DamageSource damageSource, float damage) {
-        damage = super.getDamageAfterMagicAbsorb(damageSource, damage);
-        if (damageSource.getEntity() == this) {
+    public float adjustMagicDamage(DamageSource source, float damage, boolean applyEffects) {
+        if (source.getEntity() == this) {
             damage = 0.0F;
         }
 
-        if (damageSource.is(DamageTypeTags.WITCH_RESISTANT_TO) || damageSource.is(DamageTypeTags.IS_FIRE)) {
+        if (source.is(DamageTypeTags.WITCH_RESISTANT_TO) || source.is(DamageTypeTags.IS_FIRE)) {
             damage *= 0.15F;
         }
 
@@ -358,7 +365,7 @@ public class Heretic extends Cultist implements IHeretic {
         } else if (pId == 15) {
             for(int i = 0; i < this.random.nextInt(35) + 10; ++i) {
                 ColorUtil colorUtil = new ColorUtil(ChatFormatting.DARK_PURPLE);
-                this.level.addParticle(ModParticleTypes.RISING_ENCHANT.get(), this.getX() + this.random.nextGaussian() * (double)0.13F, this.getBoundingBox().maxY + 0.5D + this.random.nextGaussian() * (double)0.13F, this.getZ() + this.random.nextGaussian() * (double)0.13F, colorUtil.red(), colorUtil.green(), colorUtil.blue());
+                this.level().addParticle(ModParticleTypes.RISING_ENCHANT.get(), this.getX() + this.random.nextGaussian() * (double)0.13F, this.getBoundingBox().maxY + 0.5D + this.random.nextGaussian() * (double)0.13F, this.getZ() + this.random.nextGaussian() * (double)0.13F, colorUtil.red(), colorUtil.green(), colorUtil.blue());
             }
         } else {
             super.handleEntityEvent(pId);
@@ -399,7 +406,7 @@ public class Heretic extends Cultist implements IHeretic {
             this.chantTime = 0;
             this.heretic.getNavigation().stop();
             this.heretic.setChanting(true);
-            this.heretic.level.broadcastEntityEvent(this.heretic, (byte) 4);
+            this.heretic.level().broadcastEntityEvent(this.heretic, (byte) 4);
             this.heretic.setChantTimes(0);
             this.heretic.playSound(ModSounds.HERETIC_CHANT.get(), 2.0F, 0.5F);
         }
@@ -408,7 +415,7 @@ public class Heretic extends Cultist implements IHeretic {
         public void stop() {
             super.stop();
             this.heretic.setChanting(false);
-            this.heretic.level.broadcastEntityEvent(this.heretic, (byte) 5);
+            this.heretic.level().broadcastEntityEvent(this.heretic, (byte) 5);
             this.heretic.setChantCoolDown(100);
             this.heretic.setChantTimes(0);
         }
@@ -423,13 +430,13 @@ public class Heretic extends Cultist implements IHeretic {
                 MobUtil.instaLook(this.heretic, target.getEyePosition());
             }
             if (this.chantTime % 10 == 0) {
-                HellChant hellChant = ModEntityType.HELL_CHANT.get().create(this.heretic.level);
+                HellChant hellChant = ModEntityType.HELL_CHANT.get().create(this.heretic.level(), EntitySpawnReason.MOB_SUMMONED);
                 if (hellChant != null) {
-                    if (this.heretic.level.getDifficulty() == Difficulty.HARD){
+                    if (this.heretic.level().getDifficulty() == Difficulty.HARD){
                         hellChant.setBurning(1);
                     }
                     hellChant.chant(this.heretic);
-                    this.heretic.level.addFreshEntity(hellChant);
+                    this.heretic.level().addFreshEntity(hellChant);
                 }
             }
             super.tick();
@@ -476,7 +483,7 @@ public class Heretic extends Cultist implements IHeretic {
         public void stop() {
             super.stop();
             this.heretic.setCasting(false);
-            this.heretic.level.broadcastEntityEvent(this.heretic, (byte) 7);
+            this.heretic.level().broadcastEntityEvent(this.heretic, (byte) 7);
         }
 
         public void findTargetPos(){
@@ -503,7 +510,7 @@ public class Heretic extends Cultist implements IHeretic {
                 try {
                     if (this.targetPos != null) {
                         try {
-                            for (LivingEntity livingEntity : this.heretic.level.getEntitiesOfClass(LivingEntity.class, this.heretic.getBoundingBox().inflate(this.heretic.getAttributeValue(Attributes.FOLLOW_RANGE)), livingEntity -> livingEntity instanceof IHeretic)){
+                            for (LivingEntity livingEntity : this.heretic.level().getEntitiesOfClass(LivingEntity.class, this.heretic.getBoundingBox().inflate(this.heretic.getAttributeValue(Attributes.FOLLOW_RANGE)), livingEntity -> livingEntity instanceof IHeretic)){
                                 if (livingEntity instanceof IHeretic heretic1) {
                                     if (heretic1 != this.heretic) {
                                         if (!heretic1.getConvokePos().isEmpty()) {
@@ -525,7 +532,7 @@ public class Heretic extends Cultist implements IHeretic {
         @Override
         public void tick() {
             if (this.targetPos != null) {
-                if (this.heretic.level instanceof ServerLevel serverLevel) {
+                if (this.heretic.level() instanceof ServerLevel serverLevel) {
                     ColorUtil colorUtil = new ColorUtil(ChatFormatting.DARK_PURPLE);
                     ServerParticleUtil.circularParticles(serverLevel, ModParticleTypes.RISING_ENCHANT.get(), this.targetPos.x, this.targetPos.y, this.targetPos.z, colorUtil.red, colorUtil.green, colorUtil.blue, 1.0F);
                 }
@@ -537,21 +544,21 @@ public class Heretic extends Cultist implements IHeretic {
                     ++this.castingTime;
                     if (!this.heretic.isCasting()){
                         this.heretic.setCasting(true);
-                        this.heretic.level.broadcastEntityEvent(this.heretic, (byte) 6);
+                        this.heretic.level().broadcastEntityEvent(this.heretic, (byte) 6);
                     }
                     if (this.castingTime == TOTAL_CAST_TIME){
-                        Summoned summon = new ZPiglinServant(ModEntityType.ZPIGLIN_SERVANT.get(), this.heretic.level);
+                        Summoned summon = new ZPiglinServant(ModEntityType.ZPIGLIN_SERVANT.get(), this.heretic.level());
                         if (this.heretic.getRandom().nextFloat() <= 0.5F){
-                            summon = new Hellhound(ModEntityType.HELLHOUND.get(), this.heretic.level);
+                            summon = new Hellhound(ModEntityType.HELLHOUND.get(), this.heretic.level());
                         } else if (this.heretic.getRandom().nextFloat() <= 0.25F){
-                            summon = new MagmaCubeServant(ModEntityType.MAGMA_CUBE_SERVANT.get(), this.heretic.level);
+                            summon = new MagmaCubeServant(ModEntityType.MAGMA_CUBE_SERVANT.get(), this.heretic.level());
                         } else if (this.heretic.getRandom().nextFloat() <= 0.05F){
-                            summon = new BlazeServant(ModEntityType.BLAZE_SERVANT.get(), this.heretic.level);
+                            summon = new BlazeServant(ModEntityType.BLAZE_SERVANT.get(), this.heretic.level());
                         }
-                        summon.moveTo(this.targetPos);
+                        summon.snapTo(this.targetPos);
                         summon.setTrueOwner(this.heretic);
-                        if (this.heretic.level instanceof ServerLevel serverLevel) {
-                            summon.finalizeSpawn(serverLevel, this.heretic.level.getCurrentDifficultyAt(BlockPos.containing(this.targetPos)), MobSpawnType.MOB_SUMMONED, null, null);
+                        if (this.heretic.level() instanceof ServerLevel serverLevel) {
+                            summon.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(BlockPos.containing(this.targetPos)), EntitySpawnReason.MOB_SUMMONED, null);
                             ServerParticleUtil.addParticlesAroundMiddleSelf(serverLevel, ParticleTypes.FLAME, summon);
                         }
                         if (summon instanceof MagmaCubeServant cube){
@@ -561,7 +568,7 @@ public class Heretic extends Cultist implements IHeretic {
                             summon.setTarget(this.heretic.getTarget());
                         }
                         summon.setLimitedLife(MathHelper.minecraftDayToTicks(5));
-                        if (this.heretic.level.addFreshEntity(summon)){
+                        if (this.heretic.level().addFreshEntity(summon)){
                             summon.playSound(ModSounds.SUMMON_SPELL_FIERY.get(), 1.0F, 1.0F);
                             this.heretic.getConvokePos().remove(this.targetPos);
                             this.heretic.setCastCoolDown(100);
@@ -635,9 +642,9 @@ public class Heretic extends Cultist implements IHeretic {
             d0 = d0 / d3;
             d1 = d1 / d3;
             d2 = d2 / d3;
-            double d4 = pSource.level.random.nextDouble();
-            if (!pSource.level.isClientSide) {
-                ServerLevel serverWorld = (ServerLevel) pSource.level;
+            double d4 = pSource.level().getRandom().nextDouble();
+            if (!pSource.level().isClientSide()) {
+                ServerLevel serverWorld = (ServerLevel) pSource.level();
                 while (d4 < d3) {
                     d4 += 0.5D;
                     serverWorld.sendParticles(ModParticleTypes.CHANT.get(), pSource.getX() + d0 * d4, pSource.getY() + d1 * d4 + (double) pSource.getEyeHeight(), pSource.getZ() + d2 * d4, 1, 0.0D, 0.0D, 0.0D, 0.0D);

@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:summon_tamed_no_variant",
+  "activation_item": "minecraft:shield",
+  "craftType": "necroturgy",
+  "entity_to_summon": "goety:vanguard_servant",
+  "soulCost": 5,
+  "duration": 30,
+  "research": "front",
+  "ingredients": [
+    "#c:bones",
+    "#c:ingots/iron",
+    "minecraft:leather_helmet",
+    "#c:ingots/gold"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

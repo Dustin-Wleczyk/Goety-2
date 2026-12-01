@@ -1,14 +1,13 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.Polarice3.Goety.client.render.ProjectileRotationState;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.util.Mth;
 
-public class BioMineModel<T extends Entity> extends EntityModel<T> {
+public class BioMineModel extends EntityModel<ProjectileRotationState> {
 	private final ModelPart mine;
 	private final ModelPart body;
 	private final ModelPart kelp;
@@ -18,6 +17,7 @@ public class BioMineModel<T extends Entity> extends EntityModel<T> {
 	private final ModelPart sides;
 
 	public BioMineModel(ModelPart root) {
+		super(root);
 		this.mine = root.getChild("mine");
 		this.body = this.mine.getChild("body");
 		this.kelp = this.body.getChild("kelp");
@@ -81,19 +81,10 @@ public class BioMineModel<T extends Entity> extends EntityModel<T> {
 		return LayerDefinition.create(meshdefinition, 64, 64);
 	}
 
-	@Override
-	public void setupAnim(Entity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.mine.yRot = netHeadYaw * ((float)Math.PI / 180F);
-		this.mine.xRot = headPitch * ((float)Math.PI / 180F);
-	}
-
-	public void setupAnim(float p_225603_2_, float p_225603_3_) {
-		this.mine.yRot = p_225603_2_ * ((float)Math.PI / 180F);
-		this.mine.xRot = p_225603_3_ * ((float)Math.PI / 180F);
-	}
-
-	@Override
-	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-		this.mine.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
-	}
+    @Override
+    public void setupAnim(ProjectileRotationState state) {
+        super.setupAnim(state);
+        this.mine.yRot = state.yaw * Mth.DEG_TO_RAD;
+        this.mine.xRot = state.pitch * Mth.DEG_TO_RAD;
+    }
 }

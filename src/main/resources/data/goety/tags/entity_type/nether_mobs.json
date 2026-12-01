@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "goety:malghast",
+    "goety:inferno",
+    "goety:mini_ghast",
+    "goety:ghast_servant",
+    "goety:blaze_servant",
+    "goety:wildfire",
+    "goety:magma_cube_servant"
+  ]
+}

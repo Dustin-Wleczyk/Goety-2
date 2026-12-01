@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "goety:ominous_stone_bricks",
+  "result": {
+    "id": "goety:chiseled_ominous_stone_bricks"
+  }
+}

@@ -1,37 +1,50 @@
 package com.Polarice3.Goety.client.render;
 
 import com.Polarice3.Goety.client.render.model.BoundIllagerModel;
+import com.Polarice3.Goety.client.render.model.BoundIllagerModel.State;
 import com.Polarice3.Goety.common.entities.ally.undead.bound.AbstractBoundIllager;
+import com.Polarice3.Goety.utils.ItemHelper;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EquipmentSlot;
 
-public abstract class BoundIllagerRenderer<T extends AbstractBoundIllager> extends MobRenderer<T, BoundIllagerModel<T>> {
-    protected BoundIllagerRenderer(EntityRendererProvider.Context p_i50966_1_, BoundIllagerModel<T> p_i50966_2_, float p_i50966_3_) {
-        super(p_i50966_1_, p_i50966_2_, p_i50966_3_);
-        this.addLayer(new CustomHeadLayer<>(this, p_i50966_1_.getModelSet(), p_i50966_1_.getItemInHandRenderer()));
+public abstract class BoundIllagerRenderer<T extends AbstractBoundIllager> extends MobRenderer<T, State, BoundIllagerModel> {
+    protected BoundIllagerRenderer(EntityRendererProvider.Context context, BoundIllagerModel model, float shadow) {
+        super(context, model, shadow);
+        this.addLayer(new CustomHeadLayer<>(this, context.getModelSet(), context.getPlayerSkinRenderCache(), CustomHeadLayer.Transforms.DEFAULT));
     }
 
-    public void render(T p_116412_, float p_116413_, float p_116414_, PoseStack p_116415_, MultiBufferSource p_116416_, int p_116417_) {
-        super.render(p_116412_, p_116413_, p_116414_, p_116415_, p_116416_, p_116417_);
+    @Override
+    public State createRenderState() {
+        return new State();
     }
 
-    protected void scale(T entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
-        float f = 0.9375F;
-        matrixStackIn.scale(0.9375F, 0.9375F, 0.9375F);
+    @Override
+    public void extractRenderState(T entity, State state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        HumanoidMobRenderer.extractHumanoidRenderState(entity, state, partialTicks, this.itemModelResolver);
+        state.armPose = entity.getArmPose();
+        state.showClothes = !ItemHelper.isArmor(entity.getItemBySlot(EquipmentSlot.CHEST))
+                && !ItemHelper.isArmor(entity.getItemBySlot(EquipmentSlot.LEGS));
+        state.casting = entity.isCastingSpell();
+        state.swimPitch = entity.getXRot();
     }
 
-    protected void setupRotations(T pEntityLiving, PoseStack pMatrixStack, float pAgeInTicks, float pRotationYaw, float pPartialTicks) {
-        super.setupRotations(pEntityLiving, pMatrixStack, pAgeInTicks, pRotationYaw, pPartialTicks);
-        float f = pEntityLiving.getSwimAmount(pPartialTicks);
-        if (f > 0.0F) {
-            pMatrixStack.mulPose(Axis.XP.rotationDegrees(Mth.lerp(f, pEntityLiving.getXRot(), -10.0F - pEntityLiving.getXRot())));
+    @Override
+    protected void scale(State state, PoseStack pose) {
+        pose.scale(0.9375F, 0.9375F, 0.9375F);
+    }
+
+    @Override
+    protected void setupRotations(State state, PoseStack pose, float bodyRot, float entityScale) {
+        super.setupRotations(state, pose, bodyRot, entityScale);
+        if (state.swimAmount > 0.0F) {
+            pose.rotateDegrees(Axis.XP, Mth.lerp(state.swimAmount, state.swimPitch, -10.0F - state.swimPitch));
         }
-
     }
-
 }

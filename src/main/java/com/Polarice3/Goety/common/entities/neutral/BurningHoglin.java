@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.entities.neutral;
 
+import com.Polarice3.Goety.utils.EntitySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.api.entities.ICharger;
 import com.Polarice3.Goety.client.particles.CircleExplodeParticleOption;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
@@ -42,7 +45,7 @@ public class BurningHoglin extends Summoned implements ICharger, HoglinBase {
 
     public BurningHoglin(EntityType<? extends Owned> type, Level worldIn) {
         super(type, worldIn);
-        this.setMaxUpStep(1.0F);
+        this.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(1.0D);
     }
 
     @Override
@@ -60,24 +63,27 @@ public class BurningHoglin extends Summoned implements ICharger, HoglinBase {
                 .add(Attributes.ATTACK_DAMAGE, 6.0D);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_CHARGING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_CHARGING, false);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_31485_) {
-        super.addAdditionalSaveData(p_31485_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_31485_ = new CompoundTag();
         p_31485_.putFloat("ExplosionPower", this.getExplosionPower());
         p_31485_.putInt("WindUpTime", this.getWindUpTime());
+        saveOutput.store(p_31485_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_31474_) {
-        super.readAdditionalSaveData(p_31474_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_31474_ = EntitySaveData.read(saveInput);
         if (p_31474_.contains("ExplosionPower")) {
-            this.setExplosionPower(p_31474_.getFloat("ExplosionPower"));
+            this.setExplosionPower(p_31474_.getFloatOr("ExplosionPower", 0.0F));
         }
         if (p_31474_.contains("WindUpTime")) {
-            this.setWindUpTime(p_31474_.getInt("WindUpTime"));
+            this.setWindUpTime(p_31474_.getIntOr("WindUpTime", 0));
         }
     }
 
@@ -124,8 +130,8 @@ public class BurningHoglin extends Summoned implements ICharger, HoglinBase {
         return false;
     }
 
-    public boolean hurt(DamageSource source, float amount) {
-        return source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && super.hurt(source, amount);
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource source, float amount) {
+        return source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && super.hurtServer(damageLevel, source, amount);
     }
 
     public void aiStep() {
@@ -135,7 +141,7 @@ public class BurningHoglin extends Summoned implements ICharger, HoglinBase {
                 this.walkAnimation.setSpeed(this.walkAnimation.speed() + 0.8F);
             }
         }
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             double d0 = serverLevel.getRandom().nextGaussian() * 0.02D;
             double d1 = serverLevel.getRandom().nextGaussian() * 0.02D;
             double d2 = serverLevel.getRandom().nextGaussian() * 0.02D;
@@ -186,14 +192,14 @@ public class BurningHoglin extends Summoned implements ICharger, HoglinBase {
     }
 
     @Override
-    public boolean doHurtTarget(Entity entityIn) {
+    public boolean doHurtTarget(ServerLevel attackLevel, Entity entityIn) {
         this.explode(this.getExplosionPower());
         return true;
     }
 
     public void explode(float explosionPower) {
-        if (!this.level.isClientSide) {
-            if (this.level instanceof ServerLevel serverLevel){
+        if (!this.level().isClientSide()) {
+            if (this.level() instanceof ServerLevel serverLevel){
                 ColorUtil colorUtil = new ColorUtil(0xff8905);
                 serverLevel.sendParticles(new CircleExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, explosionPower, 1), this.getX(), this.getY(), this.getZ(), 0, 0.0D, 0.0D, 0.0D, 0);
                 serverLevel.sendParticles(new SphereExplodeParticleOption(colorUtil.red, colorUtil.green, colorUtil.blue, explosionPower, 1), this.getX(), this.getY(), this.getZ(), 0, 0.0D, 0.0D, 0.0D, 0);
@@ -204,9 +210,9 @@ public class BurningHoglin extends Summoned implements ICharger, HoglinBase {
                 }
             }
             this.dead = true;
-            new SpellExplosion(this.level, this.getTrueOwner() != null ? this.getTrueOwner() : this, this.damageSources().explosion(this, this.getTrueOwner() != null ? this.getTrueOwner() : this), this.getX(), this.getY(), this.getZ(), explosionPower, 0);
-            this.playSound(SoundEvents.GENERIC_EXPLODE, 4.0F, (1.0F + (this.level.getRandom().nextFloat() - this.level.getRandom().nextFloat()) * 0.2F) * 0.7F);
-            CameraShake.cameraShake(this.level, this.position(), explosionPower * 2, 0.1F, 0, 20);
+            new SpellExplosion(this.level(), this.getTrueOwner() != null ? this.getTrueOwner() : this, this.damageSources().explosion(this, this.getTrueOwner() != null ? this.getTrueOwner() : this), this.getX(), this.getY(), this.getZ(), explosionPower, 0);
+            this.playSound(SoundEvents.GENERIC_EXPLODE.value(), 4.0F, (1.0F + (this.level().getRandom().nextFloat() - this.level().getRandom().nextFloat()) * 0.2F) * 0.7F);
+            CameraShake.cameraShake(this.level(), this.position(), explosionPower * 2, 0.1F, 0, 20);
             this.discard();
         }
     }
@@ -266,7 +272,7 @@ public class BurningHoglin extends Summoned implements ICharger, HoglinBase {
                 if (this.charger.distanceToSqr(this.chargeTarget.getX(), this.chargeTarget.getY(), this.chargeTarget.getZ()) <= this.getAttackReachSqr(this.chargeTarget)) {
                     if (!this.hasAttacked) {
                         this.hasAttacked = true;
-                        this.charger.doHurtTarget(this.chargeTarget);
+                        MobUtil.tryMeleeAttack(this.charger, this.chargeTarget);
                     }
                 }
                 if (this.hoglin.horizontalCollision) {

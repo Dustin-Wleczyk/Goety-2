@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    "PAP"
+  ],
+  "key": {
+    "I": "#c:ingots/iron",
+    "A": "minecraft:crying_obsidian",
+    "P": "goety:pale_steel_ingot"
+  },
+  "result": {
+    "id": "goety:dark_crown",
+    "count": 1
+  }
+}

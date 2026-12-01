@@ -4,17 +4,27 @@ import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.utils.EntityFinder;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.OwnableEntity;
+import net.neoforged.neoforge.common.UsernameCache;
 import snownee.jade.api.EntityAccessor;
+import snownee.jade.api.IEntityComponentProvider;
 import snownee.jade.api.IServerDataProvider;
-import snownee.jade.util.CommonProxy;
+import snownee.jade.api.ITooltip;
+import snownee.jade.api.config.IPluginConfig;
 
 import java.util.UUID;
 
-public enum SummonOwnerProvider implements IServerDataProvider<EntityAccessor> {
+public enum SummonOwnerProvider implements IEntityComponentProvider, IServerDataProvider<EntityAccessor> {
     INSTANCE;
+
+    @Override
+    public void appendTooltip(ITooltip tooltip, EntityAccessor accessor, IPluginConfig config) {
+        accessor.getServerData().getString("OwnerName")
+                .ifPresent(name -> tooltip.add(Component.translatable("jade.owner", name)));
+    }
 
     @Override
     public void appendServerData(CompoundTag data, EntityAccessor accessor) {
@@ -22,7 +32,8 @@ public enum SummonOwnerProvider implements IServerDataProvider<EntityAccessor> {
         UUID ownerUUID = null;
         int ownerID = -1;
         if (entity instanceof OwnableEntity ownable) {
-            ownerUUID = ownable.getOwnerUUID();
+            var reference = ownable.getOwnerReference();
+            ownerUUID = reference == null ? null : reference.getUUID();
             if (ownable.getOwner() != null) {
                 ownerID = ownable.getOwner().getId();
             }
@@ -34,7 +45,7 @@ public enum SummonOwnerProvider implements IServerDataProvider<EntityAccessor> {
             }
         }
         if (ownerUUID != null) {
-            String name = CommonProxy.getLastKnownUsername(ownerUUID);
+            String name = UsernameCache.getLastKnownUsername(ownerUUID);
             if (name != null) {
                 data.putString("OwnerName", name);
             } else {
@@ -50,7 +61,7 @@ public enum SummonOwnerProvider implements IServerDataProvider<EntityAccessor> {
     }
 
     @Override
-    public ResourceLocation getUid() {
+    public Identifier getUid() {
         return Goety.location("summon_owner");
     }
 }

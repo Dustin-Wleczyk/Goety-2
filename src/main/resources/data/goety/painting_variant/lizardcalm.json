@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:lizardcalm",
+  "width": 2,
+  "height": 1,
+  "title": {
+    "translate": "painting.goety.lizardcalm.title"
+  },
+  "author": {
+    "translate": "painting.goety.lizardcalm.author"
+  }
+}

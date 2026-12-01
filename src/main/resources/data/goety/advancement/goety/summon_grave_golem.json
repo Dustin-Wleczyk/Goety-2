@@ -1,0 +1,37 @@
+{
+  "parent": "goety:goety/read_warred_scroll",
+  "criteria": {
+    "summoned_golem": {
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "goety:grave_golem"
+          }
+        }
+      },
+      "trigger": "minecraft:summoned_entity"
+    }
+  },
+  "display": {
+    "announce_to_chat": true,
+    "description": {
+      "translate": "advancements.goety.summon_grave_golem.description"
+    },
+    "frame": "goal",
+    "hidden": true,
+    "icon": {
+      "id": "goety:skull_pile"
+    },
+    "show_toast": true,
+    "title": {
+      "translate": "advancements.goety.summon_grave_golem.title"
+    }
+  },
+  "requirements": [
+    [
+      "summoned_golem"
+    ]
+  ]
+}

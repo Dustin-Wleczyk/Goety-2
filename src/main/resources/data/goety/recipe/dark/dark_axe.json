@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "dd ",
+    "ds ",
+    " s "
+  ],
+  "key": {
+    "d": "goety:dark_ingot",
+    "s": "#c:rods/wooden"
+  },
+  "result": {
+    "id": "goety:dark_axe"
+  }
+}

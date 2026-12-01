@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.api.entities.ally;
 
+import com.Polarice3.Goety.utils.WorldRules;
 import com.Polarice3.Goety.Goety;
 import com.Polarice3.Goety.api.blocks.ISeat;
 import com.Polarice3.Goety.api.entities.IChunkLoader;
@@ -12,20 +13,20 @@ import com.Polarice3.Goety.init.ModTags;
 import com.Polarice3.Goety.utils.*;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -61,7 +62,7 @@ public interface IServant extends IOwned, IChunkLoader {
 
     default boolean isGuardingArea(){
         if (this instanceof Entity entity) {
-            if (entity.level.dimension() != this.getBoundLevel()){
+            if (entity.level().dimension() != this.getBoundLevel()){
                 return false;
             }
         }
@@ -86,21 +87,21 @@ public interface IServant extends IOwned, IChunkLoader {
 
     default void setBoundPos(BlockPos blockPos){
         if (this instanceof Entity entity) {
-            this.setBoundDim(entity.level.dimension());
+            this.setBoundDim(entity.level().dimension());
         }
     }
 
     default ResourceKey<Level> getBoundLevel() {
-        ResourceLocation resourcelocation = new ResourceLocation(this.getBoundDim());
+        Identifier resourcelocation = Identifier.parse(this.getBoundDim());
         return ResourceKey.create(Registries.DIMENSION, resourcelocation);
     }
 
     default String getBoundDim(){
-        return Level.OVERWORLD.location().toString();
+        return Level.OVERWORLD.identifier().toString();
     }
 
     default void setBoundDim(ResourceKey<Level> resourceKey) {
-        this.setBoundDim(resourceKey.location().toString());
+        this.setBoundDim(resourceKey.identifier().toString());
     }
 
     default void setBoundDim(String string) {
@@ -289,28 +290,28 @@ public interface IServant extends IOwned, IChunkLoader {
                 this.setBoundPos(null);
                 this.setWandering(true);
                 this.setStaying(false);
-                player.displayClientMessage(Component.translatable("info.goety.servant.wander", living.getDisplayName()), true);
+                player.sendOverlayMessage(Component.translatable("info.goety.servant.wander", living.getDisplayName()));
                 flag = true;
             } else if (!this.isStaying() && !this.isGuardingArea() && this.canStay()) {
                 this.clearPatrol();
                 this.setBoundPos(null);
                 this.setWandering(false);
                 this.setStaying(true);
-                player.displayClientMessage(Component.translatable("info.goety.servant.staying", living.getDisplayName()), true);
+                player.sendOverlayMessage(Component.translatable("info.goety.servant.staying", living.getDisplayName()));
                 flag = true;
             } else if (!this.isGuardingArea() && this.canGuardArea()) {
                 this.clearPatrol();
                 this.setBoundPos(living.blockPosition());
                 this.setWandering(false);
                 this.setStaying(false);
-                player.displayClientMessage(Component.translatable("info.goety.servant.guard", living.getDisplayName()), true);
+                player.sendOverlayMessage(Component.translatable("info.goety.servant.guard", living.getDisplayName()));
                 flag = true;
             } else if (this.canFollow()) {
                 this.clearPatrol();
                 this.setBoundPos(null);
                 this.setWandering(false);
                 this.setStaying(false);
-                player.displayClientMessage(Component.translatable("info.goety.servant.follow", living.getDisplayName()), true);
+                player.sendOverlayMessage(Component.translatable("info.goety.servant.follow", living.getDisplayName()));
                 flag = true;
             }
             if (flag){
@@ -326,7 +327,7 @@ public interface IServant extends IOwned, IChunkLoader {
     boolean isCommanded();
 
     default boolean canCommandToBlock(Level level, BlockPos blockPos) {
-        return !level.getBlockState(blockPos).isSolidRender(level, blockPos);
+        return !level.getBlockState(blockPos).isSolidRender();
     }
 
     default void setCommandPos(BlockPos blockPos) {
@@ -393,11 +394,11 @@ public interface IServant extends IOwned, IChunkLoader {
 
     default boolean burnSunTick() {
         if (this instanceof LivingEntity living) {
-            if (living.level.isDay() && !living.level.isClientSide) {
+            if (WorldRules.isDay(living.level()) && !living.level().isClientSide()) {
                 float f = living.getLightLevelDependentMagicValue();
                 BlockPos blockpos = BlockPos.containing(living.getX(), living.getEyeY(), living.getZ());
-                boolean flag = living.isInWaterRainOrBubble() || living.isInPowderSnow || living.wasInPowderSnow;
-                return f > 0.5F && living.getRandom().nextFloat() * 30.0F < (f - 0.4F) * 2.0F && !flag && living.level.canSeeSky(blockpos);
+                boolean flag = living.isInWaterOrRain() || living.isInPowderSnow || living.wasInPowderSnow;
+                return f > 0.5F && living.getRandom().nextFloat() * 30.0F < (f - 0.4F) * 2.0F && !flag && living.level().canSeeSky(blockpos);
             }
         }
 
@@ -407,7 +408,7 @@ public interface IServant extends IOwned, IChunkLoader {
     default boolean isAbleToRide(LivingEntity livingEntity) {
         if (!(this instanceof PlayerRideable)
                 && !(this instanceof IGolem)
-                && (livingEntity instanceof PlayerRideable || livingEntity.getType().is(ModTags.EntityTypes.SERVANT_RIDEABLE))
+                && (livingEntity instanceof PlayerRideable || livingEntity.getType().builtInRegistryHolder().is(ModTags.EntityTypes.SERVANT_RIDEABLE))
                 && livingEntity.getFirstPassenger() == null){
             if (livingEntity instanceof AbstractHorse horse){
                 return horse.isTamed();
@@ -457,9 +458,9 @@ public interface IServant extends IOwned, IChunkLoader {
                     } else if (!this.isCommanded() && !this.isPatrolling()) {
                         boolean noSeat = true;
                         if (ISeat.canBePickedUp(owned) && !(this.getTrueOwner() instanceof IServant)) {
-                            BlockState blockState = owned.level.getBlockState(this.getBoundPos());
+                            BlockState blockState = owned.level().getBlockState(this.getBoundPos());
                             if (blockState.getBlock() instanceof ISeat seat) {
-                                if (!ISeat.isSeatOccupied(owned.level, this.getBoundPos())) {
+                                if (!ISeat.isSeatOccupied(owned.level(), this.getBoundPos())) {
                                     if (!owned.isPassenger() && owned.getTarget() == null) {
                                         noSeat = false;
                                         AABB aabb = new AABB(this.getBoundPos());
@@ -470,7 +471,7 @@ public interface IServant extends IOwned, IChunkLoader {
                                                     blockPos = this.getBoundPos().below();
                                                 }
                                             }
-                                            seat.placeSeat(owned.level, blockPos, owned);
+                                            seat.placeSeat(owned.level(), blockPos, owned);
                                         } else {
                                             owned.getNavigation().moveTo(this.getBoundPos().getX(), this.getBoundPos().getY(), this.getBoundPos().getZ(), this.getCommandSpeed());
                                         }
@@ -515,7 +516,7 @@ public interface IServant extends IOwned, IChunkLoader {
             if (this.getTrueOwner() instanceof IServant owner) {
                 if (owner.isGuardingArea()) {
                     if (!this.isGuardingArea()) {
-                        if (owner.getBoundPos() != null && owner.getBoundLevel() == mob.level.dimension()) {
+                        if (owner.getBoundPos() != null && owner.getBoundLevel() == mob.level().dimension()) {
                             this.setBoundPos(owner.getBoundPos());
                         }
                     }
@@ -564,7 +565,7 @@ public interface IServant extends IOwned, IChunkLoader {
                 } else {
                     this.setHasLifespan(false);
                 }
-                if (!self.level.isClientSide) {
+                if (!self.level().isClientSide()) {
                     if (!this.hasLifespan() || this.getLifespan() > 20) {
                         ServantUtil.healServant(owner, self);
                     }
@@ -581,7 +582,7 @@ public interface IServant extends IOwned, IChunkLoader {
                 if (itemstack.isDamageableItem() && MobsConfig.UndeadServantSunlightHelmet.get()) {
                     itemstack.setDamageValue(itemstack.getDamageValue() + livingEntity.getRandom().nextInt(2));
                     if (itemstack.getDamageValue() >= itemstack.getMaxDamage()) {
-                        livingEntity.broadcastBreakEvent(EquipmentSlot.HEAD);
+                        livingEntity.onEquippedItemBroken(itemstack, EquipmentSlot.HEAD);
                         livingEntity.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
                     }
                 }
@@ -590,7 +591,7 @@ public interface IServant extends IOwned, IChunkLoader {
             }
 
             if (flag) {
-                livingEntity.setSecondsOnFire(8);
+                livingEntity.igniteForSeconds(8);
             }
         }
     }
@@ -625,7 +626,7 @@ public interface IServant extends IOwned, IChunkLoader {
                             if (this.isAbleToRide(this.getCommandPosEntity())) {
                                 if (owned.startRiding(this.getCommandPosEntity())) {
                                     if (this.getTrueOwner() instanceof Player player){
-                                        player.displayClientMessage(Component.translatable("info.goety.servant.dismount"), true);
+                                        player.sendOverlayMessage(Component.translatable("info.goety.servant.dismount"));
                                     }
                                 }
                             }
@@ -634,21 +635,21 @@ public interface IServant extends IOwned, IChunkLoader {
                         if (this.isGuardingArea()){
                             this.setBoundPos(this.getCommandPos());
                         }
-                        if (owned.level.getBlockState(this.getCommandPos()).getBlock() instanceof ISeat seat) {
-                            BlockState blockState = owned.level.getBlockState(this.getCommandPos());
-                            if (!owned.isPassenger() && ISeat.canBePickedUp(owned) && !ISeat.isSeatOccupied(owned.level, this.getCommandPos())) {
+                        if (owned.level().getBlockState(this.getCommandPos()).getBlock() instanceof ISeat seat) {
+                            BlockState blockState = owned.level().getBlockState(this.getCommandPos());
+                            if (!owned.isPassenger() && ISeat.canBePickedUp(owned) && !ISeat.isSeatOccupied(owned.level(), this.getCommandPos())) {
                                 BlockPos blockPos = this.getCommandPos();
                                 if (blockState.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
                                     if (blockState.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER) {
                                         blockPos = this.getCommandPos().below();
                                     }
                                 }
-                                seat.placeSeat(owned.level, blockPos, owned);
+                                seat.placeSeat(owned.level(), blockPos, owned);
                             }
                         }
                         owned.getNavigation().stop();
                         owned.getMoveControl().strafe(0.0F, 0.0F);
-                        owned.moveTo(this.getCommandPos(), owned.getYRot(), owned.getXRot());
+                        owned.snapTo(this.getCommandPos(), owned.getYRot(), owned.getXRot());
                         this.setCommandPos(null);
                     }
                 } else {
@@ -682,7 +683,7 @@ public interface IServant extends IOwned, IChunkLoader {
                         }
                     }
                 } else {
-                    if (modifiableattributeinstance.hasModifier(SPEED_MODIFIER)) {
+                    if (modifiableattributeinstance.hasModifier(SPEED_MODIFIER.id())) {
                         modifiableattributeinstance.removeModifier(SPEED_MODIFIER);
                     }
                 }
@@ -721,79 +722,46 @@ public interface IServant extends IOwned, IChunkLoader {
         return this.canWearArmor() || this.canHaveWeapon();
     }
 
-    default void readServantData(CompoundTag compound){
-        if (compound.contains("Upgraded")) {
-            this.setUpgraded(compound.getBoolean("Upgraded"));
-        }
-        if (compound.contains("wandering")) {
-            this.setWandering(compound.getBoolean("wandering"));
-        }
-        if (compound.contains("staying")) {
-            this.setStaying(compound.getBoolean("staying"));
-        }
-        if (compound.contains("commandPos")){
-            this.setCommandPos(NbtUtils.readBlockPos(compound.getCompound("commandPos")));
-        }
-        if (compound.contains("commandPosEntity")){
-            if (EntityFinder.getLivingEntityByUuiD(compound.getUUID("commandPosEntity")) != null) {
-                this.setCommandPosEntity(EntityFinder.getLivingEntityByUuiD(compound.getUUID("commandPosEntity")));
-            }
-        }
-        if (compound.contains("boundPos")){
-            this.setBoundPos(NbtUtils.readBlockPos(compound.getCompound("boundPos")));
-            if (compound.contains("boundDim")){
-                this.setBoundDim(compound.getString("boundDim"));
-            } else {
+    default void readServantData(ValueInput input) {
+        input.read("Upgraded", Codec.BOOL).ifPresent(this::setUpgraded);
+        input.read("wandering", Codec.BOOL).ifPresent(this::setWandering);
+        input.read("staying", Codec.BOOL).ifPresent(this::setStaying);
+        input.read("commandPos", SAVED_POSITION_CODEC).ifPresent(this::setCommandPos);
+        input.read("commandPosEntity", UUIDUtil.CODEC).map(EntityFinder::getLivingEntityByUuiD).ifPresent(this::setCommandPosEntity);
+        input.read("boundPos", SAVED_POSITION_CODEC).ifPresent(position -> {
+            this.setBoundPos(position);
+            input.getString("boundDim").ifPresentOrElse(this::setBoundDim, () -> {
                 if (this instanceof Entity entity) {
-                    this.setBoundDim(entity.level.dimension());
+                    this.setBoundDim(entity.level().dimension());
                 }
-            }
-        }
-        if (compound.contains("PatrolPath")) {
-            this.setPatrolRoute(LIST_CODEC.parse(NbtOps.INSTANCE, compound.get("PatrolPath"))
-                    .resultOrPartial(Goety.LOGGER::error)
-                    .<List<GlobalPos>>map(ArrayList::new)
-                    .orElseGet(ArrayList::new));
-        }
-        if (compound.contains("PatrolIndex")){
-            this.setPatrolIndex(compound.getInt("PatrolIndex"));
-        }
-        if (compound.contains("noHealTime")){
-            this.setNoHealTime(compound.getInt("noHealTime"));
-        }
-        if (compound.contains("priorityTargetTime")){
-            this.setPriorityTime(compound.getInt("priorityTargetTime"));
-        }
-        if (compound.contains("priorityPos")){
-            this.setPriorityPos(NbtUtils.readBlockPos(compound.getCompound("priorityPos")));
-        }
+            });
+        });
+        input.read("PatrolPath", LIST_CODEC).ifPresent(path -> this.setPatrolRoute(new ArrayList<>(path)));
+        input.getInt("PatrolIndex").ifPresent(this::setPatrolIndex);
+        input.getInt("noHealTime").ifPresent(this::setNoHealTime);
+        input.getInt("priorityTargetTime").ifPresent(this::setPriorityTime);
+        input.read("priorityPos", SAVED_POSITION_CODEC).ifPresent(this::setPriorityPos);
     }
 
-    default void saveServantData(CompoundTag compound){
-        compound.putBoolean("Upgraded", this.isUpgraded());
-        compound.putBoolean("wandering", this.isWandering());
-        compound.putBoolean("staying", this.isStaying());
-        if (this.getCommandPos() != null){
-            compound.put("commandPos", NbtUtils.writeBlockPos(this.getCommandPos()));
-        }
+    default void saveServantData(ValueOutput output) {
+        output.putBoolean("Upgraded", this.isUpgraded());
+        output.putBoolean("wandering", this.isWandering());
+        output.putBoolean("staying", this.isStaying());
+        output.storeNullable("commandPos", SAVED_POSITION_CODEC, this.getCommandPos());
         if (this.getCommandPosEntity() != null) {
-            compound.putUUID("commandPosEntity", this.getCommandPosEntity().getUUID());
+            output.store("commandPosEntity", UUIDUtil.CODEC, this.getCommandPosEntity().getUUID());
         }
-        compound.putInt("commandTick", this.getCommandTick());
-        if (this.getBoundPos() != null){
-            compound.put("boundPos", NbtUtils.writeBlockPos(this.getBoundPos()));
-            compound.putString("boundDim", this.getBoundDim());
+        output.putInt("commandTick", this.getCommandTick());
+        if (this.getBoundPos() != null) {
+            output.store("boundPos", SAVED_POSITION_CODEC, this.getBoundPos());
+            output.putString("boundDim", this.getBoundDim());
         }
         if (!this.getPatrolRoute().isEmpty()) {
-            LIST_CODEC.encodeStart(NbtOps.INSTANCE, this.getPatrolRoute())
-                    .resultOrPartial(Goety.LOGGER::error)
-                    .ifPresent(encoded -> compound.put("PatrolPath", encoded));
-            compound.putInt("PatrolIndex", this.getPatrolIndex());
+            output.store("PatrolPath", LIST_CODEC, this.getPatrolRoute());
+            output.putInt("PatrolIndex", this.getPatrolIndex());
         }
-        compound.putInt("noHealTime", this.getNoHealTime());
-        compound.putInt("priorityTargetTime", this.getPriorityTime());
-        if (this.getPriorityPos() != null){
-            compound.put("priorityPos", NbtUtils.writeBlockPos(this.getPriorityPos()));
-        }
+        output.putInt("noHealTime", this.getNoHealTime());
+        output.putInt("priorityTargetTime", this.getPriorityTime());
+        output.storeNullable("priorityPos", SAVED_POSITION_CODEC, this.getPriorityPos());
     }
 }

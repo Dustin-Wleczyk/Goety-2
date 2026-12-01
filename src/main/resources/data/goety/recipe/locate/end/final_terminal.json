@@ -1,0 +1,22 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:locate",
+  "activation_item": "minecraft:map",
+  "craftType": "divination",
+  "structure_to_locate": {
+    "tag": "goety:explorer_maps/end/final_terminal",
+    "display_name": "filled_map.goety.final_terminal"
+  },
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:void_eye",
+    "goety:end_soil",
+    "minecraft:purpur_block",
+    "goety:end_rod_block",
+    "goety:chorus_growth"
+  ],
+  "result": {
+    "id": "goety:jei_dummy/none"
+  }
+}

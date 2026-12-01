@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.magic.spells;
 
+import net.minecraft.core.registries.Registries;
 import com.Polarice3.Goety.api.magic.SpellType;
 import com.Polarice3.Goety.common.enchantments.ModEnchantments;
 import com.Polarice3.Goety.common.entities.ModEntityType;
@@ -20,8 +21,9 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -60,10 +62,10 @@ public class VexSpell extends SummonSpell {
     }
 
     @Override
-    public List<Enchantment> acceptedEnchantments() {
-        List<Enchantment> list = new ArrayList<>();
-        list.add(ModEnchantments.POTENCY.get());
-        list.add(ModEnchantments.DURATION.get());
+    public List<ResourceKey<Enchantment>> acceptedEnchantments() {
+        List<ResourceKey<Enchantment>> list = new ArrayList<>();
+        list.add(ModEnchantments.POTENCY);
+        list.add(ModEnchantments.DURATION);
         return list;
     }
 
@@ -91,12 +93,12 @@ public class VexSpell extends SummonSpell {
                             if (minion instanceof AllyIrk){
                                 caster.heal(2.0F);
                             }
-                            entity.kill();
+                            entity.kill(worldIn);
                         }
                     }
                 }
             }
-            for (int i = 0; i < caster.level.random.nextInt(35) + 10; ++i) {
+            for (int i = 0; i < caster.level().getRandom().nextInt(35) + 10; ++i) {
                 worldIn.sendParticles(ParticleTypes.POOF, caster.getX(), caster.getEyeY(), caster.getZ(), 1, 0.0F, 0.0F, 0.0F, 0);
             }
             this.playSound(worldIn, caster, SoundEvents.EVOKER_CAST_SPELL);
@@ -109,25 +111,27 @@ public class VexSpell extends SummonSpell {
         int duration = spellStat.getDuration();
         if (WandUtil.enchantedFocus(caster)){
             potency += WandUtil.getPotencyLevel(caster);
-            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster) + 1;
+            duration += WandUtil.getLevels(ModEnchantments.DURATION, caster) + 1;
         }
         if (!isShifting(caster)) {
             int i = 3;
             if (rightStaff(staff)){
-                i = 3 + worldIn.random.nextInt(3);
+                i = 3 + worldIn.getRandom().nextInt(3);
             }
             for (int i1 = 0; i1 < i; ++i1) {
                 BlockPos blockpos = caster.blockPosition().offset(-2 + caster.getRandom().nextInt(5), 1, -2 + caster.getRandom().nextInt(5));
                 AllyVex vexentity = new AllyVex(ModEntityType.VEX_SERVANT.get(), worldIn);
                 vexentity.setTrueOwner(caster);
-                vexentity.moveTo(blockpos, 0.0F, 0.0F);
-                vexentity.finalizeSpawn(worldIn, caster.level.getCurrentDifficultyAt(blockpos), MobSpawnType.MOB_SUMMONED, null, null);
+                vexentity.snapTo(blockpos, 0.0F, 0.0F);
+                vexentity.finalizeSpawn(worldIn, worldIn.getCurrentDifficultyAt(blockpos), EntitySpawnReason.MOB_SUMMONED, null);
                 vexentity.setBoundOrigin(blockpos);
                 vexentity.setLimitedLife(MobUtil.getSummonLifespan(worldIn) * duration);
                 if (potency > 0) {
-                    Map<Enchantment, Integer> map = EnchantmentHelper.getEnchantments(vexentity.getMainHandItem());
-                    map.putIfAbsent(Enchantments.SHARPNESS, potency);
-                    EnchantmentHelper.setEnchantments(map, vexentity.getMainHandItem());
+                    ItemStack weapon = vexentity.getMainHandItem();
+                    var sharpness = worldIn.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS);
+                    if (weapon.getEnchantmentLevel(sharpness) == 0) {
+                        weapon.enchant(sharpness, potency);
+                    }
                     vexentity.setItemSlot(EquipmentSlot.MAINHAND, vexentity.getMainHandItem());
                 }
                 this.SummonSap(caster, vexentity);

@@ -25,6 +25,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -52,7 +53,7 @@ public abstract class Spell implements ISpell {
     }
 
     public void mobSpellResult(LivingEntity caster, ItemStack staff, SpellStat spellStat){
-        serverCheckSpellResult(caster.level, caster, staff, spellStat);
+        serverCheckSpellResult(caster.level(), caster, staff, spellStat);
     }
 
     public void serverCheckSpellResult(Level level, LivingEntity caster, ItemStack staff, SpellStat spellStat){
@@ -95,7 +96,7 @@ public abstract class Spell implements ISpell {
         if (caster instanceof Mob mob){
             return mob.getTarget();
         } else {
-            HitResult hitResult = this.rayTrace(caster.level, caster, range, 3);
+            HitResult hitResult = this.rayTrace(caster.level(), caster, range, 3);
             if (hitResult instanceof EntityHitResult entityHitResult){
                 return MobUtil.getLivingTarget(entityHitResult.getEntity());
             }
@@ -199,7 +200,7 @@ public abstract class Spell implements ISpell {
         }
     }
 
-    public List<Enchantment> acceptedEnchantments(){
+    public List<ResourceKey<Enchantment>> acceptedEnchantments(){
         return new ArrayList<>();
     }
 
@@ -216,7 +217,7 @@ public abstract class Spell implements ISpell {
         Vec3 lookVec = caster.getViewVector(1.0F);
         Vec3 destVec = srcVec.add(lookVec.x * range, lookVec.y * range, lookVec.z * range);
         AABB axisalignedbb = caster.getBoundingBox().expandTowards(lookVec.scale(range)).inflate(radius, radius, radius);
-        return ProjectileUtil.getEntityHitResult(worldIn, caster, srcVec, destVec, axisalignedbb, entity -> entity instanceof LivingEntity && caster.hasLineOfSight(entity) && !entity.isSpectator() && entity.isPickable());
+        return ProjectileUtil.getEntityHitResult(worldIn, caster, srcVec, destVec, axisalignedbb, entity -> entity instanceof LivingEntity && caster.hasLineOfSight(entity) && !entity.isSpectator() && entity.isPickable(), 0.3F);
     }
 
     public SoundSource getSoundSource(){

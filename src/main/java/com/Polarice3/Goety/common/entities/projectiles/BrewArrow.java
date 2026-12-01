@@ -1,5 +1,10 @@
 package com.Polarice3.Goety.common.entities.projectiles;
 
+import com.Polarice3.Goety.utils.BrewPotionData;
+import com.Polarice3.Goety.utils.EntitySaveData;
+import com.Polarice3.Goety.utils.LegacySaveData;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.Polarice3.Goety.common.effects.brew.BrewEffectInstance;
 import com.Polarice3.Goety.utils.BrewUtils;
 import com.google.common.collect.Lists;
@@ -12,10 +17,9 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.level.Level;
 
 import java.util.Collection;
@@ -32,21 +36,21 @@ public class BrewArrow extends Arrow {
     }
 
     public BrewArrow(Level p_36861_, double p_36862_, double p_36863_, double p_36864_) {
-        super(p_36861_, p_36862_, p_36863_, p_36864_);
+        super(p_36861_, p_36862_, p_36863_, p_36864_, new ItemStack(Items.ARROW), null);
     }
 
     public BrewArrow(Level p_36866_, LivingEntity p_36867_) {
-        super(p_36866_, p_36867_);
+        super(p_36866_, p_36867_, new ItemStack(Items.ARROW), null);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ID_EFFECT_COLOR, -1);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ID_EFFECT_COLOR, -1);
     }
 
     public void setEffectsFromItem(ItemStack p_36879_) {
         if (p_36879_.is(Items.TIPPED_ARROW)) {
-            Collection<MobEffectInstance> collection0 = PotionUtils.getCustomEffects(p_36879_);
+            Collection<MobEffectInstance> collection0 = BrewPotionData.customEffects(p_36879_);
             if (!collection0.isEmpty()) {
                 for(MobEffectInstance instance : collection0) {
                     this.effects.add(new MobEffectInstance(instance));
@@ -74,8 +78,7 @@ public class BrewArrow extends Arrow {
     }
 
     public static int getCustomColor(ItemStack p_36885_) {
-        CompoundTag compoundtag = p_36885_.getTag();
-        return compoundtag != null && compoundtag.contains("CustomPotionColor", 99) ? compoundtag.getInt("CustomPotionColor") : -1;
+        return BrewPotionData.customColor(p_36885_).orElse(-1);
     }
 
     private void updateColor() {
@@ -106,21 +109,16 @@ public class BrewArrow extends Arrow {
         this.getEntityData().set(ID_EFFECT_COLOR, p_19715_);
     }
 
-    public void addAdditionalSaveData(CompoundTag p_36881_) {
-        super.addAdditionalSaveData(p_36881_);
+    public void addAdditionalSaveData(ValueOutput saveOutput) {
+        super.addAdditionalSaveData(saveOutput);
+        CompoundTag p_36881_ = new CompoundTag();
 
         if (this.fixedColor) {
             p_36881_.putInt("Color", this.getColor());
         }
 
         if (!this.effects.isEmpty()) {
-            ListTag listtag = new ListTag();
-
-            for(MobEffectInstance mobeffectinstance : this.effects) {
-                listtag.add(mobeffectinstance.save(new CompoundTag()));
-            }
-
-            p_36881_.put("Effects", listtag);
+            saveOutput.store("Effects", MobEffectInstance.CODEC.listOf(), List.copyOf(this.effects));
         }
 
         if (!this.brewEffects.isEmpty()) {
@@ -132,38 +130,29 @@ public class BrewArrow extends Arrow {
 
             p_36881_.put("BrewEffects", listtag);
         }
-
+        saveOutput.store(p_36881_);
     }
 
-    public void readAdditionalSaveData(CompoundTag p_36875_) {
-        super.readAdditionalSaveData(p_36875_);
+    public void readAdditionalSaveData(ValueInput saveInput) {
+        super.readAdditionalSaveData(saveInput);
+        CompoundTag p_36875_ = EntitySaveData.read(saveInput);
 
-        if (p_36875_.contains("Effects", 9)) {
-            ListTag listtag = p_36875_.getList("Effects", 10);
+        this.effects.clear();
+        LegacySaveData.readEffects(saveInput, "Effects").forEach(this::addEffect);
 
-            for(int i = 0; i < listtag.size(); ++i) {
-                CompoundTag compoundtag = listtag.getCompound(i);
-                MobEffectInstance instance = MobEffectInstance.load(compoundtag);
-                if (instance != null) {
-                    this.addEffect(instance);
-                }
-            }
-        }
-
-        if (p_36875_.contains("BrewEffects", 9)) {
-            ListTag listtag = p_36875_.getList("BrewEffects", 10);
+        if (EntitySaveData.contains(p_36875_, "BrewEffects", 9)) {
+            ListTag listtag = p_36875_.getListOrEmpty("BrewEffects");
 
             for(int i = 0; i < listtag.size(); ++i) {
-                CompoundTag compoundtag = listtag.getCompound(i);
-                BrewEffectInstance instance = BrewEffectInstance.load(compoundtag);
+                BrewEffectInstance instance = listtag.getCompound(i).map(BrewEffectInstance::load).orElse(null);
                 if (instance != null) {
                     this.addBrewEffect(instance);
                 }
             }
         }
 
-        if (p_36875_.contains("Color", 99)) {
-            this.setFixedColor(p_36875_.getInt("Color"));
+        if (EntitySaveData.contains(p_36875_, "Color", 99)) {
+            this.setFixedColor(p_36875_.getIntOr("Color", 0));
         } else {
             this.updateColor();
         }
@@ -195,9 +184,9 @@ public class BrewArrow extends Arrow {
             return new ItemStack(Items.ARROW);
         } else {
             ItemStack itemstack = new ItemStack(Items.TIPPED_ARROW);
-            PotionUtils.setCustomEffects(itemstack, this.effects);
+            BrewPotionData.appendEffects(itemstack, this.effects);
             if (this.fixedColor) {
-                itemstack.getOrCreateTag().putInt("CustomPotionColor", this.getColor());
+                BrewPotionData.setCustomColor(itemstack, this.getColor());
             }
 
             return itemstack;

@@ -1307,24 +1307,24 @@
   "enchantment.goety.duration.desc": "Zwiększa długość działania Zaklęć.",
   "enchantment.goety.velocity.desc": "Zwiększa szybkość magicznych pocisków.",
 
-  "key.goety.category": "Goety",
+  "key.category.goety.general": "Goety",
   "key.goety.wand": "Otwórz miejsce na Skupienie Różdżki",
   "key.goety.focusCircle": "Otwórz Krąg Skupienia",
   "key.goety.bag": "Otwórz Plecak na Skupienia",
   "key.goety.ceaseFire": "Przestań Atak/Rozkaż Atak",
 
-  "key.goety.lich.category": "Goety Lisz",
+  "key.category.goety.lich": "Goety Lisz",
   "key.goety.lich.lichForm": "Forma Lisza",
   "key.goety.lich.nightVision": "Noktowizja Lisza",
   "key.goety.lich.magnet": "Magnes Lisza",
 
-  "key.goety.witch.category": "Goety Wiedzma",
+  "key.category.goety.witch": "Goety Wiedzma",
   "key.goety.witch.robe": "Otwórz Szatę wiedzmy",
   "key.goety.witch.extractPotions": "Wyjmij Mikstury",
   "key.goety.witch.brewBag": "Otwórz Plecak na Wywary",
   "key.goety.witch.brewCircle": "Otwórz Koło Wywarów",
 
-  "key.goety.mount.category": "Goety Wierzchowce",
+  "key.category.goety.mount": "Goety Wierzchowce",
   "key.goety.mount.roar": "Ryk Dewastatora",
   "key.goety.mount.freeRoam": "Autonomiczność Wierzchowca",
 

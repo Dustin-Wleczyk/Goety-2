@@ -1,11 +1,14 @@
 package com.Polarice3.Goety.common.entities.ally;
 
+import com.Polarice3.Goety.utils.ItemHelper;
+import net.minecraft.core.component.DataComponents;
 import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.entities.ai.SummonTargetGoal;
 import com.Polarice3.Goety.common.entities.neutral.Owned;
 import com.Polarice3.Goety.config.AttributesConfig;
 import com.Polarice3.Goety.config.SpellConfig;
 import com.Polarice3.Goety.utils.MobUtil;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -38,8 +41,7 @@ import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
@@ -65,7 +67,7 @@ public class GuardianServant extends Summoned {
 
     public GuardianServant(EntityType<? extends Owned> type, Level worldIn) {
         super(type, worldIn);
-        this.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
+        this.setPathfindingMalus(PathType.WATER, 0.0F);
         this.moveControl = new GuardianMoveControl(this);
         this.clientSideTailAnimation = this.random.nextFloat();
         this.clientSideTailAnimationO = this.clientSideTailAnimation;
@@ -117,19 +119,16 @@ public class GuardianServant extends Summoned {
         return new WaterBoundPathNavigation(this, p_32846_);
     }
 
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_ID_MOVING, false);
-        this.entityData.define(DATA_ID_ATTACK_TARGET, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_ID_MOVING, false);
+        builder.define(DATA_ID_ATTACK_TARGET, 0);
     }
 
     public boolean canBreatheUnderwater() {
         return true;
     }
 
-    public MobType getMobType() {
-        return MobType.WATER;
-    }
 
     @Override
     public Predicate<Entity> summonPredicate() {
@@ -164,11 +163,11 @@ public class GuardianServant extends Summoned {
     public LivingEntity getActiveAttackTarget() {
         if (!this.hasActiveAttackTarget()) {
             return null;
-        } else if (this.level.isClientSide) {
+        } else if (this.level().isClientSide()) {
             if (this.clientSideCachedAttackTarget != null) {
                 return this.clientSideCachedAttackTarget;
             } else {
-                Entity entity = this.level.getEntity(this.entityData.get(DATA_ID_ATTACK_TARGET));
+                Entity entity = this.level().getEntity(this.entityData.get(DATA_ID_ATTACK_TARGET));
                 if (entity instanceof LivingEntity livingEntity) {
                     this.clientSideCachedAttackTarget = livingEntity;
                     return this.clientSideCachedAttackTarget;
@@ -195,23 +194,25 @@ public class GuardianServant extends Summoned {
     }
 
     protected SoundEvent getAmbientSound() {
-        return this.isInWaterOrBubble() ? SoundEvents.GUARDIAN_AMBIENT : SoundEvents.GUARDIAN_AMBIENT_LAND;
+        return this.isInWater() ? SoundEvents.GUARDIAN_AMBIENT : SoundEvents.GUARDIAN_AMBIENT_LAND;
     }
 
     protected SoundEvent getHurtSound(DamageSource p_32852_) {
-        return this.isInWaterOrBubble() ? SoundEvents.GUARDIAN_HURT : SoundEvents.GUARDIAN_HURT_LAND;
+        return this.isInWater() ? SoundEvents.GUARDIAN_HURT : SoundEvents.GUARDIAN_HURT_LAND;
     }
 
     protected SoundEvent getDeathSound() {
-        return this.isInWaterOrBubble() ? SoundEvents.GUARDIAN_DEATH : SoundEvents.GUARDIAN_DEATH_LAND;
+        return this.isInWater() ? SoundEvents.GUARDIAN_DEATH : SoundEvents.GUARDIAN_DEATH_LAND;
     }
 
     protected Entity.MovementEmission getMovementEmission() {
         return Entity.MovementEmission.EVENTS;
     }
 
-    protected float getStandingEyeHeight(Pose p_32843_, EntityDimensions p_32844_) {
-        return p_32844_.height * 0.5F;
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        EntityDimensions dimensions = super.getDefaultDimensions(pose);
+        return dimensions.withEyeHeight(dimensions.height() * 0.5F);
     }
 
     public float getWalkTargetValue(BlockPos p_32831_, LevelReader p_32832_) {
@@ -220,16 +221,16 @@ public class GuardianServant extends Summoned {
 
     public void aiStep() {
         if (this.isAlive()) {
-            if (this.level.isClientSide) {
+            if (this.level().isClientSide()) {
                 this.clientSideTailAnimationO = this.clientSideTailAnimation;
                 if (!this.isInWater()) {
                     this.clientSideTailAnimationSpeed = 2.0F;
                     Vec3 vec3 = this.getDeltaMovement();
                     if (vec3.y > 0.0D && this.clientSideTouchedGround && !this.isSilent()) {
-                        this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), this.getFlopSound(), this.getSoundSource(), 1.0F, 1.0F, false);
+                        this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), this.getFlopSound(), this.getSoundSource(), 1.0F, 1.0F, false);
                     }
 
-                    this.clientSideTouchedGround = vec3.y < 0.0D && this.level.loadedAndEntityCanStandOn(this.blockPosition().below(), this);
+                    this.clientSideTouchedGround = vec3.y < 0.0D && this.level().loadedAndEntityCanStandOn(this.blockPosition().below(), this);
                 } else if (this.isMoving()) {
                     if (this.clientSideTailAnimationSpeed < 0.5F) {
                         this.clientSideTailAnimationSpeed = 4.0F;
@@ -242,7 +243,7 @@ public class GuardianServant extends Summoned {
 
                 this.clientSideTailAnimation += this.clientSideTailAnimationSpeed;
                 this.clientSideSpikesAnimationO = this.clientSideSpikesAnimation;
-                if (!this.isInWaterOrBubble()) {
+                if (!this.isInWater()) {
                     this.clientSideSpikesAnimation = this.random.nextFloat();
                 } else if (this.isMoving()) {
                     this.clientSideSpikesAnimation += (0.0F - this.clientSideSpikesAnimation) * 0.25F;
@@ -254,7 +255,7 @@ public class GuardianServant extends Summoned {
                     Vec3 vec31 = this.getViewVector(0.0F);
 
                     for(int i = 0; i < 2; ++i) {
-                        this.level.addParticle(ParticleTypes.BUBBLE, this.getRandomX(0.5D) - vec31.x * 1.5D, this.getRandomY() - vec31.y * 1.5D, this.getRandomZ(0.5D) - vec31.z * 1.5D, 0.0D, 0.0D, 0.0D);
+                        this.level().addParticle(ParticleTypes.BUBBLE, this.getRandomX(0.5D) - vec31.x * 1.5D, this.getRandomY() - vec31.y * 1.5D, this.getRandomZ(0.5D) - vec31.z * 1.5D, 0.0D, 0.0D, 0.0D);
                     }
                 }
 
@@ -279,19 +280,19 @@ public class GuardianServant extends Summoned {
 
                         while(d4 < d3) {
                             d4 += 1.8D - d5 + this.random.nextDouble() * (1.7D - d5);
-                            this.level.addParticle(ParticleTypes.BUBBLE, this.getX() + d0 * d4, this.getEyeY() + d1 * d4, this.getZ() + d2 * d4, 0.0D, 0.0D, 0.0D);
+                            this.level().addParticle(ParticleTypes.BUBBLE, this.getX() + d0 * d4, this.getEyeY() + d1 * d4, this.getZ() + d2 * d4, 0.0D, 0.0D, 0.0D);
                         }
                     }
                 }
             }
 
-            if (this.isInWaterOrBubble()) {
+            if (this.isInWater()) {
                 this.setAirSupply(300);
             } else if (this.onGround()) {
                 this.setDeltaMovement(this.getDeltaMovement().add((double)((this.random.nextFloat() * 2.0F - 1.0F) * 0.4F), 0.5D, (double)((this.random.nextFloat() * 2.0F - 1.0F) * 0.4F)));
                 this.setYRot(this.random.nextFloat() * 360.0F);
                 this.setOnGround(false);
-                this.hasImpulse = true;
+                this.needsSync = true;
             }
 
             if (this.hasActiveAttackTarget()) {
@@ -326,8 +327,8 @@ public class GuardianServant extends Summoned {
         return p_32829_.isUnobstructed(this);
     }
 
-    public boolean hurt(DamageSource p_32820_, float p_32821_) {
-        if (this.level.isClientSide) {
+    public boolean hurtServer(ServerLevel damageLevel, DamageSource p_32820_, float p_32821_) {
+        if (this.level().isClientSide()) {
             return false;
         } else {
             if (!this.isMoving() && !p_32820_.is(DamageTypeTags.AVOIDS_GUARDIAN_THORNS) && !p_32820_.is(DamageTypes.THORNS)) {
@@ -341,7 +342,7 @@ public class GuardianServant extends Summoned {
                 this.randomStrollGoal.trigger();
             }
 
-            return super.hurt(p_32820_, p_32821_);
+            return super.hurtServer(damageLevel, p_32820_, p_32821_);
         }
     }
 
@@ -350,7 +351,7 @@ public class GuardianServant extends Summoned {
     }
 
     public void travel(Vec3 p_32858_) {
-        if (this.isControlledByLocalInstance() && this.isInWater()) {
+        if (this.isLocalInstanceAuthoritative() && this.isInWater()) {
             this.moveRelative(0.1F, p_32858_);
             this.move(MoverType.SELF, this.getDeltaMovement());
             this.setDeltaMovement(this.getDeltaMovement().scale(0.9D));
@@ -376,16 +377,11 @@ public class GuardianServant extends Summoned {
         ItemStack itemstack = pPlayer.getItemInHand(pHand);
         if (this.getTrueOwner() != null && pPlayer == this.getTrueOwner()) {
             if (itemstack.is(ItemTags.FISHES) && this.getHealth() < this.getMaxHealth()) {
-                FoodProperties foodProperties = itemstack.getFoodProperties(this);
+                FoodProperties foodProperties = itemstack.get(DataComponents.FOOD);
                 if (foodProperties != null){
-                    this.heal((float)foodProperties.getNutrition());
-                    if (!pPlayer.getAbilities().instabuild) {
-                        itemstack.shrink(1);
-                    }
-
-                    this.gameEvent(GameEvent.EAT, this);
-                    this.eat(this.level, itemstack);
-                    if (this.level instanceof ServerLevel serverLevel) {
+                    this.heal((float)foodProperties.nutrition());
+                    ItemHelper.feedMob(this, pPlayer, itemstack);
+                    if (this.level() instanceof ServerLevel serverLevel) {
                         for (int i = 0; i < 7; ++i) {
                             double d0 = this.random.nextGaussian() * 0.02D;
                             double d1 = this.random.nextGaussian() * 0.02D;
@@ -393,7 +389,7 @@ public class GuardianServant extends Summoned {
                             serverLevel.sendParticles(ModParticleTypes.HEAL_EFFECT.get(), this.getRandomX(1.0D), this.getRandomY() + 0.5D, this.getRandomZ(1.0D), 0, d0, d1, d2, 0.5F);
                         }
                     }
-                    pPlayer.swing(pHand);
+                    pPlayer.swing(pHand, SwingAnimation.DEFAULT, false);
                     return InteractionResult.SUCCESS;
                 }
             }
@@ -429,7 +425,7 @@ public class GuardianServant extends Summoned {
                 this.guardian.getLookControl().setLookAt(livingentity, 90.0F, 90.0F);
             }
 
-            this.guardian.hasImpulse = true;
+            this.guardian.needsSync = true;
         }
 
         public void stop() {
@@ -454,13 +450,13 @@ public class GuardianServant extends Summoned {
                     if (this.attackTime == 0) {
                         this.guardian.setActiveAttackTarget(livingentity.getId());
                         if (!this.guardian.isSilent()) {
-                            if (!this.guardian.level.isClientSide){
-                                this.guardian.level.broadcastEntityEvent(this.guardian, (byte) 4);
+                            if (!this.guardian.level().isClientSide()){
+                                this.guardian.level().broadcastEntityEvent(this.guardian, (byte) 4);
                             }
                         }
                     } else if (this.attackTime >= this.guardian.getAttackDuration()) {
                         float f = 1.0F;
-                        if (this.guardian.level.getDifficulty() == Difficulty.HARD) {
+                        if (this.guardian.level().getDifficulty() == Difficulty.HARD) {
                             f += 2.0F;
                         }
 

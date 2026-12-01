@@ -1,43 +1,32 @@
 package com.Polarice3.Goety.client.particles;
 
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 
 import java.util.Locale;
 
 public class AoEParticleOption implements ParticleOptions {
-   public static final Codec<AoEParticleOption> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+   public static final MapCodec<AoEParticleOption> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
            Codec.FLOAT.fieldOf("size").forGetter(d -> d.size),
            Codec.FLOAT.fieldOf("growing").forGetter(d -> d.growing),
            Codec.FLOAT.fieldOf("maxSize").forGetter(d -> d.maxSize),
            Codec.INT.fieldOf("life").forGetter(d -> d.life),
            Codec.INT.fieldOf("ownerId").forGetter(d -> d.ownerId)
    ).apply(instance, AoEParticleOption::new));
-   public static final Deserializer<AoEParticleOption> DESERIALIZER = new Deserializer<>() {
-      public AoEParticleOption fromCommand(ParticleType<AoEParticleOption> p_235961_, StringReader p_235962_) throws CommandSyntaxException {
-         p_235962_.expect(' ');
-         float s = p_235962_.readFloat();
-         p_235962_.expect(' ');
-         float g = p_235962_.readFloat();
-         p_235962_.expect(' ');
-         float ms = p_235962_.readFloat();
-         p_235962_.expect(' ');
-         int l = p_235962_.readInt();
-         p_235962_.expect(' ');
-         int o = p_235962_.readInt();
-         return new AoEParticleOption(s, g, ms, l, o);
-      }
 
-      public AoEParticleOption fromNetwork(ParticleType<AoEParticleOption> p_235964_, FriendlyByteBuf p_235965_) {
-         return new AoEParticleOption(p_235965_.readFloat(), p_235965_.readFloat(), p_235965_.readFloat(), p_235965_.readInt(), p_235965_.readInt());
-      }
-   };
+
+    static final StreamCodec<RegistryFriendlyByteBuf, AoEParticleOption> STREAM_CODEC =
+            StreamCodec.ofMember(AoEParticleOption::writeToNetwork, AoEParticleOption::readFromNetwork);
+
+    private static AoEParticleOption readFromNetwork(RegistryFriendlyByteBuf p_235965_) {
+        return new AoEParticleOption(p_235965_.readFloat(), p_235965_.readFloat(), p_235965_.readFloat(), p_235965_.readInt(), p_235965_.readInt());
+    }
    private final float size;
    private final float growing;
    private final float maxSize;
@@ -64,7 +53,7 @@ public class AoEParticleOption implements ParticleOptions {
       this.ownerId = ownerId;
    }
 
-   public void writeToNetwork(FriendlyByteBuf p_235956_) {
+   public void writeToNetwork(RegistryFriendlyByteBuf p_235956_) {
       p_235956_.writeFloat(this.size);
       p_235956_.writeFloat(this.growing);
       p_235956_.writeFloat(this.maxSize);

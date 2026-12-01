@@ -1,0 +1,11 @@
+{
+  "asset_id": "goety:movie",
+  "width": 1,
+  "height": 2,
+  "title": {
+    "translate": "painting.goety.movie.title"
+  },
+  "author": {
+    "translate": "painting.goety.movie.author"
+  }
+}

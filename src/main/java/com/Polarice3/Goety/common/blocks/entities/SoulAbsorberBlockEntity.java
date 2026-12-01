@@ -1,5 +1,8 @@
 package com.Polarice3.Goety.common.blocks.entities;
 
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.Polarice3.Goety.utils.ItemSaveData;
 import com.Polarice3.Goety.api.items.magic.ITotem;
 import com.Polarice3.Goety.common.blocks.ModBlocks;
 import com.Polarice3.Goety.common.blocks.SoulAbsorberBlock;
@@ -16,10 +19,11 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Clearable;
 import net.minecraft.world.Container;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.block.state.BlockState;
 
 import javax.annotation.Nullable;
@@ -40,7 +44,7 @@ public class SoulAbsorberBlockEntity extends ModBlockEntity implements Clearable
         if (this.level == null){
             return;
         }
-        if (!this.level.isClientSide) {
+        if (!this.level.isClientSide()) {
             if (flag) {
                 if (!this.itemStack.isEmpty()) {
                     this.makeWorkParticles();
@@ -58,7 +62,7 @@ public class SoulAbsorberBlockEntity extends ModBlockEntity implements Clearable
     }
 
     private void work() {
-        if (this.level == null){
+        if (!(this.level instanceof ServerLevel serverLevel)) {
             return;
         }
         if (!this.itemStack.isEmpty()) {
@@ -77,10 +81,10 @@ public class SoulAbsorberBlockEntity extends ModBlockEntity implements Clearable
                     this.cookingProgress = 0;
                 }
             } else {
-                Container iinventory = new SimpleContainer(this.itemStack);
-                int soulIncrease = this.level.getRecipeManager()
-                        .getRecipeFor(ModRecipeSerializer.SOUL_ABSORBER.get(), iinventory, this.level)
-                        .map(SoulAbsorberRecipes::getSoulIncrease).orElse(25);
+                SingleRecipeInput input = new SingleRecipeInput(this.itemStack);
+                int soulIncrease = serverLevel.getServer().getRecipeManager()
+                        .getRecipeFor(ModRecipeSerializer.SOUL_ABSORBER.get(), input, this.level)
+                        .map(RecipeHolder::value).map(SoulAbsorberRecipes::getSoulIncrease).orElse(25);
                 if (soulIncrease > 0){
                     this.cookingProgress++;
                 }
@@ -158,13 +162,13 @@ public class SoulAbsorberBlockEntity extends ModBlockEntity implements Clearable
         BlockPos blockpos = this.getBlockPos();
 
         if (this.level != null) {
-            if (!this.level.isClientSide) {
+            if (!this.level.isClientSide()) {
                 ServerLevel serverWorld = (ServerLevel) this.level;
                 serverWorld.sendParticles(ParticleTypes.LARGE_SMOKE, blockpos.getX() + 0.5D, blockpos.getY() + 0.5D, blockpos.getZ() + 0.5D, 1, 0, 0, 0, 0);
                 for (int p = 0; p < 6; ++p) {
-                    double d0 = (double) blockpos.getX() + serverWorld.random.nextDouble();
-                    double d1 = (double) blockpos.getY() + serverWorld.random.nextDouble();
-                    double d2 = (double) blockpos.getZ() + serverWorld.random.nextDouble();
+                    double d0 = (double) blockpos.getX() + serverWorld.getRandom().nextDouble();
+                    double d1 = (double) blockpos.getY() + serverWorld.getRandom().nextDouble();
+                    double d2 = (double) blockpos.getZ() + serverWorld.getRandom().nextDouble();
                     serverWorld.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, d0, d1, d2, 1, 0, 0, 0, 0);
                     serverWorld.sendParticles(ParticleTypes.SMOKE, d0, d1, d2, 1, 0, 0, 0, 0);
                 }
@@ -180,9 +184,9 @@ public class SoulAbsorberBlockEntity extends ModBlockEntity implements Clearable
             long t = serverLevel.getGameTime();
             if (t % 20 == 0) {
                 for (int p = 0; p < 6; ++p) {
-                    double d0 = (double)blockpos.getX() + serverLevel.random.nextDouble();
-                    double d1 = (double)blockpos.getY() + serverLevel.random.nextDouble();
-                    double d2 = (double)blockpos.getZ() + serverLevel.random.nextDouble();
+                    double d0 = (double)blockpos.getX() + serverLevel.getRandom().nextDouble();
+                    double d1 = (double)blockpos.getY() + serverLevel.getRandom().nextDouble();
+                    double d2 = (double)blockpos.getZ() + serverLevel.getRandom().nextDouble();
                     serverLevel.sendParticles(ParticleTypes.ENCHANT, d0, d1, d2, 1, 0, 0, 0, 0);
                     serverLevel.sendParticles(ParticleTypes.PORTAL, d0, d1, d2, 1, 0.0D, 0, 0.0D, 0);
                 }
@@ -190,22 +194,18 @@ public class SoulAbsorberBlockEntity extends ModBlockEntity implements Clearable
         }
     }
 
-    public void readNetwork(CompoundTag compoundNBT) {
-        this.itemStack = ItemStack.of(compoundNBT.getCompound("Item"));
-        this.cookingProgress = compoundNBT.getInt("CookingTime");
-        this.cookingTime = compoundNBT.getInt("CookingTotalTime");
+    @Override
+    protected void readNetworkFields(ValueInput input) {
+        this.itemStack = ItemSaveData.read(input, "Item");
+        this.cookingProgress = input.getIntOr("CookingTime", 0);
+        this.cookingTime = input.getIntOr("CookingTotalTime", 0);
     }
 
-    public CompoundTag writeNetwork(CompoundTag pCompound) {
-        this.saveMetadataAndItems(pCompound);
-        pCompound.putInt("CookingTime", this.cookingProgress);
-        pCompound.putInt("CookingTotalTime", this.cookingTime);
-        return pCompound;
-    }
-
-    private CompoundTag saveMetadataAndItems(CompoundTag pCompound) {
-        pCompound.put("Item", this.itemStack.save(new CompoundTag()));
-        return pCompound;
+    @Override
+    protected void writeNetworkFields(ValueOutput output) {
+        output.store("Item", ItemStack.OPTIONAL_CODEC, this.itemStack);
+        output.putInt("CookingTime", this.cookingProgress);
+        output.putInt("CookingTotalTime", this.cookingTime);
     }
 
     private boolean checkArca() {
@@ -227,7 +227,10 @@ public class SoulAbsorberBlockEntity extends ModBlockEntity implements Clearable
     }
 
     public Optional<SoulAbsorberRecipes> getRecipes(ItemStack pStack) {
-        return this.level.getRecipeManager().getRecipeFor(ModRecipeSerializer.SOUL_ABSORBER.get(), new SimpleContainer(pStack), this.level);
+        if (!(this.level instanceof ServerLevel serverLevel)) {
+            return Optional.empty();
+        }
+        return serverLevel.getServer().getRecipeManager().getRecipeFor(ModRecipeSerializer.SOUL_ABSORBER.get(), new SingleRecipeInput(pStack), this.level).map(RecipeHolder::value);
     }
 
     @Override
@@ -248,7 +251,7 @@ public class SoulAbsorberBlockEntity extends ModBlockEntity implements Clearable
         Optional<SoulAbsorberRecipes> optional = this.getRecipes(pItemStack);
         if (!optional.isPresent()) return false;
         if (this.getArcaOwner() == null) return false;
-        return !this.level.isClientSide && this.placeItem(pItemStack, optional.get().getCookingTime());
+        return !this.level.isClientSide() && this.placeItem(pItemStack, optional.get().getCookingTime());
     }
 
     @Override

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sfs",
+    "fef",
+    "sfs"
+  ],
+  "key": {
+    "e": "goety:empty_focus",
+    "f": "#minecraft:wool_carpets",
+    "s": "#c:ingots/copper"
+  },
+  "result": {
+    "id": "goety:charge_focus",
+    "count": 1
+  }
+}

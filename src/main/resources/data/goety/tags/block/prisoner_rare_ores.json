@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "__comment": "blocks that Prisoners would rarely mine from",
+  "values": [
+    "#c:ores/diamond",
+    "#c:ores/netherite_scrap"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "activation_item": "goety:magic_fabric",
+  "craftType": "frost",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    "goety:chill_fabric",
+    "goety:chill_fabric",
+    "goety:chill_fabric",
+    "goety:chill_fabric",
+    "#c:leathers",
+    "#c:leathers"
+  ],
+  "result": {
+    "id": "goety:frost_robe"
+  }
+}

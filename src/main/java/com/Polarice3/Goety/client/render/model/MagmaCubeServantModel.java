@@ -1,24 +1,22 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.ally.SlimeServant;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.SlimeRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
-import net.minecraft.util.Mth;
 
 import java.util.Arrays;
 
-public class MagmaCubeServantModel<T extends SlimeServant> extends HierarchicalModel<T> {
+public class MagmaCubeServantModel extends EntityModel<SlimeRenderState> {
    private static final int SEGMENT_COUNT = 8;
-   private final ModelPart root;
    private final ModelPart[] bodyCubes = new ModelPart[8];
 
    public MagmaCubeServantModel(ModelPart p_170703_) {
-      this.root = p_170703_;
+      super(p_170703_);
       Arrays.setAll(this.bodyCubes, (p_170709_) -> {
          return p_170703_.getChild(getSegmentName(p_170709_));
       });
@@ -50,22 +48,12 @@ public class MagmaCubeServantModel<T extends SlimeServant> extends HierarchicalM
       return LayerDefinition.create(meshdefinition, 64, 32);
    }
 
-   public void setupAnim(T p_102992_, float p_102993_, float p_102994_, float p_102995_, float p_102996_, float p_102997_) {
-   }
-
-   public void prepareMobModel(T p_102987_, float p_102988_, float p_102989_, float p_102990_) {
-      float f = Mth.lerp(p_102990_, p_102987_.oSquish, p_102987_.squish);
-      if (f < 0.0F) {
-         f = 0.0F;
+   @Override
+   public void setupAnim(SlimeRenderState state) {
+      super.setupAnim(state);
+      float squish = Math.max(state.squish, 0.0F);
+      for (int i = 0; i < this.bodyCubes.length; ++i) {
+         this.bodyCubes[i].y = (i - 4) * squish * 1.7F;
       }
-
-      for(int i = 0; i < this.bodyCubes.length; ++i) {
-         this.bodyCubes[i].y = (float)(-(4 - i)) * f * 1.7F;
-      }
-
-   }
-
-   public ModelPart root() {
-      return this.root;
    }
 }

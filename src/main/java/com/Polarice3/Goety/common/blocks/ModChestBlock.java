@@ -1,5 +1,6 @@
 package com.Polarice3.Goety.common.blocks;
 
+import net.minecraft.sounds.SoundEvents;
 import com.Polarice3.Goety.common.blocks.entities.ModBlockEntities;
 import com.Polarice3.Goety.common.blocks.entities.ModChestBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -13,11 +14,11 @@ import java.util.function.Supplier;
 
 public class ModChestBlock extends ChestBlock {
     public ModChestBlock(Properties p_51490_, Supplier<BlockEntityType<? extends ChestBlockEntity>> p_51491_) {
-        super(p_51490_, p_51491_);
+        super(p_51491_, SoundEvents.CHEST_OPEN, SoundEvents.CHEST_CLOSE, p_51490_);
     }
 
     public ModChestBlock(Properties p_51490_) {
-        super(p_51490_, ModBlockEntities.MOD_CHEST::get);
+        this(p_51490_, ModBlockEntities.MOD_CHEST::get);
     }
 
     @Override

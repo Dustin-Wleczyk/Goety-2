@@ -1,19 +1,18 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.projectiles.AbstractWave;
-import net.minecraft.client.model.HierarchicalModel;
+import com.Polarice3.Goety.client.render.TidalSurgeRenderer.State;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import org.joml.Vector3f;
 
-public class TidalSurgeModel<T extends AbstractWave> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class TidalSurgeModel extends EntityModel<State> {
 	private final ModelPart wave;
 	private final ModelPart top;
 
 	public TidalSurgeModel(ModelPart root) {
-		this.root = root;
+		super(root);
 		this.wave = root.getChild("wave");
 		this.top = this.wave.getChild("top");
 	}
@@ -30,12 +29,12 @@ public class TidalSurgeModel<T extends AbstractWave> extends HierarchicalModel<T
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		float f = (float) ((Math.sin(ageInTicks * 0.1F) + 1.0F) * 0.2F);
-		float waveScale = entity.getWaveScale();
-		float stretch = Math.min(40.0F, ageInTicks) / 40.0F;
-		float slam = entity.getSlamAmount(ageInTicks - entity.activeWaveTicks) * 1.4F;
+	public void setupAnim(State state) {
+		super.setupAnim(state);
+		float f = (float) ((Math.sin(state.waveAge * 0.1F) + 1.0F) * 0.2F);
+		float waveScale = state.waveScale;
+		float stretch = Math.min(40.0F, state.waveAge) / 40.0F;
+		float slam = state.slam;
 		this.slamPos(this.top, slam, 0.0F, -1.0F, 7.5F);
 		this.top.xRot += f;
 		this.top.y += f * 8.0F;
@@ -62,8 +61,4 @@ public class TidalSurgeModel<T extends AbstractWave> extends HierarchicalModel<T
 		model.offsetPos(vector3f);
 	}
 
-	@Override
-	public ModelPart root() {
-		return this.root;
-	}
 }

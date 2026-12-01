@@ -1,6 +1,8 @@
 package com.Polarice3.Goety.common.world.processors.ruletest;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.BlockPos;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
@@ -11,7 +13,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.RuleTest;
 import net.minecraft.world.level.levelgen.structure.templatesystem.RuleTestType;
 
 public class RandomTagMatchTest extends RuleTest {
-    public static final Codec<RandomTagMatchTest> CODEC = RecordCodecBuilder.create((p_259017_) -> {
+    public static final MapCodec<RandomTagMatchTest> CODEC = RecordCodecBuilder.mapCodec((p_259017_) -> {
         return p_259017_.group(TagKey.codec(Registries.BLOCK).fieldOf("tag").forGetter((p_163766_) -> {
             return p_163766_.tag;
         }), Codec.FLOAT.fieldOf("probability").forGetter((p_163764_) -> {
@@ -26,7 +28,8 @@ public class RandomTagMatchTest extends RuleTest {
         this.probability = p_74281_;
     }
 
-    public boolean test(BlockState p_230320_, RandomSource p_230321_) {
+    @Override
+    public boolean test(BlockState p_230320_, BlockPos position, RandomSource p_230321_) {
         return p_230320_.is(this.tag) && p_230321_.nextFloat() < this.probability;
     }
 

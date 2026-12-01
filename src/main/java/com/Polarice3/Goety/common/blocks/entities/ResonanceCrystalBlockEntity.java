@@ -9,12 +9,11 @@ import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.ColorUtil;
 import com.Polarice3.Goety.utils.EntityFinder;
 import com.Polarice3.Goety.utils.MathHelper;
+import com.Polarice3.Goety.utils.LinkedServantData;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.StringTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
@@ -63,28 +62,25 @@ public class ResonanceCrystalBlockEntity extends ModBlockEntity implements IWind
                     this.chunkLoadBlock();
                     BlockPos blockPos = this.getBlockPos();
                     ServerParticleUtil.gatheringBlockParticles(ModParticleTypes.RESONANCE_GATHER.get(), blockPos, world);
-                    ServerParticleUtil.windParticle(world, ColorUtil.WHITE, 1.0F + world.random.nextFloat() * 0.5F, 0.0F, -1, Vec3.atBottomCenterOf(blockPos));
+                    ServerParticleUtil.windParticle(world, ColorUtil.WHITE, 1.0F + world.getRandom().nextFloat() * 0.5F, 0.0F, -1, Vec3.atBottomCenterOf(blockPos));
 
                     if (!this.uuids.isEmpty()) {
-                        this.uuids.removeIf(uuid -> {
-                            Entity entity = EntityFinder.getEntityByUuiD(uuid);
-                            if (!(entity instanceof SquallGolem squallGolem)){
+                        this.squallGolems.removeIf(golem -> golem.isRemoved() || !golem.isAlive() || !this.uuids.contains(golem.getUUID()));
+                        if (this.uuids.removeIf(id -> {
+                            Entity entity = EntityFinder.getEntityByUuiD(world, id);
+                            if (entity == null) {
+                                return false;
+                            }
+                            if (!(entity instanceof SquallGolem golem) || !golem.isAlive()) {
+                                this.squallGolems.remove(entity);
                                 return true;
-                            } else if (!squallGolem.isAlive()) {
-                                this.squallGolems.remove(squallGolem);
-                                return true;
+                            }
+                            if (!this.squallGolems.contains(golem)) {
+                                this.squallGolems.add(golem);
                             }
                             return false;
-                        });
-                        for (UUID uuid : this.uuids) {
-                            if (uuid != null) {
-                                Entity entity = EntityFinder.getEntityByUuiD(uuid);
-                                if (entity instanceof SquallGolem squallGolem) {
-                                    if (!this.squallGolems.contains(squallGolem)) {
-                                        this.squallGolems.add(squallGolem);
-                                    }
-                                }
-                            }
+                        })) {
+                            this.setChanged();
                         }
                     }
                     this.activateGolems();
@@ -140,7 +136,14 @@ public class ResonanceCrystalBlockEntity extends ModBlockEntity implements IWind
     }
 
     public void addSquallGolem(SquallGolem squallGolem){
-        this.uuids.add(squallGolem.getUUID());
+        this.addGolemId(squallGolem.getUUID());
+    }
+
+    public void addGolemId(UUID id) {
+        if (!this.uuids.contains(id)) {
+            this.uuids.add(id);
+            this.setChanged();
+        }
     }
 
     public List<UUID> getUuids(){
@@ -169,72 +172,38 @@ public class ResonanceCrystalBlockEntity extends ModBlockEntity implements IWind
 
     @Override
     public void readNetwork(CompoundTag tag) {
-        if (tag.contains("active")){
-            this.active = tag.getInt("active");
-        }
-        if (tag.contains("showBlock")) {
-            this.showBlock = tag.getBoolean("showBlock");
-        }
-        if (tag.contains(BLOCK_LIST)){
-            ListTag list = tag.getList(BLOCK_LIST, 10);
-            for(int i = 0; i < list.size(); ++i) {
-                this.blockPosList.add(NbtUtils.readBlockPos(list.getCompound(i)));
+        this.active = tag.getIntOr("active", 0);
+        this.showBlock = tag.getBooleanOr("showBlock", false);
+        this.isOn = tag.getBooleanOr("isOn", false);
+        this.blockPosList.clear();
+        ListTag blocks = tag.getListOrEmpty(BLOCK_LIST);
+        for (int i = 0; i < blocks.size(); i++) {
+            CompoundTag legacy = blocks.getCompoundOrEmpty(i);
+            if (legacy.contains("X") && legacy.contains("Y") && legacy.contains("Z")) {
+                this.addBlockPos(new BlockPos(legacy.getIntOr("X", 0), legacy.getIntOr("Y", 0), legacy.getIntOr("Z", 0)));
             }
         }
-        if (tag.contains(GOLEM_LIST)){
-            ListTag list = tag.getList(GOLEM_LIST, 8);
-            for(int i = 0; i < list.size(); ++i) {
-                this.uuids.add(UUID.fromString(list.getString(i)));
-            }
-        }
-        if (tag.contains("isOn")){
-            this.isOn = tag.getBoolean("isOn");
-        }
+        this.uuids.clear();
+        this.uuids.addAll(LinkedServantData.read(tag, GOLEM_LIST));
     }
 
     @Override
     public CompoundTag writeNetwork(CompoundTag tag) {
         tag.putInt("active", this.active);
-        List<String> list = new ArrayList<>();
-        List<BlockPos> list2 = new ArrayList<>();
-        if (tag.contains(GOLEM_LIST)) {
-            for (int i = 0; i < tag.getList(GOLEM_LIST, 8).size(); ++i) {
-                list.add(tag.getList(GOLEM_LIST, 8).getString(i));
-            }
-        }
-        if (tag.contains(BLOCK_LIST)) {
-            for (int i = 0; i < tag.getList(BLOCK_LIST, 10).size(); ++i) {
-                list2.add(NbtUtils.readBlockPos(tag.getList(BLOCK_LIST, 10).getCompound(i)));
-            }
-        }
-        if (!this.blockPosList.isEmpty()){
-            for (BlockPos blockPos : this.blockPosList){
-                if (!list2.contains(blockPos)){
-                    ListTag nbttaglist = new ListTag();
-                    if (tag.contains(BLOCK_LIST)) {
-                        nbttaglist = tag.getList(BLOCK_LIST, 10);
-                    }
-
-                    nbttaglist.add(NbtUtils.writeBlockPos(blockPos));
-                    tag.put(BLOCK_LIST, nbttaglist);
-                }
-            }
-        }
-        if (!this.uuids.isEmpty()) {
-            for (UUID uuid : this.uuids) {
-                if (!list.contains(uuid.toString())) {
-                    ListTag nbttaglist = new ListTag();
-                    if (tag.contains(GOLEM_LIST)) {
-                        nbttaglist = tag.getList(GOLEM_LIST, 8);
-                    }
-
-                    nbttaglist.add(StringTag.valueOf(uuid.toString()));
-                    tag.put(GOLEM_LIST, nbttaglist);
-                }
-            }
-        }
         tag.putBoolean("showBlock", this.showBlock);
         tag.putBoolean("isOn", this.isOn);
+        if (!this.blockPosList.isEmpty()) {
+            ListTag blocks = new ListTag();
+            for (BlockPos position : this.blockPosList) {
+                CompoundTag legacy = new CompoundTag();
+                legacy.putInt("X", position.getX());
+                legacy.putInt("Y", position.getY());
+                legacy.putInt("Z", position.getZ());
+                blocks.add(legacy);
+            }
+            tag.put(BLOCK_LIST, blocks);
+        }
+        LinkedServantData.write(tag, GOLEM_LIST, this.uuids);
         return tag;
     }
 }

@@ -1,18 +1,17 @@
 package com.Polarice3.Goety.utils;
 
+import com.Polarice3.Goety.mixin.ModelPartChildrenAccess;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.model.PlayerModel;
+import com.mojang.math.Axis;
+import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
 import org.joml.Vector4f;
 
 import java.util.HashMap;
@@ -24,78 +23,40 @@ import java.util.stream.Stream;
 
 public class ModelUtil {
     public static Optional<Vec3> getThirdPersonPlayerHandPosition(Player player, EntityRenderDispatcher renderDispatcher, float yaw, float partialTick, HumanoidArm arm, Vec3 offset) {
-        if (player instanceof AbstractClientPlayer clientPlayer && renderDispatcher.getRenderer(clientPlayer) instanceof PlayerRenderer renderer) {
-            PoseStack stack = new PoseStack();
-            renderer.setModelProperties(clientPlayer);
-            PlayerModel<AbstractClientPlayer> model = renderer.getModel();
-
-            // animate the player model
-            // copied from LivingEntityRenderer
-            model.attackTime = clientPlayer.getAttackAnim(partialTick);
-            boolean shouldSit = clientPlayer.isPassenger() && clientPlayer.getVehicle() != null && clientPlayer.getVehicle().shouldRiderSit();
-            model.riding = shouldSit;
-            float yBodyRot = Mth.rotLerp(partialTick, clientPlayer.yBodyRotO, clientPlayer.yBodyRot);
-            float yHeadRot = Mth.rotLerp(partialTick, clientPlayer.yHeadRotO, clientPlayer.yHeadRot);
-            float rotDiff = yHeadRot - yBodyRot;
-            if (shouldSit && clientPlayer.getVehicle() instanceof LivingEntity livingentity) {
-                yBodyRot = Mth.rotLerp(partialTick, livingentity.yBodyRotO, livingentity.yBodyRot);
-                rotDiff = yHeadRot - yBodyRot;
-                float diff = Mth.wrapDegrees(rotDiff);
-                if (diff < -85.0F) {
-                    diff = -85.0F;
-                }
-                if (diff >= 85.0F) {
-                    diff = 85.0F;
-                }
-                yBodyRot = yHeadRot - diff;
-                if (diff * diff > 2500.0F) {
-                    yBodyRot += diff * 0.2F;
-                }
-                rotDiff = yHeadRot - yBodyRot;
-            }
-            float xRot = Mth.lerp(partialTick, clientPlayer.xRotO, clientPlayer.getXRot());
-            if (LivingEntityRenderer.isEntityUpsideDown(clientPlayer)) {
-                xRot *= -1.0F;
-                rotDiff *= -1.0F;
-            }
-            rotDiff = Mth.wrapDegrees(rotDiff);
-            float age = clientPlayer.tickCount + partialTick;
-            float walkSpeed = 0.0F;
-            float walkPos = 0.0F;
-            if (!shouldSit && clientPlayer.isAlive()) {
-                walkSpeed = clientPlayer.walkAnimation.speed(partialTick);
-                walkPos = clientPlayer.walkAnimation.position(partialTick);
-                if (walkSpeed > 1.0F) {
-                    walkSpeed = 1.0F;
-                }
-            }
-            model.prepareMobModel(clientPlayer, walkPos, walkSpeed, partialTick);
-            model.setupAnim(clientPlayer, walkPos, walkSpeed, age, rotDiff, xRot);
-
-            stack.translate(
-                    Mth.lerp(partialTick, player.xo, player.getX()),
-                    Mth.lerp(partialTick, player.yo, player.getY()),
-                    Mth.lerp(partialTick, player.zo, player.getZ())
-            );
-            stack.mulPose(new Quaternionf().rotationY((-yaw + 180.0F) * Mth.DEG_TO_RAD));
-            stack.scale(-1, -1, 1);
-            renderer.scale(clientPlayer, stack, partialTick);
-            stack.translate(0, -1.5f, 0);
-            model.translateToHand(arm, stack);
-
-            Vector4f vec = new Vector4f((float) offset.x(), (float) offset.y(), (float) offset.z(), 1).mul(stack.last().pose());
-            Vec3 pos = new Vec3(vec.x(), vec.y(), vec.z());
-            Vec3 subtract = pos.subtract(player.position());
-            return Optional.of(player.position().add(subtract.scale(player.getScale())));
+        if (!(player instanceof AbstractClientPlayer clientPlayer)
+                || !(renderDispatcher.extractEntity(clientPlayer, partialTick) instanceof AvatarRenderState avatar)) {
+            return Optional.empty();
         }
-        return Optional.empty();
+        PlayerModel model = renderDispatcher.getRenderer(avatar).getModel();
+        model.setupAnim(avatar);
+
+        PoseStack stack = new PoseStack();
+        stack.translate(Mth.lerp(partialTick, player.xo, player.getX()), Mth.lerp(partialTick, player.yo, player.getY()),
+                Mth.lerp(partialTick, player.zo, player.getZ()));
+        stack.rotateDegrees(Axis.YP, -yaw + 180.0F);
+        stack.scale(-0.9375F, -0.9375F, 0.9375F);
+        stack.translate(0, -1.5F, 0);
+        model.translateToHand(avatar, arm, stack);
+        Vector4f point = new Vector4f((float) offset.x, (float) offset.y, (float) offset.z, 1).mul(stack.last().pose());
+        Vec3 position = new Vec3(point.x, point.y, point.z);
+        return Optional.of(player.position().add(position.subtract(player.position()).scale(player.getScale())));
     }
 
     public static Stream<String> getAllPartNames(ModelPart root) {
-        return Stream.concat(
-                root.children.keySet().stream(),
-                root.children.values().stream().flatMap(ModelUtil::getAllPartNames)
-        );
+        var children = ((ModelPartChildrenAccess) (Object) root).goety$children();
+        return Stream.concat(children.keySet().stream(), children.values().stream().flatMap(ModelUtil::getAllPartNames));
+    }
+
+    public static Optional<ModelPart> findPart(ModelPart root, String name) {
+        if ("root".equals(name)) {
+            return Optional.of(root);
+        }
+        var children = ((ModelPartChildrenAccess) (Object) root).goety$children();
+        ModelPart part = children.get(name);
+        if (part != null) {
+            return Optional.of(part);
+        }
+        return children.values().stream().map(child -> findPart(child, name)).flatMap(Optional::stream).findFirst();
     }
 
     public static Map<String, ModelPartPose> saveModelSnapshot(List<String> allPartNames, Function<String, Optional<ModelPart>> getter) {

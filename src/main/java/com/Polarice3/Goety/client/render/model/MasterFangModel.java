@@ -1,20 +1,20 @@
 package com.Polarice3.Goety.client.render.model;
 
-import com.Polarice3.Goety.common.entities.projectiles.MasterFangs;
+import com.Polarice3.Goety.client.render.MasterFangRenderer;
 import net.minecraft.client.animation.AnimationChannel;
 import net.minecraft.client.animation.AnimationDefinition;
 import net.minecraft.client.animation.Keyframe;
 import net.minecraft.client.animation.KeyframeAnimations;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 
-public class MasterFangModel<T extends MasterFangs> extends HierarchicalModel<T> {
-	private final ModelPart root;
+public class MasterFangModel extends EntityModel<MasterFangRenderer.State> {
+	private final GoetyModelAnimations keyframes = new GoetyModelAnimations(this::root);
 
 	public MasterFangModel(ModelPart root) {
-		this.root = root;
+		super(root);
 	}
 
 	public static LayerDefinition createBodyLayer() {
@@ -35,14 +35,9 @@ public class MasterFangModel<T extends MasterFangs> extends HierarchicalModel<T>
 	}
 
 	@Override
-	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.root().getAllParts().forEach(ModelPart::resetPose);
-		this.animate(entity.attackAnimationState, ATTACK, ageInTicks);
-	}
-
-	@Override
-	public ModelPart root() {
-		return this.root;
+	public void setupAnim(MasterFangRenderer.State state) {
+		super.setupAnim(state);
+		this.keyframes.get(ATTACK).apply(state.attack, state.ageInTicks);
 	}
 
 	public static final AnimationDefinition ATTACK = AnimationDefinition.Builder.withLength(1.65F)
